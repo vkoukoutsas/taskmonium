@@ -37,7 +37,7 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 | TRK-02 | Sessionizer (resume/pause, screen-off, orphans, merge gap, midnight split) + tests | P1 | M | M1 | ☑ |
 | TRK-03 | Ingestor: whole-day recompute, checkpoint, empty-log guard, metadata refresh | P1 | M | M1 | ☑ |
 | TRK-04 | Hourly `UsageIngestionWorker` + `WorkInitializer` | P1 | S | M1 | ☑ |
-| TRK-05 | Ingestor test with fake data sources + in-memory Room (empty log never wipes; idempotent) | P1 | S | M1 | ☐ |
+| TRK-05 | Ingestor test with fake OS + in-memory DAO fakes + real DataStore (`UsageIngestorTest`: idempotent, open session replaced, empty log never wipes, no access, old days untouched, default exclusions) | P1 | S | M1 | ☑ |
 | TRK-06 | Unlocks / pickups per day (`queryEventStats` or KEYGUARD_HIDDEN count) | P2 | S | M2 | ☐ |
 | TRK-07 | Backfill days older than the raw log from daily buckets (`queryUsageStats`), flagged "approximate" | P3 | M | — | ☐ |
 | TRK-08 | API 35+: `queryEvents(UsageEventsQuery)` filtered by event type | P3 | S | — | ☐ |

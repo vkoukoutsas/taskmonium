@@ -1,7 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.data.ingest
 
 import com.google.common.truth.Truth.assertThat
-import org.junit.Ignore
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,8 +33,4 @@ class UsageIngestorPolicyTest {
     fun `clock moved backwards is treated as today`() {
         assertThat(UsageIngestor.fromDay(at(today.plusDays(3)), today, zone)).isEqualTo(today)
     }
-
-    @Test
-    @Ignore("TODO(TRK-05): ingestor test with fake data sources: empty event log never deletes stored days")
-    fun `empty event log does not wipe stored sessions`() = Unit
 }
