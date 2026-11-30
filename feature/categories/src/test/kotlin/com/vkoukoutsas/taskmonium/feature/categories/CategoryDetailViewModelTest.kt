@@ -157,17 +157,17 @@ class CategoryDetailViewModelTest {
         val vm = viewModel(2)
         vm.uiState.test {
             val state = awaitItem() as CategoryDetailUiState.Success
-            assertThat(state.rules.map { it.targetMinutes }).containsExactly(120)
+            assertThat(state.rules.map { it.amount }).containsExactly(120)
             vm.onEvent(CategoryDetailEvent.Delete())
             var next = awaitItem()
             while (next != CategoryDetailUiState.Deleted) next = awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
-        val draft = rules.current().first { it.targetMinutes == 120 }
+        val draft = rules.current().first { it.amount == 120 }
         assertThat(draft.enabled).isFalse()
         assertThat(draft.target).isEqualTo(RuleTarget.NoTarget)
         assertThat(draft.targetLabel).isEqualTo("German learning")
-        assertThat(rules.current().first { it.targetMinutes == 60 }.enabled).isTrue()
+        assertThat(rules.current().first { it.amount == 60 }.enabled).isTrue()
 
         val social = viewModel(1)
         social.uiState.test {
@@ -177,7 +177,7 @@ class CategoryDetailViewModelTest {
             while (next != CategoryDetailUiState.Deleted) next = awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
-        assertThat(rules.current().map { it.targetMinutes }).containsExactly(120)
+        assertThat(rules.current().map { it.amount }).containsExactly(120)
     }
 
     @Test

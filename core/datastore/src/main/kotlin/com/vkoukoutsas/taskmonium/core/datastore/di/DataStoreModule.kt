@@ -27,9 +27,20 @@ annotation class IngestionPrefs
 @Retention(AnnotationRetention.BINARY)
 annotation class NotificationPrefs
 
+/** FIT-06 / FIT-07: Health Connect import cursor and sync state (device-local bookkeeping). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class HealthSyncPrefs
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DataStoreModule {
+    @Provides
+    @Singleton
+    @HealthSyncPrefs
+    fun providesHealthSyncDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("health_sync") }
+
     @Provides
     @Singleton
     @UserPrefs

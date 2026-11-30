@@ -31,6 +31,7 @@ include(":app")
 include(":core:common")
 include(":core:model")
 include(":core:usagestats") // the OS data source: UsageStatsManager events, usage-access check, installed apps
+include(":core:healthconnect") // FIT: read-only Health Connect adapter (steps, walks, hikes, rides)
 include(":core:database")
 include(":core:datastore")
 include(":core:data") // repositories + ingestion (raw OS events -> sessions -> Room)
@@ -46,4 +47,5 @@ include(":feature:today") // daily dashboard: total screen time + per-app list, 
 include(":feature:appdetail") // one app: last 7 days chart, sessions of the day
 include(":feature:categories") // group apps into categories (M2)
 include(":feature:goals") // goals & limits per app / category (M3)
+include(":feature:fitness") // FIT: steps and activities from Health Connect
 include(":feature:settings")

@@ -20,8 +20,8 @@ class DailyUsageTest {
 
     @Test
     fun `rule progress fraction is used over limit`() {
-        val rule = UsageRule(1, RuleTarget.TotalScreenTime, RuleType.LIMIT, targetMinutes = 10)
-        val progress = RuleProgress(rule, usedMillis = 5 * 60_000L, status = RuleStatus.ON_TRACK)
+        val rule = UsageRule(1, RuleTarget.TotalScreenTime, RuleType.LIMIT, amount = 10)
+        val progress = RuleProgress(rule, used = 5 * 60_000L, status = RuleStatus.ON_TRACK)
         assertThat(progress.fraction).isWithin(0.001f).of(0.5f)
     }
 }

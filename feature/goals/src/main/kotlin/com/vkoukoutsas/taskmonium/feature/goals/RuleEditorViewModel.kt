@@ -126,7 +126,7 @@ class RuleEditorViewModel @Inject constructor(
                 form.value = RuleForm(
                     rule.target,
                     rule.type,
-                    rule.targetMinutes,
+                    rule.amount,
                     rule.activeDays,
                     rule.enabled,
                     rule.period,
@@ -263,7 +263,7 @@ class RuleEditorViewModel @Inject constructor(
         id = original?.id ?: 0,
         target = target,
         type = form.type,
-        targetMinutes = form.minutes,
+        amount = form.minutes,
         activeDays = form.days,
         enabled = form.enabled,
         uid = original?.uid.orEmpty(),
@@ -276,6 +276,7 @@ class RuleEditorViewModel @Inject constructor(
         is RuleTarget.CategoryTarget -> TargetKind.CATEGORY
         RuleTarget.TotalScreenTime -> TargetKind.TOTAL
         RuleTarget.NoTarget -> TargetKind.CATEGORY
+        is RuleTarget.Fitness -> null
     }
 
     internal companion object {

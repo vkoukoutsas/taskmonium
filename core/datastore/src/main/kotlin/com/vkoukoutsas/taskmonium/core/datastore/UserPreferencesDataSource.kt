@@ -33,6 +33,8 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
                 hasCompletedOnboarding = p[Keys.ONBOARDING_DONE] ?: defaults.hasCompletedOnboarding,
                 weekStart = p[Keys.WEEK_START].toEnumOr(defaults.weekStart),
                 defaultPeriodKind = p[Keys.DEFAULT_PERIOD].toEnumOr(defaults.defaultPeriodKind),
+                fitnessEnabled = p[Keys.FITNESS_ENABLED] ?: defaults.fitnessEnabled,
+                celebrateFitnessGoals = p[Keys.CELEBRATE_FITNESS] ?: defaults.celebrateFitnessGoals,
             )
         }
 
@@ -51,6 +53,8 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
     suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
     suspend fun setWeekStart(weekStart: WeekStart) = set { it[Keys.WEEK_START] = weekStart.name }
     suspend fun setDefaultPeriodKind(kind: PeriodKind) = set { it[Keys.DEFAULT_PERIOD] = kind.name }
+    suspend fun setFitnessEnabled(enabled: Boolean) = set { it[Keys.FITNESS_ENABLED] = enabled }
+    suspend fun setCelebrateFitnessGoals(enabled: Boolean) = set { it[Keys.CELEBRATE_FITNESS] = enabled }
 
     private suspend fun set(block: (MutablePreferences) -> Unit) {
         dataStore.edit { block(it) }
@@ -63,6 +67,8 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val WEEK_START = stringPreferencesKey("week_start")
         val DEFAULT_PERIOD = stringPreferencesKey("default_period_kind")
         val CATEGORIES_SEEDED = booleanPreferencesKey("categories_seeded")
+        val FITNESS_ENABLED = booleanPreferencesKey("fitness_enabled")
+        val CELEBRATE_FITNESS = booleanPreferencesKey("celebrate_fitness_goals")
     }
 }
 

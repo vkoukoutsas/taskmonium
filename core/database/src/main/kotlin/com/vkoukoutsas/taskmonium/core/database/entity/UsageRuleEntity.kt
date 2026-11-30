@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
  *  - target_type APP      -> target_package
  *  - target_type CATEGORY -> target_category_id (FK; NULL only for a disabled draft whose category was deleted, CAT-07)
  *  - target_type TOTAL    -> neither
+ *  - target_type FITNESS  -> metric + optional target_activity (schema v4, FIT-12)
  * active_days_mask: bit 0 = Monday ... bit 6 = Sunday (java.time.DayOfWeek.ordinal).
  * The ON DELETE SET NULL is a safety net: CategoryDao.deleteWithRules disables or deletes the rules first, in the same
  * transaction, so no enabled rule is ever left without a target.
@@ -46,4 +47,11 @@ data class UsageRuleEntity(
     /** CUSTOM only: first and last day (epoch days, inclusive). */
     @ColumnInfo(name = "period_start") val periodStart: Long? = null,
     @ColumnInfo(name = "period_end") val periodEnd: Long? = null,
+    /**
+     * Schema v4 (FIT-12): RuleMetric name: SCREEN_TIME (every older rule), STEPS, ACTIVITY_MINUTES, ACTIVITY_SESSIONS.
+     * minutes_per_day then holds the amount in that metric's unit (steps, minutes or sessions).
+     */
+    @ColumnInfo(defaultValue = "SCREEN_TIME") val metric: String = "SCREEN_TIME",
+    /** FITNESS rules: ActivityGroup name (WALKING_HIKING, CYCLING) or NULL = any tracked activity. */
+    @ColumnInfo(name = "target_activity") val targetActivity: String? = null,
 )

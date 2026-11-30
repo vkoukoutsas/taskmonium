@@ -71,7 +71,7 @@ class RuleEditorViewModelTest {
         val saved = rules.current().single()
         assertThat(saved.target).isEqualTo(RuleTarget.CategoryTarget(2))
         assertThat(saved.type).isEqualTo(RuleType.MIN_GOAL)
-        assertThat(saved.targetMinutes).isEqualTo(120)
+        assertThat(saved.amount).isEqualTo(120)
         assertThat(saved.targetLabel).isEqualTo("German learning")
         assertThat(saved.enabled).isTrue()
     }
@@ -133,7 +133,7 @@ class RuleEditorViewModelTest {
         assertThat(saved.id).isEqualTo(id)
         assertThat(saved.uid).isEqualTo(uid)
         assertThat(saved.target).isEqualTo(RuleTarget.TotalScreenTime)
-        assertThat(saved.targetMinutes).isEqualTo(180)
+        assertThat(saved.amount).isEqualTo(180)
     }
 
     @Test
@@ -170,7 +170,7 @@ class RuleEditorViewModelTest {
         vm.closed.first()
         val weekly = rules.current().single()
         assertThat(weekly.period).isEqualTo(RulePeriod.Weekly)
-        assertThat(weekly.targetMinutes).isEqualTo(600)
+        assertThat(weekly.amount).isEqualTo(600)
 
         val other = viewModel(ruleId = weekly.id)
         other.editing()
@@ -185,7 +185,7 @@ class RuleEditorViewModelTest {
         other.onEvent(RuleEditorEvent.Save)
         other.closed.first()
         assertThat(rules.current().single().period).isEqualTo(course)
-        assertThat(rules.current().single().targetMinutes).isEqualTo(900)
+        assertThat(rules.current().single().amount).isEqualTo(900)
     }
 
     @Test

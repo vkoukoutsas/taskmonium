@@ -121,6 +121,52 @@ class MigrationJvmTest {
     }
 
     @Test
+    fun `3 to 4 makes existing rules screen time and adds empty fitness tables`() = runTest {
+        createVersion(3) { db ->
+            db.insertOrThrow("categories", null, category(id = 7, name = "German learning"))
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "CATEGORY")
+                    put("target_category_id", 7)
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 600)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 1)
+                    put("period_type", "WEEK")
+                },
+            )
+            repeat(3) { i -> db.insertOrThrow("usage_sessions", null, session("duo", start = i * 1_000L)) }
+        }
+        withMigratedRoom { room ->
+            val rule = room.usageRuleDao().observeAll().first().single()
+            assertThat(rule.metric).isEqualTo("SCREEN_TIME")
+            assertThat(rule.targetActivity).isNull()
+            assertThat(rule.periodType).isEqualTo("WEEK")
+            assertThat(rule.minutesPerDay).isEqualTo(600)
+            assertThat(rule.uid).isEqualTo("u-1")
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+            assertThat(room.fitnessDao().hourCount()).isEqualTo(0)
+            assertThat(room.fitnessDao().sessionCount()).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `a v1 database migrates through every version to 4`() = runTest {
+        createV1 { db ->
+            db.insertOrThrow("usage_rules", null, rule(1, "TOTAL", null, "LIMIT", 180))
+        }
+        withMigratedRoom { room ->
+            val rule = room.usageRuleDao().observeAll().first().single()
+            assertThat(rule.metric).isEqualTo("SCREEN_TIME")
+            assertThat(rule.periodType).isEqualTo("DAY")
+        }
+    }
+
+    @Test
     fun `an empty v1 database migrates`() = runTest {
         createV1 { }
         withMigratedRoom { room -> assertThat(room.usageRuleDao().observeAll().first()).isEmpty() }

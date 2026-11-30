@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FIT-02: read-only Health Connect permissions, merged into the app manifest.
+  The permission-rationale screen Health Connect requires (ACTION_SHOW_PERMISSIONS_RATIONALE and the
+  VIEW_PERMISSION_USAGE alias) is declared in the app module, which owns the activity.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <!-- Data older than 30 days before the first grant: the full history import (FIT-06). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- Hourly sync and fitness reminders from WorkManager (FIT-07, FIT-14). -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
+    <!-- Android 12-13: Health Connect is an app; the client needs to see it. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+</manifest>

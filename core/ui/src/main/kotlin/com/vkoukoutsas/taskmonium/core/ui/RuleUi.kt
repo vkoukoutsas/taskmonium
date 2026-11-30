@@ -70,7 +70,7 @@ fun RuleProgressRow(
                 contentDescription = listOfNotNull(
                     targetName,
                     ruleAmountText(progress.rule),
-                    "used ${formatDurationForAccessibility(progress.usedMillis)}".takeIf { measured },
+                    "used ${formatDurationForAccessibility(progress.used)}".takeIf { measured },
                     status,
                     note,
                 ).joinToString(", ")
@@ -116,7 +116,7 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
             if (showProgress) {
                 // DES-02: tabular figures for both durations.
                 Text(
-                    formatDurationText(progress.usedMillis) + formatDurationText(progress.limitMillis, prefix = " of "),
+                    formatDurationText(progress.used) + formatDurationText(progress.targetAmount, prefix = " of "),
                 )
             }
             status?.let { Text(it, color = if (showProgress) color else Color.Unspecified) }

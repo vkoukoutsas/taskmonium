@@ -1,0 +1,87 @@
+package com.vkoukoutsas.taskmonium.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import kotlinx.coroutines.flow.Flow
+
+/** A session with its steps (from `activity_session_values`, null = none recorded). */
+data class ActivitySessionRow(@Embedded val session: ActivitySessionEntity, val steps: Double?)
+
+/**
+ * FIT-03: fitness data copied from Health Connect. Writes only add or update (FIT scope: imported data is kept), so
+ * there is no delete here.
+ */
+@Suppress("TooManyFunctions") // hours, sessions, values and their bounds
+@Dao
+interface FitnessDao {
+    @Upsert
+    suspend fun upsertHours(hours: List<FitnessHourEntity>)
+
+    /** Hours of [metric] starting in `[fromMs, toMs)`, oldest first. */
+    @Query(
+        "SELECT * FROM fitness_hourly WHERE metric = :metric AND start_ms >= :fromMs AND start_ms < :toMs " +
+            "ORDER BY start_ms",
+    )
+    fun observeHours(metric: String, fromMs: Long, toMs: Long): Flow<List<FitnessHourEntity>>
+
+    @Query("SELECT MAX(start_ms) FROM fitness_hourly")
+    suspend fun latestHourStart(): Long?
+
+    @Query("SELECT MIN(start_ms) FROM fitness_hourly")
+    fun observeEarliestHourStart(): Flow<Long?>
+
+    @Upsert
+    suspend fun upsertSessions(sessions: List<ActivitySessionEntity>)
+
+    @Upsert
+    suspend fun upsertSessionValues(values: List<ActivitySessionValueEntity>)
+
+    /** Sessions and their values in one transaction, so a session never appears without its steps. */
+    @Transaction
+    suspend fun upsertSessionsWithValues(
+        sessions: List<ActivitySessionEntity>,
+        values: List<ActivitySessionValueEntity>,
+    ) {
+        upsertSessions(sessions)
+        upsertSessionValues(values)
+    }
+
+    /** Sessions overlapping `[fromMs, toMs)`, oldest first, with their steps. */
+    @Query(
+        """
+        SELECT s.*, (SELECT v.value FROM activity_session_values v
+                     WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
+        FROM activity_sessions s
+        WHERE s.end_ms > :fromMs AND s.start_ms < :toMs
+        ORDER BY s.start_ms
+        """,
+    )
+    fun observeSessionsInRange(fromMs: Long, toMs: Long): Flow<List<ActivitySessionRow>>
+
+    @Query(
+        """
+        SELECT s.*, (SELECT v.value FROM activity_session_values v
+                     WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
+        FROM activity_sessions s WHERE s.hc_id = :hcId
+        """,
+    )
+    fun observeSession(hcId: String): Flow<ActivitySessionRow?>
+
+    @Query("SELECT MAX(end_ms) FROM activity_sessions")
+    suspend fun latestSessionEnd(): Long?
+
+    @Query("SELECT MIN(start_ms) FROM activity_sessions")
+    fun observeEarliestSessionStart(): Flow<Long?>
+
+    @Query("SELECT COUNT(*) FROM fitness_hourly")
+    suspend fun hourCount(): Int
+
+    @Query("SELECT COUNT(*) FROM activity_sessions")
+    suspend fun sessionCount(): Int
+}

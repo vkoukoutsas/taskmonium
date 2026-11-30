@@ -2,20 +2,26 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
- * GOAL-06, run by the background check: pulls fresh usage, evaluates every rule and returns the notifications that
- * are due and not sent yet ([RuleNotificationPlanner]). After posting them, call [markPosted].
+ * GOAL-06 / FIT-14, run by the background check: refreshes the data of each area that has enabled rules, evaluates
+ * the rules and returns the notifications that are due and not sent yet ([RuleNotificationPlanner]). After posting
+ * them, call [markPosted].
  *
- * Nothing is due without enabled rules, without usage access, or when the refresh failed: stale numbers could
- * claim a goal wasn't started when it was.
+ * Each area is gated on its own refresh: without usage access or after a failed usage refresh no screen-time
+ * notification is sent, and without a successful Health Connect sync (not connected, no background permission,
+ * failure, fitness turned off) no fitness notification. Stale numbers could claim a goal wasn't started when it was.
  */
 class CheckRuleNotificationsUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
@@ -23,21 +29,37 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     private val observeRuleProgress: ObserveRuleProgressUseCase,
     private val notificationLog: NotificationLogRepository,
     private val timeSource: TimeSource,
+    private val fitnessRepository: FitnessRepository,
+    private val userDataRepository: UserDataRepository,
 ) {
     suspend fun due(): List<RuleNotification> {
-        val hasRules = ruleRepository.observeRules().first().any { it.enabled }
-        val fresh = hasRules && when (usageRepository.refresh()) {
-            is IngestResult.Success, IngestResult.NothingNew -> true
-            IngestResult.NoUsageAccess, is IngestResult.Failed -> false
+        val domains = ruleRepository.observeRules().first().filter { it.enabled }.map { it.domain }.toSet()
+        val preferences = userDataRepository.userPreferences.first()
+        val fresh = buildSet {
+            if (TrackingDomain.SCREEN_TIME in domains && usageIsFresh()) add(TrackingDomain.SCREEN_TIME)
+            if (TrackingDomain.FITNESS in domains && preferences.fitnessEnabled && fitnessIsFresh()) {
+                add(TrackingDomain.FITNESS)
+            }
         }
-        if (!fresh) return emptyList()
+        return if (fresh.isEmpty()) emptyList() else plan(fresh, preferences.celebrateFitnessGoals)
+    }
+
+    private suspend fun plan(fresh: Set<TrackingDomain>, celebrateFitness: Boolean): List<RuleNotification> {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMillis), clock.zone)
-        return RuleNotificationPlanner.plan(observeRuleProgress(clock).first(), now, notificationLog.sentKeys())
+        val items = observeRuleProgress(clock).first().filter { it.domain in fresh }
+        return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateFitness)
     }
 
     suspend fun markPosted(notifications: List<RuleNotification>) {
         val today = ClockSnapshot(timeSource.nowMillis(), timeSource.zone()).today
         notificationLog.markSent(notifications.flatMap { it.keys }, today)
     }
+
+    private suspend fun usageIsFresh(): Boolean = when (usageRepository.refresh()) {
+        is IngestResult.Success, IngestResult.NothingNew -> true
+        IngestResult.NoUsageAccess, is IngestResult.Failed -> false
+    }
+
+    private suspend fun fitnessIsFresh(): Boolean = fitnessRepository.sync() is FitnessSyncResult.Success
 }

@@ -15,6 +15,8 @@ interface UserDataRepository {
     suspend fun setOnboardingCompleted()
     suspend fun setWeekStart(weekStart: WeekStart)
     suspend fun setDefaultPeriodKind(kind: PeriodKind)
+    suspend fun setFitnessEnabled(enabled: Boolean)
+    suspend fun setCelebrateFitnessGoals(enabled: Boolean)
 }
 
 internal class DefaultUserDataRepository @Inject constructor(private val dataSource: UserPreferencesDataSource) :
@@ -25,4 +27,6 @@ internal class DefaultUserDataRepository @Inject constructor(private val dataSou
     override suspend fun setOnboardingCompleted() = dataSource.setOnboardingCompleted()
     override suspend fun setWeekStart(weekStart: WeekStart) = dataSource.setWeekStart(weekStart)
     override suspend fun setDefaultPeriodKind(kind: PeriodKind) = dataSource.setDefaultPeriodKind(kind)
+    override suspend fun setFitnessEnabled(enabled: Boolean) = dataSource.setFitnessEnabled(enabled)
+    override suspend fun setCelebrateFitnessGoals(enabled: Boolean) = dataSource.setCelebrateFitnessGoals(enabled)
 }

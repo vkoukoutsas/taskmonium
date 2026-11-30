@@ -3,6 +3,9 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
@@ -39,8 +42,8 @@ class UsageRuleRepositoryTest {
     fun `editing keeps the id and uid`() = runTest {
         val id = repository.saveRule(rule(RuleTarget.TotalScreenTime, RuleType.LIMIT, 180))
         val saved = repository.observeRule(id).first()!!
-        assertThat(repository.saveRule(saved.copy(targetMinutes = 150))).isEqualTo(id)
-        assertThat(repository.observeRule(id).first()).isEqualTo(saved.copy(targetMinutes = 150))
+        assertThat(repository.saveRule(saved.copy(amount = 150))).isEqualTo(id)
+        assertThat(repository.observeRule(id).first()).isEqualTo(saved.copy(amount = 150))
     }
 
     @Test
@@ -81,8 +84,64 @@ class UsageRuleRepositoryTest {
         assertThat(draft.targetLabel).isEqualTo("German learning")
     }
 
+    @Test
+    fun `fitness rules round-trip with metric and activity group`() = runTest {
+        val steps = rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000)
+        val rides = rule(RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING), RuleType.MIN_GOAL, 3)
+            .copy(period = RulePeriod.Weekly)
+        val anyMinutes = rule(RuleTarget.Fitness(RuleMetric.ACTIVITY_MINUTES), RuleType.MIN_GOAL, 150)
+            .copy(period = RulePeriod.Weekly)
+        val ids = listOf(steps, rides, anyMinutes).map { repository.saveRule(it) }
+
+        val stored = ids.map { dao.rows.getValue(it) }
+        assertThat(stored.map { it.targetType }).containsExactly("FITNESS", "FITNESS", "FITNESS")
+        assertThat(stored.map { it.metric }).containsExactly("STEPS", "ACTIVITY_SESSIONS", "ACTIVITY_MINUTES").inOrder()
+        assertThat(stored.map { it.targetActivity }).containsExactly(null, "CYCLING", null).inOrder()
+        assertThat(stored.map { it.minutesPerDay }).containsExactly(8000, 3, 150).inOrder()
+        assertThat(repository.observeRules().first().map { it.target }).containsExactly(
+            RuleTarget.Fitness(RuleMetric.STEPS),
+            RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING),
+            RuleTarget.Fitness(RuleMetric.ACTIVITY_MINUTES),
+        ).inOrder()
+        // Screen-time rules keep their metric.
+        val app = repository.saveRule(rule(RuleTarget.App("com.duolingo"), RuleType.MIN_GOAL, 5))
+        assertThat(dao.rows.getValue(app).metric).isEqualTo("SCREEN_TIME")
+    }
+
+    @Test
+    fun `fitness rules are goals only and within their metric's range`() = runTest {
+        listOf(
+            rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.LIMIT, 8000), // no limits on steps
+            rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 50), // below 100 steps
+            rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 100_001),
+            rule(RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS), RuleType.MIN_GOAL, 11),
+        ).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { repository.saveRule(invalid) }
+            }
+        }
+        repository.saveRule(
+            rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 70_000).copy(period = RulePeriod.Weekly),
+        )
+        assertThat(dao.rows).hasSize(1)
+    }
+
+    @Test
+    fun `a fitness row with an unknown metric is skipped`() = runTest {
+        dao.rows[3] = UsageRuleEntity(
+            id = 3,
+            uid = "f",
+            targetType = "FITNESS",
+            type = "MIN_GOAL",
+            minutesPerDay = 10,
+            metric = "SLEEP_HOURS",
+        )
+        dao.changes.value++
+        assertThat(repository.observeRules().first()).isEmpty()
+    }
+
     private fun rule(target: RuleTarget, type: RuleType, minutes: Int) =
-        UsageRule(id = 0, target = target, type = type, targetMinutes = minutes, activeDays = DayOfWeek.entries.toSet())
+        UsageRule(id = 0, target = target, type = type, amount = minutes, activeDays = DayOfWeek.entries.toSet())
 
     private class FakeUsageRuleDao : UsageRuleDao {
         val rows = linkedMapOf<Long, UsageRuleEntity>()

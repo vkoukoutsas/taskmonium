@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
@@ -20,6 +21,7 @@ import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -53,7 +55,12 @@ class AppDetailViewModelTest {
         categories,
         prefs,
         GetPeriodUsageUseCase(usage, time),
-        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()), apps, categories),
+        ObserveRuleProgressUseCase(
+            EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
+            EvaluateFitnessRulesUseCase(TestFitnessRepository(), rules, TestUserDataRepository()),
+            apps,
+            categories,
+        ),
         ObserveClockUseCase(usage, time),
         time,
     )
@@ -236,7 +243,7 @@ class AppDetailViewModelTest {
             val state = awaitItem() as AppDetailUiState.Success
             assertThat(state.rules.map { it.target.name })
                 .containsExactly("Chat", "Social", "All screen time").inOrder()
-            assertThat(state.rules.map { it.progress.usedMillis })
+            assertThat(state.rules.map { it.progress.used })
                 .containsExactly(15 * 60_000L, 15 * 60_000L, 45 * 60_000L).inOrder()
             assertThat(state.nearestLimit?.target?.name).isEqualTo("Chat")
         }

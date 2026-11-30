@@ -4,9 +4,11 @@ import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultAppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultCategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultFitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultNotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUserDataRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
@@ -30,6 +32,8 @@ internal abstract class DataModule {
     @Binds abstract fun bindsUsageRuleRepository(impl: DefaultUsageRuleRepository): UsageRuleRepository
 
     @Binds abstract fun bindsUserDataRepository(impl: DefaultUserDataRepository): UserDataRepository
+
+    @Binds abstract fun bindsFitnessRepository(impl: DefaultFitnessRepository): FitnessRepository
 
     @Binds
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository

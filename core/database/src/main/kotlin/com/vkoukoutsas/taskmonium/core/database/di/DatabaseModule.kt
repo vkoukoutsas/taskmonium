@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
@@ -34,4 +35,6 @@ internal object DatabaseModule {
     @Provides fun providesCategoryDao(db: TaskmoniumDatabase): CategoryDao = db.categoryDao()
 
     @Provides fun providesUsageRuleDao(db: TaskmoniumDatabase): UsageRuleDao = db.usageRuleDao()
+
+    @Provides fun providesFitnessDao(db: TaskmoniumDatabase): FitnessDao = db.fitnessDao()
 }

@@ -6,7 +6,9 @@ import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.displayName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
@@ -25,22 +27,30 @@ data class RuleTargetInfo(
 /** A rule's progress today with its target's name (GOAL-01, DET-05). */
 data class RuleProgressItem(val progress: RuleProgress, val target: RuleTargetInfo) {
     val rule: UsageRule get() = progress.rule
+    val domain: TrackingDomain get() = progress.rule.domain
 }
 
-/** Today's progress for every rule, with target names, for the Goals tab and App Detail. */
+/**
+ * Today's progress for every rule of both areas (screen time and fitness, FIT-12), with target names, in creation
+ * order, for the Goals tab, App Detail and the notification check.
+ */
 class ObserveRuleProgressUseCase @Inject constructor(
     private val evaluateRules: EvaluateUsageRulesUseCase,
+    private val evaluateFitnessRules: EvaluateFitnessRulesUseCase,
     private val appRepository: AppRepository,
     private val categoryRepository: CategoryRepository,
 ) {
     operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgressItem>> = combine(
         evaluateRules(clock),
+        evaluateFitnessRules(clock),
         appRepository.observeApps(),
         categoryRepository.observeCategories(),
-    ) { progress, apps, categories ->
+    ) { screenTime, fitness, apps, categories ->
         val appsByPackage = apps.associateBy { it.packageName }
         val categoriesById = categories.associateBy { it.id }
-        progress.map { RuleProgressItem(it, describe(it.rule, appsByPackage, categoriesById)) }
+        (screenTime + fitness)
+            .sortedBy { it.rule.id }
+            .map { RuleProgressItem(it, describe(it.rule, appsByPackage, categoriesById)) }
     }
 
     companion object {
@@ -60,6 +70,8 @@ class ObserveRuleProgressUseCase @Inject constructor(
                 } ?: RuleTargetInfo(rule.targetLabel ?: "Deleted category", isMissing = true)
 
                 RuleTarget.TotalScreenTime -> RuleTargetInfo(TOTAL_NAME)
+
+                is RuleTarget.Fitness -> RuleTargetInfo(target.displayName)
 
                 RuleTarget.NoTarget -> RuleTargetInfo(
                     name = rule.targetLabel?.let { "$it (deleted)" } ?: "No target",

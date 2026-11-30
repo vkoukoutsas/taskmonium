@@ -5,6 +5,8 @@ import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import com.vkoukoutsas.taskmonium.core.model.windowPhrase
 import java.time.Duration
 import java.time.LocalDate
@@ -21,6 +23,9 @@ enum class RuleNotificationKind {
 
     /** A goal not met yet, at a random time of day (once per day). */
     GOAL_REMINDER,
+
+    /** FIT-14: a fitness goal was reached (once per window, if the user wants it). */
+    GOAL_REACHED,
 }
 
 /** A phone notification to post. [keys] are recorded as sent; the first identifies it. */
@@ -30,18 +35,23 @@ data class RuleNotification(
     val title: String,
     val text: String,
     val keys: List<String>,
+    /** Which area it belongs to: decides the channel and which Goals tab a tap opens. */
+    val domain: TrackingDomain = TrackingDomain.SCREEN_TIME,
 ) {
     /** One slot per rule and kind: a newer notification of the same kind replaces the older one. */
     val notificationId: Int get() = (ruleId * RuleNotificationKind.entries.size + kind.ordinal).toInt()
 }
 
 /**
- * GOAL-06: decides which phone notifications are due, from today's rule progress. Pure, so the rules are unit tested.
+ * GOAL-06 / FIT-14: decides which phone notifications are due, from today's rule progress. Pure, so the rules are unit
+ * tested.
  *  - **Limits** (type LIMIT; "Stay under" stays silent): once at 80 % and once at 100 % per window (day, week, month,
  *    dates). If both are crossed between two checks, only "limit reached" is posted.
  *  - **Goals** (type MIN_GOAL) not met yet: one reminder a day, at a random time between [REMINDER_FROM] and
  *    [REMINDER_UNTIL] that is fixed per rule and day. A check that runs late still sends it until [LATEST_SEND].
- *    The text differs for a goal not started in its window and one in progress.
+ *    The text differs for a goal not started in its window and one in progress. Fitness goals use the same window
+ *    (decided 2026-11-30) with their own texts ([FitnessNotificationTexts]).
+ *  - **Reached** fitness goals: one "Goal reached" per window when `celebrateFitness` is on.
  * Paused rules, other weekdays and dates outside a custom window send nothing.
  */
 object RuleNotificationPlanner {
@@ -51,16 +61,22 @@ object RuleNotificationPlanner {
     /** Background checks can be delayed by the system; a reminder that is due still goes out until then. */
     val LATEST_SEND: LocalTime = LocalTime.of(19, 30)
 
-    fun plan(items: List<RuleProgressItem>, now: LocalDateTime, sent: Set<String>): List<RuleNotification> =
-        items.mapNotNull { item ->
-            val progress = item.progress
-            when {
-                progress.window == null || progress.status !in ACTIVE -> null
-                progress.rule.type == RuleType.LIMIT -> limitNotification(item, sent)
-                progress.rule.type == RuleType.MIN_GOAL -> reminder(item, now, sent)
-                else -> null
-            }
+    fun plan(
+        items: List<RuleProgressItem>,
+        now: LocalDateTime,
+        sent: Set<String>,
+        celebrateFitness: Boolean = false,
+    ): List<RuleNotification> = items.mapNotNull { item ->
+        val progress = item.progress
+        when {
+            progress.window == null -> null
+            progress.status == RuleStatus.REACHED -> if (celebrateFitness) celebration(item, sent) else null
+            progress.status !in ACTIVE -> null
+            progress.rule.type == RuleType.LIMIT -> limitNotification(item, sent)
+            progress.rule.type == RuleType.MIN_GOAL -> reminder(item, now, sent)
+            else -> null
         }
+    }
 
     /** The day's reminder time for a rule: random, but the same on every check of that day. */
     fun reminderTime(ruleUid: String, date: LocalDate): LocalTime {
@@ -76,8 +92,8 @@ object RuleNotificationPlanner {
         val overKey = "${rule.uid}|over|$windowStart"
         val name = item.target.name
         val window = rule.period.windowPhrase()
-        val used = Durations.format(progress.usedMillis)
-        val limit = Durations.format(progress.limitMillis)
+        val used = rule.formatAmount(progress.used)
+        val limit = rule.formatAmount(progress.targetAmount)
         return when {
             progress.status == RuleStatus.EXCEEDED && overKey !in sent -> RuleNotification(
                 ruleId = rule.id,
@@ -91,11 +107,24 @@ object RuleNotificationPlanner {
                 ruleId = rule.id,
                 kind = RuleNotificationKind.LIMIT_WARNING,
                 title = "$name: $used of $limit $window",
-                text = "${Durations.format(progress.remainingMillis)} left before your limit.",
+                text = "${rule.formatAmount(progress.remaining)} left before your limit.",
                 keys = listOf(warnKey),
             )
 
             else -> null
+        }
+    }
+
+    /** FIT-14: "Goal reached" once per window, fitness goals only (screen-time goals are seen in the app). */
+    private fun celebration(item: RuleProgressItem, sent: Set<String>): RuleNotification? {
+        val rule = item.rule
+        val key = "${rule.uid}|reached|${item.progress.window?.first}"
+        val fitnessGoal = rule.domain == TrackingDomain.FITNESS && rule.type == RuleType.MIN_GOAL
+        return if (fitnessGoal && key !in sent) {
+            val (title, text) = FitnessNotificationTexts.reached(item)
+            RuleNotification(rule.id, RuleNotificationKind.GOAL_REACHED, title, text, listOf(key), rule.domain)
+        } else {
+            null
         }
     }
 
@@ -107,18 +136,18 @@ object RuleNotificationPlanner {
         val due = !now.toLocalTime().isBefore(reminderTime(rule.uid, today)) && now.toLocalTime().isBefore(LATEST_SEND)
         if (progress.status != RuleStatus.ON_TRACK || key in sent || !due) return null
         val random = Random(seed(rule.uid, today) + 1)
-        val (title, text) = if (progress.usedMillis <= 0) {
-            notStarted(item, random)
-        } else {
-            inProgress(item, random)
+        val (title, text) = when {
+            rule.domain == TrackingDomain.FITNESS -> FitnessNotificationTexts.reminder(item, random)
+            progress.used <= 0 -> notStarted(item, random)
+            else -> inProgress(item, random)
         }
-        return RuleNotification(rule.id, RuleNotificationKind.GOAL_REMINDER, title, text, listOf(key))
+        return RuleNotification(rule.id, RuleNotificationKind.GOAL_REMINDER, title, text, listOf(key), rule.domain)
     }
 
     private fun notStarted(item: RuleProgressItem, random: Random): Pair<String, String> {
         val progress = item.progress
         val name = item.target.name
-        val goal = Durations.format(progress.limitMillis)
+        val goal = Durations.format(progress.targetAmount)
         val motivation = NOT_STARTED.random(random)
         return if (progress.rule.period == RulePeriod.Daily) {
             "Time for $name" to "You haven't started $name today. Your goal is $goal. $motivation"
@@ -131,9 +160,9 @@ object RuleNotificationPlanner {
     private fun inProgress(item: RuleProgressItem, random: Random): Pair<String, String> {
         val progress = item.progress
         val name = item.target.name
-        val used = Durations.format(progress.usedMillis)
-        val goal = Durations.format(progress.limitMillis)
-        val left = Durations.format(progress.remainingMillis)
+        val used = Durations.format(progress.used)
+        val goal = Durations.format(progress.targetAmount)
+        val left = Durations.format(progress.remaining)
         val motivation = IN_PROGRESS.random(random)
         return if (progress.rule.period == RulePeriod.Daily) {
             "$name: $used of $goal" to "Only $left left to reach today's goal. $motivation"
@@ -143,9 +172,9 @@ object RuleNotificationPlanner {
         }
     }
 
-    /** "about 1h 05m a day for 4 days", or "and today is the last day". */
-    private fun pace(progress: RuleProgress): String = if (progress.daysLeft > 1) {
-        "about ${Durations.format(progress.perDayToGo)} a day for ${progress.daysLeft} days"
+    /** "about 1h 05m a day for 4 days" (or "about 9,000 steps a day…"), or "and today is the last day". */
+    internal fun pace(progress: RuleProgress): String = if (progress.daysLeft > 1) {
+        "about ${progress.rule.formatAmount(progress.perDayToGo)} a day for ${progress.daysLeft} days"
     } else {
         "and today is the last day"
     }
@@ -161,7 +190,7 @@ object RuleNotificationPlanner {
         "The first minutes are the hardest. Go!",
     )
 
-    private val IN_PROGRESS = listOf(
+    internal val IN_PROGRESS = listOf(
         "You've got this!",
         "Nice progress, keep going.",
         "You're well on your way.",

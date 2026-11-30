@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
+import com.vkoukoutsas.taskmonium.core.work.workers.FitnessSyncWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.RuleCheckWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.UsageIngestionWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +27,12 @@ class WorkInitializer @Inject constructor(
             RuleCheckWorker.UNIQUE_PERIODIC,
             ExistingPeriodicWorkPolicy.UPDATE,
             RuleCheckWorker.periodicRequest(),
+        )
+        // FIT-07: hourly Health Connect catch-up. Does nothing until fitness is connected.
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            FitnessSyncWorker.UNIQUE_PERIODIC,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            FitnessSyncWorker.periodicRequest(),
         )
         notifier.ensureChannels()
     }

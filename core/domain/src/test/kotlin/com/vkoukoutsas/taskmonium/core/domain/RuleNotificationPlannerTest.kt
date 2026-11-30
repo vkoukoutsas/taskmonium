@@ -76,7 +76,7 @@ class RuleNotificationPlannerTest {
 
     @Test
     fun `a weekly goal reminds daily with the pace for the rest of the week`() {
-        val weekly = goal.copy(targetMinutes = 600, period = RulePeriod.Weekly)
+        val weekly = goal.copy(amount = 600, period = RulePeriod.Weekly)
         val window = DateWindow(today.minusDays(2), today.plusDays(4))
         val inProgress = plan(item(weekly, 100, RuleStatus.ON_TRACK, window, daysLeft = 5)).single()
         assertThat(inProgress.title).isEqualTo("German learning this week: 1h 40m of 10h 00m")
@@ -118,7 +118,7 @@ class RuleNotificationPlannerTest {
 
     @Test
     fun `a weekly limit notifies once per week, stay-under goals never`() {
-        val weekly = limit.copy(targetMinutes = 600, period = RulePeriod.Weekly)
+        val weekly = limit.copy(amount = 600, period = RulePeriod.Weekly)
         val monday = today.minusDays(2)
         val warning = plan(item(weekly, 500, RuleStatus.WARNING, DateWindow(monday, monday.plusDays(6)))).single()
         assertThat(warning.keys).containsExactly("limit-uid|warn|$monday")
@@ -132,7 +132,7 @@ class RuleNotificationPlannerTest {
     fun `notification ids are stable per rule and kind`() {
         val reminder = plan(item(goal, 0, RuleStatus.ON_TRACK)).single()
         val warning = plan(item(limit, 50, RuleStatus.WARNING)).single()
-        assertThat(reminder.notificationId).isEqualTo(1 * 3 + 2)
-        assertThat(warning.notificationId).isEqualTo(7 * 3 + 0)
+        assertThat(reminder.notificationId).isEqualTo(1 * 4 + 2)
+        assertThat(warning.notificationId).isEqualTo(7 * 4 + 0)
     }
 }

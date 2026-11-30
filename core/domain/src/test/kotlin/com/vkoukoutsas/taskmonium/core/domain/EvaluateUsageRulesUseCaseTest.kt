@@ -45,7 +45,7 @@ class EvaluateUsageRulesUseCaseTest {
             rule(RuleTarget.CategoryTarget(SOCIAL), RuleType.MAX_GOAL, 60),
             rule(RuleTarget.TotalScreenTime, RuleType.LIMIT, 120),
         )
-        assertThat(result.map { it.usedMillis }).containsExactly(minutes(45), minutes(50)).inOrder()
+        assertThat(result.map { it.used }).containsExactly(minutes(45), minutes(50)).inOrder()
     }
 
     @Test
@@ -55,7 +55,7 @@ class EvaluateUsageRulesUseCaseTest {
             rule(RuleTarget.App("duo"), RuleType.MIN_GOAL, 5),
         )
         assertThat(result.map { it.status }).containsExactly(RuleStatus.ON_TRACK, RuleStatus.REACHED).inOrder()
-        assertThat(result.first().remainingMillis).isEqualTo(minutes(10))
+        assertThat(result.first().remaining).isEqualTo(minutes(10))
     }
 
     @Test
@@ -67,7 +67,7 @@ class EvaluateUsageRulesUseCaseTest {
         )
         assertThat(result.map { it.status })
             .containsExactly(RuleStatus.NOT_ACTIVE_TODAY, RuleStatus.PAUSED, RuleStatus.PAUSED).inOrder()
-        assertThat(result.last().usedMillis).isEqualTo(0)
+        assertThat(result.last().used).isEqualTo(0)
     }
 
     // ---- GOAL-09: overlapping app, category and total rules are independent ----
@@ -84,7 +84,7 @@ class EvaluateUsageRulesUseCaseTest {
             usage("whatsapp", "WhatsApp", category = SOCIAL, minutes = 30),
         )
         val first = EvaluateUsageRulesUseCase.evaluate(rules, morning, monday)
-        assertThat(first.map { it.usedMillis }).containsExactly(minutes(15), minutes(45), minutes(45)).inOrder()
+        assertThat(first.map { it.used }).containsExactly(minutes(15), minutes(45), minutes(45)).inOrder()
         assertThat(
             first.map {
                 it.status
@@ -116,7 +116,7 @@ class EvaluateUsageRulesUseCaseTest {
         val result = EvaluateUsageRulesUseCase.evaluate(rules, day, monday)
         assertThat(result.map { it.status })
             .containsExactly(RuleStatus.REACHED, RuleStatus.REACHED, RuleStatus.WARNING).inOrder()
-        assertThat(result.map { it.usedMillis }).containsExactly(minutes(125), minutes(30), minutes(50)).inOrder()
+        assertThat(result.map { it.used }).containsExactly(minutes(125), minutes(30), minutes(50)).inOrder()
     }
 
     @Test
@@ -161,7 +161,7 @@ class EvaluateUsageRulesUseCaseTest {
             TestUserDataRepository(),
         )(ClockSnapshot(at(monday, 15), zone)).test {
             val progress = awaitItem().single()
-            assertThat(progress.usedMillis).isEqualTo(minutes(50)) // 20 min after midnight + 30, hidden left out
+            assertThat(progress.used).isEqualTo(minutes(50)) // 20 min after midnight + 30, hidden left out
             assertThat(progress.status).isEqualTo(RuleStatus.WARNING)
         }
     }
@@ -203,9 +203,9 @@ class EvaluateUsageRulesUseCaseTest {
             ClockSnapshot(at(wednesday, 15), zone),
         ).test {
             val (daily, weekly, upcoming) = awaitItem()
-            assertThat(daily.usedMillis).isEqualTo(minutes(10))
+            assertThat(daily.used).isEqualTo(minutes(10))
             assertThat(daily.status).isEqualTo(RuleStatus.ON_TRACK)
-            assertThat(weekly.usedMillis).isEqualTo(minutes(100)) // Mon 60 + Tue 30 + Wed 10, Sunday before excluded
+            assertThat(weekly.used).isEqualTo(minutes(100)) // Mon 60 + Tue 30 + Wed 10, Sunday before excluded
             assertThat(weekly.daysLeft).isEqualTo(5)
             assertThat(weekly.perDayToGo).isEqualTo(minutes(100)) // 500 left over 5 days
             assertThat(weekly.window).isEqualTo(DateWindow(monday, monday.plusDays(6)))
@@ -221,7 +221,7 @@ class EvaluateUsageRulesUseCaseTest {
         type: RuleType,
         minutes: Int,
         days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
-    ) = UsageRule(id = 0, target = target, type = type, targetMinutes = minutes, activeDays = days)
+    ) = UsageRule(id = 0, target = target, type = type, amount = minutes, activeDays = days)
 
     private fun usage(pkg: String, label: String, category: Long? = null, minutes: Int) =
         AppUsage(TrackedApp(pkg, label, categoryId = category), minutes(minutes), 1, 0)

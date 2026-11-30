@@ -10,6 +10,10 @@ data class UserPreferences(
     val weekStart: WeekStart = WeekStart.ISO,
     /** Range the usage screen opens with: the last one the user picked (RANGE-04). */
     val defaultPeriodKind: PeriodKind = PeriodKind.DAY,
+    /** FIT-10 "Show fitness": the Fitness tab and fitness goals; off = nothing reads Health Connect. */
+    val fitnessEnabled: Boolean = true,
+    /** FIT-14: a "Goal reached" notification for fitness goals. */
+    val celebrateFitnessGoals: Boolean = true,
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

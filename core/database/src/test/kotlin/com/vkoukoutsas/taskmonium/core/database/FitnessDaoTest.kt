@@ -1,0 +1,83 @@
+package com.vkoukoutsas.taskmonium.core.database
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** FIT-03 on Room (Robolectric's SQLite): upserts never duplicate, ranges are half-open, values ride along. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
+class FitnessDaoTest {
+    private val db = Room.inMemoryDatabaseBuilder(
+        ApplicationProvider.getApplicationContext<Context>(),
+        TaskmoniumDatabase::class.java,
+    ).allowMainThreadQueries().build()
+    private val dao = db.fitnessDao()
+
+    @After
+    fun tearDown() = db.close()
+
+    @Test
+    fun `hours upsert by metric and hour, and a range is half-open`() = runTest {
+        dao.upsertHours(listOf(hour(0, 100.0), hour(1, 250.0), hour(2, 40.0)))
+        dao.upsertHours(listOf(hour(1, 300.0, synced = 9))) // re-import of the same hour replaces it
+        val hours = dao.observeHours("steps", 0, 2 * HOUR).first()
+        assertThat(hours.map { it.value }).containsExactly(100.0, 300.0).inOrder()
+        assertThat(dao.hourCount()).isEqualTo(3)
+        assertThat(dao.latestHourStart()).isEqualTo(2 * HOUR)
+        assertThat(dao.observeEarliestHourStart().first()).isEqualTo(0)
+        assertThat(dao.observeHours("distance", 0, 10 * HOUR).first()).isEmpty() // another metric, no rows
+    }
+
+    @Test
+    fun `sessions overlapping a range come with their steps`() = runTest {
+        dao.upsertSessionsWithValues(
+            listOf(session("walk", start = 0, end = 2 * HOUR), session("ride", start = 5 * HOUR, end = 6 * HOUR)),
+            listOf(ActivitySessionValueEntity("walk", "steps", 4980.0)),
+        )
+        val inRange = dao.observeSessionsInRange(HOUR, 5 * HOUR + 1).first()
+        assertThat(inRange.map { it.session.hcId }).containsExactly("walk", "ride").inOrder()
+        assertThat(inRange.first().steps).isEqualTo(4980.0)
+        assertThat(inRange.last().steps).isNull()
+        assertThat(dao.observeSessionsInRange(2 * HOUR, 5 * HOUR).first()).isEmpty() // end and start are exclusive
+        assertThat(dao.latestSessionEnd()).isEqualTo(6 * HOUR)
+
+        dao.upsertSessionsWithValues(listOf(session("walk", start = 0, end = 3 * HOUR)), emptyList())
+        assertThat(dao.sessionCount()).isEqualTo(2)
+        assertThat(dao.observeSession("walk").first()?.session?.endMs).isEqualTo(3 * HOUR)
+        assertThat(dao.observeSession("walk").first()?.steps).isEqualTo(4980.0) // values are kept on update
+    }
+
+    private fun hour(index: Long, steps: Double, synced: Long = 1) =
+        FitnessHourEntity("steps", index * HOUR, steps, synced)
+
+    private fun session(id: String, start: Long, end: Long) = ActivitySessionEntity(
+        hcId = id,
+        startMs = start,
+        endMs = end,
+        zoneOffsetSeconds = 3600,
+        hcType = 79,
+        activity = "walking",
+        title = null,
+        sourcePackage = "com.google.android.apps.fitness",
+        recordingMethod = null,
+        activeMs = end - start,
+        lastModifiedMs = 0,
+        syncedAtMs = 0,
+    )
+
+    private companion object {
+        const val HOUR = 3_600_000L
+    }
+}

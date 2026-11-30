@@ -14,6 +14,7 @@ dependencies {
     api(projects.core.model)
     api(projects.core.common)
     implementation(projects.core.usagestats)
+    implementation(projects.core.healthconnect)
     implementation(projects.core.database)
     implementation(projects.core.datastore)
 

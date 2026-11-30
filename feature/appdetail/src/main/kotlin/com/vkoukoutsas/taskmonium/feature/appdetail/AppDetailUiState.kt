@@ -36,7 +36,7 @@ sealed interface AppDetailUiState {
         val nearestLimit: RuleProgressItem?
             get() = rules
                 .filter { it.rule.type.isCap && it.progress.status in OPEN_CAP }
-                .minByOrNull { it.progress.remainingMillis }
+                .minByOrNull { it.progress.remaining }
 
         /** The app's category; null = Uncategorized (also when its category was just deleted). */
         val category: Category? get() = app.categoryId?.let { id -> categories.firstOrNull { it.id == id } }

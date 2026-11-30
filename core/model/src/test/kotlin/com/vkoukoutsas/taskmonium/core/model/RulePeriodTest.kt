@@ -40,9 +40,9 @@ class RulePeriodTest {
     fun `amount limits scale with the period, custom dates must be ordered and within a year`() {
         fun rule(minutes: Int, period: RulePeriod) =
             UsageRule(0, RuleTarget.TotalScreenTime, RuleType.MIN_GOAL, minutes, period = period)
-        assertThat(rule(1441, RulePeriod.Daily).problems()).containsExactly(RuleProblem.MINUTES_OUT_OF_RANGE)
+        assertThat(rule(1441, RulePeriod.Daily).problems()).containsExactly(RuleProblem.AMOUNT_OUT_OF_RANGE)
         assertThat(rule(7 * 1440, RulePeriod.Weekly).problems()).isEmpty()
-        assertThat(rule(7 * 1440 + 1, RulePeriod.Weekly).problems()).containsExactly(RuleProblem.MINUTES_OUT_OF_RANGE)
+        assertThat(rule(7 * 1440 + 1, RulePeriod.Weekly).problems()).containsExactly(RuleProblem.AMOUNT_OUT_OF_RANGE)
         assertThat(rule(31 * 1440, RulePeriod.Monthly).problems()).isEmpty()
         val backwards = RulePeriod.Custom(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 1))
         assertThat(rule(60, backwards).problems()).containsExactly(RuleProblem.INVALID_DATES)

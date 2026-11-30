@@ -78,5 +78,41 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/**
+ * 3 -> 4 (FIT-03): fitness from Health Connect. Three new tables in a long layout (a metric or activity is a text key,
+ * so more data later needs no migration) and two rule columns: `metric` (every existing rule is SCREEN_TIME) and
+ * `target_activity`. Only additions: sessions, apps, categories and rules keep every row and value.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `metric` TEXT NOT NULL DEFAULT 'SCREEN_TIME'")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `target_activity` TEXT")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `fitness_hourly` (`metric` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+                `value` REAL NOT NULL, `synced_at_ms` INTEGER NOT NULL, PRIMARY KEY(`metric`, `start_ms`))
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `activity_sessions` (`hc_id` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+                `end_ms` INTEGER NOT NULL, `zone_offset_s` INTEGER, `hc_type` INTEGER NOT NULL, `activity` TEXT NOT NULL,
+                `title` TEXT, `source_package` TEXT NOT NULL, `recording_method` INTEGER, `active_ms` INTEGER NOT NULL,
+                `last_modified_ms` INTEGER NOT NULL, `synced_at_ms` INTEGER NOT NULL, PRIMARY KEY(`hc_id`))
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_activity_sessions_start_ms` ON `activity_sessions` (`start_ms`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `activity_session_values` (`session_id` TEXT NOT NULL, `metric` TEXT NOT NULL,
+                `value` REAL NOT NULL, PRIMARY KEY(`session_id`, `metric`),
+                FOREIGN KEY(`session_id`) REFERENCES `activity_sessions`(`hc_id`) ON UPDATE NO ACTION ON DELETE CASCADE)
+            """.trimIndent(),
+        )
+    }
+}
+
 /** Every manual migration, oldest first. */
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)

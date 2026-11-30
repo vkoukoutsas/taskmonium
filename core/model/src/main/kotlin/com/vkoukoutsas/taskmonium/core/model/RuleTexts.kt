@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.model
 
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -25,6 +26,46 @@ object Durations {
     private const val MINUTE_MS = 60_000L
     private const val MINUTES_PER_HOUR = 60
 }
+
+/** Amounts of any rule metric (FIT-12): "1h 05m", "8,412 steps", "3 rides". */
+object Amounts {
+    /** [value] in the metric's base unit: milliseconds for time, otherwise a count. */
+    fun format(metric: RuleMetric, value: Long, group: ActivityGroup? = null, locale: Locale = Locale.getDefault()) =
+        when (metric) {
+            RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> Durations.format(value)
+            RuleMetric.STEPS -> steps(value, locale)
+            RuleMetric.ACTIVITY_SESSIONS -> sessions(value, group, locale)
+        }
+
+    fun steps(value: Long, locale: Locale = Locale.getDefault()): String =
+        "${number(value, locale)} ${if (value == 1L) "step" else "steps"}"
+
+    /** "1 ride", "3 walks", "2 activities". */
+    fun sessions(value: Long, group: ActivityGroup?, locale: Locale = Locale.getDefault()): String {
+        val (one, many) = when (group) {
+            ActivityGroup.CYCLING -> "ride" to "rides"
+            ActivityGroup.WALKING_HIKING -> "walk" to "walks"
+            null -> "activity" to "activities"
+        }
+        return "${number(value, locale)} ${if (value == 1L) one else many}"
+    }
+
+    /** "8,412" with the locale's grouping. */
+    fun number(value: Long, locale: Locale = Locale.getDefault()): String =
+        NumberFormat.getIntegerInstance(locale).format(value)
+}
+
+/** [value] in this rule's unit: "45m", "8,412 steps", "2 rides". */
+fun UsageRule.formatAmount(value: Long, locale: Locale = Locale.getDefault()): String =
+    Amounts.format(metric, value, (target as? RuleTarget.Fitness)?.group, locale)
+
+/** "Steps", "Walking & hiking", "Cycling", "Any activity": how a fitness target is named. */
+val RuleTarget.Fitness.displayName: String
+    get() = when {
+        metric == RuleMetric.STEPS -> "Steps"
+        group != null -> group.label
+        else -> "Any activity"
+    }
 
 /** "a day", "a week", "a month", "from 1 Dec to 14 Dec": what the amount is for. */
 fun RulePeriod.amountSuffix(locale: Locale = Locale.getDefault()): String = when (this) {

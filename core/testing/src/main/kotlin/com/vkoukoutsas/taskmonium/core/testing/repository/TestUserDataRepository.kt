@@ -18,4 +18,7 @@ class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : Use
     override suspend fun setOnboardingCompleted() = prefs.update { it.copy(hasCompletedOnboarding = true) }
     override suspend fun setWeekStart(weekStart: WeekStart) = prefs.update { it.copy(weekStart = weekStart) }
     override suspend fun setDefaultPeriodKind(kind: PeriodKind) = prefs.update { it.copy(defaultPeriodKind = kind) }
+    override suspend fun setFitnessEnabled(enabled: Boolean) = prefs.update { it.copy(fitnessEnabled = enabled) }
+    override suspend fun setCelebrateFitnessGoals(enabled: Boolean) =
+        prefs.update { it.copy(celebrateFitnessGoals = enabled) }
 }

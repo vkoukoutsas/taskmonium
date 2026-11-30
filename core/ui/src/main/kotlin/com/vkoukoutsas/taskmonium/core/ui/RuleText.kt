@@ -25,7 +25,7 @@ val RuleType.label: String
  * "At least 5h 00m from 1 Dec to 14 Dec".
  */
 fun ruleAmountText(rule: UsageRule): String {
-    val amount = formatDuration(rule.limitMillis)
+    val amount = formatDuration(rule.targetAmount)
     val suffix = rule.period.amountSuffix()
     return when (rule.type) {
         RuleType.LIMIT -> "At most $amount $suffix"
@@ -48,7 +48,7 @@ fun activeDaysText(days: Set<DayOfWeek>, locale: Locale = Locale.getDefault()): 
 
 /** "25m of 30m", "1h 05m of 2h 00m". */
 fun progressText(progress: RuleProgress): String =
-    "${formatDuration(progress.usedMillis)} of ${formatDuration(progress.limitMillis)}"
+    "${formatDuration(progress.used)} of ${formatDuration(progress.targetAmount)}"
 
 /** Short status for a progress row; null when the numbers say enough (on track). */
 fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): String? = when (progress.status) {
@@ -59,9 +59,9 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
         else -> "Not active today"
     }
 
-    RuleStatus.WARNING -> "${formatDuration(progress.remainingMillis)} left"
+    RuleStatus.WARNING -> "${formatDuration(progress.remaining)} left"
 
-    RuleStatus.EXCEEDED -> "Over by ${formatDuration(progress.usedMillis - progress.limitMillis)}"
+    RuleStatus.EXCEEDED -> "Over by ${formatDuration(progress.used - progress.targetAmount)}"
 
     RuleStatus.REACHED -> "Reached"
 
@@ -70,10 +70,10 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
 
         // A goal over several days: what it takes per day from here, so a low day can be made up later.
         progress.daysLeft > 1 ->
-            "${formatDuration(progress.remainingMillis)} to go · about ${formatDuration(progress.perDayToGo)} a day " +
+            "${formatDuration(progress.remaining)} to go · about ${formatDuration(progress.perDayToGo)} a day " +
                 "for ${progress.daysLeft} days"
 
-        else -> "${formatDuration(progress.remainingMillis)} to go"
+        else -> "${formatDuration(progress.remaining)} to go"
     }
 }
 
