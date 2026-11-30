@@ -15,8 +15,11 @@ interface AppRepository {
     /** null = back to the default (launchers/System UI hidden, everything else shown). */
     suspend fun setExcluded(packageName: String, excluded: Boolean?)
 
-    /** CAT-03 */
+    /** CAT-03 / DET-03; null = Uncategorized. */
     suspend fun setCategory(packageName: String, categoryId: Long?)
+
+    /** CAT-03 bulk assignment; null = Uncategorized. */
+    suspend fun setCategory(packageNames: Collection<String>, categoryId: Long?)
 }
 
 internal class DefaultAppRepository @Inject constructor(private val appDao: AppDao) : AppRepository {
@@ -32,4 +35,8 @@ internal class DefaultAppRepository @Inject constructor(private val appDao: AppD
 
     override suspend fun setCategory(packageName: String, categoryId: Long?) =
         appDao.setCategory(packageName, categoryId)
+
+    override suspend fun setCategory(packageNames: Collection<String>, categoryId: Long?) {
+        if (packageNames.isNotEmpty()) appDao.setCategory(packageNames.toList(), categoryId)
+    }
 }

@@ -14,9 +14,45 @@ data class Category(
     val sortOrder: Int = 0,
 )
 
-/** Usage of a whole category on one day (CAT-04). */
+/** Usage of a whole category in a day or period (CAT-01). */
 data class CategoryUsage(
     val category: Category?, // null = "Uncategorized"
     val foregroundMillis: Long,
     val apps: List<AppUsage>,
 )
+
+/** Colors offered when creating or editing a category (CAT-05). Readable on light and dark surfaces. */
+object CategoryColors {
+    val palette: List<Long> = listOf(
+        0xFF00897B, // teal
+        0xFF1E88E5, // blue
+        0xFF5E35B1, // deep purple
+        0xFFD81B60, // pink
+        0xFFE53935, // red
+        0xFFF4511E, // deep orange
+        0xFFFFB300, // amber
+        0xFF7CB342, // light green
+        0xFF43A047, // green
+        0xFF6D4C41, // brown
+        0xFF546E7A, // blue grey
+        0xFF8E24AA, // purple
+    )
+}
+
+/**
+ * CAT-02: the categories created once on first use, and the declared system categories whose apps they take.
+ * UNDEFINED and ACCESSIBILITY stay uncategorized.
+ */
+data class DefaultCategory(val name: String, val colorArgb: Long, val systemCategories: Set<SystemAppCategory>)
+
+object DefaultCategories {
+    val all: List<DefaultCategory> = listOf(
+        DefaultCategory("Social", 0xFF1E88E5, setOf(SystemAppCategory.SOCIAL)),
+        DefaultCategory("Entertainment", 0xFFD81B60, setOf(SystemAppCategory.VIDEO, SystemAppCategory.AUDIO)),
+        DefaultCategory("Games", 0xFF5E35B1, setOf(SystemAppCategory.GAME)),
+        DefaultCategory("Productivity", 0xFF00897B, setOf(SystemAppCategory.PRODUCTIVITY)),
+        DefaultCategory("News", 0xFFF4511E, setOf(SystemAppCategory.NEWS)),
+        DefaultCategory("Navigation", 0xFF7CB342, setOf(SystemAppCategory.MAPS)),
+        DefaultCategory("Photos", 0xFFFFB300, setOf(SystemAppCategory.IMAGE)),
+    )
+}

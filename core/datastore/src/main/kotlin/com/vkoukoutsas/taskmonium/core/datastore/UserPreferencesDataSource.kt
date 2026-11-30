@@ -36,6 +36,16 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
             )
         }
 
+    /**
+     * CAT-02: default categories were created once. Stays set after the user deletes them all, so deleting never
+     * brings the defaults back.
+     */
+    val categoriesSeeded: Flow<Boolean> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[Keys.CATEGORIES_SEEDED] ?: false }
+
+    suspend fun setCategoriesSeeded() = set { it[Keys.CATEGORIES_SEEDED] = true }
+
     suspend fun setThemeMode(mode: ThemeMode) = set { it[Keys.THEME_MODE] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = set { it[Keys.DYNAMIC_COLOR] = enabled }
     suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
@@ -52,6 +62,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val WEEK_START = stringPreferencesKey("week_start")
         val DEFAULT_PERIOD = stringPreferencesKey("default_period_kind")
+        val CATEGORIES_SEEDED = booleanPreferencesKey("categories_seeded")
     }
 }
 

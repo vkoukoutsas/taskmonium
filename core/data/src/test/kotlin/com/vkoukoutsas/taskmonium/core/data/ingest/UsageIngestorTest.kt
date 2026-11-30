@@ -485,5 +485,8 @@ class UsageIngestorTest {
         override suspend fun setCategory(packageName: String, categoryId: Long?) {
             rows.computeIfPresent(packageName) { _, e -> e.copy(categoryId = categoryId) }
         }
+        override suspend fun setCategory(packageNames: List<String>, categoryId: Long?) {
+            packageNames.forEach { setCategory(it, categoryId) }
+        }
     }
 }

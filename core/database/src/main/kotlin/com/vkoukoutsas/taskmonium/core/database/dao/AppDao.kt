@@ -58,4 +58,8 @@ interface AppDao {
 
     @Query("UPDATE apps SET category_id = :categoryId WHERE package_name = :packageName")
     suspend fun setCategory(packageName: String, categoryId: Long?)
+
+    /** CAT-03 bulk assignment: one statement, so all apps move together. */
+    @Query("UPDATE apps SET category_id = :categoryId WHERE package_name IN (:packageNames)")
+    suspend fun setCategory(packageNames: List<String>, categoryId: Long?)
 }

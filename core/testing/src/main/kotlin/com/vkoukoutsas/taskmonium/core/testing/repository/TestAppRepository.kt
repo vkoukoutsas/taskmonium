@@ -25,7 +25,15 @@ class TestAppRepository : AppRepository {
         } ?: map
     }
 
-    override suspend fun setCategory(packageName: String, categoryId: Long?) = apps.update { map ->
-        map[packageName]?.let { map + (packageName to it.copy(categoryId = categoryId)) } ?: map
+    override suspend fun setCategory(packageName: String, categoryId: Long?) =
+        setCategory(listOf(packageName), categoryId)
+
+    override suspend fun setCategory(packageNames: Collection<String>, categoryId: Long?) = apps.update { map ->
+        map.mapValues { (pkg, app) -> if (pkg in packageNames) app.copy(categoryId = categoryId) else app }
+    }
+
+    /** Like the FK's ON DELETE SET NULL. */
+    fun clearCategory(categoryId: Long) = apps.update { map ->
+        map.mapValues { (_, app) -> if (app.categoryId == categoryId) app.copy(categoryId = null) else app }
     }
 }
