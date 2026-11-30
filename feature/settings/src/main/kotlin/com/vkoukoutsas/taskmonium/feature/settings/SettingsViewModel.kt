@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ sealed interface SettingsUiState {
 sealed interface SettingsEvent {
     data class SetThemeMode(val mode: ThemeMode) : SettingsEvent
     data class SetDynamicColor(val enabled: Boolean) : SettingsEvent
+    data class SetWeekStart(val weekStart: WeekStart) : SettingsEvent
     data object Resumed : SettingsEvent
 }
 
@@ -57,6 +59,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetDynamicColor -> viewModelScope.launch {
                 userDataRepository.setDynamicColor(event.enabled)
             }
+
+            is SettingsEvent.SetWeekStart -> viewModelScope.launch { userDataRepository.setWeekStart(event.weekStart) }
 
             SettingsEvent.Resumed -> hasAccess.value = usageRepository.hasUsageAccess()
         }

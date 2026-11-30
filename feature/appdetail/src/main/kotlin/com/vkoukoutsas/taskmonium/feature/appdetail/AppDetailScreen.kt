@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,21 +37,28 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vkoukoutsas.taskmonium.core.designsystem.component.Bar
-import com.vkoukoutsas.taskmonium.core.designsystem.component.BarChart
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
+import com.vkoukoutsas.taskmonium.core.model.BucketSize
+import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.PeriodStats
+import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
-import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
+import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
+import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
+import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
+import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
+import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 internal fun AppDetailScreen(onBack: () -> Unit, viewModel: AppDetailViewModel = hiltViewModel()) {
@@ -63,6 +74,7 @@ internal fun AppDetailContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -90,92 +102,160 @@ internal fun AppDetailContent(
                 CircularProgressIndicator()
             }
 
-            is AppDetailUiState.Success -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                item { Header(uiState) }
-                item { WeekCard(uiState) }
-                item {
-                    ListItem(
-                        headlineContent = { Text("Hide from screen time") },
-                        supportingContent = { Text("Leave this app out of totals and lists") },
-                        trailingContent = {
-                            Switch(
-                                checked = uiState.app.isExcluded,
-                                onCheckedChange = { onEvent(AppDetailEvent.SetHidden(it)) },
-                            )
+            is AppDetailUiState.Success -> {
+                DetailList(uiState, onEvent, onPickPeriod = { showPicker = true }, Modifier.padding(padding))
+                if (showPicker) {
+                    PeriodPickerDialog(
+                        period = uiState.period,
+                        today = uiState.today,
+                        firstRecordedDay = uiState.usage.firstRecordedDay,
+                        onSelect = {
+                            onEvent(AppDetailEvent.SelectPeriod(it))
+                            showPicker = false
                         },
-                        modifier = Modifier.clickable { onEvent(AppDetailEvent.SetHidden(!uiState.app.isExcluded)) },
-                    )
-                    // TODO(CAT-03): "Category" row -> pick a category.  TODO(GOAL-02): "Set a goal or limit".
-                    HorizontalDivider()
-                }
-                item {
-                    Text(
-                        "Sessions · ${uiState.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-                    )
-                }
-                if (uiState.sessions.isEmpty()) {
-                    item { ListItem(headlineContent = { Text("Not used on this day") }) }
-                }
-                items(uiState.sessions.reversed(), key = { it.startMillis }) { session ->
-                    ListItem(
-                        headlineContent = {
-                            // Tabular figures keep the times of stacked rows aligned (DES-02).
-                            Text(
-                                "${formatTimeOfDay(session.startMillis)} – ${formatTimeOfDay(session.endMillis)}",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-                            )
-                        },
-                        trailingContent = { Text(formatDurationText(session.durationMillis)) },
+                        onDismiss = { showPicker = false },
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DetailList(
+    state: AppDetailUiState.Success,
+    onEvent: (AppDetailEvent) -> Unit,
+    onPickPeriod: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier.fillMaxSize()) {
+        item {
+            PeriodSelector(
+                selected = state.period.kind,
+                onSelect = { onEvent(AppDetailEvent.SelectKind(it)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        item {
+            PeriodNavigator(
+                period = state.period,
+                today = state.today,
+                canGoBack = state.canGoBack,
+                canGoForward = state.canGoForward,
+                onPrevious = { onEvent(AppDetailEvent.Previous) },
+                onNext = { onEvent(AppDetailEvent.Next) },
+                onNow = { onEvent(AppDetailEvent.GoToNow) },
+                onTitleClick = onPickPeriod,
+            )
+        }
+        item { Header(state) }
+        item {
+            ListItem(
+                headlineContent = { Text("Hide from screen time") },
+                supportingContent = { Text("Leave this app out of totals and lists") },
+                trailingContent = {
+                    Switch(
+                        checked = state.app.isExcluded,
+                        onCheckedChange = { onEvent(AppDetailEvent.SetHidden(it)) },
+                    )
+                },
+                modifier = Modifier.clickable { onEvent(AppDetailEvent.SetHidden(!state.app.isExcluded)) },
+            )
+            // TODO(CAT-03): "Category" row -> pick a category.  TODO(GOAL-02): "Set a goal or limit".
+            HorizontalDivider()
+        }
+        if (state.showsSessions) {
+            sessionRows(state)
+        } else {
+            bucketRows(state)
+        }
+    }
+}
+
+private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
+    item { SectionTitle("Sessions") }
+    if (state.sessions.isEmpty()) {
+        item { ListItem(headlineContent = { Text("Not used in this period") }) }
+    }
+    items(state.sessions.reversed(), key = { it.startMillis }) { session ->
+        ListItem(
+            headlineContent = {
+                // Tabular figures keep the times of stacked rows aligned (DES-02).
+                Text(
+                    "${formatTimeOfDay(session.startMillis)} – ${formatTimeOfDay(session.endMillis)}",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                )
+            },
+            supportingContent = if (state.period !is UsagePeriod.Day) {
+                { Text(session.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))) }
+            } else {
+                null
+            },
+            // Clipped to the range, like the totals (a session crossing the start of "last 24 h" counts in part).
+            trailingContent = {
+                Text(formatDurationText(state.usage.range.overlapMillis(session.startMillis, session.endMillis)))
+            },
+        )
+    }
+}
+
+/** Week / Month / 7 d: one row per day; Year: one row per month. Newest first, only buckets with usage. */
+private fun LazyListScope.bucketRows(state: AppDetailUiState.Success) {
+    val used = state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
+    item { SectionTitle(if (state.period.bucketSize == BucketSize.MONTH) "By month" else "By day") }
+    if (used.isEmpty()) {
+        item { ListItem(headlineContent = { Text("Not used in this period") }) }
+    }
+    items(used, key = { it.bucket.fromMillis }) { bucket -> BucketRow(bucket, state.period.bucketSize) }
+}
+
+@Composable
+private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
+    val locale = currentLocale()
+    val label = when (size) {
+        BucketSize.MONTH -> bucket.bucket.start.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+        else -> bucket.bucket.start.toLocalDate().format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+    }
+    val opens = if (bucket.sessionCount == 1) "1 open" else "${bucket.sessionCount} opens"
+    ListItem(
+        headlineContent = { Text(label) },
+        supportingContent = { Text(opens) },
+        trailingContent = {
+            Text(
+                formatDuration(bucket.foregroundMillis),
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            )
+        },
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
 }
 
 @Composable
 private fun Header(state: AppDetailUiState.Success) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppIcon(state.app.packageName, size = 56.dp)
-        Column {
-            Text(formatDurationText(state.dayTotalMillis), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                formatDurationText(state.longestSessionMillis, prefix = "${state.sessions.size} opens · longest "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val stats = state.usage.stats
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(state.app.packageName, size = 56.dp)
+                PeriodStatsSummary(
+                    stats = stats,
+                    kind = state.period.kind,
+                    detail = "${stats.opens} opens · longest ${formatDuration(stats.longestSessionMillis)}",
+                )
+            }
             if (!state.app.isInstalled) {
                 Text("No longer installed", style = MaterialTheme.typography.labelMedium)
             }
-        }
-    }
-}
-
-@Composable
-private fun WeekCard(state: AppDetailUiState.Success) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                formatDurationText(state.weekAverageMillis, prefix = "Last 7 days · avg ", suffix = "/day"),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            BarChart(
-                bars = state.week.map {
-                    Bar(
-                        label = it.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                        value = it.foregroundMillis.toFloat(),
-                        highlighted = it.date == state.date,
-                    )
-                },
-                contentDescription = "Daily average ${formatDurationForAccessibility(state.weekAverageMillis)}",
-            )
+            PeriodChart(usage = state.usage, today = state.today)
         }
     }
 }
@@ -184,17 +264,34 @@ private fun WeekCard(state: AppDetailUiState.Success) {
 @Composable
 private fun AppDetailPreview() {
     val day = LocalDate.of(2026, 11, 30)
-    val start = day.atTime(9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val zone = ZoneId.systemDefault()
+    val now = day.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+    val start = day.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+    val period = UsagePeriod.Day(day)
+    val sessions = listOf(
+        UsageSession("com.example.chat", start, start + 12 * 60_000, day),
+        UsageSession("com.example.chat", start + 3_600_000, start + 3_900_000, day),
+    )
     TaskmoniumTheme {
         AppDetailContent(
             uiState = AppDetailUiState.Success(
                 app = TrackedApp("com.example.chat", "Chat"),
-                date = day,
-                week = (6 downTo 0).map { DayTotal(day.minusDays(it.toLong()), (20L + it * 9) * 60_000, 5) },
-                sessions = listOf(
-                    UsageSession("com.example.chat", start, start + 12 * 60_000, day),
-                    UsageSession("com.example.chat", start + 3_600_000, start + 3_900_000, day),
+                period = period,
+                today = day,
+                canGoBack = true,
+                canGoForward = false,
+                usage = PeriodUsage(
+                    period = period,
+                    range = period.range(now, zone),
+                    apps = emptyList(),
+                    buckets = period.buckets(now, zone).map { b ->
+                        val minutes = if (b.start.hour in 9..10) 9L else 0L
+                        BucketTotal(b, minutes * 60_000, 1, isCurrent = now in b.fromMillis until b.toMillis)
+                    },
+                    stats = PeriodStats(17 * 60_000L, 2, 12 * 60_000L, null, 0, 25 * 60_000L, isPartial = true),
+                    firstRecordedDay = day.minusDays(10),
                 ),
+                sessions = sessions,
             ),
             onEvent = {},
             onBack = {},

@@ -32,8 +32,8 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # compileSdk 37 (Android 17): the runner's preinstalled SDK may lag behind; install it explicitly.
-      - name: Install Android SDK Platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+      - name: Install Android SDK Platform 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Formatting (Spotless + ktlint) and Kotlin static analysis (detekt)
         run: ./gradlew spotlessCheck detekt --continue

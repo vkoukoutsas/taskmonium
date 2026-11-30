@@ -97,15 +97,15 @@ Spec: [features/time-ranges.md](features/time-ranges.md). Two kinds of range:
 
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
-| RANGE-01 | Domain model `UsagePeriod` (Day, Rolling(24h/48h), Last7Days (calendar: today + 6 previous days), Week, Month, Year) → `[from, to)` instants in the current zone, labels, previous/next, chart bucket size | Unit tests incl. DST days (23/25 h), ISO week 53, leap years, week 1 starting in the previous December | P1 | S | M2 | ☐ |
-| RANGE-02 | Range queries on sessions: totals per app / per bucket for any `[from, to)`, **clipping** sessions that cross the range edges (`MIN(end, to) - MAX(start, from)`) | Rolling 24 h at 15:00 counts yesterday 15:00→now exactly; DAO tests | P1 | M | M2 | ☐ |
-| RANGE-03 | Charts per period: 24 h / 48 h / Day → **hourly** bars; 7 d / Week → 7 daily bars; Month → one bar per day; Year → 12 monthly bars | Selected/current bucket highlighted; TalkBack summary per chart | P1 | M | M2 | ☐ |
-| RANGE-04 | Range selector on the usage screen (Today tab): `24h · 48h · 7d · Day · Week · Month · Year`, default **Day** | Selection persisted (SavedStateHandle + DataStore for the default); app list re-sorts for the range | P1 | M | M2 | ☐ |
-| RANGE-05 | Calendar navigation: ◀ ▶ moves by one period ("Week 47, 2026" → "Week 48, 2026"); "Now" chip returns to the current period; never into the future, never before the first recorded day | Bounds tested | P1 | S | M2 | ☐ |
-| RANGE-06 | Period stats: total, **daily average** (over days that have data and have elapsed, so the current month counts days so far), opens, top apps, change vs the previous equivalent period (e.g. "-12 % vs last week") | Partial periods labelled "so far"; days before tracking started excluded from averages | P1 | M | M2 | ☐ |
-| RANGE-07 | Period picker: tap the title → choose any day, week (number + date span), month or year with data | Replaces TODAY-04 | P2 | S | M2 | ☐ |
-| RANGE-08 | Same range selector on **App detail** (history of one app per period) | Shares state with the usage screen when opened from it | P1 | S | M2 | ☐ |
-| RANGE-09 | Week settings: weeks start Monday with **ISO 8601** numbering by default; option "follow my locale" (e.g. Sunday start, US numbering) | Setting changes labels and boundaries; documented | P2 | S | M2 | ☐ |
+| RANGE-01 | Domain model `UsagePeriod` (Day, Rolling(24h/48h), Last7Days (calendar: today + 6 previous days), Week, Month, Year) → `[from, to)` instants in the current zone, labels, previous/next, chart bucket size | Unit tests incl. DST days (23/25 h), ISO week 53, leap years, week 1 starting in the previous December | P1 | S | M2 | ☑ |
+| RANGE-02 | Range queries on sessions: totals per app / per bucket for any `[from, to)`, **clipping** sessions that cross the range edges (`MIN(end, to) - MAX(start, from)`) | Rolling 24 h at 15:00 counts yesterday 15:00→now exactly; DAO tests | P1 | M | M2 | ☑ |
+| RANGE-03 | Charts per period: 24 h / 48 h / Day → **hourly** bars; 7 d / Week → 7 daily bars; Month → one bar per day; Year → 12 monthly bars | Selected/current bucket highlighted; TalkBack summary per chart | P1 | M | M2 | ☑ |
+| RANGE-04 | Range selector on the usage screen (Today tab): `24h · 48h · 7d · Day · Week · Month · Year`, default **Day** | Selection persisted (SavedStateHandle + DataStore for the default); app list re-sorts for the range | P1 | M | M2 | ☑ |
+| RANGE-05 | Calendar navigation: ◀ ▶ moves by one period ("Week 47, 2026" → "Week 48, 2026"); "Now" chip returns to the current period; never into the future, never before the first recorded day | Bounds tested | P1 | S | M2 | ☑ |
+| RANGE-06 | Period stats: total, **daily average** (over days that have data and have elapsed, so the current month counts days so far), opens, top apps, change vs the previous equivalent period (e.g. "-12 % vs last week") | Partial periods labelled "so far"; days before tracking started excluded from averages | P1 | M | M2 | ☑ |
+| RANGE-07 | Period picker: tap the title → choose any day, week (number + date span), month or year with data | Replaces TODAY-04 | P2 | S | M2 | ☑ |
+| RANGE-08 | Same range selector on **App detail** (history of one app per period) | Shares state with the usage screen when opened from it | P1 | S | M2 | ☑ |
+| RANGE-09 | Week settings: weeks start Monday with **ISO 8601** numbering by default; option "follow my locale" (e.g. Sunday start, US numbering) | Setting changes labels and boundaries; documented | P2 | S | M2 | ☑ |
 | RANGE-10 | Ranges in Categories (per-category totals per period) and Goals (per-day results over a period) | After CAT-01 / GOAL-10 | P2 | S | M3 | ☐ |
 
 ## DNT: Do-not-track apps (core:data, core:database, feature:appdetail, feature:settings)

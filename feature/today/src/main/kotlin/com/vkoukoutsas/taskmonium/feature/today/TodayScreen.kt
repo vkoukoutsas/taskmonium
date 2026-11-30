@@ -3,15 +3,12 @@ package com.vkoukoutsas.taskmonium.feature.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Lock
@@ -20,43 +17,45 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vkoukoutsas.taskmonium.core.designsystem.component.Bar
-import com.vkoukoutsas.taskmonium.core.designsystem.component.BarChart
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
-import com.vkoukoutsas.taskmonium.core.model.DailyUsage
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
+import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.PeriodStats
+import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.ui.AppUsageRow
-import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
-import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
+import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
+import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
+import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
+import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
+import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 internal fun TodayScreen(
-    onAppClick: (packageName: String, date: LocalDate) -> Unit,
+    onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
@@ -78,10 +77,11 @@ internal fun TodayScreen(
 internal fun TodayContent(
     uiState: TodayUiState,
     onEvent: (TodayEvent) -> Unit,
-    onAppClick: (packageName: String, date: LocalDate) -> Unit,
+    onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -111,46 +111,70 @@ internal fun TodayContent(
                 modifier = Modifier.padding(padding),
             )
 
-            is TodayUiState.Success -> PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = { onEvent(TodayEvent.Refresh) },
-                modifier = Modifier.padding(padding),
-            ) {
-                DayUsageList(uiState, onEvent, onAppClick)
+            is TodayUiState.Success -> {
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { onEvent(TodayEvent.Refresh) },
+                    modifier = Modifier.padding(padding),
+                ) {
+                    UsageList(uiState, onEvent, onAppClick, onPickPeriod = { showPicker = true })
+                }
+                if (showPicker) {
+                    PeriodPickerDialog(
+                        period = uiState.period,
+                        today = uiState.today,
+                        firstRecordedDay = uiState.usage.firstRecordedDay,
+                        onSelect = {
+                            onEvent(TodayEvent.SelectPeriod(it))
+                            showPicker = false
+                        },
+                        onDismiss = { showPicker = false },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun DayUsageList(
+private fun UsageList(
     state: TodayUiState.Success,
     onEvent: (TodayEvent) -> Unit,
-    onAppClick: (String, LocalDate) -> Unit,
+    onAppClick: (String, PeriodKind, LocalDate) -> Unit,
+    onPickPeriod: () -> Unit,
 ) {
-    val maxMillis = state.usage.apps.maxOfOrNull { it.foregroundMillis }?.takeIf { it > 0 } ?: 1L
+    val apps = state.usage.apps
+    val maxMillis = apps.maxOfOrNull { it.foregroundMillis }?.takeIf { it > 0 } ?: 1L
     LazyColumn(Modifier.fillMaxSize()) {
-        item { DayNavigator(state, onEvent) }
-        item { TotalCard(state) }
-        if (state.usage.apps.isEmpty()) {
-            item {
-                EmptyState(
-                    icon = Icons.Outlined.HourglassEmpty,
-                    title = "No usage recorded",
-                    body = if (state.isToday) {
-                        "Use your phone for a bit, then pull down to refresh."
-                    } else {
-                        "Android only keeps detailed usage for about a week; older days appear here once tracked."
-                    },
-                    modifier = Modifier.padding(vertical = 24.dp),
-                )
-            }
+        item {
+            PeriodSelector(
+                selected = state.period.kind,
+                onSelect = { onEvent(TodayEvent.SelectKind(it)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
-        items(state.usage.apps, key = { it.app.packageName }) { usage ->
+        item {
+            PeriodNavigator(
+                period = state.period,
+                today = state.today,
+                canGoBack = state.canGoBack,
+                canGoForward = state.canGoForward,
+                onPrevious = { onEvent(TodayEvent.Previous) },
+                onNext = { onEvent(TodayEvent.Next) },
+                onNow = { onEvent(TodayEvent.GoToNow) },
+                onTitleClick = onPickPeriod,
+            )
+        }
+        item { TotalCard(state) }
+        if (apps.isEmpty()) {
+            item { NoDataState(state) }
+        }
+        // TODO(DNT-10): one "Other" row for not-tracked apps (daily totals only; "≈ whole days" in 24 h / 48 h).
+        items(apps, key = { it.app.packageName }) { usage ->
             AppUsageRow(
                 usage = usage,
                 fractionOfMax = usage.foregroundMillis.toFloat() / maxMillis,
-                onClick = { onAppClick(usage.app.packageName, state.date) },
+                onClick = { onAppClick(usage.app.packageName, state.period.kind, state.period.anchor(state.today)) },
             )
         }
         // TODO(GOAL-05): goal/limit badges on rows once rules exist.
@@ -158,89 +182,79 @@ private fun DayUsageList(
 }
 
 @Composable
-private fun DayNavigator(state: TodayUiState.Success, onEvent: (TodayEvent) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onEvent(TodayEvent.PreviousDay) }, enabled = state.canGoBack) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
-        }
-        Text(
-            text = dayTitle(state.date, state.isToday),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (!state.isToday) {
-            TextButton(onClick = { onEvent(TodayEvent.GoToToday) }) { Text("Today") }
-        }
-        IconButton(onClick = { onEvent(TodayEvent.NextDay) }, enabled = state.canGoForward) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next day")
+private fun TotalCard(state: TodayUiState.Success) {
+    val stats = state.usage.stats
+    val apps = state.usage.apps.size
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PeriodStatsSummary(
+                stats = stats,
+                kind = state.period.kind,
+                detail = "${if (apps == 1) "1 app" else "$apps apps"} · ${stats.opens} opens",
+            )
+            PeriodChart(usage = state.usage, today = state.today)
         }
     }
 }
 
 @Composable
-private fun TotalCard(state: TodayUiState.Success) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                formatDurationText(state.usage.totalForegroundMillis),
-                style = MaterialTheme.typography.displaySmall,
-            )
-            Text(
-                "${state.usage.apps.size} apps · ${state.usage.totalSessions} opens",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            BarChart(
-                bars = state.week.map { day ->
-                    Bar(
-                        label = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                        value = day.foregroundMillis.toFloat(),
-                        highlighted = day.date == state.date,
-                    )
-                },
-                contentDescription = "Last 7 days: " + state.week.joinToString { day ->
-                    "${day.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())} " +
-                        formatDurationForAccessibility(day.foregroundMillis)
-                },
-                height = 96.dp,
-            )
-        }
+private fun NoDataState(state: TodayUiState.Success) {
+    val firstDay = state.usage.firstRecordedDay
+    val started = firstDay?.let {
+        "Tracking started on ${it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}."
     }
-}
-
-private fun dayTitle(date: LocalDate, isToday: Boolean): String = when {
-    isToday -> "Today"
-    date == LocalDate.now().minusDays(1) -> "Yesterday"
-    else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    EmptyState(
+        icon = Icons.Outlined.HourglassEmpty,
+        title = "No data for this period",
+        body = listOfNotNull(
+            started,
+            "Use your phone for a bit, then pull down to refresh.".takeIf { state.isCurrent },
+        ).joinToString(" ").ifEmpty { "Android only keeps detailed usage for about a week." },
+        modifier = Modifier.padding(vertical = 24.dp),
+    )
 }
 
 @Preview
 @Composable
 private fun TodayPreview() {
     val today = LocalDate.of(2026, 11, 30)
+    val zone = ZoneId.systemDefault()
+    val now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+    val period = UsagePeriod.Week.containing(today.minusDays(7))
+    val apps = listOf(
+        AppUsage(TrackedApp("a", "Chat"), 9 * 60 * 60_000L, 131, 0),
+        AppUsage(TrackedApp("b", "Video"), 5 * 60 * 60_000L, 24, 0),
+        AppUsage(TrackedApp("c", "Browser"), 2 * 60 * 60_000L, 49, 0),
+    )
     TaskmoniumTheme {
         TodayContent(
             uiState = TodayUiState.Success(
-                date = today,
-                isToday = true,
+                period = period,
+                today = today,
                 canGoBack = true,
-                canGoForward = false,
-                usage = DailyUsage(
-                    today,
-                    listOf(
-                        AppUsage(TrackedApp("a", "Chat"), 95 * 60_000L, 31, 0),
-                        AppUsage(TrackedApp("b", "Video"), 52 * 60_000L, 4, 0),
-                        AppUsage(TrackedApp("c", "Browser"), 18 * 60_000L, 9, 0),
+                canGoForward = true,
+                usage = PeriodUsage(
+                    period = period,
+                    range = period.range(now, zone),
+                    apps = apps,
+                    buckets = period.buckets(now, zone).mapIndexed { i, b ->
+                        BucketTotal(b, (90L + i * 17) * 60_000, 20, isCurrent = false)
+                    },
+                    stats = PeriodStats(
+                        totalMillis = 16 * 60 * 60_000L,
+                        opens = 204,
+                        longestSessionMillis = 0,
+                        dailyAverageMillis = 16 * 60 * 60_000L / 7,
+                        averageDays = 7,
+                        previousTotalMillis = 18 * 60 * 60_000L,
+                        isPartial = false,
                     ),
+                    firstRecordedDay = today.minusDays(30),
                 ),
-                week = (6 downTo 0).map { DayTotal(today.minusDays(it.toLong()), (60L + it * 17) * 60_000, 10) },
                 isRefreshing = false,
             ),
             onEvent = {},
-            onAppClick = { _, _ -> },
+            onAppClick = { _, _, _ -> },
             onGrantAccessClick = {},
         )
     }

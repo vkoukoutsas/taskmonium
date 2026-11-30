@@ -1,7 +1,10 @@
 package com.vkoukoutsas.taskmonium.feature.appdetail
 
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
+import com.vkoukoutsas.taskmonium.core.model.BucketSize
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import java.time.LocalDate
 
@@ -10,17 +13,27 @@ sealed interface AppDetailUiState {
 
     data class Success(
         val app: TrackedApp,
-        val date: LocalDate,
-        /** 7 days ending at [date], zero-filled. */
-        val week: List<DayTotal>,
+        val period: UsagePeriod,
+        val today: LocalDate,
+        val canGoBack: Boolean,
+        val canGoForward: Boolean,
+        /** This app's chart buckets and stats for [period]. */
+        val usage: PeriodUsage,
+        /** Sessions overlapping the range, oldest first; only loaded for 24 h / 48 h / Day ([showsSessions]). */
         val sessions: List<UsageSession>,
     ) : AppDetailUiState {
-        val dayTotalMillis: Long get() = sessions.sumOf { it.durationMillis }
-        val weekAverageMillis: Long get() = if (week.isEmpty()) 0 else week.sumOf { it.foregroundMillis } / week.size
-        val longestSessionMillis: Long get() = sessions.maxOfOrNull { it.durationMillis } ?: 0
+        /** 24 h / 48 h / Day list single sessions; longer periods list one row per day (or month for Year). */
+        val showsSessions: Boolean get() = period.bucketSize == BucketSize.HOUR
+        val totalMillis: Long get() = usage.stats.totalMillis
+        val longestSessionMillis: Long get() = usage.stats.longestSessionMillis
     }
 }
 
 sealed interface AppDetailEvent {
     data class SetHidden(val hidden: Boolean) : AppDetailEvent
+    data class SelectKind(val kind: PeriodKind) : AppDetailEvent
+    data object Previous : AppDetailEvent
+    data object Next : AppDetailEvent
+    data object GoToNow : AppDetailEvent
+    data class SelectPeriod(val period: UsagePeriod) : AppDetailEvent
 }

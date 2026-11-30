@@ -25,7 +25,13 @@ internal fun VersionCatalog.version(alias: String): String = findVersion(alias).
  */
 internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
     // AGP 9 new DSL: CommonExtension is no longer generic; shared config uses property access.
-    commonExtension.compileSdk = libs.version("compileSdk").toInt()
+    // Android 17 ships minor SDK releases (37.1, 37.2...). Compose 1.13+ requires compiling against >= 37.1,
+    // so the compile SDK carries a minor level (SDK package `platforms;android-37.2`). targetSdk has no minor.
+    commonExtension.compileSdk {
+        version = release(libs.version("compileSdk").toInt()) {
+            minorApiLevel = libs.version("compileSdkMinor").toInt()
+        }
+    }
     commonExtension.defaultConfig.minSdk = libs.version("minSdk").toInt()
 
     commonExtension.compileOptions.apply {

@@ -1,8 +1,10 @@
 package com.vkoukoutsas.taskmonium.core.data.repository
 
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -11,6 +13,8 @@ interface UserDataRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setOnboardingCompleted()
+    suspend fun setWeekStart(weekStart: WeekStart)
+    suspend fun setDefaultPeriodKind(kind: PeriodKind)
 }
 
 internal class DefaultUserDataRepository @Inject constructor(private val dataSource: UserPreferencesDataSource) :
@@ -19,4 +23,6 @@ internal class DefaultUserDataRepository @Inject constructor(private val dataSou
     override suspend fun setThemeMode(mode: ThemeMode) = dataSource.setThemeMode(mode)
     override suspend fun setDynamicColor(enabled: Boolean) = dataSource.setDynamicColor(enabled)
     override suspend fun setOnboardingCompleted() = dataSource.setOnboardingCompleted()
+    override suspend fun setWeekStart(weekStart: WeekStart) = dataSource.setWeekStart(weekStart)
+    override suspend fun setDefaultPeriodKind(kind: PeriodKind) = dataSource.setDefaultPeriodKind(kind)
 }

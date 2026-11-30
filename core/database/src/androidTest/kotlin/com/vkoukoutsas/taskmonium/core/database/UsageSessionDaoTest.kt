@@ -81,6 +81,95 @@ class UsageSessionDaoTest {
         assertEquals(true, entity.userExcluded)
     }
 
+    // --- RANGE-02 -------------------------------------------------------------------------------------------------
+
+    @Test
+    fun rangeQueriesClipSessionsCrossingTheEdges() = runTest {
+        // Rolling 24 h at 15:00 on day 101 = [day 100 15:00, day 101 15:00). Times in ms since day 100 00:00 (UTC).
+        val day100 = 100 * DAY
+        db.appDao().upsertMetadata(listOf(app("a", excluded = false)))
+        db.usageSessionDao().replaceFromDay(
+            fromDayEpoch = 100,
+            sessions = listOf(
+                // 14:00-16:00 on day 100: only 15:00-16:00 is inside -> 1 h
+                session("a", day100 + 14 * HOUR, day100 + 16 * HOUR, 100),
+                // 20:00-21:00 fully inside -> 1 h
+                session("a", day100 + 20 * HOUR, day100 + 21 * HOUR, 100),
+                // 14:30-15:30 on day 101: only 14:30-15:00 inside -> 30 min
+                session("a", day100 + DAY + 14 * HOUR + 30 * MIN, day100 + DAY + 15 * HOUR + 30 * MIN, 101),
+                // 10:00-11:00 on day 100: outside
+                session("a", day100 + 10 * HOUR, day100 + 11 * HOUR, 100),
+            ),
+        )
+        val from = day100 + 15 * HOUR
+        val to = day100 + DAY + 15 * HOUR
+        val dao = db.usageSessionDao()
+
+        val apps = dao.observeAppUsageInRange(from, to, 99, 102).first()
+        assertEquals(2 * HOUR + 30 * MIN, apps.single().foregroundMs)
+        assertEquals(3, apps.single().sessionCount)
+        assertEquals(to, apps.single().lastUsedMs)
+
+        val total = dao.observeTotalInRange(from, to, 99, 102, packageName = null).first()
+        assertEquals(2 * HOUR + 30 * MIN, total.foregroundMs)
+        assertEquals(3, total.sessionCount)
+        assertEquals(HOUR, total.longestMs)
+
+        assertEquals(3, dao.observeSessionsInRange(from, to, 99, 102, packageName = null).first().size)
+    }
+
+    @Test
+    fun rangeTotalsSkipExcludedAppsUnlessAskedForThatApp() = runTest {
+        db.appDao().upsertMetadata(listOf(app("a", excluded = false), app("launcher", excluded = true)))
+        db.usageSessionDao().replaceFromDay(
+            fromDayEpoch = 0,
+            sessions = listOf(session("a", 0, 1_000, 0), session("launcher", 2_000, 6_000, 0)),
+        )
+        val dao = db.usageSessionDao()
+        assertEquals(1_000L, dao.observeTotalInRange(0, DAY, -1, 1, packageName = null).first().foregroundMs)
+        assertEquals(4_000L, dao.observeTotalInRange(0, DAY, -1, 1, packageName = "launcher").first().foregroundMs)
+        assertEquals(
+            listOf("a"),
+            dao.observeSessionsInRange(0, DAY, -1, 1, packageName = null).first().map { it.packageName },
+        )
+    }
+
+    @Test
+    fun emptyRangeTotalIsZero() = runTest {
+        val total = db.usageSessionDao().observeTotalInRange(0, DAY, -1, 1, packageName = null).first()
+        assertEquals(0L, total.foregroundMs)
+        assertEquals(0, total.sessionCount)
+        assertEquals(0L, total.longestMs)
+    }
+
+    @Test
+    fun monthTotalsGroupByLocalCalendarMonth() = runTest {
+        val jan31 = java.time.LocalDate.of(2026, 1, 31).toEpochDay()
+        val feb1 = jan31 + 1
+        db.usageSessionDao().replaceFromDay(
+            fromDayEpoch = jan31,
+            sessions = listOf(
+                session("a", jan31 * DAY, jan31 * DAY + 1_000, jan31),
+                session("a", feb1 * DAY, feb1 * DAY + 3_000, feb1),
+                session("b", feb1 * DAY + 5_000, feb1 * DAY + 6_000, feb1),
+            ),
+        )
+        val all = db.usageSessionDao().observeMonthTotals(jan31 - 30, feb1 + 27, packageName = null).first()
+        assertEquals(listOf(2026 to 1, 2026 to 2), all.map { it.year to it.month })
+        assertEquals(listOf(1_000L, 4_000L), all.map { it.foregroundMs })
+        val onlyB = db.usageSessionDao().observeMonthTotals(jan31 - 30, feb1 + 27, packageName = "b").first()
+        assertEquals(listOf(1_000L), onlyB.map { it.foregroundMs })
+    }
+
+    private fun session(pkg: String, start: Long, end: Long, day: Long) =
+        UsageSessionEntity(packageName = pkg, startMillis = start, endMillis = end, dayEpoch = day)
+
+    private companion object {
+        const val MIN = 60_000L
+        const val HOUR = 60 * MIN
+        const val DAY = 24 * HOUR
+    }
+
     private fun app(pkg: String, excluded: Boolean) = AppEntity(
         packageName = pkg,
         label = pkg,

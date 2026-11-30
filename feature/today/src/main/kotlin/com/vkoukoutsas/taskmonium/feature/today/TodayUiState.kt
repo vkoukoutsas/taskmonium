@@ -1,7 +1,8 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
-import com.vkoukoutsas.taskmonium.core.model.DailyUsage
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
+import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import java.time.LocalDate
 
 sealed interface TodayUiState {
@@ -11,22 +12,30 @@ sealed interface TodayUiState {
     data object NoUsageAccess : TodayUiState
 
     data class Success(
-        val date: LocalDate,
-        val isToday: Boolean,
+        val period: UsagePeriod,
+        val today: LocalDate,
         val canGoBack: Boolean,
         val canGoForward: Boolean,
-        val usage: DailyUsage,
-        /** 7 days ending at [date], for the mini chart. */
-        val week: List<DayTotal>,
+        /** Apps (most used first), chart buckets and stats for [period]. */
+        val usage: PeriodUsage,
         val isRefreshing: Boolean,
-    ) : TodayUiState
+    ) : TodayUiState {
+        val isCurrent: Boolean get() = period.isCurrent(today)
+    }
 }
 
 sealed interface TodayEvent {
-    data object PreviousDay : TodayEvent
-    data object NextDay : TodayEvent
-    data object GoToToday : TodayEvent
-    data class SelectDay(val date: LocalDate) : TodayEvent
+    /** Range selector (RANGE-04). Keeps the place: viewing September then picking Week shows September's first week. */
+    data class SelectKind(val kind: PeriodKind) : TodayEvent
+
+    /** ◀ / ▶ / "Now" (RANGE-05). */
+    data object Previous : TodayEvent
+    data object Next : TodayEvent
+    data object GoToNow : TodayEvent
+
+    /** Period picker (RANGE-07). Clamped to [first recorded day, today]. */
+    data class SelectPeriod(val period: UsagePeriod) : TodayEvent
+
     data object Refresh : TodayEvent
 
     /** Screen became visible: re-check access and pull fresh events. */

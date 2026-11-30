@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.UserPrefs
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -29,12 +31,16 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
                 themeMode = p[Keys.THEME_MODE].toEnumOr(defaults.themeMode),
                 useDynamicColor = p[Keys.DYNAMIC_COLOR] ?: defaults.useDynamicColor,
                 hasCompletedOnboarding = p[Keys.ONBOARDING_DONE] ?: defaults.hasCompletedOnboarding,
+                weekStart = p[Keys.WEEK_START].toEnumOr(defaults.weekStart),
+                defaultPeriodKind = p[Keys.DEFAULT_PERIOD].toEnumOr(defaults.defaultPeriodKind),
             )
         }
 
     suspend fun setThemeMode(mode: ThemeMode) = set { it[Keys.THEME_MODE] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = set { it[Keys.DYNAMIC_COLOR] = enabled }
     suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
+    suspend fun setWeekStart(weekStart: WeekStart) = set { it[Keys.WEEK_START] = weekStart.name }
+    suspend fun setDefaultPeriodKind(kind: PeriodKind) = set { it[Keys.DEFAULT_PERIOD] = kind.name }
 
     private suspend fun set(block: (MutablePreferences) -> Unit) {
         dataStore.edit { block(it) }
@@ -44,6 +50,8 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val WEEK_START = stringPreferencesKey("week_start")
+        val DEFAULT_PERIOD = stringPreferencesKey("default_period_kind")
     }
 }
 

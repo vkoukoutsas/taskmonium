@@ -4,17 +4,14 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
-import com.vkoukoutsas.taskmonium.core.database.model.DayTotalRow
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.Category
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import java.time.DayOfWeek
-import java.time.LocalDate
 
 internal fun AppDayUsageRow.toAppUsage() = AppUsage(
     app = TrackedApp(
@@ -29,8 +26,6 @@ internal fun AppDayUsageRow.toAppUsage() = AppUsage(
     sessionCount = sessionCount,
     lastUsedAtMillis = lastUsedMs,
 )
-
-internal fun DayTotalRow.toDayTotal() = DayTotal(LocalDate.ofEpochDay(dayEpoch), foregroundMs, sessionCount)
 
 internal fun AppEntity.toTrackedApp() = TrackedApp(
     packageName = packageName,

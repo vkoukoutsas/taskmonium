@@ -10,7 +10,7 @@ See whether tracking works, and adjust appearance.
 ## Screens & states
 | Section | Items | Status |
 |---------|-------|--------|
-| Tracking | Usage access status + last update time → system settings; Hidden apps (SET-04); **Not tracked apps** with "Track again" (DNT-06, [do-not-track.md](do-not-track.md)); week numbering ISO / locale (RANGE-09) | ✅ / 🚧 |
+| Tracking | Usage access status + last update time → system settings; Hidden apps (SET-04); **Not tracked apps** with "Track again" (DNT-06, [do-not-track.md](do-not-track.md)); week numbering ISO / locale (RANGE-09, done: "Weeks" segmented control) | ✅ / 🚧 |
 | Appearance | Theme (System/Light/Dark), Dynamic color | ✅ |
 | Privacy | "Your data stays on this phone" | ✅ |
 | About | Version; licenses + privacy policy (SET-03) | ✅ / 🚧 |

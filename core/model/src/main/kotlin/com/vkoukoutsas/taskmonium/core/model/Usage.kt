@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.model
 
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * One continuous stretch of an app being in the foreground (on screen, screen on, unlocked).
@@ -27,3 +28,13 @@ data class DailyUsage(val date: LocalDate, val apps: List<AppUsage>) {
 
 /** One bar in a history chart. */
 data class DayTotal(val date: LocalDate, val foregroundMillis: Long, val sessionCount: Int)
+
+/** One month's total (Year view). */
+data class MonthTotal(val month: YearMonth, val foregroundMillis: Long, val sessionCount: Int)
+
+/** Clipped total of a [TimeRange]: sessions crossing its edges count only their part inside. */
+data class RangeTotal(val foregroundMillis: Long, val sessionCount: Int, val longestSessionMillis: Long) {
+    companion object {
+        val Empty = RangeTotal(0, 0, 0)
+    }
+}

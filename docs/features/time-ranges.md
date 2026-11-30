@@ -3,7 +3,8 @@
 - **Modules:** `core:model` (period model), `core:data` + `core:database` (range queries), `core:domain` (stats),
   `feature:today` (range selector), `feature:appdetail`
 - **Backlog epic:** RANGE (RANGE-01..10); supersedes TRK-10, TRK-12, TODAY-04
-- **Status:** planned (M2)
+- **Status:** RANGE-01..09 implemented (M2, 2026-11-30); tests written, first full test run pending.
+  Open: RANGE-10 (M3), the not-tracked "Other" row (DNT-10).
 
 ## Goal
 See usage not only for "a day" but for the windows people actually think in:
@@ -74,3 +75,30 @@ stats tests (averages over partial periods and missing days), ViewModel tests fo
 ## Decisions
 - **7d = today + the 6 previous calendar days** (confirmed 2026-11-30), not a rolling 168 h window.
 - 24 h and 48 h stay rolling windows ending now.
+
+## Implementation (2026-11-30)
+| Piece | Where |
+|-------|-------|
+| `UsagePeriod`, `PeriodKind`, `TimeRange`, `TimeBucket`, `WeekStart` | `core:model` `UsagePeriod.kt`; titles in `PeriodLabels.kt` |
+| Clipped range queries (`observeAppUsageInRange`, `observeTotalInRange`, `observeSessionsInRange`, `observeMonthTotals`) | `UsageSessionDao` → `UsageRepository` |
+| Buckets + stats (`PeriodUsage`, `PeriodStats`) | `core:domain` `GetPeriodUsageUseCase` |
+| Selection state + navigation bounds (`PeriodSelection`, `PeriodNavigation`) | `core:domain` `PeriodSelection.kt` |
+| Selector, navigator, stats summary, chart, picker | `core:ui` `PeriodUi.kt`, `PeriodPicker.kt` |
+| Week setting | `UserPreferences.weekStart`, Settings → Tracking → Weeks |
+
+Details decided while implementing:
+- **Rolling hourly bars** are 24 / 48 sliding one-hour slots ending exactly now (not clock-aligned), so the bars add
+  up to the total; each is labelled with the local hour it starts in.
+- **Hour labels** are sparse (0, 6, 12, 18), month-day labels too (1, 8, 15, 22, 29); TalkBack reads the total and
+  the busiest bucket instead of every bar.
+- **Selection** = kind + a day inside the period (`PeriodSelection`); no day means "the current period", so Day
+  stays on "Today" after midnight. Switching kind keeps the place (September → Week = its first week). Stored as one
+  SavedStateHandle value (`"WEEK@20415"`), also used as App detail's nav argument.
+- **Default kind** = the last kind picked (DataStore `default_period_kind`).
+- **Change vs previous:** a running period is compared with the same elapsed length of the previous one (Nov 1 →
+  Nov 30 15:00 vs Oct 1 → Oct 30 15:00); rolling windows with the window right before; hidden when that total is 0.
+- **Daily average:** shown for 7 d / Week / Month / Year only; divides by days from max(period start, first
+  recorded day) to min(period end, today), today included.
+- **Picker** offers every week / month / year from the first recorded day to today (not only those with sessions).
+- **Week setting** "Follow my locale" uses `WeekFields.of(Locale.getDefault())` (e.g. Sunday start in the US).
+  It changes week boundaries, numbers and titles everywhere at once.

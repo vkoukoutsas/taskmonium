@@ -9,7 +9,10 @@ In Nov 2026 the latest stable platform is **Android 17 = API 37** (SDK package `
 also ships minor SDK versions such as 37.1/37.2, which `compileSdk = 37` doesn't require).
 
 ## Decision
-- `compileSdk = 37`, `targetSdk = 37` (in `gradle/libs.versions.toml`, applied by the convention plugins).
+- `compileSdk = 37` with **minor level 2** (= compile against `platforms;android-37.2`), `targetSdk = 37`
+  (in `gradle/libs.versions.toml` as `compileSdk` + `compileSdkMinor`, applied by the convention plugins).
+  Update 2026-11-30 (INFRA-02b): Compose 1.13 / BOM 2026.11 requires compiling against ≥ 37.1, so the compile SDK
+  moved from 37.0 to the newest stable minor, 37.2. targetSdk has no minor level.
 - `minSdk = 31` (Android 12): every API we use exists there (`UsageEvents.Event.ACTIVITY_*` since 29,
   `AppOpsManager.unsafeCheckOpNoThrow` since 29, `ApplicationInfo.category` since 26), Material You dynamic color is
   always available, and the Pixel 9 (launched with Android 14, now on 17) is far above it. APIs newer than 31

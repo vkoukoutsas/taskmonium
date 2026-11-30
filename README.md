@@ -35,7 +35,8 @@ backup, a web platform and import on other phones).
 ## Prerequisites
 
 - **Android Studio** 2026.2.2 or newer (bundled JDK; for terminal builds set `JAVA_HOME` to its `jbr` folder).
-- Android SDK **Platform 37** (`platforms;android-37.0`): SDK Manager → SDK Platforms → Android 17.
+- Android SDK **Platform 37.2** (`platforms;android-37.2`): SDK Manager → SDK Platforms → Android 17 (show package
+  details → 37.2). Compose 1.13+ requires compiling against 37.1 or newer.
 - Toolchain (pinned): Gradle 9.7.1 (wrapper), AGP 9.3.1 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14.
 - Optional: Ruby 3.x + Bundler for Fastlane releases.
 

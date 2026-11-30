@@ -7,8 +7,12 @@ import androidx.room.Transaction
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.database.model.DayTotalRow
+import com.vkoukoutsas.taskmonium.core.database.model.MonthTotalRow
+import com.vkoukoutsas.taskmonium.core.database.model.RangeTotalRow
 import kotlinx.coroutines.flow.Flow
 
+// One DAO per table: the session queries (day, range, month, ingestion) belong together.
+@Suppress("TooManyFunctions")
 @Dao
 interface UsageSessionDao {
 
@@ -81,6 +85,101 @@ interface UsageSessionDao {
 
     @Query("SELECT * FROM usage_sessions WHERE package_name = :packageName AND day_epoch = :dayEpoch ORDER BY start_ms")
     fun observeSessions(packageName: String, dayEpoch: Long): Flow<List<UsageSessionEntity>>
+
+    // --- Ranges (RANGE-02) ------------------------------------------------------------------------------------------
+    // Any `[fromMs, toMs)` window. Sessions crossing an edge count only their part inside:
+    // MIN(end, to) - MAX(start, from).
+    // [fromDay, toDay] bound the scan on the day_epoch index; callers pass a day of margin on both sides because a
+    // session's day was recorded in the zone current at the time.
+    // `packageName = NULL` means "all non-excluded apps"; a package name means "that app only, even if hidden".
+
+    /** Per-app clipped totals for a range, with metadata; excluded apps included (flagged) like the day query. */
+    @Query(
+        """
+        SELECT s.package_name AS packageName,
+               SUM(MIN(s.end_ms, :toMs) - MAX(s.start_ms, :fromMs)) AS foregroundMs,
+               COUNT(*) AS sessionCount,
+               MAX(MIN(s.end_ms, :toMs)) AS lastUsedMs,
+               a.label AS label,
+               a.system_category AS systemCategory,
+               a.is_installed AS isInstalled,
+               a.category_id AS categoryId,
+               COALESCE(a.user_excluded, a.excluded_by_default, 0) AS isExcluded
+        FROM usage_sessions s
+        LEFT JOIN apps a ON a.package_name = s.package_name
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay
+          AND s.end_ms > :fromMs AND s.start_ms < :toMs
+        GROUP BY s.package_name
+        ORDER BY foregroundMs DESC
+        """,
+    )
+    fun observeAppUsageInRange(fromMs: Long, toMs: Long, fromDay: Long, toDay: Long): Flow<List<AppDayUsageRow>>
+
+    /** Clipped total, session count and longest session for a range. */
+    @Query(
+        """
+        SELECT COALESCE(SUM(MIN(s.end_ms, :toMs) - MAX(s.start_ms, :fromMs)), 0) AS foregroundMs,
+               COUNT(*) AS sessionCount,
+               COALESCE(MAX(MIN(s.end_ms, :toMs) - MAX(s.start_ms, :fromMs)), 0) AS longestMs
+        FROM usage_sessions s
+        LEFT JOIN apps a ON a.package_name = s.package_name
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay
+          AND s.end_ms > :fromMs AND s.start_ms < :toMs
+          AND CASE WHEN :packageName IS NULL
+                   THEN COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0
+                   ELSE s.package_name = :packageName END
+        """,
+    )
+    fun observeTotalInRange(
+        fromMs: Long,
+        toMs: Long,
+        fromDay: Long,
+        toDay: Long,
+        packageName: String?,
+    ): Flow<RangeTotalRow>
+
+    /** Raw (unclipped) sessions overlapping a range, for hourly buckets and session lists. */
+    @Query(
+        """
+        SELECT s.* FROM usage_sessions s
+        LEFT JOIN apps a ON a.package_name = s.package_name
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay
+          AND s.end_ms > :fromMs AND s.start_ms < :toMs
+          AND CASE WHEN :packageName IS NULL
+                   THEN COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0
+                   ELSE s.package_name = :packageName END
+        ORDER BY s.start_ms
+        """,
+    )
+    fun observeSessionsInRange(
+        fromMs: Long,
+        toMs: Long,
+        fromDay: Long,
+        toDay: Long,
+        packageName: String?,
+    ): Flow<List<UsageSessionEntity>>
+
+    /**
+     * Totals per calendar month in [fromDay, toDay] (Year view). day_epoch is a LOCAL date's epoch day, so reading it
+     * as a UTC date gives back exactly that local date.
+     */
+    @Query(
+        """
+        SELECT CAST(strftime('%Y', s.day_epoch * 86400, 'unixepoch') AS INTEGER) AS year,
+               CAST(strftime('%m', s.day_epoch * 86400, 'unixepoch') AS INTEGER) AS month,
+               SUM(s.end_ms - s.start_ms) AS foregroundMs,
+               COUNT(*) AS sessionCount
+        FROM usage_sessions s
+        LEFT JOIN apps a ON a.package_name = s.package_name
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay
+          AND CASE WHEN :packageName IS NULL
+                   THEN COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0
+                   ELSE s.package_name = :packageName END
+        GROUP BY year, month
+        ORDER BY year, month
+        """,
+    )
+    fun observeMonthTotals(fromDay: Long, toDay: Long, packageName: String?): Flow<List<MonthTotalRow>>
 
     /** Earliest day we have data for (history start), null when empty. */
     @Query("SELECT MIN(day_epoch) FROM usage_sessions")

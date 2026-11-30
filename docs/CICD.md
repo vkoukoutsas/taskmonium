@@ -11,8 +11,8 @@ Same pipeline design as tastymonium, minus Firebase. All workflows live in `.git
 
 ## Why SDK 37 is installed in CI
 GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the newest platform. Each workflow runs
-`sdkmanager "platforms;android-37.0"` before building (Android 17 uses the new `android-37.0` minor-version package
-naming).
+`sdkmanager "platforms;android-37.2"` before building. Android 17 ships minor SDK releases (`android-37.0`, `37.1`,
+`37.2`...); we compile against 37.2 because Compose 1.13+ requires at least 37.1.
 
 ## Versioning
 - `versionName` = tag without `v` (`1.2.3`), and `versionCode` = `MAJOR*1_000_000 + MINOR*1_000 + PATCH`.

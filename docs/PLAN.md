@@ -45,8 +45,9 @@ vs Work vs Games?". Order inside the milestone: **DNT first** (small, privacy, a
 change), then **RANGE** (the period selector is reused by categories), then **CAT**.
 - DNT-01..08 do-not-track: ingestion filter, purge in one transaction + secure delete, App detail action, Not tracked
   list, track again ([features/do-not-track.md](features/do-not-track.md), ADR-0014)
-- RANGE-01..09 rolling 24 h / 48 h / 7 d and calendar Day / ISO Week / Month / Year, charts, navigation, averages,
-  period picker, App detail ranges ([features/time-ranges.md](features/time-ranges.md))
+- ☑ RANGE-01..09 rolling 24 h / 48 h / 7 d and calendar Day / ISO Week / Month / Year, charts, navigation, averages,
+  period picker, App detail ranges ([features/time-ranges.md](features/time-ranges.md)). Implemented 2026-11-30
+  ahead of DNT; first full test run pending.
 - CAT-01..05 categories tab (one category per app, Uncategorized group, drill-down), seeding from
   `ApplicationInfo.category`, bulk assignment, breakdown chart, CRUD
 - CAT-06 retroactive category totals stated in the UI; CAT-07 category delete handles its rules in one transaction (ADR-0013)

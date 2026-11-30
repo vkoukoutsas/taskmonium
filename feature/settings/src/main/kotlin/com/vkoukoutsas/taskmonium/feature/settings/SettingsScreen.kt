@@ -41,6 +41,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 
 @Composable
@@ -116,6 +117,33 @@ private fun SettingsList(
         )
         // TODO(SET-04): hidden apps list (launchers/System UI hidden by default; user can unhide).
         // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
+        ListItem(
+            headlineContent = { Text("Weeks") },
+            supportingContent = {
+                Text(
+                    when (state.preferences.weekStart) {
+                        WeekStart.ISO -> "Start on Monday, ISO 8601 week numbers"
+                        WeekStart.LOCALE -> "First day and week numbers follow your language and region"
+                    },
+                )
+            },
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            WeekStart.entries.forEachIndexed { index, weekStart ->
+                SegmentedButton(
+                    selected = state.preferences.weekStart == weekStart,
+                    onClick = { onEvent(SettingsEvent.SetWeekStart(weekStart)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, WeekStart.entries.size),
+                ) {
+                    Text(
+                        when (weekStart) {
+                            WeekStart.ISO -> "ISO (Monday)"
+                            WeekStart.LOCALE -> "Follow my locale"
+                        },
+                    )
+                }
+            }
+        }
 
         HorizontalDivider()
         SectionHeader("Appearance")

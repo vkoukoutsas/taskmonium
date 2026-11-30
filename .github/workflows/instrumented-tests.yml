@@ -28,8 +28,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install Android SDK Platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+      - name: Install Android SDK Platform 37.2
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       # Downloads the API 37 ATD system image on first run (cached by setup-gradle afterwards is not guaranteed).
       - name: Run tests on managed Pixel 9 / API 37
