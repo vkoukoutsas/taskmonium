@@ -4,12 +4,12 @@
 # The toolchain is identical to the sibling project (tastymonium), which is verified to build on this machine.
 
 [versions]
-# Build toolchain
-#   Gradle 9.7.1 (wrapper) <- runs on JDK 17-27; we use Android Studio's bundled JDK
-#   AGP 9.3.1 <- needs Gradle >= 9.5.0
-#   Kotlin 2.4.21 <- supports Gradle <= 9.7.x and AGP <= 9.3.1
-# Bumping one of these usually means checking the other two.
-agp = "9.3.1"                      # AGP 9 has BUILT-IN Kotlin: no org.jetbrains.kotlin.android plugin
+# Build toolchain (INFRA-02b, Nov 2026: latest stable of each)
+#   Gradle 9.9.3 (wrapper) <- runs on JDK 17-27; we use Android Studio's bundled JDK
+#   AGP 9.5.3 <- Android Studio 2026.2.x syncs AGP <= 9.5
+#   Kotlin 2.4.21 + KSP 2.3.14 (latest; KSP2 is versioned independently of Kotlin)
+# Bumping one of these usually means checking the other two (and the Android Studio version).
+agp = "9.5.3"                      # AGP 9 has BUILT-IN Kotlin: no org.jetbrains.kotlin.android plugin
 kotlin = "2.4.21"
 ksp = "2.3.14"                     # KSP2: versioned independently of Kotlin since 2.3.0
 # SDK levels (ADR-0011)
