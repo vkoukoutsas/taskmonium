@@ -1,42 +1,247 @@
 package com.vkoukoutsas.taskmonium.feature.categories
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
+import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
+import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
+import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
+import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
+import java.time.LocalDate
+import kotlin.math.roundToInt
 
-/**
- * Milestone M2 (docs/features/categories.md). Planned:
- *   CAT-01 list categories with today's time per category (GetCategoryUsageUseCase, already implemented)
- *   CAT-02 seed default categories from the apps' declared system category (CategoryRepository.seedDefaultsIfEmpty)
- *   CAT-03 assign an app to a category (from app detail and from here)
- *   CAT-04 category breakdown chart on Today
- *   CAT-05 create / rename / recolor / delete categories
- * TODO(CAT-01): replace this placeholder with CategoriesViewModel + list.
- */
+/** [UNCATEGORIZED_ID] opens the Uncategorized group. */
+@Composable
+internal fun CategoriesScreen(
+    onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit,
+    viewModel: CategoriesViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.onEvent(CategoriesEvent.Resumed)
+        onPauseOrDispose { }
+    }
+    CategoriesContent(uiState, viewModel::onEvent, onCategoryClick)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CategoriesScreen(modifier: Modifier = Modifier) {
-    Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text("Categories") }) }) { padding ->
-        EmptyState(
-            icon = Icons.Outlined.Category,
-            title = "Categories are coming",
-            body = "Group apps into Social, Work, Games, Learning... and see how much time each group takes.",
-            modifier = Modifier.padding(padding),
-        )
+internal fun CategoriesContent(
+    uiState: CategoriesUiState,
+    onEvent: (CategoriesEvent) -> Unit,
+    onCategoryClick: (Long, PeriodKind, LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        modifier = modifier,
+        topBar = { TopAppBar(title = { Text("Categories") }) },
+        floatingActionButton = {
+            if (uiState is CategoriesUiState.Success) {
+                ExtendedFloatingActionButton(
+                    onClick = { showCreate = true },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("New category") },
+                )
+            }
+        },
+    ) { padding ->
+        when (uiState) {
+            CategoriesUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            is CategoriesUiState.Success -> {
+                CategoryList(
+                    state = uiState,
+                    onEvent = onEvent,
+                    onCategoryClick = { id ->
+                        onCategoryClick(id, uiState.period.kind, uiState.period.anchor(uiState.today))
+                    },
+                    onPickPeriod = { showPicker = true },
+                    modifier = Modifier.padding(padding),
+                )
+                if (showPicker) {
+                    PeriodPickerDialog(
+                        period = uiState.period,
+                        today = uiState.today,
+                        firstRecordedDay = uiState.firstRecordedDay,
+                        onSelect = {
+                            onEvent(CategoriesEvent.SelectPeriod(it))
+                            showPicker = false
+                        },
+                        onDismiss = { showPicker = false },
+                    )
+                }
+                if (showCreate) {
+                    CategoryEditDialog(
+                        initial = null,
+                        takenNames = uiState.categories.mapTo(HashSet()) { it.name },
+                        onSave = { name, color ->
+                            onEvent(CategoriesEvent.Create(name, color))
+                            showCreate = false
+                        },
+                        onDismiss = { showCreate = false },
+                    )
+                }
+            }
+        }
     }
 }
+
+@Composable
+private fun CategoryList(
+    state: CategoriesUiState.Success,
+    onEvent: (CategoriesEvent) -> Unit,
+    onCategoryClick: (Long) -> Unit,
+    onPickPeriod: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val total = state.totalMillis
+    LazyColumn(modifier.fillMaxSize()) {
+        item {
+            PeriodSelector(
+                selected = state.period.kind,
+                onSelect = { onEvent(CategoriesEvent.SelectKind(it)) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        item {
+            PeriodNavigator(
+                period = state.period,
+                today = state.today,
+                canGoBack = state.canGoBack,
+                canGoForward = state.canGoForward,
+                onPrevious = { onEvent(CategoriesEvent.Previous) },
+                onNext = { onEvent(CategoriesEvent.Next) },
+                onNow = { onEvent(CategoriesEvent.GoToNow) },
+                onTitleClick = onPickPeriod,
+            )
+        }
+        item {
+            Text(
+                formatDurationText(total, suffix = if (state.isCurrent) " so far" else ""),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        items(state.groups, key = { it.category?.id ?: UNCATEGORIZED_ID }) { group ->
+            CategoryRow(group, total, onClick = { onCategoryClick(group.category?.id ?: UNCATEGORIZED_ID) })
+        }
+        item {
+            // CAT-06 / ADR-0013: regrouping an app changes past totals too.
+            Text(
+                "Totals use current categories, also for past days. Hidden apps are not counted.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryRow(group: CategoryUsage, total: Long, onClick: () -> Unit) {
+    val name = group.category?.name ?: "Uncategorized"
+    val fraction = if (total > 0) group.foregroundMillis.toFloat() / total else 0f
+    val percent = (fraction * 100).roundToInt()
+    val apps = if (group.apps.size == 1) "1 app" else "${group.apps.size} apps"
+    val color = group.category?.colorArgb
+    ListItem(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$name, ${formatDurationForAccessibility(group.foregroundMillis)}, " +
+                    "$percent percent, $apps"
+            },
+        leadingContent = { CategoryDot(color, size = 16.dp) },
+        content = { Text(name) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("$apps · $percent %")
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    color = color?.let { Color(it.toInt()) } ?: MaterialTheme.colorScheme.outline,
+                    drawStopIndicator = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        trailingContent = { Text(formatDurationText(group.foregroundMillis)) },
+    )
+}
+
+/** Route value for the Uncategorized group (category ids start at 1). */
+internal const val UNCATEGORIZED_ID = -1L
 
 @Preview
 @Composable
 private fun CategoriesPreview() {
-    TaskmoniumTheme { CategoriesScreen() }
+    val today = LocalDate.of(2026, 11, 30)
+    val social = Category(1, "Social", 0xFF1E88E5)
+    val learning = Category(2, "German learning", 0xFF43A047)
+    fun usage(pkg: String, minutes: Long, category: Long?) =
+        AppUsage(TrackedApp(pkg, pkg, categoryId = category), minutes * 60_000, 3, 0)
+    TaskmoniumTheme {
+        CategoriesContent(
+            uiState = CategoriesUiState.Success(
+                period = UsagePeriod.Day(today),
+                today = today,
+                canGoBack = true,
+                canGoForward = false,
+                firstRecordedDay = today.minusDays(5),
+                groups = listOf(
+                    CategoryUsage(social, 95 * 60_000, listOf(usage("Instagram", 95, 1))),
+                    CategoryUsage(learning, 25 * 60_000, listOf(usage("Duolingo", 25, 2))),
+                    CategoryUsage(null, 40 * 60_000, listOf(usage("Browser", 40, null))),
+                ),
+            ),
+            onEvent = {},
+            onCategoryClick = { _, _, _ -> },
+        )
+    }
 }

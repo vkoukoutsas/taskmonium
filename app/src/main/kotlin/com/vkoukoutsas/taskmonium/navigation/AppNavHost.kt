@@ -8,6 +8,8 @@ import androidx.navigation.navOptions
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.appDetailScreen
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.navigateToAppDetail
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoriesScreen
+import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoryDetailScreen
+import com.vkoukoutsas.taskmonium.feature.categories.navigation.navigateToCategoryDetail
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.navigateToOnboarding
@@ -28,6 +30,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *
  *   Onboarding ──► Today ──► App detail
  *                  Categories | Goals | Settings   (tabs)
+ *                  Categories ──► Category detail ──► App detail
  *                                       Settings ──► Hidden apps
  */
 @Composable
@@ -51,7 +54,8 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onGrantAccessClick = { navController.navigateToOnboarding() },
         )
         appDetailScreen(onBack = navController::popBackStack)
-        categoriesScreen()
+        categoriesScreen(onCategoryClick = navController::navigateToCategoryDetail)
+        categoryDetailScreen(onBack = navController::popBackStack, onAppClick = navController::navigateToAppDetail)
         goalsScreen()
         settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)
         hiddenAppsScreen(onBack = navController::popBackStack)
