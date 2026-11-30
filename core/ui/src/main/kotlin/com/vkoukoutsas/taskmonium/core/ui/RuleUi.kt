@@ -3,7 +3,6 @@ package com.vkoukoutsas.taskmonium.core.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -148,13 +147,12 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (showProgress && progress.hasData) {
-                // DES-02: tabular figures for the numbers.
-                Text(progressText(progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
-            }
-            status?.let { Text(it, color = if (showProgress) color else Color.Unspecified) }
+        if (showProgress && progress.hasData) {
+            // DES-02: tabular figures for the numbers.
+            Text(progressText(progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
         }
+        // The status ("765 steps to go", "Reached") goes on its own line under the numbers, full width.
+        status?.let { Text(it, color = if (showProgress) color else Color.Unspecified) }
         note?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
     }
 }
