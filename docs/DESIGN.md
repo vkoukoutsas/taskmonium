@@ -25,7 +25,7 @@ flowchart LR
     end
 ```
 
-**Planned (MF, FIT-10): two areas.** Proposed (open decision): the bottom bar becomes **Screen time · Fitness · Goals ·
+**Planned (MF, FIT-10): two areas.** Decided 2026-11-30 (option A): the bottom bar becomes **Screen time · Fitness · Goals ·
 Settings**. Screen time is today's Today tab with Categories inside it ("Apps · Categories"). Fitness is new. Goals gets top tabs
 "Screen time | Fitness". Settings gets a Health Connect section. See [features/fitness.md](features/fitness.md).
 

@@ -294,7 +294,8 @@ limits. Own channel, **"Fitness reminders"**, so either domain can be muted in A
 | Longer periods | add the pace, as screen time does: "about 9,000 steps a day for 4 days" |
 | Goal reached (switch, default on) | "Goal reached: 8,000 steps" / "8,412 steps today. Nice walk." |
 
-Timing: once a day at a random time 10:30–18:30, fixed per rule and day, sendable until 19:30 (as GOAL-08).
+Timing (decided 2026-11-30: the same window as screen time): once a day at a random time 10:30–18:30, fixed per
+rule and day, sendable until 19:30 (as GOAL-08).
 
 **Freshness.** Run the catch-up sync before the check. Send nothing if it fails or background access is missing.
 Watches upload late, so "not started" is sent only after a successful sync in this run, and the text says what Health
@@ -304,15 +305,15 @@ Connect shows ("No walk in Health Connect yet today") rather than claiming the u
 
 ### Two areas in the bottom bar (FIT-10)
 
-The tab layout is an open decision ([Open decisions](#open-decisions)). Options compared:
+**Decided 2026-11-30: option A.** Options compared:
 
 | Option | Bottom bar | Categories | Strength | Weakness |
 |--------|------------|------------|----------|----------|
-| **A (proposed)** | Screen time · Fitness · Goals · Settings | "Apps \| Categories" inside Screen time | two equal areas, one tap between them, Goals in one place | Categories is one tap deeper |
+| **A (chosen)** | Screen time · Fitness · Goals · Settings | "Apps \| Categories" inside Screen time | two equal areas, one tap between them, Goals in one place | Categories is one tap deeper |
 | B | Today · Categories · Fitness · Goals · Settings | own tab | nothing moves | five tabs, three of them screen time; the two areas don't read as equals |
 | C | area switch in the top bar; per area: Overview · Details · Goals, plus Settings | inside the Screen time area | each area is a clean mini-app | switching areas takes two taps; Goals splits into two places, against the "one Goals tab, split inside" requirement |
 
-Proposed (A):
+Option A:
 
 ```
  ┌──────────────────────────────────────────────────┐
@@ -454,11 +455,12 @@ Connect." **Connect** / **Not now**.
 
 ## Open decisions
 
-Decided 2026-11-30: steps only plus walking/hiking and cycling (incl. static bike and e-bike); fixed activity groups;
-keep all imported data, no delete on disconnect; catch-up sync from the last data day; fitness data in the backup;
-schema open to more metrics and activities.
+All decided 2026-11-30:
+- Steps only, plus walking/hiking and cycling (incl. static bike and e-bike); fixed activity groups.
+- Keep all imported data, no delete on disconnect; catch-up sync from the last data day; fitness data in the backup.
+- Schema open to more metrics and activities.
+- **Tabs: option A**, four tabs (Screen time · Fitness · Goals · Settings), Categories inside Screen time, Goals one
+  tab split Screen time | Fitness.
+- **Reminder window:** fitness uses the same 10:30–18:30 window as screen time (sendable until 19:30).
 
-Still open:
-1. **Tabs:** four tabs with Categories inside Screen time (proposed), five tabs, or an area switcher.
-2. **Reminder window for fitness:** the same 10:30–18:30 (proposed for v1), or its own setting (e.g. evenings for
-   steps)?
+No open decisions remain for v1.

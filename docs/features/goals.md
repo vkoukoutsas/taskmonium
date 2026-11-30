@@ -132,7 +132,8 @@ ViewModel tests; worker test with work-testing (threshold crossing → exactly o
 
 ## Open questions
 - "5 more minutes" snooze semantics for GOAL-07 (once per day? per open?).
-- Fitness reminder window: shared 10:30–18:30 or its own setting (see [fitness.md](fitness.md#open-decisions)).
+- ~~Fitness reminder window~~: decided 2026-11-30, fitness reminders use the same 10:30–18:30 window
+  ([fitness.md](fitness.md#open-decisions)).
 
 ## Implementation (2026-11-30)
 | Piece | Where |
