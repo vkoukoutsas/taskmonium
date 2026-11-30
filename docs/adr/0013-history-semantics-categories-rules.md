@@ -39,6 +39,13 @@ when a category is deleted.
 − Category totals for past days can change after recategorizing (documented in the UI).
 − One extra table, a worker step and a migration in M3.
 
+## Implementation note (2026-11-30)
+
+Point 3 shipped in schema v2 (GOAL-11 / CAT-07): `usage_rules.target_package`, `target_category_id` (FK → categories,
+ON DELETE SET NULL as a safety net), `uid`, `target_label`. `CategoryDao.deleteWithRules` disables (default) or deletes
+the rules and deletes the category in one transaction; a disabled draft keeps the category's name as its label.
+Snapshots (point 2, GOAL-10) are still open.
+
 ## Planning clarification
 
 Keep the existing category history decision. Before enabling category rules, implement CAT-07 and GOAL-11 together: disabling a rule clears the deleted category's FK and keeps a retargetable draft. Enabled rules require a valid target. GOAL-10 preserves the rule definition and applicable membership before a later edit can change a closed day's result. Treat insufficiently covered days as unknown; test late evaluation, timezone changes and deletion before displaying streaks.

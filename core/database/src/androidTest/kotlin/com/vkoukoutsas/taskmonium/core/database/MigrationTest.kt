@@ -1,17 +1,64 @@
 package com.vkoukoutsas.taskmonium.core.database
 
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Ignore
+import androidx.test.platform.app.InstrumentationRegistry
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
+import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Uses MigrationTestHelper + the exported JSON in /schemas to verify every upgrade path.
+ * Uses MigrationTestHelper + the exported JSON in /schemas to verify every upgrade path on a device.
  * The single most important test for not destroying usage history (which the OS no longer has).
+ * The JVM twin (MigrationJvmTest, Robolectric) covers rule targets in detail; this one checks the real SQLite.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), TaskmoniumDatabase::class.java)
+
     @Test
-    @Ignore("TODO(INFRA-14): enable when schema version 2 exists")
-    fun migrateAll_fromV1_toLatest() = Unit
+    fun migrateAll_fromV1_toLatest_keepsSessionsAndRules() {
+        helper.createDatabase(DB, 1).use { db ->
+            db.insert(
+                "usage_sessions",
+                SQLiteDatabase.CONFLICT_ABORT,
+                ContentValues().apply {
+                    put("package_name", "insta")
+                    put("start_ms", 0L)
+                    put("end_ms", 1_000L)
+                    put("day_epoch", 20_000L)
+                },
+            )
+            db.insert(
+                "usage_rules",
+                SQLiteDatabase.CONFLICT_ABORT,
+                ContentValues().apply {
+                    put("target_type", "TOTAL")
+                    put("type", "LIMIT")
+                    put("minutes_per_day", 120)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 1)
+                },
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 2, true, MIGRATION_1_2).use { db ->
+            db.query("SELECT COUNT(*) FROM usage_sessions").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
+            db.query("SELECT enabled FROM usage_rules").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0))
+            }
+        }
+    }
+
+    private companion object {
+        const val DB = "migration-test.db"
+    }
 }

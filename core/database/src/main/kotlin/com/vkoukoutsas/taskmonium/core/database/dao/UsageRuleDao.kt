@@ -11,13 +11,20 @@ interface UsageRuleDao {
     @Query("SELECT * FROM usage_rules ORDER BY id")
     fun observeAll(): Flow<List<UsageRuleEntity>>
 
+    @Query("SELECT * FROM usage_rules WHERE id = :id")
+    fun observeById(id: Long): Flow<UsageRuleEntity?>
+
+    /** Rules a category deletion affects (CAT-07 confirm dialog). */
+    @Query("SELECT * FROM usage_rules WHERE target_type = 'CATEGORY' AND target_category_id = :categoryId ORDER BY id")
+    fun observeForCategory(categoryId: Long): Flow<List<UsageRuleEntity>>
+
     @Upsert
     suspend fun upsert(rule: UsageRuleEntity): Long
 
     @Query("DELETE FROM usage_rules WHERE id = :id")
     suspend fun delete(id: Long)
 
-    /** Deleting an app's/category's rules when the target disappears (GOAL-02). */
-    @Query("DELETE FROM usage_rules WHERE target_type = :targetType AND target_value = :targetValue")
-    suspend fun deleteForTarget(targetType: String, targetValue: String)
+    /** Deleting an app's rules (DNT-04 erases them with the app). */
+    @Query("DELETE FROM usage_rules WHERE target_type = 'APP' AND target_package = :packageName")
+    suspend fun deleteForApp(packageName: String)
 }

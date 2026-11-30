@@ -4,8 +4,14 @@ Room writes one JSON file per database version here
 (`com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase/<version>.json`) at compile time. **Commit them.** They are:
 
 - the reviewable history of the DB schema (like Flyway/Alembic migration files),
-- the input for `MigrationTestHelper` tests in `src/androidTest`, which verify that upgrading from
-  every previous version works on a real SQLite engine.
+- the input for the migration tests: `MigrationJvmTest` (`src/test`, Robolectric) builds a populated database from
+  an old JSON and opens it with the current Room database, so Room migrates and validates it on every JVM run;
+  `MigrationTest` (`src/androidTest`, `MigrationTestHelper`) repeats it on a device's SQLite.
+
+| Version | Change | Migration |
+|---------|--------|-----------|
+| 1 | usage_sessions, apps, categories, usage_rules | — |
+| 2 | usage_rules: typed targets with FK to categories (SET NULL), uid, target_label (GOAL-11 / CAT-07) | `MIGRATION_1_2` (table rebuild) |
 
 Rule: any PR that changes an `@Entity` must bump `TaskmoniumDatabase.version`, add a migration
 (or an `AutoMigration`), and include the new JSON file (INFRA-14).

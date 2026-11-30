@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
@@ -14,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -46,6 +48,8 @@ sealed interface CategoryDetailUiState {
         /** Apps that can be added (not hidden, not already in the category), by name. Empty for Uncategorized. */
         val candidates: List<AppCandidate>,
         val categories: List<Category>,
+        /** Rules targeting this category: listed when deleting it (CAT-07). */
+        val rules: List<UsageRule> = emptyList(),
     ) : CategoryDetailUiState {
         val totalMillis: Long get() = members.sumOf { it.foregroundMillis }
     }
@@ -56,7 +60,9 @@ data class AppCandidate(val app: TrackedApp, val currentCategory: Category?)
 
 sealed interface CategoryDetailEvent {
     data class Edit(val name: String, val colorArgb: Long) : CategoryDetailEvent
-    data object Delete : CategoryDetailEvent
+
+    /** CAT-07: [deleteRules] = false disables the category's rules as retargetable drafts. */
+    data class Delete(val deleteRules: Boolean = false) : CategoryDetailEvent
 
     /** CAT-03 bulk assignment. */
     data class AddApps(val packageNames: Set<String>) : CategoryDetailEvent
@@ -76,6 +82,7 @@ class CategoryDetailViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     private val appRepository: AppRepository,
     private val categoryRepository: CategoryRepository,
+    ruleRepository: UsageRuleRepository,
     userDataRepository: UserDataRepository,
     observeClock: ObserveClockUseCase,
 ) : ViewModel() {
@@ -88,6 +95,8 @@ class CategoryDetailViewModel @Inject constructor(
     val messages = _messages.receiveAsFlow()
 
     private val category: Flow<Category?> = categoryId?.let(categoryRepository::observeCategory) ?: flowOf(null)
+    private val rules: Flow<List<UsageRule>> =
+        categoryId?.let(ruleRepository::observeRulesForCategory) ?: flowOf(emptyList())
 
     val uiState: StateFlow<CategoryDetailUiState> = combine(
         userDataRepository.userPreferences,
@@ -100,11 +109,12 @@ class CategoryDetailViewModel @Inject constructor(
             categoryRepository.observeCategories(),
             appRepository.observeApps(),
             usageRepository.observeAppUsageInRange(period.range(snapshot.nowMillis, snapshot.zone)),
-        ) { current, categories, apps, usage ->
+            rules,
+        ) { current, categories, apps, usage, categoryRules ->
             if (categoryId != null && current == null) {
                 CategoryDetailUiState.Deleted
             } else {
-                state(current, period, snapshot.today, categories, apps, usage)
+                state(current, period, snapshot.today, categories, apps, usage).copy(rules = categoryRules)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoryDetailUiState.Loading)
@@ -148,8 +158,8 @@ class CategoryDetailViewModel @Inject constructor(
                 }
             }
 
-            CategoryDetailEvent.Delete -> categoryId?.let { id ->
-                viewModelScope.launch { categoryRepository.deleteCategory(id) }
+            is CategoryDetailEvent.Delete -> categoryId?.let { id ->
+                viewModelScope.launch { categoryRepository.deleteCategory(id, event.deleteRules) }
             }
 
             is CategoryDetailEvent.AddApps -> shown?.let { add(it, event.packageNames) }

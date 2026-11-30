@@ -56,12 +56,15 @@ import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.title
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
+import com.vkoukoutsas.taskmonium.core.ui.label
+import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
 import java.time.LocalDate
 
 @Composable
@@ -149,8 +152,9 @@ internal fun CategoryDetailContent(
             DetailDialog.DELETE -> DeleteDialog(
                 category = category,
                 appCount = state.members.size,
-                onConfirm = {
-                    onEvent(CategoryDetailEvent.Delete)
+                rules = state.rules,
+                onConfirm = { deleteRules ->
+                    onEvent(CategoryDetailEvent.Delete(deleteRules))
                     dialog = DetailDialog.NONE
                 },
                 onDismiss = { dialog = DetailDialog.NONE },
@@ -251,13 +255,47 @@ private fun MemberRow(usage: AppUsage, canRemove: Boolean, onClick: () -> Unit, 
 }
 
 @Composable
-private fun DeleteDialog(category: Category, appCount: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDialog(
+    category: Category,
+    appCount: Int,
+    rules: List<UsageRule>,
+    onConfirm: (deleteRules: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val apps = if (appCount == 1) "Its app becomes" else "Its $appCount apps become"
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete ${category.name}?") },
-        text = { Text("$apps Uncategorized. Usage history is kept.") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("$apps Uncategorized. Usage history is kept.")
+                if (rules.isNotEmpty()) {
+                    // CAT-07: the user sees which goals and limits are affected and chooses what happens to them.
+                    Text(
+                        if (rules.size == 1) {
+                            "1 goal or limit uses this category:"
+                        } else {
+                            "${rules.size} goals or limits use this category:"
+                        },
+                    )
+                    rules.forEach { rule -> Text("• ${rule.type.label}: ${ruleAmountText(rule)}") }
+                    Text(
+                        "Disable keeps them paused so you can pick another target. Delete removes them.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (rules.isEmpty()) {
+                TextButton(onClick = { onConfirm(false) }) { Text("Delete") }
+            } else {
+                Row {
+                    TextButton(onClick = { onConfirm(true) }) { Text("Delete rules") }
+                    TextButton(onClick = { onConfirm(false) }) { Text("Disable rules") }
+                }
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

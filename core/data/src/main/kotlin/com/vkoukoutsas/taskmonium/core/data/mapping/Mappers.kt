@@ -41,7 +41,10 @@ internal fun AppEntity.toTrackedApp() = TrackedApp(
 internal fun CategoryEntity.toCategory() = Category(id, name, colorArgb, iconKey, sortOrder)
 internal fun Category.toEntity() = CategoryEntity(id, name, colorArgb, iconKey, sortOrder)
 
-/** Unknown/corrupt rows (unknown target or type) map to null and are skipped rather than crashing. */
+/**
+ * Unknown/corrupt rows (unknown target type or rule type) map to null and are skipped rather than crashing.
+ * A CATEGORY row without a category (CAT-07 draft) maps to [RuleTarget.NoTarget], and is never enabled.
+ */
 internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
     val target = toRuleTarget()
     val ruleType = RuleType.entries.firstOrNull { it.name == type }
@@ -52,27 +55,34 @@ internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
         type = ruleType,
         minutesPerDay = minutesPerDay,
         activeDays = DayOfWeek.entries.filter { activeDaysMask and (1 shl it.ordinal) != 0 }.toSet(),
-        enabled = enabled,
+        enabled = enabled && target != RuleTarget.NoTarget,
+        uid = uid,
+        targetLabel = targetLabel,
     )
 }
 
 private fun UsageRuleEntity.toRuleTarget(): RuleTarget? = when (targetType) {
-    TARGET_APP -> targetValue?.let(RuleTarget::App)
-    TARGET_CATEGORY -> targetValue?.toLongOrNull()?.let(RuleTarget::CategoryTarget)
+    TARGET_APP -> targetPackage?.let(RuleTarget::App) ?: RuleTarget.NoTarget
+    TARGET_CATEGORY -> targetCategoryId?.let(RuleTarget::CategoryTarget) ?: RuleTarget.NoTarget
     TARGET_TOTAL -> RuleTarget.TotalScreenTime
     else -> null
 }
 
+/** [RuleTarget.NoTarget] is stored as a CATEGORY row without a category: the only way a draft loses its target. */
 internal fun UsageRule.toEntity(): UsageRuleEntity {
-    val (targetType, targetValue) = when (val t = target) {
-        is RuleTarget.App -> TARGET_APP to t.packageName
-        is RuleTarget.CategoryTarget -> TARGET_CATEGORY to t.categoryId.toString()
-        RuleTarget.TotalScreenTime -> TARGET_TOTAL to null
+    val (targetType, pkg, categoryId) = when (val t = target) {
+        is RuleTarget.App -> Triple(TARGET_APP, t.packageName, null)
+        is RuleTarget.CategoryTarget -> Triple(TARGET_CATEGORY, null, t.categoryId)
+        RuleTarget.TotalScreenTime -> Triple(TARGET_TOTAL, null, null)
+        RuleTarget.NoTarget -> Triple(TARGET_CATEGORY, null, null)
     }
     return UsageRuleEntity(
         id = id,
+        uid = uid,
         targetType = targetType,
-        targetValue = targetValue,
+        targetPackage = pkg,
+        targetCategoryId = categoryId,
+        targetLabel = targetLabel,
         type = type.name,
         minutesPerDay = minutesPerDay,
         activeDaysMask = activeDays.fold(0) { mask, day -> mask or (1 shl day.ordinal) },

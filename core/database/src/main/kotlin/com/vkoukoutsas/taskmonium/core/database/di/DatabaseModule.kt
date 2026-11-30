@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,6 +23,7 @@ internal object DatabaseModule {
     @Singleton
     fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase =
         Room.databaseBuilder(context, TaskmoniumDatabase::class.java, "taskmonium.db")
+            .addMigrations(*ALL_MIGRATIONS)
             // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
             .build()
 

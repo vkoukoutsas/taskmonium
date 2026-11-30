@@ -1,0 +1,169 @@
+package com.vkoukoutsas.taskmonium.core.database
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * INFRA-14 on the JVM (Robolectric's SQLite): builds a populated **v1** database file from the exported
+ * `schemas/.../1.json` (tables, indices and Room's identity hash), then opens it with the current Room database and
+ * its migrations, exactly like an app update does. Room runs the migration and validates every table against the
+ * current schema, so a mismatch fails here. The instrumented MigrationTest repeats this on a device after the TRK-09
+ * freeze. (MigrationTestHelper itself can't be used here: it rejects Windows paths.)
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
+class MigrationJvmTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private lateinit var file: File
+
+    @Before
+    fun setUp() {
+        file = context.getDatabasePath(DB_NAME).also {
+            it.parentFile?.mkdirs()
+            it.delete()
+        }
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase(DB_NAME)
+    }
+
+    @Test
+    fun `1 to 2 keeps history and types every rule target`() = runTest {
+        createV1 { db ->
+            db.insertOrThrow("categories", null, category(id = 7, name = "Social"))
+            db.insertOrThrow("apps", null, app("insta", categoryId = 7))
+            db.insertOrThrow("apps", null, app("duo", categoryId = null))
+            repeat(3) { i -> db.insertOrThrow("usage_sessions", null, session("insta", start = i * 1_000L)) }
+            db.insertOrThrow("usage_rules", null, rule(1, "APP", "insta", "LIMIT", 20))
+            db.insertOrThrow("usage_rules", null, rule(2, "CATEGORY", "7", "MIN_GOAL", 60))
+            db.insertOrThrow("usage_rules", null, rule(3, "CATEGORY", "99", "LIMIT", 30)) // category deleted
+            db.insertOrThrow("usage_rules", null, rule(4, "TOTAL", null, "MAX_GOAL", 180))
+            db.insertOrThrow("usage_rules", null, rule(5, "APP", null, "LIMIT", 10)) // corrupt: no package
+        }
+
+        withMigratedRoom { room ->
+            assertThat(room.appDao().observeAll().first()).hasSize(2)
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+            assertThat(room.categoryDao().count()).isEqualTo(1)
+
+            val rules = room.usageRuleDao().observeAll().first().associateBy { it.id }
+            assertThat(rules.getValue(1).targetPackage).isEqualTo("insta")
+            assertThat(rules.getValue(1).enabled).isTrue()
+            assertThat(rules.getValue(2).targetCategoryId).isEqualTo(7)
+            assertThat(rules.getValue(2).enabled).isTrue()
+            assertThat(rules.getValue(3).targetCategoryId).isNull()
+            assertThat(rules.getValue(3).enabled).isFalse() // a draft, never an enabled rule without a target
+            assertThat(rules.getValue(4).targetType).isEqualTo("TOTAL")
+            assertThat(rules.getValue(4).enabled).isTrue()
+            assertThat(rules.getValue(5).enabled).isFalse()
+            assertThat(rules.values.map { it.uid }.toSet()).hasSize(5)
+            assertThat(rules.values.all { UUID_REGEX.matches(it.uid) }).isTrue()
+
+            // The new FK works: CAT-07 disables the category's rules and the apps become Uncategorized.
+            room.categoryDao().deleteWithRules(7, "Social", deleteRules = false)
+            val social = room.usageRuleDao().observeAll().first().first { it.id == 2L }
+            assertThat(social.enabled).isFalse()
+            assertThat(social.targetCategoryId).isNull()
+            assertThat(social.targetLabel).isEqualTo("Social")
+            assertThat(room.appDao().observeAll().first().map { it.categoryId }).containsExactly(null, null)
+        }
+    }
+
+    @Test
+    fun `an empty v1 database migrates`() = runTest {
+        createV1 { }
+        withMigratedRoom { room -> assertThat(room.usageRuleDao().observeAll().first()).isEmpty() }
+    }
+
+    /** A v1 file as v1 of the app left it: v1 tables + indices, Room's v1 identity hash, user_version 1. */
+    private fun createV1(populate: (SQLiteDatabase) -> Unit) {
+        val schema = JSONObject(File(SCHEMAS, "1.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            val entities = schema.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) {
+                    db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                }
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.version = 1
+            populate(db)
+        }
+    }
+
+    private suspend fun withMigratedRoom(block: suspend (TaskmoniumDatabase) -> Unit) {
+        val room = Room.databaseBuilder(context, TaskmoniumDatabase::class.java, DB_NAME)
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
+        try {
+            block(room)
+        } finally {
+            room.close()
+        }
+    }
+
+    private fun category(id: Long, name: String) = ContentValues().apply {
+        put("id", id)
+        put("name", name)
+        put("color_argb", 0xFF1E88E5)
+        put("sort_order", 0)
+    }
+
+    private fun app(pkg: String, categoryId: Long?) = ContentValues().apply {
+        put("package_name", pkg)
+        put("label", pkg)
+        put("system_category", "UNDEFINED")
+        put("is_installed", 1)
+        put("excluded_by_default", 0)
+        put("category_id", categoryId)
+        put("first_seen_ms", 0)
+    }
+
+    private fun session(pkg: String, start: Long) = ContentValues().apply {
+        put("package_name", pkg)
+        put("start_ms", start)
+        put("end_ms", start + 500)
+        put("day_epoch", DAY.toEpochDay())
+    }
+
+    private fun rule(id: Long, targetType: String, targetValue: String?, type: String, minutes: Int) =
+        ContentValues().apply {
+            put("id", id)
+            put("target_type", targetType)
+            put("target_value", targetValue)
+            put("type", type)
+            put("minutes_per_day", minutes)
+            put("active_days_mask", 0b1111111)
+            put("enabled", 1)
+        }
+
+    private companion object {
+        const val DB_NAME = "migration-test.db"
+        val SCHEMAS = File("schemas/com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase")
+        val DAY: LocalDate = LocalDate.of(2026, 11, 30)
+        val UUID_REGEX = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    }
+}

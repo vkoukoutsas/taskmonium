@@ -54,10 +54,14 @@ rules that apply to the app (its own, its category's, total) with their progress
 | History (GOAL-03) | — | Calendar of respected/exceeded days, current streak |
 
 ## Data
-- `usage_rules` table (schema v1), `UsageRuleRepository` (done), mapping with weekday bitmask (done).
-- `EvaluateUsageRulesUseCase` (done + tested; overlap test added in GOAL-09).
-- New (GOAL-10/11, one migration): `rule_day_results` snapshots; typed targets `target_package` /
-  `target_category_id` (FK → categories) instead of text `target_value`; rule `uid` (shared with DATA-06).
+- `usage_rules` table, schema v2 (GOAL-11, done): typed targets `target_package` / `target_category_id`
+  (FK → categories, SET NULL), rule `uid` (shared with DATA-06), `target_label`; `MIGRATION_1_2` rebuilds the table
+  and turns rules with a missing category into disabled drafts.
+- `UsageRuleRepository` validates on save (`UsageRule.problems()`: 1–1440 min, ≥ 1 day, enabled ⇒ target) and assigns
+  the uid. A category draft maps to `RuleTarget.NoTarget` and is never enabled.
+- `EvaluateUsageRulesUseCase(clock)`: the viewing-zone day of the clock with the usage screen's clipped non-hidden
+  app totals; disabled rules come back as `PAUSED`; overlap regression (GOAL-09) done.
+- Still to come (GOAL-10, its own migration): `rule_day_results` snapshots.
 - Notification de-duplication: DataStore key per (rule, threshold, day) (GOAL-06).
 
 ## Navigation

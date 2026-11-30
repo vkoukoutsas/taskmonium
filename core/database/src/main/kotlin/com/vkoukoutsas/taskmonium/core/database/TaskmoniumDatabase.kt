@@ -14,7 +14,9 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 /**
  * Schema version history:
  *   1 - usage_sessions, apps, categories, usage_rules (categories/rules tables used from M2/M3)
- * Next changes -> bump version + AutoMigration + MigrationTest (INFRA-14).
+ *   2 - usage_rules: typed targets (target_package, target_category_id FK -> categories SET NULL), uid, target_label
+ *       (GOAL-11 / CAT-07). Manual migration: [MIGRATION_1_2].
+ * Next changes -> bump version + migration + MigrationTest (INFRA-14). Register manual migrations in DatabaseModule.
  */
 @Database(
     entities = [
@@ -23,7 +25,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
         CategoryEntity::class,
         UsageRuleEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
     autoMigrations = [],
 )

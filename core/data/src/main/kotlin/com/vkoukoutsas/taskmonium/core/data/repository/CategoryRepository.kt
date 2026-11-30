@@ -21,8 +21,11 @@ interface CategoryRepository {
     /** Insert (id = 0, placed last) or update. Returns the id. */
     suspend fun saveCategory(category: Category): Long
 
-    /** Apps in the category become "Uncategorized" (FK ON DELETE SET NULL). */
-    suspend fun deleteCategory(id: Long)
+    /**
+     * CAT-07: deletes the category and, in the same transaction, deletes its rules ([deleteRules]) or disables them
+     * as retargetable drafts (default). Apps in it become "Uncategorized" (FK ON DELETE SET NULL).
+     */
+    suspend fun deleteCategory(id: Long, deleteRules: Boolean = false)
 
     /**
      * CAT-02: the first time only, create Social / Entertainment / Games / ... and put apps in them by their declared
@@ -47,7 +50,10 @@ internal class DefaultCategoryRepository @Inject constructor(
         category.id
     }
 
-    override suspend fun deleteCategory(id: Long) = categoryDao.delete(id)
+    override suspend fun deleteCategory(id: Long, deleteRules: Boolean) {
+        val name = categoryDao.observeById(id).first()?.name ?: return
+        categoryDao.deleteWithRules(id, name, deleteRules)
+    }
 
     override suspend fun seedDefaultsIfNeeded() {
         if (preferences.categoriesSeeded.first()) return

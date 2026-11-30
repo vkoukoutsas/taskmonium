@@ -8,12 +8,16 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -30,7 +34,8 @@ class CategoryDetailViewModelTest {
     private val today = LocalDate.of(2026, 11, 30)
     private val usage = TestUsageRepository()
     private val apps = TestAppRepository()
-    private val categories = TestCategoryRepository(onDelete = apps::clearCategory)
+    private val rules = TestUsageRuleRepository()
+    private val categories = TestCategoryRepository(onDelete = apps::clearCategory, rules = rules)
     private val time = object : TimeSource {
         override fun nowMillis() = at(today, 15)
         override fun zone(): ZoneId = this@CategoryDetailViewModelTest.zone
@@ -65,6 +70,7 @@ class CategoryDetailViewModelTest {
         usage,
         apps,
         categories,
+        rules,
         TestUserDataRepository(),
         ObserveClockUseCase(usage, time),
     )
@@ -136,12 +142,42 @@ class CategoryDetailViewModelTest {
         val vm = viewModel(2)
         vm.uiState.test {
             awaitItem()
-            vm.onEvent(CategoryDetailEvent.Delete)
+            vm.onEvent(CategoryDetailEvent.Delete())
             var state = awaitItem()
             while (state != CategoryDetailUiState.Deleted) state = awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
         assertThat(apps.observeApps().first().filter { it.categoryId == 2L }).isEmpty()
+    }
+
+    @Test
+    fun `deleting lists the category's rules and disables them by default, or deletes them`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(2), RuleType.MIN_GOAL, 120))
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(1), RuleType.LIMIT, 60))
+        val vm = viewModel(2)
+        vm.uiState.test {
+            val state = awaitItem() as CategoryDetailUiState.Success
+            assertThat(state.rules.map { it.minutesPerDay }).containsExactly(120)
+            vm.onEvent(CategoryDetailEvent.Delete())
+            var next = awaitItem()
+            while (next != CategoryDetailUiState.Deleted) next = awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        val draft = rules.current().first { it.minutesPerDay == 120 }
+        assertThat(draft.enabled).isFalse()
+        assertThat(draft.target).isEqualTo(RuleTarget.NoTarget)
+        assertThat(draft.targetLabel).isEqualTo("German learning")
+        assertThat(rules.current().first { it.minutesPerDay == 60 }.enabled).isTrue()
+
+        val social = viewModel(1)
+        social.uiState.test {
+            awaitItem()
+            social.onEvent(CategoryDetailEvent.Delete(deleteRules = true))
+            var next = awaitItem()
+            while (next != CategoryDetailUiState.Deleted) next = awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(rules.current().map { it.minutesPerDay }).containsExactly(120)
     }
 
     @Test

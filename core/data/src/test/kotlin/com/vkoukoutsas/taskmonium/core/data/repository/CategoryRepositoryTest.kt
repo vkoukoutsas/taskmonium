@@ -64,6 +64,20 @@ class CategoryRepositoryTest {
     }
 
     @Test
+    fun `deleting resolves the category's rules in the same call, disabling by default`() = runTest {
+        val id = repository.saveCategory(Category(0, "German learning", 1))
+        repository.deleteCategory(id)
+        val other = repository.saveCategory(Category(0, "Entertainment", 2))
+        repository.deleteCategory(other, deleteRules = true)
+        repository.deleteCategory(404) // unknown: nothing happens
+        assertThat(dao.ruleResolutions).containsExactly(
+            Triple(id, "German learning", false),
+            Triple(other, "", true),
+        ).inOrder()
+        assertThat(dao.rows).isEmpty()
+    }
+
+    @Test
     fun `new categories go last, edits keep their place`() = runTest {
         val first = repository.saveCategory(Category(0, "A", 1))
         val second = repository.saveCategory(Category(0, "B", 2))
@@ -100,6 +114,13 @@ class CategoryRepositoryTest {
         }
         override suspend fun assignUncategorized(categoryId: Long, systemCategories: List<String>) {
             assignments += categoryId to systemCategories
+        }
+        val ruleResolutions = mutableListOf<Triple<Long, String, Boolean>>()
+        override suspend fun disableRulesFor(categoryId: Long, categoryName: String) {
+            ruleResolutions += Triple(categoryId, categoryName, false)
+        }
+        override suspend fun deleteRulesFor(categoryId: Long) {
+            ruleResolutions += Triple(categoryId, "", true)
         }
     }
 }

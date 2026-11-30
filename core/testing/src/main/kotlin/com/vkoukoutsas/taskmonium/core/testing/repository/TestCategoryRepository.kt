@@ -10,9 +10,12 @@ import kotlinx.coroutines.flow.update
 
 /**
  * In-memory fake. [onDelete] lets a test mirror the FK's SET NULL in its [TestAppRepository]
- * (`TestCategoryRepository(onDelete = apps::clearCategory)`).
+ * (`TestCategoryRepository(onDelete = apps::clearCategory)`); [rules] gets the CAT-07 rule resolution.
  */
-class TestCategoryRepository(private val onDelete: (Long) -> Unit = {}) : CategoryRepository {
+class TestCategoryRepository(
+    private val onDelete: (Long) -> Unit = {},
+    private val rules: TestUsageRuleRepository? = null,
+) : CategoryRepository {
     private val categories = MutableStateFlow<List<Category>>(emptyList())
     private var nextId = 1L
     var seeded = false
@@ -44,7 +47,9 @@ class TestCategoryRepository(private val onDelete: (Long) -> Unit = {}) : Catego
         return category.id
     }
 
-    override suspend fun deleteCategory(id: Long) {
+    override suspend fun deleteCategory(id: Long, deleteRules: Boolean) {
+        val category = categories.value.firstOrNull { it.id == id } ?: return
+        rules?.resolveCategoryDeletion(id, category.name, deleteRules)
         categories.update { list -> list.filterNot { it.id == id } }
         onDelete(id)
     }

@@ -2,18 +2,40 @@ package com.vkoukoutsas.taskmonium.core.database.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * A daily goal or limit (GOAL epic).
- * target_type: APP | CATEGORY | TOTAL; target_value: package name, category id, or null for TOTAL.
+ * A daily goal or limit (GOAL epic). Schema v2 (GOAL-11): typed targets instead of one text value.
+ *  - target_type APP      -> target_package
+ *  - target_type CATEGORY -> target_category_id (FK; NULL only for a disabled draft whose category was deleted, CAT-07)
+ *  - target_type TOTAL    -> neither
  * active_days_mask: bit 0 = Monday ... bit 6 = Sunday (java.time.DayOfWeek.ordinal).
+ * The ON DELETE SET NULL is a safety net: CategoryDao.deleteWithRules disables or deletes the rules first, in the same
+ * transaction, so no enabled rule is ever left without a target.
  */
-@Entity(tableName = "usage_rules")
+@Entity(
+    tableName = "usage_rules",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["target_category_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("target_category_id"), Index("target_package"), Index(value = ["uid"], unique = true)],
+)
 data class UsageRuleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Stable identity across edits, export and restore (GOAL-10 results, DATA-06). */
+    val uid: String,
     @ColumnInfo(name = "target_type") val targetType: String,
-    @ColumnInfo(name = "target_value") val targetValue: String?,
+    @ColumnInfo(name = "target_package") val targetPackage: String? = null,
+    @ColumnInfo(name = "target_category_id") val targetCategoryId: Long? = null,
+    /** The target's name when last saved; shown for an uninstalled app or a deleted category's draft. */
+    @ColumnInfo(name = "target_label") val targetLabel: String? = null,
     /** RuleType name: LIMIT | MAX_GOAL | MIN_GOAL. */
     val type: String,
     @ColumnInfo(name = "minutes_per_day") val minutesPerDay: Int,

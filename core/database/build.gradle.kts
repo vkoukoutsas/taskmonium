@@ -13,5 +13,8 @@ android {
 dependencies {
     implementation(projects.core.model)
 
+    // JVM migration tests (MigrationJvmTest) run Room on Robolectric's SQLite.
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
