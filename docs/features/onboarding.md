@@ -38,4 +38,4 @@ Sets `UserPreferences.hasCompletedOnboarding`; triggers the first ingestion (bac
 
 ## Follow-up acceptance (TRK-13 and SET-03a)
 
-Treat denial, revoked access, an empty read and an ingestion error as distinct. After grant, an ingestion failure must remain recoverable with retry and an explicit status. Verify that retries cannot emit duplicate navigation and that subsequent cold starts remain usable. Explain on-device processing and Android-managed cloud backup/device transfer in the permission rationale. See [Settings](settings.md).
+Treat denial, revoked access, an empty read and an ingestion error as distinct. After grant, an ingestion failure must remain recoverable with retry and an explicit status. Verify that retries cannot emit duplicate navigation and that subsequent cold starts remain usable. Explain on-device processing and Android-managed cloud backup/device transfer in the permission rationale (SET-03a: copy updated, on-device check pending). See [Settings](settings.md).

@@ -182,9 +182,13 @@ private fun SettingsList(
         HorizontalDivider()
         SectionHeader("Privacy")
         ListItem(
-            content = { Text("Your data stays on this phone") },
+            content = { Text("Usage is processed on this phone") },
             supportingContent = {
-                Text("No account, no server, no internet permission. Export comes later (DATA-01).")
+                Text(
+                    "Taskmonium has no account, no server and no internet permission. Android may back up " +
+                        "your usage history and settings to your Google account, or transfer them to a new " +
+                        "phone, depending on your device's backup settings.",
+                )
             },
         )
 

@@ -7,7 +7,8 @@ Taskmonium shows how long you use each app, every day.
 
 Coming soon: group apps into categories, and set daily goals and limits.
 
-Private by design: Taskmonium has no account, no server and no internet permission.
-Your usage history is stored only on your phone.
+Private by design: Taskmonium processes your usage on your phone and has no account, no server and no
+internet permission. Android may include your usage history and settings in your device backup or transfer
+them to a new phone, depending on your device's backup settings.
 
 Taskmonium needs the Android "Usage access" permission to read app usage.

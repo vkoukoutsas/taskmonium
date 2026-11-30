@@ -88,7 +88,9 @@ internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> U
             )
             Point(
                 Icons.Outlined.Lock,
-                "Your usage data stays on this phone. Taskmonium has no account, no server and no internet permission.",
+                "Taskmonium processes your usage on this phone. It has no account, no server and no internet " +
+                    "permission. Android may back up or transfer your usage history and settings, depending on " +
+                    "your device's backup settings.",
             )
             Button(onClick = onGrantClick, modifier = Modifier.fillMaxWidth()) {
                 Text(if (uiState.hasUsageAccess) "Access granted" else "Allow usage access")

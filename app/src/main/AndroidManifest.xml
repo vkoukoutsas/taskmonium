@@ -9,7 +9,8 @@
 
     <!--
       Deliberately NOT declared:
-        INTERNET                - usage data never leaves the phone (no backend, no analytics)
+        INTERNET                - the app itself sends nothing (no backend, no analytics). Android-managed
+                                  cloud backup and device transfer still apply, see data_extraction_rules.xml
         QUERY_ALL_PACKAGES      - restricted by Play; <queries> for launcher apps is enough
         BIND_ACCESSIBILITY_SERVICE / SYSTEM_ALERT_WINDOW - only if GOAL-07 (blocking) is ever built (ADR-0009)
       Coming with GOAL-06: POST_NOTIFICATIONS (limit warnings).

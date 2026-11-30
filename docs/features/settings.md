@@ -12,7 +12,7 @@ See whether tracking works, and adjust appearance.
 |---------|-------|--------|
 | Tracking | Usage access status + last update time → system settings; Hidden apps (SET-04); **Not tracked apps** with "Track again" (DNT-06, [do-not-track.md](do-not-track.md)); week numbering ISO / locale (RANGE-09, done: "Weeks" segmented control) | ✅ / 🚧 |
 | Appearance | Theme (System/Light/Dark), Dynamic color | ✅ |
-| Privacy | Copy currently says data stays on the phone. SET-03a will explain on-device processing and configured OS backup and transfer. | 🚧 |
+| Privacy | "Usage is processed on this phone": no account, server or internet permission; Android may back up or transfer usage history and settings per the device's backup settings (SET-03a, matches `data_extraction_rules.xml`) | ✅ |
 | About | Version; licenses + privacy policy (SET-03) | ✅ / 🚧 |
 | Data | "Data & backup" → `feature:portability`: export, mirror folder, weekly backups, import, devices (DATA-14, see [portability.md](portability.md)). Replaces the "Export comes later" row | 🚧 M4 |
 | Later | Day starts at (SET-05), retention (DATA-02) | 🚧 |
