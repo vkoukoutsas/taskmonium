@@ -15,6 +15,10 @@ data class TrackedApp(
     val systemCategory: SystemAppCategory = SystemAppCategory.UNDEFINED,
     /** False when the app is no longer installed (label/icon come from the cache). */
     val isInstalled: Boolean = true,
+    /** Hidden by default (launcher, System UI, a component without a launcher icon). */
+    val isExcludedByDefault: Boolean = false,
+    /** The user chose to hide or show it, overriding the default (SET-04: "Reset to default" clears it). */
+    val hasUserChoice: Boolean = false,
 )
 
 /** Mirrors android.content.pm.ApplicationInfo.CATEGORY_* (kept platform-free here). */

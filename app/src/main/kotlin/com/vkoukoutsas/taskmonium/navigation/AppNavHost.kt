@@ -12,6 +12,8 @@ import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.navigateToOnboarding
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.onboardingScreen
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.hiddenAppsScreen
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToHiddenApps
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.settingsScreen
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.feature.today.navigation.navigateToToday
@@ -26,6 +28,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *
  *   Onboarding ──► Today ──► App detail
  *                  Categories | Goals | Settings   (tabs)
+ *                                       Settings ──► Hidden apps
  */
 @Composable
 fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, modifier: Modifier = Modifier) {
@@ -50,6 +53,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
         appDetailScreen(onBack = navController::popBackStack)
         categoriesScreen()
         goalsScreen()
-        settingsScreen()
+        settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)
+        hiddenAppsScreen(onBack = navController::popBackStack)
     }
 }

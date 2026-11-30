@@ -34,6 +34,8 @@ internal fun AppEntity.toTrackedApp() = TrackedApp(
     isExcluded = userExcluded ?: excludedByDefault,
     systemCategory = systemCategory.toSystemCategory(),
     isInstalled = isInstalled,
+    isExcludedByDefault = excludedByDefault,
+    hasUserChoice = userExcluded != null,
 )
 
 internal fun CategoryEntity.toCategory() = Category(id, name, colorArgb, iconKey, sortOrder)

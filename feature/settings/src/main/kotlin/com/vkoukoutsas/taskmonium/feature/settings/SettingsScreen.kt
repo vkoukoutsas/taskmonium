@@ -45,7 +45,7 @@ import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 
 @Composable
-internal fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(onHiddenAppsClick: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
@@ -56,6 +56,7 @@ internal fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         uiState = uiState,
         onEvent = viewModel::onEvent,
         onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+        onHiddenAppsClick = onHiddenAppsClick,
     )
 }
 
@@ -65,6 +66,7 @@ internal fun SettingsContent(
     uiState: SettingsUiState,
     onEvent: (SettingsEvent) -> Unit,
     onUsageAccessClick: () -> Unit,
+    onHiddenAppsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
@@ -76,7 +78,13 @@ internal fun SettingsContent(
                 CircularProgressIndicator()
             }
 
-            is SettingsUiState.Success -> SettingsList(uiState, onEvent, onUsageAccessClick, Modifier.padding(padding))
+            is SettingsUiState.Success -> SettingsList(
+                uiState,
+                onEvent,
+                onUsageAccessClick,
+                onHiddenAppsClick,
+                Modifier.padding(padding),
+            )
         }
     }
 }
@@ -86,6 +94,7 @@ private fun SettingsList(
     state: SettingsUiState.Success,
     onEvent: (SettingsEvent) -> Unit,
     onUsageAccessClick: () -> Unit,
+    onHiddenAppsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -111,11 +120,7 @@ private fun SettingsList(
             trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onUsageAccessClick),
         )
-        ListItem(
-            content = { Text("Hidden apps") },
-            supportingContent = { Text("Coming soon. For now, hide an app from its detail screen.") },
-        )
-        // TODO(SET-04): hidden apps list (launchers/System UI hidden by default; user can unhide).
+        HiddenAppsRow(state.hiddenAppCount, onHiddenAppsClick)
         // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
         ListItem(
             content = { Text("Weeks") },
@@ -198,6 +203,25 @@ private fun SettingsList(
     }
 }
 
+/** SET-04 entry point: how many apps are left out of totals, tap to review. */
+@Composable
+private fun HiddenAppsRow(count: Int, onClick: () -> Unit) {
+    ListItem(
+        content = { Text("Hidden apps") },
+        supportingContent = {
+            Text(
+                when (count) {
+                    0 -> "None. Hide an app from its detail screen."
+                    1 -> "1 app left out of totals · tap to review"
+                    else -> "$count apps left out of totals · tap to review"
+                },
+            )
+        },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
 @Composable
 private fun SectionHeader(text: String) {
     Text(
@@ -221,6 +245,7 @@ private fun SettingsPreview() {
             ),
             onEvent = {},
             onUsageAccessClick = {},
+            onHiddenAppsClick = {},
         )
     }
 }

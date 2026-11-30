@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.settings
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
@@ -25,6 +26,8 @@ sealed interface SettingsUiState {
         val hasUsageAccess: Boolean,
         val lastRefreshedAt: Long?,
         val appVersion: String,
+        /** Apps currently left out of totals (SET-04), by the user or by default. */
+        val hiddenAppCount: Int = 0,
     ) : SettingsUiState
 }
 
@@ -40,6 +43,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext context: Context, // only to read the installed version name once
     private val userDataRepository: UserDataRepository,
     private val usageRepository: UsageRepository,
+    appRepository: AppRepository,
 ) : ViewModel() {
 
     private val appVersion: String =
@@ -47,10 +51,14 @@ class SettingsViewModel @Inject constructor(
 
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
 
-    val uiState: StateFlow<SettingsUiState> =
-        combine(userDataRepository.userPreferences, hasAccess, usageRepository.lastRefreshedAt) { prefs, access, last ->
-            SettingsUiState.Success(prefs, access, last, appVersion)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
+    val uiState: StateFlow<SettingsUiState> = combine(
+        userDataRepository.userPreferences,
+        hasAccess,
+        usageRepository.lastRefreshedAt,
+        appRepository.observeApps(),
+    ) { prefs, access, last, apps ->
+        SettingsUiState.Success(prefs, access, last, appVersion, hiddenAppCount = apps.count { it.isExcluded })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 
     fun onEvent(event: SettingsEvent) {
         when (event) {

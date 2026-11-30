@@ -17,8 +17,12 @@ class TestAppRepository : AppRepository {
     override fun observeApp(packageName: String): Flow<TrackedApp?> = apps.map { it[packageName] }
     override fun observeApps(): Flow<List<TrackedApp>> = apps.map { it.values.sortedBy(TrackedApp::label) }
 
+    /** Same rule as the real mapping: a user choice wins, null falls back to [TrackedApp.isExcludedByDefault]. */
     override suspend fun setExcluded(packageName: String, excluded: Boolean?) = apps.update { map ->
-        map[packageName]?.let { map + (packageName to it.copy(isExcluded = excluded ?: false)) } ?: map
+        map[packageName]?.let { app ->
+            val updated = app.copy(isExcluded = excluded ?: app.isExcludedByDefault, hasUserChoice = excluded != null)
+            map + (packageName to updated)
+        } ?: map
     }
 
     override suspend fun setCategory(packageName: String, categoryId: Long?) = apps.update { map ->
