@@ -45,7 +45,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | TRK-06 | Unlocks / pickups per day (`queryEventStats` or KEYGUARD_HIDDEN count) | P2 | S | M2 | ☐ |
 | TRK-07 | Backfill days older than the raw log from daily buckets (`queryUsageStats`), flagged "approximate" | P3 | M | — | ☐ |
 | TRK-08 | API 35+: `queryEvents(UsageEventsQuery)` filtered by event type | P3 | S | — | ☐ |
-| TRK-09 | Seven-day Pixel 9 comparison: aggregate and top five, access/freshness, exclusions, lock/restart/midnight/split screen, and explain expected differences. Reduce unexpected results to sanitized fixtures. Seven elapsed days | P1 | S | M1 | ☐ |
+| TRK-09 | Seven-day Pixel 9 comparison: aggregate and top five, access/freshness, exclusions, lock/restart/midnight/split screen, and explain expected differences. Reduce unexpected results to sanitized fixtures. Seven elapsed days. Started 2026-11-30 on the owner's daily Pixel 8 Pro, the accepted device for this run. No instrumentation until TRK-09 is done and not before 2026-12-07 (AGENTS.md) | P1 | S | M1 | ◐ |
 | TRK-10 | ~~Week / month trends~~ → superseded by the RANGE epic (rolling and calendar periods) | — | — | — | ➜ RANGE |
 | TRK-11 | Replay PiP, travel, stale resume, quick lock/unlock and app switching. Prevent merges across device-close boundaries, define overlap accounting and validate system-surface defaults and cached labels after uninstall | P1 | L | M1 | ☐ |
 | TRK-12 | ~~Hourly distribution of the day~~ → part of RANGE-03 (hourly chart for 24 h / 48 h / day) | — | — | — | ➜ RANGE |
