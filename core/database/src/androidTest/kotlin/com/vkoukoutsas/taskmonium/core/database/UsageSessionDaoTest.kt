@@ -124,12 +124,12 @@ class UsageSessionDaoTest {
 
         val apps = dao.observeAppUsageInRange(from, to, 99, 102).first()
         assertEquals(2 * HOUR + 30 * MIN, apps.single().foregroundMs)
-        assertEquals(3, apps.single().sessionCount)
+        assertEquals(2, apps.single().sessionCount) // RANGE-12: the 14:00 session started before the range
         assertEquals(to, apps.single().lastUsedMs)
 
         val total = dao.observeTotalInRange(from, to, 99, 102, packageName = null).first()
         assertEquals(2 * HOUR + 30 * MIN, total.foregroundMs)
-        assertEquals(3, total.sessionCount)
+        assertEquals(2, total.sessionCount)
         assertEquals(HOUR, total.longestMs)
 
         assertEquals(3, dao.observeSessionsInRange(from, to, 99, 102, packageName = null).first().size)
@@ -146,6 +146,38 @@ class UsageSessionDaoTest {
             listOf("a"),
             dao.observeSessionsInRange(0, DAY, -1, 1, packageName = null).first().map { it.packageName },
         )
+    }
+
+    /** RANGE-12: a midnight continuation isn't an open; RANGE-11: an empty window matches nothing. */
+    @Test
+    fun opensCountGenuineStartsAndEmptyWindowsMatchNothing() = runTest {
+        val dao = db.usageSessionDao()
+        val midnight = 101 * DAY
+        dao.insertAll(
+            listOf(
+                session("a", midnight - 10 * MIN, midnight, 100),
+                session("a", midnight, midnight + 10 * MIN, 101), // continuation
+                session("a", midnight + HOUR, midnight + HOUR + MIN, 101), // a new open
+            ),
+        )
+
+        val both = dao.observeTotalInRange(100 * DAY, 102 * DAY, 99, 102, packageName = null).first()
+        assertEquals(2, both.sessionCount)
+        val day101 = dao.observeTotalInRange(midnight, 102 * DAY, 100, 102, packageName = null).first()
+        assertEquals(11 * MIN, day101.foregroundMs)
+        assertEquals(1, day101.sessionCount)
+        assertEquals(1, dao.observeAppUsageForDay(101).first().single().sessionCount)
+
+        val empty = dao.observeTotalInRange(
+            midnight + 5 * MIN,
+            midnight + 5 * MIN,
+            100,
+            102,
+            packageName = null,
+        ).first()
+        assertEquals(0L, empty.foregroundMs)
+        assertEquals(0, empty.sessionCount)
+        assertEquals(0, dao.observeSessionsInRange(midnight + 5 * MIN, midnight + 5 * MIN, 100, 102, null).first().size)
     }
 
     @Test

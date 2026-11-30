@@ -57,7 +57,7 @@ class GetPeriodUsageUseCaseTest {
         val period = UsagePeriod.Day(today)
         val buckets = period.buckets(now, zone)
         val s = UsageSession("a", millis(today.atTime(9, 50)), millis(today.atTime(10, 10)), today)
-        val totals = GetPeriodUsageUseCase.hourlyBuckets(buckets, listOf(s), now)
+        val totals = GetPeriodUsageUseCase.clippedBuckets(buckets, listOf(s), now)
         assertThat(totals[9].foregroundMillis).isEqualTo(10 * MIN)
         assertThat(totals[10].foregroundMillis).isEqualTo(10 * MIN)
         assertThat(totals[15].isCurrent).isTrue()
@@ -160,6 +160,123 @@ class GetPeriodUsageUseCaseTest {
         assertThat(result.buckets).hasSize(12)
         assertThat(result.buckets[2].foregroundMillis).isEqualTo(30 * MIN)
         assertThat(result.buckets[10].isCurrent).isTrue()
+    }
+
+    // ---- RANGE-11: viewing-zone date ownership ----
+
+    @Test
+    fun `after travel a session lands on its viewing-zone day and the bars add up to the total`() = runTest {
+        // Recorded in Berlin on Monday 23 Nov at 23:30-23:50 (day_epoch = Monday). Viewed later from Athens (+1 h).
+        val berlin = ZoneId.of("Europe/Berlin")
+        val athens = ZoneId.of("Europe/Athens")
+        val monday = LocalDate.of(2026, 11, 23)
+        val start = monday.atTime(23, 30).atZone(berlin).toInstant().toEpochMilli()
+        usage.setFirstDay(LocalDate.of(2026, 11, 1))
+        usage.setSessions(listOf(UsageSession("a", start, start + 20 * MIN, monday)))
+        val inAthens = GetPeriodUsageUseCase(usage, time)
+        val week48 = UsagePeriod.Week.containing(monday)
+
+        val result = inAthens(week48, clock = ClockSnapshot(now, athens)).first()
+
+        assertThat(result.stats.totalMillis).isEqualTo(20 * MIN)
+        assertThat(result.buckets.map { it.foregroundMillis })
+            .containsExactly(0L, 20 * MIN, 0L, 0L, 0L, 0L, 0L).inOrder() // Tuesday 00:30 in Athens
+        assertThat(result.buckets.sumOf { it.foregroundMillis }).isEqualTo(result.stats.totalMillis)
+    }
+
+    @Test
+    fun `month bars of a year are clipped in the viewing zone`() = runTest {
+        // 31 Mar 23:30-1 Apr 00:30 UTC, stored as two midnight pieces; viewed in UTC both months get 30 min.
+        val mar31 = LocalDate.of(2026, 3, 31)
+        val midnight = millis(LocalDate.of(2026, 4, 1).atStartOfDay())
+        usage.setSessions(
+            listOf(
+                UsageSession("a", midnight - 30 * MIN, midnight, mar31),
+                UsageSession("a", midnight, midnight + 30 * MIN, mar31.plusDays(1)),
+            ),
+        )
+        val result = useCase(UsagePeriod.Year(2026)).first()
+        assertThat(result.buckets[2].foregroundMillis).isEqualTo(30 * MIN)
+        assertThat(result.buckets[3].foregroundMillis).isEqualTo(30 * MIN)
+        assertThat(result.buckets[3].sessionCount).isEqualTo(0) // the April piece continues March's session
+        assertThat(result.stats.opens).isEqualTo(1)
+    }
+
+    // ---- RANGE-12: opens ----
+
+    @Test
+    fun `a session split at midnight is one open, counted where it started`() = runTest {
+        val monday = LocalDate.of(2026, 11, 23)
+        val midnight = millis(monday.plusDays(1).atStartOfDay())
+        usage.setSessions(
+            listOf(
+                UsageSession("a", midnight - 10 * MIN, midnight, monday),
+                UsageSession("a", midnight, midnight + 10 * MIN, monday.plusDays(1)),
+            ),
+        )
+        val week = useCase(UsagePeriod.Week.containing(monday)).first()
+        assertThat(week.stats.opens).isEqualTo(1)
+        assertThat(week.buckets.map { it.sessionCount }).containsExactly(1, 0, 0, 0, 0, 0, 0).inOrder()
+        assertThat(week.apps.single().sessionCount).isEqualTo(1)
+
+        val tuesday = useCase(UsagePeriod.Day(monday.plusDays(1))).first()
+        assertThat(tuesday.stats.totalMillis).isEqualTo(10 * MIN) // the time counts...
+        assertThat(tuesday.stats.opens).isEqualTo(0) // ...but it was opened on Monday
+        assertThat(tuesday.buckets.sumOf { it.sessionCount }).isEqualTo(0)
+    }
+
+    // ---- RANGE-12: average and comparison ----
+
+    @Test
+    fun `days without usage count as zero in the average`() = runTest {
+        usage.setFirstDay(LocalDate.of(2026, 11, 23))
+        usage.setSessions(listOf(session("a", LocalDate.of(2026, 11, 24), 10, 70)))
+        val week48 = UsagePeriod.Week.containing(LocalDate.of(2026, 11, 24))
+        val stats = useCase(week48).first().stats
+        assertThat(stats.averageDays).isEqualTo(7)
+        assertThat(stats.dailyAverageMillis).isEqualTo(10 * MIN)
+    }
+
+    @Test
+    fun `a month compares per-day averages, so a shorter previous month is fair`() = runTest {
+        // March 2027 so far (30 days, 15:00 on the 30th) vs all of February 2027 (28 days).
+        val march30 = LocalDate.of(2027, 3, 30)
+        val clock = ClockSnapshot(millis(march30.atTime(15, 0)), zone)
+        usage.setFirstDay(LocalDate.of(2027, 1, 1))
+        usage.setSessions(
+            (1..28).map { session("a", LocalDate.of(2027, 2, it), 10, 60) } + // 1 h/day in February
+                (1..30).map { session("a", LocalDate.of(2027, 3, it), 10, 60) }, // 1 h/day in March
+        )
+        val stats = useCase(UsagePeriod.Month(YearMonth.of(2027, 3)), clock = clock).first().stats
+        assertThat(stats.isPerDayChange).isTrue()
+        assertThat(stats.dailyAverageMillis).isEqualTo(HOUR)
+        assertThat(stats.previousDailyAverageMillis).isEqualTo(HOUR)
+        assertThat(stats.changeFraction).isWithin(0.001).of(0.0) // totals would say +7 %
+    }
+
+    @Test
+    fun `a partly tracked previous week is averaged over its tracked days only`() = runTest {
+        usage.setFirstDay(LocalDate.of(2026, 11, 20)) // Friday of week 47
+        usage.setSessions(
+            listOf(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 21), LocalDate.of(2026, 11, 22))
+                .map { session("a", it, 10, 60) } + // 3 h over the 3 tracked days of week 47
+                (23..29).map { session("a", LocalDate.of(2026, 11, it), 10, 60) }, // 7 h in week 48
+        )
+        val stats = useCase(UsagePeriod.Week.containing(LocalDate.of(2026, 11, 24))).first().stats
+        assertThat(stats.previousDailyAverageMillis).isEqualTo(HOUR)
+        assertThat(stats.changeFraction).isWithin(0.001).of(0.0)
+    }
+
+    @Test
+    fun `a day compares totals, but not with a day before tracking started`() = runTest {
+        usage.setSessions(listOf(session("a", today.minusDays(1), 10, 60), session("a", today, 10, 30)))
+        usage.setFirstDay(today.minusDays(1))
+        val tracked = useCase(UsagePeriod.Day(today)).first().stats
+        assertThat(tracked.isPerDayChange).isFalse()
+        assertThat(tracked.changeFraction).isWithin(0.001).of(-0.5)
+
+        usage.setFirstDay(today) // yesterday's window starts before tracking: no comparison
+        assertThat(useCase(UsagePeriod.Day(today)).first().stats.changeFraction).isNull()
     }
 
     private companion object {

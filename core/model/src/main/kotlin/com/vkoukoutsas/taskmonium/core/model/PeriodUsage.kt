@@ -21,14 +21,32 @@ data class PeriodStats(
      */
     val dailyAverageMillis: Long?,
     val averageDays: Int,
-    /** Total of the previous equivalent period (same elapsed length when this one is partial); null = no data there. */
+    /** Total of the previous equivalent period (same elapsed length when this one is partial); null = no comparison. */
     val previousTotalMillis: Long?,
     /** The period hasn't ended yet: label it "so far". */
     val isPartial: Boolean,
+    /**
+     * Per-day average of the previous window (7 d / Week / Month / Year, RANGE-12). When set, the change compares
+     * per-day averages instead of totals, so unequal lengths and partly tracked baselines compare fairly.
+     */
+    val previousDailyAverageMillis: Long? = null,
 ) {
+    /** The change compares per-day averages ("−12 % per day"), not totals. */
+    val isPerDayChange: Boolean get() = previousDailyAverageMillis != null
+
     /** −0.12 = "−12 %" vs the previous period; null when there is nothing to compare with. */
     val changeFraction: Double?
-        get() = previousTotalMillis?.takeIf { it > 0 }?.let { (totalMillis - it).toDouble() / it }
+        get() {
+            val previousAverage = previousDailyAverageMillis
+            val currentAverage = dailyAverageMillis
+            return when {
+                previousAverage == null -> previousTotalMillis?.takeIf { it > 0 }?.let { change(totalMillis, it) }
+                previousAverage > 0 && currentAverage != null -> change(currentAverage, previousAverage)
+                else -> null
+            }
+        }
+
+    private fun change(current: Long, previous: Long): Double = (current - previous).toDouble() / previous
 }
 
 /** Everything a usage screen needs for one period: apps (most used first), chart buckets and stats. */

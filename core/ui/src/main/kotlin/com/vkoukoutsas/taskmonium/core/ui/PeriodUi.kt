@@ -138,7 +138,10 @@ fun PeriodStatsSummary(stats: PeriodStats, kind: PeriodKind, modifier: Modifier 
             Text(
                 buildList {
                     if (average != null) add("avg ${formatDuration(average)}/day")
-                    if (change != null) add("${formatChange(change)} vs ${kind.previousLabel()}")
+                    if (change != null) {
+                        val perDay = if (stats.isPerDayChange) " per day" else ""
+                        add("${formatChange(change)}$perDay vs ${kind.previousLabel()}")
+                    }
                 }.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = secondary,

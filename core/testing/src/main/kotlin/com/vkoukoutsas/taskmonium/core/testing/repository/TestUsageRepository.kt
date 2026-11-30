@@ -104,7 +104,7 @@ class TestUsageRepository : UsageRepository {
                     AppUsage(
                         app = meta[pkg] ?: TrackedApp(pkg, pkg),
                         foregroundMillis = s.sumOf { range.overlapMillis(it.startMillis, it.endMillis) },
-                        sessionCount = s.size,
+                        sessionCount = s.opensIn(range, list),
                         lastUsedAtMillis = s.maxOf { minOf(it.endMillis, range.toMillis) },
                     )
                 }
@@ -113,17 +113,27 @@ class TestUsageRepository : UsageRepository {
         }
 
     override fun observeTotalInRange(range: TimeRange, packageName: String?): Flow<RangeTotal> =
-        observeSessionsInRange(range, packageName).map { list ->
-            val clipped = list.map { range.overlapMillis(it.startMillis, it.endMillis) }
-            RangeTotal(clipped.sum(), clipped.size, clipped.maxOrNull() ?: 0)
+        combine(observeSessionsInRange(range, packageName), sessions) { inRange, all ->
+            val clipped = inRange.map { range.overlapMillis(it.startMillis, it.endMillis) }
+            RangeTotal(clipped.sum(), inRange.opensIn(range, all), clipped.maxOrNull() ?: 0)
         }
 
+    // overlapMillis > 0 also makes an empty range (from = to) match nothing, like the DAO.
     override fun observeSessionsInRange(range: TimeRange, packageName: String?): Flow<List<UsageSession>> =
         combine(sessions, apps) { list, meta ->
             list.filter { range.overlapMillis(it.startMillis, it.endMillis) > 0 }
                 .filter { it.matches(packageName, meta) }
                 .sortedBy { it.startMillis }
         }
+
+    /** Same rule as the DAO (RANGE-12): starts inside [range] that don't continue a same-app piece in [all]. */
+    private fun List<UsageSession>.opensIn(range: TimeRange, all: List<UsageSession>): Int {
+        val ends = all.mapTo(HashSet()) { it.packageName to it.endMillis }
+        return count {
+            it.startMillis >= range.fromMillis && it.startMillis < range.toMillis &&
+                (it.packageName to it.startMillis) !in ends
+        }
+    }
 
     override fun observeMonthTotals(from: YearMonth, to: YearMonth, packageName: String?): Flow<List<MonthTotal>> =
         combine(sessions, apps) { list, meta ->

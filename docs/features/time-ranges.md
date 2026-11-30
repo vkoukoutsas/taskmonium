@@ -34,11 +34,13 @@ See usage not only for "a day" but for the windows people actually think in:
   hour buckets clip mid-session.
 
 ## Stats per period (RANGE-06)
-- **Total** screen time and **opens**; **top apps** list for the range (the same row component as today).
-- **Daily average** = total ÷ days that *have elapsed and have data*: the current month counts days so far, and days
-  before tracking started (or older than the first recorded day) are excluded. Shown as "avg 3h 12m/day".
-- **Change vs the previous equivalent period:** last week vs the week before; this month so far vs the same number
-  of days of last month; last 7 days vs the 7 days before them. Shown as "−12 %". Hidden when the previous period has no data.
+- **Total** screen time and **opens** (genuine starts inside the range); **top apps** list for the range.
+- **Daily average** = total ÷ every elapsed day of the period since the first recorded day (today included); days
+  without usage count as zero. Shown as "avg 3h 12m/day".
+- **Change vs the previous equivalent period:** last week vs the week before; this month so far vs the same elapsed
+  part of last month; last 7 days vs the 7 days before them. 7 d / Week / Month / Year compare per-day averages
+  ("−12 % per day"); Day / 24 h / 48 h compare totals. Hidden when the previous period has no usage, no countable day,
+  or (Day / rolling) starts before tracking.
 - Partial periods are labelled "so far".
 
 ## Screens & states
@@ -65,7 +67,7 @@ See usage not only for "a day" but for the windows people actually think in:
 ## Edge cases
 - Week 1 starting in the previous year (e.g. ISO week 1 of 2027 starts on 4 Jan 2027, but week 1 of 2026 starts 29 Dec 2025).
 - Week 53 years (2026 has 53 ISO weeks).
-- Time-zone changes currently expose mixed ownership: instant ranges use the current zone, while SQL day/month buckets use the stored date. RANGE-11 reconciles tracked reporting without rewriting stored dates.
+- Time-zone changes: screens place sessions by exact time in the current zone (RANGE-11); stored dates aren't rewritten.
 - Rolling windows when the app hasn't ingested recently: refresh first (as today), then compute.
 
 ## Test plan
@@ -75,6 +77,19 @@ stats tests (averages over partial periods and missing days), ViewModel tests fo
 ## Decisions
 - **7d = today + the 6 previous calendar days** (confirmed 2026-11-30), not a rolling 168 h window.
 - 24 h and 48 h stay rolling windows ending now.
+- **Date ownership (RANGE-11, decided 2026-11-30):** everything shown is placed by exact time in the **current
+  (viewing) zone**: header, app list, App Detail, and day, hour and month bars. Bars always add up to the total. The
+  stored `day_epoch` (recording zone) is kept for storage and export. Reduced daily totals (DNT) keep their recorded
+  date and never go into hours.
+- **Daily average (RANGE-12, decided 2026-11-30):** total ÷ **every elapsed calendar day** of the period since the
+  first recorded day (today included). Days without usage count as zero on purpose: not using an app is
+  information, and goals depend on it. A tracking gap therefore also counts as zero until coverage is recorded.
+- **Change vs previous (RANGE-12, decided 2026-11-30):** for 7 d / Week / Month / Year, compare **per-day averages**
+  over the same elapsed part of the previous period (both with the denominator above), labelled "per day". Day /
+  24 h / 48 h compare totals and hide the figure when the previous window starts before the first recorded day.
+  Hidden when the previous period has no usage or no countable days.
+- **Opens (RANGE-12, decided 2026-11-30):** an open is a session that **starts inside** the range or bucket. A piece
+  that continues a same-app piece ending exactly where it starts (midnight split, refresh cutoff) isn't an open.
 
 ## Implementation (2026-11-30)
 | Piece | Where |
@@ -105,8 +120,8 @@ Details decided while implementing:
 
 ## Next acceptance contract
 
-- **RANGE-11:** tracked intervals are assigned by exact overlap in the viewing zone. Use this basis for headers, list, detail and buckets. Retain the original date in storage and interchange. Reduced daily totals keep their recorded date and are never allocated to hours. Empty instant ranges return zero and no rows.
-- **RANGE-12:** use elapsed calendar days with confirmed tracking coverage for the average, counting recorded zero-usage days. Until coverage can be established, label the denominator honestly or omit the average for known gaps. Compare equal covered windows per period on the chosen calendar or elapsed basis and suppress misleading comparisons when the prior period is shorter, missing or incompletely covered. Define and label the “opens” metric consistently across views; use genuine starts if supportable, otherwise label overlapping session segments. Test DST, partial coverage, shorter months and midnight splits.
+- **RANGE-11 (implemented, see Decisions):** `GetPeriodUsageUseCase` clips everything in the viewing zone: hour and day bars from the range's sessions (loaded 1 ms early so continuations are recognised), year bars from 12 clipped `observeTotalInRange` queries. The recorded-day DAO queries remain for daily rules and categories (RANGE-10 moves them). Range queries return nothing for an empty window. Remaining mix: `firstRecordedDay` is still the earliest recorded date.
+- **RANGE-12 (implemented, see Decisions):** `PeriodStats.previousDailyAverageMillis` / `isPerDayChange` carry the per-day comparison; `GetPeriodUsageUseCase.previousBasis` decides the basis. Opens use the DAO's `IS_START` rule and `genuineStarts` in Kotlin. A future coverage record (gaps vs real zero days) can refine the average without changing this contract.
 - **RANGE-13 (implemented, device check pending):** `ObserveClockUseCase` emits one `ClockSnapshot` (now + zone) when a screen starts collecting, on resume, after each finished refresh, when a successful ingestion (UI or worker) moves `lastRefreshedAt`, and at local midnight while visible (one timer per day, never per second; it stops if the clock didn't advance and restarts on the next resume). Today and App Detail resolve the selection and run every query of a render from that one snapshot (`GetPeriodUsageUseCase(period, pkg, clock)`). Explicit historical selections don't depend on "now" and stay put. Stale results stay identified through TRK-13's status row.
 - **RANGE-14:** benchmark realistic year history and check consistency after ingestion; optimize duplicate or unscoped package reads when measurement justifies it.
 - **DNT-10:** calendar totals include retained daily totals on their recorded date. In rolling 24 h and 48 h, keep the headline, comparison and chart exact for tracked sessions. Show a separately labelled approximate whole-day Other figure.

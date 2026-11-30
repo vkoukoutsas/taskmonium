@@ -19,13 +19,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /**
- * Usage of any [UsagePeriod] (RANGE-03/06): apps, chart buckets and stats, for all apps or for one app.
+ * Usage of any [UsagePeriod] (RANGE-03/06/11/12): apps, chart buckets and stats, for all apps or for one app.
+ *
+ * Everything is placed by exact time in the viewing zone (RANGE-11): header, app list and every bar use the same
+ * clipped instants, so the bars add up to the total even after a time-zone change. The stored recording-zone date
+ * isn't used here.
  *
  * "Now" and the zone are read once per invocation: re-invoke with each new [ClockSnapshot] so rolling windows move
  * (the ViewModels do, via [ObserveClockUseCase]).
@@ -61,10 +64,12 @@ class GetPeriodUsageUseCase @Inject constructor(
             apps,
             usageRepository.observeTotalInRange(range, packageName),
             previousTotal,
-            observeBuckets(period, range, period.buckets(now, zone), now, packageName),
+            observeBuckets(period, range, period.buckets(now, zone), now, zone, packageName),
             usageRepository.observeFirstDay(),
         ) { appList, total, previous, buckets, firstDay ->
             val averageDays = averageDays(period, range, firstDay, today = localDate(now, zone))
+            val dailyAverage = averageDays.takeIf { it > 0 }?.let { total.foregroundMillis / it }
+            val basis = previousBasis(period, previousRange, previous?.foregroundMillis, firstDay, zone)
             PeriodUsage(
                 period = period,
                 range = range,
@@ -74,10 +79,11 @@ class GetPeriodUsageUseCase @Inject constructor(
                     totalMillis = total.foregroundMillis,
                     opens = total.sessionCount,
                     longestSessionMillis = total.longestSessionMillis,
-                    dailyAverageMillis = averageDays.takeIf { it > 0 }?.let { total.foregroundMillis / it },
+                    dailyAverageMillis = dailyAverage,
                     averageDays = averageDays,
-                    previousTotalMillis = previous?.foregroundMillis?.takeIf { it > 0 },
+                    previousTotalMillis = basis.totalMillis,
                     isPartial = range.toMillis > now,
+                    previousDailyAverageMillis = basis.dailyAverageMillis,
                 ),
                 firstRecordedDay = firstDay,
             )
@@ -89,50 +95,54 @@ class GetPeriodUsageUseCase @Inject constructor(
         range: TimeRange,
         buckets: List<TimeBucket>,
         now: Long,
+        zone: ZoneId,
         packageName: String?,
     ): Flow<List<BucketTotal>> = when (period.bucketSize) {
-        // Hourly: computed from the (few hundred) sessions of the range, clipped to each hour.
-        BucketSize.HOUR -> usageRepository.observeSessionsInRange(range, packageName).map { sessions ->
-            hourlyBuckets(buckets, sessions, now)
-        }
+        // Hours and days (≤ 31 days, a few thousand sessions): clipped in Kotlin. The window starts 1 ms early so the
+        // piece a session continues from is loaded too, which tells real starts from midnight continuations.
+        BucketSize.HOUR, BucketSize.DAY ->
+            usageRepository.observeSessionsInRange(range.copy(fromMillis = range.fromMillis - 1), packageName)
+                .map { sessions -> clippedBuckets(buckets, sessions, now) }
 
-        // Sessions are split at midnight, so per-day sums from SQL are exact for whole days.
-        BucketSize.DAY -> {
-            val days = if (packageName == null) {
-                usageRepository.observeDayTotals(range.firstDay, range.lastDay)
-            } else {
-                usageRepository.observeAppDayTotals(packageName, range.firstDay, range.lastDay)
-            }
-            days.map { list ->
-                val byDate = list.associateBy { it.date }
-                buckets.map { b ->
-                    val day = byDate[b.start.toLocalDate()]
-                    BucketTotal(b, day?.foregroundMillis ?: 0, day?.sessionCount ?: 0, b.containsInstant(now))
-                }
-            }
-        }
-
-        BucketSize.MONTH -> usageRepository.observeMonthTotals(
-            YearMonth.from(range.firstDay),
-            YearMonth.from(range.lastDay),
-            packageName,
-        ).map { list ->
-            val byMonth = list.associateBy { it.month }
+        // Year: one clipped SQL total per month (12 small indexed queries) instead of loading a year of sessions.
+        BucketSize.MONTH -> combine(
             buckets.map { b ->
-                val month = byMonth[YearMonth.from(b.start)]
-                BucketTotal(b, month?.foregroundMillis ?: 0, month?.sessionCount ?: 0, b.containsInstant(now))
-            }
+                usageRepository.observeTotalInRange(b.toRange(zone), packageName).map { t ->
+                    BucketTotal(b, t.foregroundMillis, t.sessionCount, b.containsInstant(now))
+                }
+            },
+        ) { it.toList() }
+    }
+
+    /** Comparison basis (RANGE-12): per-day average for 7 d / Week / Month / Year, total for Day / 24 h / 48 h. */
+    data class PreviousBasis(val totalMillis: Long?, val dailyAverageMillis: Long?) {
+        companion object {
+            val NONE = PreviousBasis(null, null)
         }
     }
 
     companion object {
-        /** Each session's part inside each bucket; a session crossing an hour boundary counts in both hours. */
-        fun hourlyBuckets(buckets: List<TimeBucket>, sessions: List<UsageSession>, now: Long): List<BucketTotal> =
-            buckets.map { b ->
-                val parts = sessions.map { (minOf(it.endMillis, b.toMillis) - maxOf(it.startMillis, b.fromMillis)) }
-                    .filter { it > 0 }
-                BucketTotal(b, parts.sum(), parts.size, b.containsInstant(now))
+        /**
+         * Each session's part inside each bucket (a session crossing a boundary counts in both), and opens = genuine
+         * starts inside the bucket (RANGE-12). [sessions] may include pieces just before the buckets: they add no
+         * time, but mark their continuation as not being a start.
+         */
+        fun clippedBuckets(buckets: List<TimeBucket>, sessions: List<UsageSession>, now: Long): List<BucketTotal> {
+            val starts = genuineStarts(sessions)
+            return buckets.map { b ->
+                val millis = sessions.sumOf {
+                    (minOf(it.endMillis, b.toMillis) - maxOf(it.startMillis, b.fromMillis)).coerceAtLeast(0)
+                }
+                val opens = starts.count { it.startMillis >= b.fromMillis && it.startMillis < b.toMillis }
+                BucketTotal(b, millis, opens, b.containsInstant(now))
             }
+        }
+
+        /** Sessions that aren't the continuation of a same-app piece ending exactly where they start. */
+        fun genuineStarts(sessions: List<UsageSession>): List<UsageSession> {
+            val ends = sessions.mapTo(HashSet()) { it.packageName to it.endMillis }
+            return sessions.filter { (it.packageName to it.startMillis) !in ends }
+        }
 
         /**
          * The window to compare with (RANGE-06): the previous equivalent period; when the current one is partial,
@@ -162,6 +172,31 @@ class GetPeriodUsageUseCase @Inject constructor(
             return previous.clipToElapsed(range, now, zone)
         }
 
+        /**
+         * What the change compares against (RANGE-12):
+         * - 7 d / Week / Month / Year: the previous window's per-day average over its days since the first recorded
+         *   day, so a shorter month or a baseline that started mid-way still compares fairly.
+         * - Day / 24 h / 48 h: the previous window's total, only when that window lies entirely within tracking.
+         * Nothing when the previous window has no usage or no countable day.
+         */
+        fun previousBasis(
+            period: UsagePeriod,
+            previousRange: TimeRange?,
+            previousTotalMillis: Long?,
+            firstRecordedDay: LocalDate?,
+            zone: ZoneId,
+        ): PreviousBasis {
+            val total = previousTotalMillis?.takeIf { it > 0 }
+            if (previousRange == null || total == null || firstRecordedDay == null) return PreviousBasis.NONE
+            val days = daysSince(previousRange.firstDay, previousRange.lastDay, firstRecordedDay)
+            val trackingStart = firstRecordedDay.atStartOfDay(zone).toInstant().toEpochMilli()
+            return when {
+                period.hasDailyAverage && days > 0 -> PreviousBasis(total, total / days)
+                !period.hasDailyAverage && previousRange.fromMillis >= trackingStart -> PreviousBasis(total, null)
+                else -> PreviousBasis.NONE
+            }
+        }
+
         /** Shortens [this] to the part of [current] that has elapsed, when [current] is still running. */
         private fun TimeRange.clipToElapsed(current: TimeRange, now: Long, zone: ZoneId): TimeRange {
             if (current.toMillis <= now) return this
@@ -171,19 +206,29 @@ class GetPeriodUsageUseCase @Inject constructor(
         }
 
         /**
-         * Days the daily average divides by: days of the period up to today (included) and not before the first
-         * recorded day. 0 for Day / 24 h / 48 h (no average shown) and when nothing has been recorded.
+         * Days the daily average divides by (decided 2026-11-30): EVERY elapsed calendar day of the period (today
+         * included) since the first recorded day. Days without usage count as zero on purpose. 0 for Day / 24 h /
+         * 48 h (no average shown) and when nothing has been recorded.
          */
         fun averageDays(period: UsagePeriod, range: TimeRange, firstRecordedDay: LocalDate?, today: LocalDate): Int {
-            val singleDayOrHours = period.kind in setOf(PeriodKind.DAY, PeriodKind.LAST_24H, PeriodKind.LAST_48H)
-            if (singleDayOrHours || firstRecordedDay == null) return 0
-            val from = maxOf(range.firstDay, firstRecordedDay)
-            val to = minOf(range.lastDay, today)
-            return if (to.isBefore(from)) 0 else (ChronoUnit.DAYS.between(from, to) + 1).toInt()
+            if (!period.hasDailyAverage || firstRecordedDay == null) return 0
+            return daysSince(range.firstDay, minOf(range.lastDay, today), firstRecordedDay)
+        }
+
+        private val UsagePeriod.hasDailyAverage: Boolean
+            get() = kind !in setOf(PeriodKind.DAY, PeriodKind.LAST_24H, PeriodKind.LAST_48H)
+
+        /** Days in [from, to] that aren't before [firstRecordedDay]. */
+        private fun daysSince(from: LocalDate, to: LocalDate, firstRecordedDay: LocalDate): Int {
+            val start = maxOf(from, firstRecordedDay)
+            return if (to.isBefore(start)) 0 else (ChronoUnit.DAYS.between(start, to) + 1).toInt()
         }
 
         private fun localDate(millis: Long, zone: ZoneId): LocalDate =
             Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+
+        private fun TimeBucket.toRange(zone: ZoneId): TimeRange =
+            TimeRange(fromMillis, toMillis, start.toLocalDate(), localDate(maxOf(toMillis - 1, fromMillis), zone))
 
         private fun TimeBucket.containsInstant(millis: Long): Boolean = millis in fromMillis until toMillis
     }
