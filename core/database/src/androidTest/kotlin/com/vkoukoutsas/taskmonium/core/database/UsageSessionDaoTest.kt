@@ -35,9 +35,8 @@ class UsageSessionDaoTest {
                 app("com.launcher", excluded = true),
             ),
         )
-        db.usageSessionDao().replaceFromDay(
-            fromDayEpoch = 100,
-            sessions = listOf(
+        db.usageSessionDao().insertAll(
+            listOf(
                 UsageSessionEntity(packageName = "com.example.a", startMillis = 0, endMillis = 1_000, dayEpoch = 100),
                 UsageSessionEntity(
                     packageName = "com.example.a",
@@ -64,11 +63,30 @@ class UsageSessionDaoTest {
     }
 
     @Test
-    fun replaceFromDayIsIdempotent() = runTest {
+    fun replaceFromIsIdempotent() = runTest {
         val sessions = listOf(UsageSessionEntity(packageName = "p", startMillis = 0, endMillis = 10, dayEpoch = 5))
-        db.usageSessionDao().replaceFromDay(5, sessions)
-        db.usageSessionDao().replaceFromDay(5, sessions)
+        db.usageSessionDao().replaceFrom(cutoffMillis = 0, minDayEpoch = 3, sessions = sessions)
+        db.usageSessionDao().replaceFrom(cutoffMillis = 0, minDayEpoch = 3, sessions = sessions)
         assertEquals(10L, db.usageSessionDao().observeAppDayTotals("p", 0, 10).first().single().foregroundMs)
+    }
+
+    /** TRK-14: time before the cutoff is never deleted; a session spanning it is trimmed. */
+    @Test
+    fun replaceFromKeepsEarlierTimeAndTrimsSpanningSession() = runTest {
+        val dao = db.usageSessionDao()
+        dao.insertAll(
+            listOf(
+                session("old", 1_000, 2_000, 5), // before the cutoff: kept
+                session("span", 4_000, 8_000, 5), // spans the cutoff: trimmed to 4_000..5_000
+                session("late", 6_000, 7_000, 5), // after the cutoff: replaced
+            ),
+        )
+
+        dao.replaceFrom(cutoffMillis = 5_000, minDayEpoch = 3, sessions = listOf(session("new", 5_000, 9_000, 5)))
+
+        val rows = dao.observeAppUsageForDay(5).first().associate { it.packageName to it.foregroundMs }
+        assertEquals(mapOf("old" to 1_000L, "span" to 1_000L, "new" to 4_000L), rows)
+        assertEquals(9_000L, dao.latestSessionEnd())
     }
 
     @Test
@@ -88,9 +106,8 @@ class UsageSessionDaoTest {
         // Rolling 24 h at 15:00 on day 101 = [day 100 15:00, day 101 15:00). Times in ms since day 100 00:00 (UTC).
         val day100 = 100 * DAY
         db.appDao().upsertMetadata(listOf(app("a", excluded = false)))
-        db.usageSessionDao().replaceFromDay(
-            fromDayEpoch = 100,
-            sessions = listOf(
+        db.usageSessionDao().insertAll(
+            listOf(
                 // 14:00-16:00 on day 100: only 15:00-16:00 is inside -> 1 h
                 session("a", day100 + 14 * HOUR, day100 + 16 * HOUR, 100),
                 // 20:00-21:00 fully inside -> 1 h
@@ -121,10 +138,7 @@ class UsageSessionDaoTest {
     @Test
     fun rangeTotalsSkipExcludedAppsUnlessAskedForThatApp() = runTest {
         db.appDao().upsertMetadata(listOf(app("a", excluded = false), app("launcher", excluded = true)))
-        db.usageSessionDao().replaceFromDay(
-            fromDayEpoch = 0,
-            sessions = listOf(session("a", 0, 1_000, 0), session("launcher", 2_000, 6_000, 0)),
-        )
+        db.usageSessionDao().insertAll(listOf(session("a", 0, 1_000, 0), session("launcher", 2_000, 6_000, 0)))
         val dao = db.usageSessionDao()
         assertEquals(1_000L, dao.observeTotalInRange(0, DAY, -1, 1, packageName = null).first().foregroundMs)
         assertEquals(4_000L, dao.observeTotalInRange(0, DAY, -1, 1, packageName = "launcher").first().foregroundMs)
@@ -146,9 +160,8 @@ class UsageSessionDaoTest {
     fun monthTotalsGroupByLocalCalendarMonth() = runTest {
         val jan31 = java.time.LocalDate.of(2026, 1, 31).toEpochDay()
         val feb1 = jan31 + 1
-        db.usageSessionDao().replaceFromDay(
-            fromDayEpoch = jan31,
-            sessions = listOf(
+        db.usageSessionDao().insertAll(
+            listOf(
                 session("a", jan31 * DAY, jan31 * DAY + 1_000, jan31),
                 session("a", feb1 * DAY, feb1 * DAY + 3_000, feb1),
                 session("b", feb1 * DAY + 5_000, feb1 * DAY + 6_000, feb1),

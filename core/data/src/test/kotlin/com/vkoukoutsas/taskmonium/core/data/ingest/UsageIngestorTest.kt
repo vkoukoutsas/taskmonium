@@ -55,8 +55,14 @@ class UsageIngestorTest {
     private val sessionDao = FakeUsageSessionDao()
     private val appDao = FakeAppDao()
     private val clock = FakeTimeSource(zone, at(today, 12, 0))
-    private val checkpoint = IngestionCheckpointDataSource(
-        PreferenceDataStoreFactory.create(scope = dataStoreScope) { tmp.newFile("ingestion.preferences_pb") },
+    private var checkpointFiles = 0
+    private var checkpoint = newCheckpoint()
+
+    /** A fresh, empty ingestion DataStore: what a restored or transferred installation starts with. */
+    private fun newCheckpoint() = IngestionCheckpointDataSource(
+        PreferenceDataStoreFactory.create(scope = dataStoreScope) {
+            tmp.newFile("ingestion-${checkpointFiles++}.preferences_pb")
+        },
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -160,6 +166,103 @@ class UsageIngestorTest {
             .containsExactly("reader" to old.toEpochDay(), "chat" to today.toEpochDay())
     }
 
+    // ---- TRK-14: restored history and incomplete event windows ----
+
+    @Test
+    fun `restored history survives a short OS log and two refreshes`() = runTest {
+        // Old phone's rows for the three previous days, restored without a checkpoint (it isn't backed up).
+        (1L..3L).map { today.minusDays(it) }.forEach { sessionDao.add("reader", at(it, 20, 0), at(it, 21, 0), it) }
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30)) // new phone: one day of log
+        val ingestor = ingestor()
+
+        ingestor.ingest()
+        os.use("chat", from = at(today, 12, 30), to = at(today, 12, 45))
+        clock.now = at(today, 13, 0)
+        ingestor.ingest()
+        ingestor.ingest()
+
+        assertThat(sessionDao.rows.filter { it.packageName == "reader" }.map { it.dayEpoch })
+            .containsExactlyElementsIn((1L..3L).map { today.minusDays(it).toEpochDay() })
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("reader", 180L, "chat", 45L)
+    }
+
+    @Test
+    fun `restored rows win over the new phone's log for the time they cover, also on later refreshes`() = runTest {
+        sessionDao.add("reader", at(today, 7, 0), at(today, 8, 0), today) // old phone, this morning
+        os.use("chat", from = at(today, 6, 0), to = at(today, 6, 30)) // new phone, overlaps restored time
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+
+        ingestor.ingest()
+        val afterFirst = sessionDao.minutesPerPackage()
+        clock.now = at(today, 14, 0)
+        ingestor.ingest()
+
+        assertThat(afterFirst).containsExactly("reader", 60L, "chat", 30L)
+        assertThat(sessionDao.minutesPerPackage()).isEqualTo(afterFirst)
+        assertThat(checkpoint.protectedUntilNow()).isEqualTo(at(today, 8, 0))
+    }
+
+    @Test
+    fun `a short log starting with a pause doesn't invent a session back to the backfill start`() = runTest {
+        os.pause("video", at(today, 8, 0)) // was in front before the oldest event the OS kept
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+
+        ingestor().ingest()
+
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+    }
+
+    @Test
+    fun `after a long gap the purged part of the last-run day is kept, not rebuilt`() = runTest {
+        val lastDay = today.minusDays(UsageIngestor.SAFE_RECOMPUTE_DAYS + 2)
+        sessionDao.add("reader", at(lastDay, 19, 0), at(lastDay, 20, 0), lastDay)
+        checkpoint.setLastIngestedAt(at(lastDay, 20, 0))
+        // The OS log now starts the next morning, with an app that was already in front.
+        os.pause("video", at(lastDay.plusDays(1), 10, 0))
+        os.use("chat", from = at(lastDay.plusDays(1), 11, 0), to = at(lastDay.plusDays(1), 11, 20))
+
+        ingestor().ingest()
+
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("reader", 60L, "chat", 20L)
+        assertThat(checkpoint.protectedUntilNow()).isEqualTo(at(lastDay.plusDays(1), 10, 0))
+    }
+
+    @Test
+    fun `losing the checkpoint after sessions were written never double counts`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        os.resume("video", at(today, 11, 40)) // still open at the first run
+        ingestor().ingest()
+
+        checkpoint = newCheckpoint() // crash before the checkpoint write, or app state cleared
+        os.pause("video", at(today, 12, 10))
+        clock.now = at(today, 13, 0)
+        ingestor().ingest()
+
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L, "video", 30L)
+    }
+
+    @Test
+    fun `a failed session write keeps stored rows and the checkpoint`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+        ingestor.ingest()
+        val checkpointBefore = checkpoint.lastIngestedAtNow()
+
+        os.use("video", from = at(today, 12, 0), to = at(today, 12, 30))
+        clock.now = at(today, 13, 0)
+        sessionDao.failNextWrite = true
+        val failure = runCatching { ingestor.ingest() }
+
+        assertThat(failure.isFailure).isTrue()
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+        assertThat(checkpoint.lastIngestedAtNow()).isEqualTo(checkpointBefore)
+        assertThat(appDao.rows.keys).contains("video") // metadata first is harmless
+
+        ingestor.ingest() // retry
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L, "video", 30L)
+    }
+
     @Test
     fun `launchers and packages without a launcher icon are hidden by default`() = runTest {
         os.launchers += "launcher"
@@ -225,20 +328,38 @@ class UsageIngestorTest {
         override suspend fun excludedByDefault(): Set<String> = launchers
     }
 
-    /** In-memory stand-in for Room. `replaceFromDay` (the default method under test) calls these. */
+    /** In-memory stand-in for Room. `replaceFrom` (the default method under test) calls these. */
     private class FakeUsageSessionDao : UsageSessionDao {
         val rows = mutableListOf<UsageSessionEntity>()
         private var nextId = 1L
 
+        /** Simulates a failed (rolled back) transaction: throws before anything is changed. */
+        var failNextWrite = false
+
         fun minutesPerPackage(): Map<String, Long> =
             rows.groupBy { it.packageName }.mapValues { (_, s) -> s.sumOf { it.endMillis - it.startMillis } / 60_000 }
 
-        override suspend fun deleteFromDay(fromDayEpoch: Long) {
-            rows.removeAll { it.dayEpoch >= fromDayEpoch }
+        fun add(pkg: String, start: Long, end: Long, day: LocalDate) {
+            rows += UsageSessionEntity(nextId++, pkg, start, end, day.toEpochDay())
+        }
+
+        override suspend fun deleteStartingFrom(cutoffMillis: Long, minDayEpoch: Long) {
+            if (failNextWrite) {
+                failNextWrite = false
+                error("disk full")
+            }
+            rows.removeAll { it.dayEpoch >= minDayEpoch && it.startMillis >= cutoffMillis }
+        }
+        override suspend fun trimSpanning(cutoffMillis: Long, minDayEpoch: Long) {
+            rows.replaceAll {
+                val spans = it.dayEpoch >= minDayEpoch && it.startMillis < cutoffMillis && it.endMillis > cutoffMillis
+                if (spans) it.copy(endMillis = cutoffMillis) else it
+            }
         }
         override suspend fun insertAll(sessions: List<UsageSessionEntity>) {
             sessions.forEach { rows += it.copy(id = nextId++) }
         }
+        override suspend fun latestSessionEnd(): Long? = rows.maxOfOrNull { it.endMillis }
 
         override fun observeAppUsageForDay(dayEpoch: Long): Flow<List<AppDayUsageRow>> = emptyFlow()
         override fun observeDayTotals(fromDayEpoch: Long, toDayEpoch: Long): Flow<List<DayTotalRow>> = emptyFlow()

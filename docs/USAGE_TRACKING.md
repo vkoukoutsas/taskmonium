@@ -92,21 +92,33 @@ Known limitations (backlog TRK-11):
 Implemented in `UsageIngestor` (tested policy: `UsageIngestorPolicyTest`).
 
 ```
-fromDay = day of last successful run        (first run: today - 9 days)
-          (if the last run was > 3 days ago: the day AFTER it, see "retention")
-events  = queryEvents(startOf(fromDay), now)
+queryFrom = startOf(day of last successful run)   (first run: today - 9 days)
+events    = queryEvents(queryFrom, now)
 if events is empty -> stop (never wipe)
-sessions = sessionize(events)
+trusted   = checkpoint exists AND its day is <= 3 days ago
+sessionizeFrom = trusted ? queryFrom : max(queryFrom, first event)      -- TRK-14
+replaceFrom    = max(sessionizeFrom,
+                     protectedUntil,                                     -- floor left by an untrusted run
+                     no checkpoint ? latest stored session end : -inf)   -- restored rows of unknown provenance
+               (never later than now)
+sessions = sessionize(events, sessionizeFrom..now), clipped to start >= replaceFrom
 untracked = sessions of packages in untracked_apps        -- planned DNT-02: reduced in memory to
 sessions  = sessions - untracked                          --   per-app daily totals; no sessions written
-DELETE sessions WHERE day >= fromDay; INSERT sessions     -- one transaction
-(same replace for untracked_daily_totals of those days)
-refresh app metadata for packages seen; checkpoint = now
+refresh app metadata for packages seen
+DELETE sessions starting >= replaceFrom; trim sessions spanning it; INSERT sessions   -- one transaction
+checkpoint = now; if untrusted: protectedUntil = max(protectedUntil, replaceFrom)    -- one DataStore edit
 ```
 
 - **Idempotent:** re-running it gives the same rows. A worker and the UI racing is harmless (there's also a mutex).
 - **Midnight-safe:** recomputing from the *start of the last run's day* fixes sessions that were still open at the
   last run or crossed midnight.
+- **History-safe (TRK-14):** stored time before `replaceFrom` is never deleted. The OS log is only trusted back to the
+  query start with a recent checkpoint; otherwise coverage starts at the first event the OS returned, so a log whose
+  first event is a PAUSE can't produce a session reaching back days. The checkpoint and `protectedUntil` live in the
+  `ingestion` DataStore, which is excluded from backup/transfer: after an OS restore the restored rows win over the
+  new phone's log for the time they cover, and the new phone only fills in after them, also on later refreshes.
+  Losing the checkpoint after a session write behaves the same way (no double count; an open session can end up as
+  two rows split at the old end). Write order: metadata, sessions, then checkpoint.
 - **When it runs:** whenever Today, Onboarding or a refresh needs it, plus hourly via WorkManager
   (`UsageIngestionWorker`), so the OS log is always copied long before the OS purges it.
 
@@ -120,8 +132,8 @@ are coarse. Consequences:
 - **History older than a few days exists only in our database.** Hence: no destructive migrations (ADR-0004), Auto
   Backup includes the DB; export, a continuously updated mirror folder and import come in M4
   (DATA epic, [features/portability.md](features/portability.md)).
-- If the app wasn't run for longer than `SAFE_RECOMPUTE_DAYS` (3), the ingester will not recompute the
-  last-run day, because part of that day may already be gone from the OS.
+- If the app wasn't run for longer than `SAFE_RECOMPUTE_DAYS` (3), the ingester only rewrites from the first event
+  the OS still returns, because the start of the last-run day may already be gone from the OS.
 - First run backfills whatever the OS still has (up to 9 days). TRK-07 adds approximate older days from buckets.
 
 ## 6. Goals and limits: how enforcement can work without system APIs
@@ -170,4 +182,4 @@ In Android Studio: **App Inspection → Database Inspector** shows `usage_sessio
 
 ## Reliability follow-ups
 
-TRK-11 verifies overlap, lock/merge boundaries, stale resumes, system-surface defaults, and cached labels after uninstall. TRK-13 distinguishes permission changes and failed refreshes. TRK-14 protects an existing database when a checkpoint or trustworthy coverage is missing and adds populated restore and partial-input tests. The existing replacement policy described above remains the implementation baseline until those items land. RANGE-11 reconciles report date ownership without rewriting recorded dates. See the [test plan](TESTING.md).
+TRK-11 verifies overlap, lock/merge boundaries, stale resumes, system-surface defaults, and cached labels after uninstall. TRK-13 distinguishes permission changes and failed refreshes. TRK-14's coverage-aware replacement is implemented as described in §5, with JVM restore and partial-input tests; device restore evidence comes from DATA-03. RANGE-11 reconciles report date ownership without rewriting recorded dates. See the [test plan](TESTING.md).

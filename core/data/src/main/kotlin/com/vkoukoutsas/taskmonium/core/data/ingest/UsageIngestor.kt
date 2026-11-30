@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
+import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
@@ -32,11 +33,14 @@ sealed interface IngestResult {
 /**
  * Copies the OS usage log into Room. Called by the periodic worker (core:work) and when the UI opens/refreshes.
  *
- * Strategy (docs/USAGE_TRACKING.md#ingestion): recompute WHOLE DAYS from raw events and replace them.
- *   - fromDay = the day of the last successful run (so sessions open at that time / crossing midnight get fixed)
- *   - first run: backfill [INITIAL_BACKFILL_DAYS] days (as far as the OS still has events)
- *   - if the last run is older than [SAFE_RECOMPUTE_DAYS], the OS may already have purged part of that day:
- *     start from the NEXT day instead, never deleting rows the OS can't give us back.
+ * Strategy (docs/USAGE_TRACKING.md#ingestion): recompute from raw events and REPLACE stored sessions from a cutoff
+ * instant on. Stored history before the cutoff is never deleted (TRK-14):
+ *   - query from the start of the last successful run's day (first run: [INITIAL_BACKFILL_DAYS] days back)
+ *   - the log is TRUSTED to reach back to that start only with a checkpoint at most [SAFE_RECOMPUTE_DAYS] old;
+ *     otherwise coverage starts at the first event the OS actually returned (older events may be purged)
+ *   - without a checkpoint, stored rows have unknown provenance (OS restore/transfer, cleared app state): new data
+ *     only fills in after the latest stored session
+ *   - an untrusted run records its cutoff as a floor, so a later refresh can't rewrite what it kept
  * Idempotent and serialized with a mutex, so worker + UI racing is harmless.
  */
 @Singleton
@@ -58,18 +62,34 @@ class UsageIngestor @Inject constructor(
         val now = timeSource.nowMillis()
         val zone = timeSource.zone()
         val today = timeSource.today()
-        val fromDay = fromDay(checkpoint.lastIngestedAtNow(), today, zone)
-        val windowStart = fromDay.atStartOfDay(zone).toInstant().toEpochMilli()
+        val lastIngestedAt = checkpoint.lastIngestedAtNow()
+        val queryFrom = fromDay(lastIngestedAt, today, zone).atStartOfDay(zone).toInstant().toEpochMilli()
 
-        val events = eventsDataSource.events(windowStart, now)
+        val events = eventsDataSource.events(queryFrom, now)
         // Guard: an empty log (OS hiccup, access revoked between the check and the query) must never wipe stored days.
         if (events.isEmpty()) return IngestResult.NothingNew
 
+        val plan = plan(
+            lastIngestedAt = lastIngestedAt,
+            queryFrom = queryFrom,
+            firstEventAt = events.minOf { it.timestampMillis },
+            protectedUntil = checkpoint.protectedUntilNow(),
+            latestStoredEnd = if (lastIngestedAt == null) sessionDao.latestSessionEnd() else null,
+            now = now,
+            today = today,
+            zone = zone,
+        )
         val sessions = withContext(defaultDispatcher) {
-            UsageSessionizer.sessionize(events, windowStart, now, zone)
+            UsageSessionizer.sessionize(events, plan.sessionizeFrom, now, zone)
+                .mapNotNull { it.startingNoEarlierThan(plan.replaceFrom) }
         }
-        sessionDao.replaceFromDay(
-            fromDayEpoch = fromDay.toEpochDay(),
+        // Metadata first: if the session write fails, extra app rows are harmless; the reverse would leave sessions
+        // without labels/exclusion flags that no later run refreshes.
+        refreshMetadata(sessions.map { it.packageName }.toSet(), now)
+        sessionDao.replaceFrom(
+            cutoffMillis = plan.replaceFrom,
+            minDayEpoch = Instant.ofEpochMilli(plan.replaceFrom).atZone(zone).toLocalDate().toEpochDay() -
+                DAY_INDEX_MARGIN,
             sessions = sessions.map {
                 UsageSessionEntity(
                     packageName = it.packageName,
@@ -79,8 +99,8 @@ class UsageIngestor @Inject constructor(
                 )
             },
         )
-        refreshMetadata(sessions.map { it.packageName }.toSet(), now)
-        checkpoint.setLastIngestedAt(now)
+        // Checkpoint last, after the data is durable.
+        checkpoint.recordSuccess(now, protectedUntil = if (plan.trusted) null else plan.replaceFrom)
         IngestResult.Success(sessions.size)
     }
 
@@ -103,6 +123,14 @@ class UsageIngestor @Inject constructor(
         appDao.upsertMetadata(entities)
     }
 
+    /**
+     * What one run may rewrite.
+     * @property sessionizeFrom where the event log is known to be complete (sessionizer window start).
+     * @property replaceFrom stored sessions from here on are replaced; everything before stays.
+     * @property trusted the log is trusted back to the query start; untrusted runs persist [replaceFrom] as a floor.
+     */
+    data class IngestionPlan(val sessionizeFrom: Long, val replaceFrom: Long, val trusted: Boolean)
+
     companion object {
         /** How far back the first run looks. The OS rarely has more; asking costs nothing. */
         const val INITIAL_BACKFILL_DAYS = 9L
@@ -110,13 +138,48 @@ class UsageIngestor @Inject constructor(
         /** Days we trust the OS still has the complete raw event log for. */
         const val SAFE_RECOMPUTE_DAYS = 3L
 
-        /** First day to recompute. Pure, so the policy is unit-tested (UsageIngestorPolicyTest). */
+        /** Day-index margin below the cutoff day; covers sessions recorded in a zone up to 2 days apart. */
+        private const val DAY_INDEX_MARGIN = 2L
+
+        /**
+         * First day to query. Pure, so the policy is unit-tested (UsageIngestorPolicyTest). Always the last run's
+         * day: whether its start is still covered by the OS log is decided by [plan], from the events returned.
+         */
         fun fromDay(lastIngestedAt: Long?, today: LocalDate, zone: ZoneId): LocalDate {
             if (lastIngestedAt == null) return today.minusDays(INITIAL_BACKFILL_DAYS)
-            val lastDay = Instant.ofEpochMilli(lastIngestedAt).atZone(zone).toLocalDate()
+            return Instant.ofEpochMilli(lastIngestedAt).atZone(zone).toLocalDate()
                 .coerceAtMost(today) // clock moved backwards
-            val age = ChronoUnit.DAYS.between(lastDay, today)
-            return if (age <= SAFE_RECOMPUTE_DAYS) lastDay else lastDay.plusDays(1)
+        }
+
+        /** Coverage and replacement policy (TRK-14). Pure, unit-tested in UsageIngestorPolicyTest. */
+        @Suppress("LongParameterList")
+        fun plan(
+            lastIngestedAt: Long?,
+            queryFrom: Long,
+            firstEventAt: Long,
+            protectedUntil: Long?,
+            latestStoredEnd: Long?,
+            now: Long,
+            today: LocalDate,
+            zone: ZoneId,
+        ): IngestionPlan {
+            val trusted = lastIngestedAt != null &&
+                ChronoUnit.DAYS.between(fromDay(lastIngestedAt, today, zone), today) <= SAFE_RECOMPUTE_DAYS
+            // Untrusted: a PAUSE as first event can't be extended back to the query start (it may be days earlier).
+            val sessionizeFrom = if (trusted) queryFrom else maxOf(queryFrom, firstEventAt)
+            val replaceFrom = maxOf(
+                sessionizeFrom,
+                protectedUntil ?: Long.MIN_VALUE,
+                // No checkpoint: stored rows (restored, or kept from an earlier install) win over this phone's log.
+                latestStoredEnd ?: Long.MIN_VALUE,
+            ).coerceAtMost(now)
+            return IngestionPlan(sessionizeFrom = sessionizeFrom, replaceFrom = replaceFrom, trusted = trusted)
+        }
+
+        private fun UsageSession.startingNoEarlierThan(cutoff: Long): UsageSession? = when {
+            endMillis <= cutoff -> null
+            startMillis < cutoff -> copy(startMillis = cutoff)
+            else -> this
         }
     }
 }

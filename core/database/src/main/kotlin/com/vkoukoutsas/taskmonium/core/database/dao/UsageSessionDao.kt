@@ -17,20 +17,38 @@ import kotlinx.coroutines.flow.Flow
 interface UsageSessionDao {
 
     /**
-     * Ingestion is idempotent: it recomputes whole days from raw events and REPLACES them.
+     * Ingestion is idempotent: it recomputes everything from [cutoffMillis] on from raw events and REPLACES it
+     * (TRK-14). Stored time before the cutoff is never touched: sessions starting at or after it are deleted and a
+     * session spanning it is trimmed to end there. [sessions] must all start at or after the cutoff.
      * Re-running it (worker + UI refresh at the same time, a retry) never double-counts.
+     *
+     * [minDayEpoch] only bounds the scan on the day_epoch index; pass a margin below the cutoff's local day, because
+     * a session's day was recorded in the zone current at the time.
      */
     @Transaction
-    suspend fun replaceFromDay(fromDayEpoch: Long, sessions: List<UsageSessionEntity>) {
-        deleteFromDay(fromDayEpoch)
+    suspend fun replaceFrom(cutoffMillis: Long, minDayEpoch: Long, sessions: List<UsageSessionEntity>) {
+        deleteStartingFrom(cutoffMillis, minDayEpoch)
+        trimSpanning(cutoffMillis, minDayEpoch)
         insertAll(sessions)
     }
 
-    @Query("DELETE FROM usage_sessions WHERE day_epoch >= :fromDayEpoch")
-    suspend fun deleteFromDay(fromDayEpoch: Long)
+    @Query("DELETE FROM usage_sessions WHERE day_epoch >= :minDayEpoch AND start_ms >= :cutoffMillis")
+    suspend fun deleteStartingFrom(cutoffMillis: Long, minDayEpoch: Long)
+
+    @Query(
+        """
+        UPDATE usage_sessions SET end_ms = :cutoffMillis
+        WHERE day_epoch >= :minDayEpoch AND start_ms < :cutoffMillis AND end_ms > :cutoffMillis
+        """,
+    )
+    suspend fun trimSpanning(cutoffMillis: Long, minDayEpoch: Long)
 
     @Insert
     suspend fun insertAll(sessions: List<UsageSessionEntity>)
+
+    /** End of the latest stored session, null when empty. Bounds a refresh whose data provenance is unknown. */
+    @Query("SELECT MAX(end_ms) FROM usage_sessions")
+    suspend fun latestSessionEnd(): Long?
 
     /** Per-app totals for one day, with metadata. Excluded apps are included (flagged) so Settings can list them. */
     @Query(
