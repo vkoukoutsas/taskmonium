@@ -33,6 +33,10 @@ fun NavGraphBuilder.categoriesScreen(onCategoryClick: (categoryId: Long, kind: P
 fun NavGraphBuilder.categoryDetailScreen(
     onBack: () -> Unit,
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
+    onAddRule: (categoryId: Long) -> Unit,
+    onEditRule: (ruleId: Long) -> Unit,
 ) {
-    composable<CategoryDetailRoute> { CategoryDetailScreen(onBack = onBack, onAppClick = onAppClick) }
+    composable<CategoryDetailRoute> {
+        CategoryDetailScreen(onBack = onBack, onAppClick = onAppClick, onAddRule = onAddRule, onEditRule = onEditRule)
+    }
 }

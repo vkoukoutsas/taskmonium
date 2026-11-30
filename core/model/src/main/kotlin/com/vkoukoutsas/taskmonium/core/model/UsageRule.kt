@@ -61,6 +61,14 @@ sealed interface RuleTarget {
 
     /** CAT-07: the rule's category was deleted. A disabled draft until the user picks a new target. */
     data object NoTarget : RuleTarget
+
+    /** Whether [app]'s minutes count toward this target (DET-05): its own rules, its category's, the total. */
+    fun appliesTo(app: TrackedApp): Boolean = when (this) {
+        is App -> packageName == app.packageName
+        is CategoryTarget -> app.categoryId == categoryId
+        TotalScreenTime -> !app.isExcluded
+        NoTarget -> false
+    }
 }
 
 /** A rule evaluated against one day's usage. */

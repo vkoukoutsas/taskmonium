@@ -19,8 +19,12 @@ data class AppDetailRoute(val packageName: String, val period: String)
 fun NavController.navigateToAppDetail(packageName: String, kind: PeriodKind, anchor: LocalDate) =
     navigate(AppDetailRoute(packageName, PeriodSelection(kind, anchor).encode()))
 
-fun NavGraphBuilder.appDetailScreen(onBack: () -> Unit) {
+fun NavGraphBuilder.appDetailScreen(
+    onBack: () -> Unit,
+    onAddRule: (packageName: String) -> Unit,
+    onEditRule: (ruleId: Long) -> Unit,
+) {
     composable<AppDetailRoute> {
-        AppDetailScreen(onBack = onBack)
+        AppDetailScreen(onBack = onBack, onAddRule = onAddRule, onEditRule = onEditRule)
     }
 }

@@ -1,9 +1,11 @@
 package com.vkoukoutsas.taskmonium.feature.appdetail
 
+import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
@@ -24,7 +26,18 @@ sealed interface AppDetailUiState {
         val sessions: List<UsageSession>,
         /** All categories, for the picker (DET-03). */
         val categories: List<Category> = emptyList(),
+        /** DET-05: today's rules that count this app: its own, its category's, all screen time. */
+        val rules: List<RuleProgressItem> = emptyList(),
     ) : AppDetailUiState {
+        /**
+         * The active cap closest to being hit (least time left), highlighted; null when no cap is still open.
+         * Overlapping rules are independent, so the first one to trip may be the category's, not the app's.
+         */
+        val nearestLimit: RuleProgressItem?
+            get() = rules
+                .filter { it.rule.type.isCap && it.progress.status in OPEN_CAP }
+                .minByOrNull { it.progress.remainingMillis }
+
         /** The app's category; null = Uncategorized (also when its category was just deleted). */
         val category: Category? get() = app.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
 
@@ -52,3 +65,5 @@ sealed interface AppDetailEvent {
     /** Screen became visible: re-read the clock (rolling windows, "today") and pull fresh events (RANGE-13). */
     data object Resumed : AppDetailEvent
 }
+
+private val OPEN_CAP = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING)

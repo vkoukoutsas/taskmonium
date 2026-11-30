@@ -1,0 +1,423 @@
+package com.vkoukoutsas.taskmonium.feature.goals
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RuleProblem
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.ui.AppIcon
+import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
+import com.vkoukoutsas.taskmonium.core.ui.formatDuration
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import com.vkoukoutsas.taskmonium.core.ui.label
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+
+@Composable
+internal fun RuleEditorScreen(onClose: () -> Unit, viewModel: RuleEditorViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.closed.collect { onClose() } }
+    RuleEditorContent(uiState, viewModel::onEvent, onClose)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RuleEditorContent(
+    uiState: RuleEditorUiState,
+    onEvent: (RuleEditorEvent) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val editing = uiState as? RuleEditorUiState.Editing
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(if (editing?.isNew == false) "Edit" else "New goal or limit") },
+                navigationIcon = {
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                },
+                actions = {
+                    if (editing?.isNew == false) {
+                        IconButton(onClick = { confirmDelete = true }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        when (uiState) {
+            RuleEditorUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            RuleEditorUiState.NotFound -> EmptyState(
+                icon = Icons.Outlined.Delete,
+                title = "This rule no longer exists",
+                body = "It was deleted.",
+                modifier = Modifier.padding(padding),
+            )
+
+            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding))
+        }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this rule?") },
+            text = { Text("Usage history is not affected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onEvent(RuleEditorEvent.Delete)
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit, modifier: Modifier) {
+    val form = state.form
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        state.draftLabel?.let { name ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text(
+                    "Its category \"$name\" was deleted, so this rule is paused. Pick a new target to use it again.",
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        }
+        TargetSection(state, onEvent)
+        TypeSection(form.type, onEvent)
+        AmountSection(form.minutes, form.type, onEvent)
+        DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
+        ListItem(
+            content = { Text("On") },
+            supportingContent = { Text("Paused rules are kept but not evaluated") },
+            trailingContent = { Switch(checked = form.enabled, onCheckedChange = null) },
+            modifier = Modifier.selectable(
+                selected = form.enabled,
+                role = Role.Switch,
+                onClick = { onEvent(RuleEditorEvent.SetEnabled(!form.enabled)) },
+            ),
+        )
+        Button(onClick = { onEvent(RuleEditorEvent.Save) }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
+    var pickApp by rememberSaveable { mutableStateOf(false) }
+    val missingTarget = state.showProblems && RuleProblem.NO_TARGET in state.problems
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("For")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                TargetKind.APP to "An app",
+                TargetKind.CATEGORY to "A category",
+                TargetKind.TOTAL to "All screen time",
+            )
+                .forEach { (kind, label) ->
+                    FilterChip(
+                        selected = state.kind == kind,
+                        onClick = { onEvent(RuleEditorEvent.SelectKind(kind)) },
+                        label = { Text(label) },
+                    )
+                }
+        }
+        when (state.kind) {
+            TargetKind.APP -> {
+                val target = state.form.target as? RuleTarget.App
+                ListItem(
+                    leadingContent = { target?.let { AppIcon(it.packageName) } },
+                    content = { Text(state.target?.name ?: "Choose an app") },
+                    supportingContent = { Text(if (target == null) "Tap to choose" else "Tap to change") },
+                    modifier = Modifier.clickable { pickApp = true },
+                )
+            }
+
+            TargetKind.CATEGORY -> CategoryChoices(state.categories, state.form.target, onEvent)
+
+            TargetKind.TOTAL -> Text(
+                "Every app that counts in your screen time (hidden apps don't).",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+
+            null -> Unit
+        }
+        if (missingTarget) Text("Choose what this rule is for", color = MaterialTheme.colorScheme.error)
+    }
+    if (pickApp) {
+        AppPickerSheet(
+            apps = state.apps,
+            onPick = {
+                onEvent(RuleEditorEvent.SelectApp(it))
+                pickApp = false
+            },
+            onDismiss = { pickApp = false },
+        )
+    }
+}
+
+@Composable
+private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onEvent: (RuleEditorEvent) -> Unit) {
+    if (categories.isEmpty()) {
+        Text("No categories yet. Create them in the Categories tab.", style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Column {
+        categories.forEach { category ->
+            val selected = target == RuleTarget.CategoryTarget(category.id)
+            ListItem(
+                leadingContent = { CategoryDot(category.colorArgb, size = 16.dp) },
+                content = { Text(category.name) },
+                trailingContent = { RadioButton(selected = selected, onClick = null) },
+                modifier = Modifier.selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = { onEvent(RuleEditorEvent.SelectCategory(category.id)) },
+                ),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Type")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(RuleType.MIN_GOAL, RuleType.LIMIT, RuleType.MAX_GOAL).forEach { option ->
+                FilterChip(
+                    selected = type == option,
+                    onClick = { onEvent(RuleEditorEvent.SetType(option)) },
+                    label = { Text(option.label) },
+                )
+            }
+        }
+        Text(
+            when (type) {
+                RuleType.MIN_GOAL -> "A goal: use it at least this much, e.g. for learning. Reached at 100 %."
+                RuleType.LIMIT -> "A limit: use it at most this much. Turns amber at 80 % and red when reached."
+                RuleType.MAX_GOAL -> "A softer cap: try to stay under it. Shown as progress only."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AmountSection(minutes: Int, type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
+    val step = if (minutes < STEP_SWITCH_MINUTES) SMALL_STEP else LARGE_STEP
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(if (type == RuleType.MIN_GOAL) "At least, per day" else "At most, per day")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FilledTonalIconButton(
+                onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes - step)) },
+                enabled = minutes > UsageRule.MIN_MINUTES,
+            ) { Icon(Icons.Filled.Remove, contentDescription = "Less") }
+            Text(
+                formatDuration(minutes * MINUTE_MS),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            FilledTonalIconButton(
+                onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes + step)) },
+                enabled = minutes < UsageRule.MAX_MINUTES,
+            ) { Icon(Icons.Filled.Add, contentDescription = "More") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PRESETS.forEach { preset ->
+                FilterChip(
+                    selected = minutes == preset,
+                    onClick = { onEvent(RuleEditorEvent.SetMinutes(preset)) },
+                    label = { Text(formatDuration(preset * MINUTE_MS)) },
+                )
+            }
+        }
+        Text(
+            formatDurationForAccessibility(minutes * MINUTE_MS) + " a day",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
+    val locale = currentLocale()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Days")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DayOfWeek.entries.forEach { day ->
+                FilterChip(
+                    selected = day in days,
+                    onClick = { onEvent(RuleEditorEvent.ToggleDay(day)) },
+                    label = { Text(day.getDisplayName(TextStyle.SHORT, locale)) },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.toSet())) }) { Text("Every day") }
+            TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.take(WORKDAYS).toSet())) }) {
+                Text("Weekdays")
+            }
+            TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.drop(WORKDAYS).toSet())) }) {
+                Text("Weekends")
+            }
+        }
+        if (showError) Text("Choose at least one day", color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = apps.filter { query.isBlank() || it.label.contains(query.trim(), ignoreCase = true) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search apps") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        LazyColumn(Modifier.padding(bottom = 16.dp)) {
+            items(shown, key = { it.packageName }) { app ->
+                ListItem(
+                    leadingContent = { AppIcon(app.packageName) },
+                    content = { Text(app.label) },
+                    supportingContent = { if (!app.isInstalled) Text("Not installed") },
+                    modifier = Modifier.clickable { onPick(app.packageName) },
+                )
+            }
+            if (shown.isEmpty()) {
+                item {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Smartphone, contentDescription = null) },
+                        content = { Text("No matching app") },
+                        supportingContent = {
+                            Text("Apps appear here once they were used. Hidden apps can't be chosen.")
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val PRESETS = listOf(5, 15, 30, 60, 120, 180)
+private const val STEP_SWITCH_MINUTES = 30
+private const val SMALL_STEP = 5
+private const val LARGE_STEP = 15
+private const val WORKDAYS = 5
+private const val MINUTE_MS = 60_000L
+
+@Preview
+@Composable
+private fun RuleEditorPreview() {
+    TaskmoniumTheme {
+        RuleEditorContent(
+            uiState = RuleEditorUiState.Editing(
+                form = RuleForm(RuleTarget.CategoryTarget(2), RuleType.MIN_GOAL, 120),
+                isNew = true,
+                apps = emptyList(),
+                categories = listOf(Category(1, "Social", 0xFF1E88E5), Category(2, "German learning", 0xFF43A047)),
+                target = null,
+                draftLabel = null,
+                problems = emptySet(),
+                showProblems = false,
+                kind = TargetKind.CATEGORY,
+            ),
+            onEvent = {},
+            onClose = {},
+        )
+    }
+}

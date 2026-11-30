@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
@@ -39,6 +40,7 @@ class AppDetailViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     userDataRepository: UserDataRepository,
     private val getPeriodUsage: GetPeriodUsageUseCase,
+    private val observeRuleProgress: ObserveRuleProgressUseCase,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
 ) : ViewModel() {
@@ -70,10 +72,12 @@ class AppDetailViewModel @Inject constructor(
             getPeriodUsage(period, packageName, snapshot),
             sessions,
             categoryRepository.observeCategories(),
-        ) { app, usage, sessionList, categories ->
+            observeRuleProgress(snapshot), // DET-05: always today, whatever period is shown
+        ) { app, usage, sessionList, categories, rules ->
             val today = snapshot.today
+            val shownApp = app ?: TrackedApp(packageName = packageName, label = packageName)
             AppDetailUiState.Success(
-                app = app ?: TrackedApp(packageName = packageName, label = packageName),
+                app = shownApp,
                 period = period,
                 today = today,
                 canGoBack = PeriodNavigation.canGoBack(period, usage.firstRecordedDay),
@@ -81,6 +85,7 @@ class AppDetailViewModel @Inject constructor(
                 usage = usage,
                 sessions = sessionList,
                 categories = categories,
+                rules = rules.filter { it.rule.target.appliesTo(shownApp) },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppDetailUiState.Loading)

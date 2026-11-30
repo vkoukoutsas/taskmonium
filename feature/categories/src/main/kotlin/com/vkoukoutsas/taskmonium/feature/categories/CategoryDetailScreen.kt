@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -22,6 +23,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -71,6 +73,8 @@ import java.time.LocalDate
 internal fun CategoryDetailScreen(
     onBack: () -> Unit,
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
+    onAddRule: (categoryId: Long) -> Unit = {},
+    onEditRule: (ruleId: Long) -> Unit = {},
     viewModel: CategoryDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,7 +86,15 @@ internal fun CategoryDetailScreen(
         }
     }
     LaunchedEffect(uiState) { if (uiState == CategoryDetailUiState.Deleted) onBack() }
-    CategoryDetailContent(uiState, viewModel::onEvent, onBack, onAppClick, snackbar = snackbar)
+    CategoryDetailContent(
+        uiState,
+        viewModel::onEvent,
+        onBack,
+        onAppClick,
+        snackbar = snackbar,
+        onAddRule = onAddRule,
+        onEditRule = onEditRule,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,6 +106,8 @@ internal fun CategoryDetailContent(
     onAppClick: (String, PeriodKind, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    onAddRule: (Long) -> Unit = {},
+    onEditRule: (Long) -> Unit = {},
 ) {
     val state = uiState as? CategoryDetailUiState.Success
     val category = state?.category
@@ -134,7 +148,14 @@ internal fun CategoryDetailContent(
         if (state == null) {
             Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
         } else {
-            MemberList(state, onEvent, onAppClick, Modifier.padding(padding))
+            MemberList(
+                state = state,
+                onEvent = onEvent,
+                onAppClick = onAppClick,
+                onAddRule = { category?.let { onAddRule(it.id) } },
+                onEditRule = onEditRule,
+                modifier = Modifier.padding(padding),
+            )
         }
     }
     if (state != null && category != null) {
@@ -182,6 +203,8 @@ private fun MemberList(
     state: CategoryDetailUiState.Success,
     onEvent: (CategoryDetailEvent) -> Unit,
     onAppClick: (String, PeriodKind, LocalDate) -> Unit,
+    onAddRule: () -> Unit,
+    onEditRule: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val anchor = state.period.anchor(state.today)
@@ -199,6 +222,27 @@ private fun MemberList(
                     )
                 }
                 Text(formatDurationText(state.totalMillis), style = MaterialTheme.typography.headlineMedium)
+            }
+        }
+        if (state.category != null) {
+            // Goals and limits for the whole group, e.g. "German learning: at least 2 h a day".
+            items(state.rules, key = { "rule-${it.id}" }) { rule ->
+                ListItem(
+                    leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
+                    content = { Text(ruleAmountText(rule)) },
+                    supportingContent = {
+                        Text(listOfNotNull(rule.type.label, "Paused".takeUnless { rule.enabled }).joinToString(" · "))
+                    },
+                    modifier = Modifier.clickable { onEditRule(rule.id) },
+                )
+            }
+            item {
+                ListItem(
+                    leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
+                    content = { Text("Add a goal or limit for this category") },
+                    modifier = Modifier.clickable(onClick = onAddRule),
+                )
+                HorizontalDivider()
             }
         }
         if (state.members.isEmpty()) {

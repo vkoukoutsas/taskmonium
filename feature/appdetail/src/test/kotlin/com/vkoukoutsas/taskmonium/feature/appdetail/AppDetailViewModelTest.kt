@@ -4,18 +4,24 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -32,6 +38,7 @@ class AppDetailViewModelTest {
     private val apps = TestAppRepository()
     private val prefs = TestUserDataRepository()
     private val categories = TestCategoryRepository(onDelete = apps::clearCategory)
+    private val rules = TestUsageRuleRepository()
     private val pkg = "com.example.chat"
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
@@ -46,6 +53,7 @@ class AppDetailViewModelTest {
         categories,
         prefs,
         GetPeriodUsageUseCase(usage, time),
+        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules), apps, categories),
         ObserveClockUseCase(usage, time),
         time,
     )
@@ -204,6 +212,33 @@ class AppDetailViewModelTest {
                 state = awaitItem() as AppDetailUiState.Success
             }
             assertThat(state.category).isNull()
+        }
+    }
+
+    // ---- DET-05 ----
+
+    @Test
+    fun `lists the app's own, its category's and total rules for today, with the nearest limit`() = runTest {
+        apps.setApps(listOf(TestData.app(pkg, "Chat", categoryId = 1), TestData.app("other", "Other")))
+        usage.setApps(listOf(TestData.app(pkg, "Chat", categoryId = 1), TestData.app("other", "Other")))
+        categories.setCategories(listOf(Category(1, "Social", 0xFF1E88E5)))
+        usage.setSessions(
+            listOf(
+                UsageSession(pkg, at(today, 9), at(today, 9, 15), today),
+                UsageSession("other", at(today, 10), at(today, 10, 30), today),
+            ),
+        )
+        rules.saveRule(UsageRule(0, RuleTarget.App(pkg), RuleType.LIMIT, 20)) // 15 of 20: 5 min left
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(1), RuleType.LIMIT, 60)) // 15 of 60
+        rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 50)) // 45 of 50: 5 min left too
+        rules.saveRule(UsageRule(0, RuleTarget.App("other"), RuleType.LIMIT, 10)) // not this app
+        viewModel(PeriodSelection(PeriodKind.MONTH)).uiState.test {
+            val state = awaitItem() as AppDetailUiState.Success
+            assertThat(state.rules.map { it.target.name })
+                .containsExactly("Chat", "Social", "All screen time").inOrder()
+            assertThat(state.rules.map { it.progress.usedMillis })
+                .containsExactly(15 * 60_000L, 15 * 60_000L, 45 * 60_000L).inOrder()
+            assertThat(state.nearestLimit?.target?.name).isEqualTo("Chat")
         }
     }
 }

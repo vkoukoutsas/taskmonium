@@ -2,7 +2,9 @@
 
 - **Module:** `feature:goals` (+ a limit-notification worker in `core:work`)
 - **Backlog epic:** GOAL
-- **Status:** planned (M3). Data model + evaluation done; screen is a placeholder. Read ADR-0009.
+- **Status:** first slice implemented: editor (GOAL-02), progress tab (GOAL-01), overlap regression (GOAL-09), typed
+  targets (GOAL-11), App Detail rules (DET-04/05). Open: snapshots (GOAL-10) and history (GOAL-03), Today summary and
+  badges (GOAL-04/05), notifications (GOAL-06). Read ADR-0009.
 
 ## Goal
 Decide how much time you want to spend, per app, per category or in total, and get told when you're close or over.
@@ -89,6 +91,23 @@ ViewModel tests; worker test with work-testing (threshold crossing → exactly o
 
 ## Open questions
 - "5 more minutes" snooze semantics for GOAL-07 (once per day? per open?).
+
+## Implementation (2026-11-30)
+| Piece | Where |
+|-------|-------|
+| Progress with names | `ObserveRuleProgressUseCase(clock)` (core:domain) → `RuleProgressItem(progress, RuleTargetInfo)` |
+| Goals tab | `GoalsViewModel` / `GoalsScreen`: summary, Limits / Goals / Not active today / Paused, no-access and stale banners |
+| Editor | `RuleEditorRoute(ruleId, packageName, categoryId)` → `RuleEditorViewModel` / `RuleEditorScreen` |
+| Shared UI | core:ui `RuleProgressRow`, `RuleTargetIcon`, `ruleAmountText`, `activeDaysText`, `statusText` |
+| App Detail | "Goals & limits today" (DET-05) with "Nearest limit", "Add a goal or limit for this app" (DET-04) |
+| Category detail | the category's rules and "Add a goal or limit for this category" |
+
+Details decided while implementing:
+- Rules always show **today** (viewing zone), also on App Detail while it shows another period.
+- Status colors: green on track or reached, amber from 80 %, red over a cap; a minimum goal in progress uses the
+  primary color and says how much is left ("1h 20m to go").
+- Without usage access the rows show "Not measured" and no bar, so missing data never reads as zero use.
+- The editor keeps the target's current name as `target_label`, shown if the app is uninstalled or the category deleted.
 
 ## Acceptance before shipping
 

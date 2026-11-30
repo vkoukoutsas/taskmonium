@@ -11,6 +11,8 @@ import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoriesScreen
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoryDetailScreen
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.navigateToCategoryDetail
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToRuleEditor
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.navigateToOnboarding
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.onboardingScreen
@@ -31,6 +33,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *   Onboarding ──► Today ──► App detail
  *                  Categories | Goals | Settings   (tabs)
  *                  Categories ──► Category detail ──► App detail
+ *                  Goals / App detail / Category detail ──► Rule editor
  *                                       Settings ──► Hidden apps
  */
 @Composable
@@ -53,10 +56,24 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onAppClick = navController::navigateToAppDetail,
             onGrantAccessClick = { navController.navigateToOnboarding() },
         )
-        appDetailScreen(onBack = navController::popBackStack)
+        appDetailScreen(
+            onBack = navController::popBackStack,
+            onAddRule = { packageName -> navController.navigateToRuleEditor(packageName = packageName) },
+            onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+        )
         categoriesScreen(onCategoryClick = navController::navigateToCategoryDetail)
-        categoryDetailScreen(onBack = navController::popBackStack, onAppClick = navController::navigateToAppDetail)
-        goalsScreen()
+        categoryDetailScreen(
+            onBack = navController::popBackStack,
+            onAppClick = navController::navigateToAppDetail,
+            onAddRule = { categoryId -> navController.navigateToRuleEditor(categoryId = categoryId) },
+            onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+        )
+        goalsScreen(
+            onAddRule = { navController.navigateToRuleEditor() },
+            onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+            onGrantAccessClick = { navController.navigateToOnboarding() },
+        )
+        ruleEditorScreen(onClose = navController::popBackStack)
         settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)
         hiddenAppsScreen(onBack = navController::popBackStack)
     }

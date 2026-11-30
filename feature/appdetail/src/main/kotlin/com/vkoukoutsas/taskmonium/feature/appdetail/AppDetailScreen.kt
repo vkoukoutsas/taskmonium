@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +56,7 @@ import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
+import com.vkoukoutsas.taskmonium.core.ui.RuleProgressRow
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
@@ -65,13 +67,24 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun AppDetailScreen(onBack: () -> Unit, viewModel: AppDetailViewModel = hiltViewModel()) {
+internal fun AppDetailScreen(
+    onBack: () -> Unit,
+    onAddRule: (packageName: String) -> Unit,
+    onEditRule: (ruleId: Long) -> Unit,
+    viewModel: AppDetailViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(AppDetailEvent.Resumed)
         onPauseOrDispose { }
     }
-    AppDetailContent(uiState = uiState, onEvent = viewModel::onEvent, onBack = onBack)
+    AppDetailContent(
+        uiState = uiState,
+        onEvent = viewModel::onEvent,
+        onBack = onBack,
+        onAddRule = onAddRule,
+        onEditRule = onEditRule,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +94,8 @@ internal fun AppDetailContent(
     onEvent: (AppDetailEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddRule: (String) -> Unit = {},
+    onEditRule: (Long) -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
@@ -117,6 +132,8 @@ internal fun AppDetailContent(
                     onEvent = onEvent,
                     onPickPeriod = { showPicker = true },
                     onPickCategory = { categoryDialog = CategoryDialog.PICK },
+                    onAddRule = { onAddRule(uiState.app.packageName) },
+                    onEditRule = onEditRule,
                     modifier = Modifier.padding(padding),
                 )
                 CategoryDialogs(uiState, categoryDialog, onEvent, onChange = { categoryDialog = it })
@@ -179,6 +196,8 @@ private fun DetailList(
     onEvent: (AppDetailEvent) -> Unit,
     onPickPeriod: () -> Unit,
     onPickCategory: () -> Unit,
+    onAddRule: () -> Unit,
+    onEditRule: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize()) {
@@ -224,11 +243,50 @@ private fun DetailList(
             )
             HorizontalDivider()
         }
+        ruleRows(state, onAddRule, onEditRule)
         if (state.showsSessions) {
             sessionRows(state)
         } else {
             bucketRows(state)
         }
+    }
+}
+
+/**
+ * DET-05 / DET-04: today's goals and limits this app counts toward, the nearest limit marked, and a way to add one.
+ * They always describe today, whatever period the chart shows.
+ */
+private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: () -> Unit, onEditRule: (Long) -> Unit) {
+    item { SectionTitle("Goals & limits today") }
+    if (state.app.isExcluded) {
+        item {
+            Text(
+                "Hidden apps don't count toward goals and limits.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+    val nearest = state.nearestLimit
+    items(state.rules, key = { "rule-${it.rule.id}" }) { item ->
+        RuleProgressRow(
+            progress = item.progress,
+            targetName = item.target.name,
+            packageName = item.target.packageName,
+            categoryColorArgb = item.target.categoryColorArgb,
+            isMissing = item.target.isMissing,
+            note = "Nearest limit".takeIf { item == nearest && state.rules.count { it.rule.type.isCap } > 1 },
+            onClick = { onEditRule(item.rule.id) },
+        )
+    }
+    item {
+        ListItem(
+            content = { Text("Add a goal or limit for this app") },
+            leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onAddRule),
+        )
+        HorizontalDivider()
     }
 }
 
