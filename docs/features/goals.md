@@ -17,14 +17,14 @@ Goals are split into **Screen time** and **Fitness**, on screen and in the code
 | | Screen time | Fitness |
 |---|-------------|---------|
 | Goals tab | tab "Screen time": summary, Limits / Goals / Not active today / Paused | tab "Fitness": summary, Goals / Not active today / Paused |
-| Targets | app, category, all screen time | steps, exercise time, workouts, distance, active calories (any exercise or one kind) |
+| Targets | app, category, all screen time | steps; minutes or sessions of Walking & hiking, Cycling, or any tracked activity |
 | Types | At least, Limit, Stay under | At least (v1) |
-| Amount | minutes | the metric's unit (steps, minutes, workouts, metres, kcal) |
-| Data | usage sessions, refreshed from the usage log | `fitness_hours` and `exercise_sessions`, synced from Health Connect |
+| Amount | minutes | the metric's unit (steps, minutes, sessions) |
+| Data | usage sessions, refreshed from the usage log | `fitness_hourly` and `activity_sessions`, synced from Health Connect |
 | Evaluator | `EvaluateUsageRulesUseCase` | `EvaluateFitnessRulesUseCase` |
 | Notifications | limit 80 % / 100 %, goal reminder; channels "Limits", "Goal reminders" | goal reminder, optional "Goal reached"; channel "Fitness reminders" |
 
-Shared: the `usage_rules` table (new `metric` column, default `SCREEN_TIME`), periods, active days, on/off, uid,
+Shared: the `usage_rules` table (new `metric` column, default `SCREEN_TIME`, and `target_activity`), periods, active days, on/off, uid,
 `RuleNotificationPlanner` and its sent log, the shared editor sections (period, days, on/off) and the progress row.
 `ObserveRuleProgressUseCase` merges both evaluators and tags each item with its domain. The background check
 refreshes only the domains that have enabled rules, and a failed refresh silences only that domain.

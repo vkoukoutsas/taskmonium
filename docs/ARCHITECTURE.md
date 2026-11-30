@@ -131,8 +131,8 @@ Spec: [features/fitness.md](features/fitness.md) · ADR-0015.
 flowchart LR
     HC[(Health Connect<br/>phone · watch · apps)] --> HCA[core:healthconnect<br/>HealthDataSource · permissions · availability]
     HCA --> SYNC[HealthConnectSync<br/>core:data]
-    SYNC --> DB[(Room<br/>fitness_hours · exercise_sessions)]
-    SYNC --> DS[DataStore health_sync<br/>import cursor · changes token]
+    SYNC --> DB[(Room<br/>fitness_hourly · activity_sessions<br/>activity_session_values)]
+    SYNC --> DS[DataStore health_sync<br/>import cursor · floor · imported items]
     WM[core:work<br/>FitnessHistoryImportWorker one-time<br/>FitnessSyncWorker hourly] --> SYNC
     DB --> FR[FitnessRepository] --> UC[GetFitnessSummary · EvaluateFitnessRules<br/>core:domain]
     UC --> FF[feature:fitness] & FG[feature:goals]
@@ -143,8 +143,11 @@ flowchart LR
   `FitnessRepository` and `HealthConnectSync` (`@Singleton` + `Mutex`, the only writer of the fitness tables).
 - Rule 4 applies the same way: Health Connect classes never leave `core:healthconnect`. Its permission request
   contract is the UI-only exception, as opening Settings is for usage access.
-- Read only, aggregates for steps, distance and calories (never raw sums), hourly buckets by UTC instant, periods in
-  the viewing zone (RANGE-11).
+- Scope v1: steps (aggregate API, never raw sums) and walking, hiking and cycling sessions. Read only. Long tables
+  (metric or activity as a text key), so new data needs no migration. Hourly buckets by UTC instant, periods in the
+  viewing zone (RANGE-11).
+- Sync: a one-time history import back to the oldest record, then a catch-up from the start of the last day with
+  data (never later than yesterday) to now. Upsert only; imported data is never deleted.
 - The rule check refreshes per domain: usage ingestion for screen-time rules, a Health Connect sync for fitness rules.
 
 ## Threading
@@ -180,8 +183,8 @@ flowchart LR
 - Android Auto Backup includes the database (encrypted by Google's backup). The user can disable it in system settings.
 - Planned exports (M4) leave the sandbox only to a location the user explicitly picks; optional password encryption (DATA-12).
 - Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).
-- Planned (MF): Health Connect read permissions for steps, distance, active calories and exercise, plus optional
-  history and background reads. Read only; the data stays on the phone (ADR-0015).
+- Planned (MF): Health Connect read permissions for steps and exercise, plus optional history and background reads.
+  Read only; the data stays on the phone and is part of Android backup with the rest of the database (ADR-0015).
 
 ## Planned reliability contracts
 
