@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -30,7 +31,8 @@ class AppDetailViewModelTest {
     private val prefs = TestUserDataRepository()
     private val pkg = "com.example.chat"
     private val time = object : TimeSource {
-        override fun nowMillis() = today.atTime(15, 0).atZone(zone()).toInstant().toEpochMilli()
+        var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+        override fun nowMillis() = now
         override fun zone(): ZoneId = this@AppDetailViewModelTest.zone
     }
 
@@ -40,6 +42,7 @@ class AppDetailViewModelTest {
         apps,
         prefs,
         GetPeriodUsageUseCase(usage, time),
+        ObserveClockUseCase(usage, time),
         time,
     )
 
@@ -98,6 +101,55 @@ class AppDetailViewModelTest {
     fun `unknown app falls back to package name`() = runTest {
         viewModel().uiState.test {
             assertThat((awaitItem() as AppDetailUiState.Success).app.label).isEqualTo(pkg)
+        }
+    }
+
+    // ---- RANGE-13 ----
+
+    @Test
+    fun `a rolling App Detail advances on resume and lists the new session with the chart`() = runTest {
+        usage.setSessions(listOf(UsageSession(pkg, at(today, 14), at(today, 14, 10), today)))
+        val vm = viewModel(PeriodSelection(PeriodKind.LAST_24H))
+        vm.uiState.test {
+            val before = awaitItem() as AppDetailUiState.Success
+            assertThat(before.sessions).hasSize(1)
+
+            time.now = at(today, 17) // two hours later; a new session was ingested meanwhile
+            usage.setSessions(
+                listOf(
+                    UsageSession(pkg, at(today, 14), at(today, 14, 10), today),
+                    UsageSession(pkg, at(today, 16), at(today, 16, 20), today),
+                ),
+            )
+            vm.onEvent(AppDetailEvent.Resumed)
+
+            var after = awaitItem() as AppDetailUiState.Success
+            while (after.usage.range.toMillis != at(today, 17)) after = awaitItem() as AppDetailUiState.Success
+            assertThat(after.sessions).hasSize(2)
+            assertThat(after.totalMillis).isEqualTo(30 * 60_000L)
+            assertThat(after.usage.buckets.sumOf { it.foregroundMillis }).isEqualTo(30 * 60_000L) // chart = list
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(usage.refreshCount).isEqualTo(1) // resume also pulls new events
+    }
+
+    @Test
+    fun `a historic selection stays put on resume and after recreation`() = runTest {
+        val week48 = UsagePeriod.Week.containing(LocalDate.of(2026, 11, 24))
+        val selection = PeriodSelection(PeriodKind.WEEK, week48.firstDay)
+        val vm = viewModel(selection)
+        vm.uiState.test {
+            assertThat((awaitItem() as AppDetailUiState.Success).period).isEqualTo(week48)
+            time.now = at(today.plusDays(1), 9)
+            vm.onEvent(AppDetailEvent.Resumed)
+            val after = awaitItem() as AppDetailUiState.Success
+            assertThat(after.period).isEqualTo(week48)
+            assertThat(after.today).isEqualTo(today.plusDays(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+        viewModel(selection).uiState.test {
+            // process death: same saved selection
+            assertThat((awaitItem() as AppDetailUiState.Success).period).isEqualTo(week48)
         }
     }
 

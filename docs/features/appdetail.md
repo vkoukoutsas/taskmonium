@@ -48,4 +48,4 @@ hide).
 
 ## Hardening acceptance
 
-RANGE-13 refreshes rolling windows on resume and after successful ingestion using the same time/zone snapshot for the chart, totals and clipped session rows. Verify a historical selection survives recreation. TRK-11 verifies that uninstalled entries retain their cached identity and usable history. SET-04 provides a recovery route for hidden apps. DNT actions use the planned policy and cutoff described in [do-not-track](do-not-track.md).
+RANGE-13 (implemented): App Detail re-reads the clock and pulls new events on resume, follows successful ingestion and local midnight, and uses one time/zone snapshot for the chart, totals and clipped session rows. A historical selection survives resume and recreation (JVM tests). TRK-11 verifies that uninstalled entries retain their cached identity and usable history. SET-04 provides a recovery route for hidden apps. DNT actions use the planned policy and cutoff described in [do-not-track](do-not-track.md).

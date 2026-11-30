@@ -38,7 +38,7 @@ Entry: tab / start destination. Exits: `onAppClick(packageName, kind, anchor)` â
 None directly (reads via repository).
 
 ## Edge cases & errors
-- RANGE-13 target: a current period updates after resume, successful ingestion and visible midnight. Explicit historical selections stay fixed.
+- RANGE-13 (implemented): a current period updates after resume, refresh, successful ingestion (also by the worker) and visible midnight, from one clock snapshot per render. Explicit historical selections stay fixed.
 - Days older than the OS log that were never ingested: empty with an explanation.
 - Time-zone change: RANGE-11 will reconcile viewing-zone totals and charts (see [time ranges](time-ranges.md)).
 

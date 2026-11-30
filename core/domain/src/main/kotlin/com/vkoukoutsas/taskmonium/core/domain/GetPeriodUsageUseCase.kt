@@ -27,7 +27,8 @@ import javax.inject.Inject
 /**
  * Usage of any [UsagePeriod] (RANGE-03/06): apps, chart buckets and stats, for all apps or for one app.
  *
- * "Now" is read once per invocation: re-invoke after a refresh so rolling windows move (the ViewModels do).
+ * "Now" and the zone are read once per invocation: re-invoke with each new [ClockSnapshot] so rolling windows move
+ * (the ViewModels do, via [ObserveClockUseCase]).
  */
 class GetPeriodUsageUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
@@ -35,14 +36,15 @@ class GetPeriodUsageUseCase @Inject constructor(
 ) {
     /**
      * @param packageName null = all non-hidden apps; otherwise only that app, even when it is hidden (App detail).
-     * @param now pass it when other queries must use the exact same range (App detail's session list).
+     * @param clock the snapshot every other query of the same render uses too (RANGE-13).
      */
     operator fun invoke(
         period: UsagePeriod,
         packageName: String? = null,
-        now: Long = timeSource.nowMillis(),
+        clock: ClockSnapshot = ClockSnapshot(timeSource.nowMillis(), timeSource.zone()),
     ): Flow<PeriodUsage> {
-        val zone = timeSource.zone()
+        val now = clock.nowMillis
+        val zone = clock.zone
         val range = period.range(now, zone)
         val previousRange = previousComparableRange(period, range, now, zone)
 

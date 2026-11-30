@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
@@ -16,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,6 +36,7 @@ class AppDetailViewModel @Inject constructor(
     private val appRepository: AppRepository,
     userDataRepository: UserDataRepository,
     private val getPeriodUsage: GetPeriodUsageUseCase,
+    observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
 ) : ViewModel() {
 
@@ -42,25 +45,29 @@ class AppDetailViewModel @Inject constructor(
     // The selector writes back to KEY_PERIOD, so the chosen range also survives process death.
     private val packageName: String = checkNotNull(savedStateHandle[KEY_PACKAGE])
 
+    /** Resume and finished refreshes re-read the clock (RANGE-13). */
+    private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     val uiState: StateFlow<AppDetailUiState> = combine(
         savedStateHandle.getStateFlow<String?>(KEY_PERIOD, null),
         userDataRepository.userPreferences,
-    ) { saved, prefs ->
+        observeClock(ticks),
+    ) { saved, prefs, snapshot ->
         val selection = PeriodSelection.decode(saved) ?: PeriodSelection(PeriodKind.DAY)
-        selection.resolve(timeSource.today(), prefs.weekStart.weekFields(Locale.getDefault()))
-    }.flatMapLatest { period ->
-        val now = timeSource.nowMillis()
+        selection.resolve(snapshot.today, prefs.weekStart.weekFields(Locale.getDefault())) to snapshot
+    }.flatMapLatest { (period, snapshot) ->
+        // Chart, totals and session rows all use the same snapshot, so the list matches the chart.
         val sessions = if (period.bucketSize == BucketSize.HOUR) {
-            usageRepository.observeSessionsInRange(period.range(now, timeSource.zone()), packageName)
+            usageRepository.observeSessionsInRange(period.range(snapshot.nowMillis, snapshot.zone), packageName)
         } else {
             flowOf(emptyList())
         }
         combine(
             appRepository.observeApp(packageName),
-            getPeriodUsage(period, packageName, now),
+            getPeriodUsage(period, packageName, snapshot),
             sessions,
         ) { app, usage, sessionList ->
-            val today = timeSource.today()
+            val today = snapshot.today
             AppDetailUiState.Success(
                 app = app ?: TrackedApp(packageName = packageName, label = packageName),
                 period = period,
@@ -93,6 +100,16 @@ class AppDetailViewModel @Inject constructor(
             is AppDetailEvent.SelectPeriod -> {
                 val firstDay = shown?.usage?.firstRecordedDay
                 if (PeriodNavigation.isSelectable(event.period, timeSource.today(), firstDay)) show(event.period)
+            }
+
+            AppDetailEvent.Resumed -> {
+                ticks.tryEmit(Unit)
+                // Pull new events too: Today, below in the back stack, doesn't resume while this screen is shown.
+                // Failures are shown on Today (TRK-13); here stored data simply stays.
+                viewModelScope.launch {
+                    usageRepository.refresh()
+                    ticks.tryEmit(Unit)
+                }
             }
         }
     }

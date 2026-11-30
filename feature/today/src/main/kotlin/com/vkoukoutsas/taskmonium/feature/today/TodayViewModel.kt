@@ -7,13 +7,16 @@ import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.domain.ClockSnapshot
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -34,6 +36,7 @@ class TodayViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     private val userDataRepository: UserDataRepository,
     private val getPeriodUsage: GetPeriodUsageUseCase,
+    observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
 ) : ViewModel() {
 
@@ -53,39 +56,44 @@ class TodayViewModel @Inject constructor(
     private val isRefreshing = MutableStateFlow(false)
     private val lastAttemptFailed = MutableStateFlow(false)
 
-    /** Bumped after each refresh: re-resolves "now" so rolling windows and "Today" move with the clock. */
-    private val refreshes = MutableStateFlow(0)
+    /** Resume and finished refreshes (also failed or empty ones) re-read the clock (RANGE-13). */
+    private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    private val refreshStatus: Flow<RefreshStatus> =
-        combine(usageRepository.lastRefreshedAt, lastAttemptFailed, refreshes) { lastSuccess, failed, _ ->
-            RefreshStatus(
-                lastSuccessAt = lastSuccess,
-                lastAttemptFailed = failed,
-                isStale = lastSuccess == null || timeSource.nowMillis() - lastSuccess > STALE_AFTER_MILLIS,
-            )
-        }
+    /** Shared clock: resume, refresh, successful ingestion (UI or worker) and local midnight. */
+    private val clock: Flow<ClockSnapshot> = observeClock(ticks)
 
     val uiState: StateFlow<TodayUiState> = hasAccess.flatMapLatest { access ->
         if (!access) {
             flowOf(TodayUiState.NoUsageAccess)
         } else {
-            combine(selection, refreshes) { (sel, weekFields), _ -> sel.resolve(timeSource.today(), weekFields) }
-                .flatMapLatest { period ->
-                    combine(getPeriodUsage(period), isRefreshing, refreshStatus) { usage, refreshing, status ->
-                        val today = timeSource.today()
-                        TodayUiState.Success(
-                            period = period,
-                            today = today,
-                            canGoBack = PeriodNavigation.canGoBack(period, usage.firstRecordedDay),
-                            canGoForward = PeriodNavigation.canGoForward(period, today),
-                            usage = usage,
-                            isRefreshing = refreshing,
-                            refreshStatus = status,
-                        )
-                    }
-                }
+            combine(selection, clock) { (sel, weekFields), snapshot ->
+                sel.resolve(snapshot.today, weekFields) to snapshot
+            }.flatMapLatest { (period, snapshot) -> state(period, snapshot) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState.Loading)
+
+    /** Everything in one render comes from [snapshot]: range, buckets, "today", bounds and staleness. */
+    private fun state(period: UsagePeriod, snapshot: ClockSnapshot): Flow<TodayUiState> = combine(
+        getPeriodUsage(period, clock = snapshot),
+        isRefreshing,
+        lastAttemptFailed,
+        usageRepository.lastRefreshedAt,
+    ) { usage, refreshing, failed, lastSuccess ->
+        val today = snapshot.today
+        TodayUiState.Success(
+            period = period,
+            today = today,
+            canGoBack = PeriodNavigation.canGoBack(period, usage.firstRecordedDay),
+            canGoForward = PeriodNavigation.canGoForward(period, today),
+            usage = usage,
+            isRefreshing = refreshing,
+            refreshStatus = RefreshStatus(
+                lastSuccessAt = lastSuccess,
+                lastAttemptFailed = failed,
+                isStale = lastSuccess == null || snapshot.nowMillis - lastSuccess > STALE_AFTER_MILLIS,
+            ),
+        )
+    }
 
     fun onEvent(event: TodayEvent) {
         val shown = uiState.value as? TodayUiState.Success
@@ -106,7 +114,12 @@ class TodayViewModel @Inject constructor(
                 if (PeriodNavigation.isSelectable(event.period, timeSource.today(), firstDay)) show(event.period)
             }
 
-            TodayEvent.Refresh, TodayEvent.Resumed -> refresh()
+            TodayEvent.Refresh -> refresh()
+
+            TodayEvent.Resumed -> {
+                ticks.tryEmit(Unit) // rolling windows and "today" move right away, before the refresh finishes
+                refresh()
+            }
         }
     }
 
@@ -133,7 +146,7 @@ class TodayViewModel @Inject constructor(
                 }
             } finally {
                 isRefreshing.value = false
-                refreshes.update { it + 1 }
+                ticks.tryEmit(Unit)
             }
         }
     }

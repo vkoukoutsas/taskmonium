@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -17,6 +18,7 @@ import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -27,6 +29,7 @@ import java.time.ZoneId
 import java.time.temporal.WeekFields
 import java.util.Locale
 
+@OptIn(ExperimentalCoroutinesApi::class) // virtual time in the midnight test: testScheduler.currentTime
 class TodayViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
@@ -35,12 +38,22 @@ class TodayViewModelTest {
     private val usage = TestUsageRepository()
     private val prefs = TestUserDataRepository()
     private val time = object : TimeSource {
-        override fun nowMillis() = today.atTime(15, 0).atZone(zone()).toInstant().toEpochMilli()
+        var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+
+        /** Set to `{ testScheduler.currentTime }` to let the wall clock run with virtual time (midnight tests). */
+        var elapsed: () -> Long = { 0L }
+        override fun nowMillis() = now + elapsed()
         override fun zone(): ZoneId = this@TodayViewModelTest.zone
     }
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) =
-        TodayViewModel(handle, usage, prefs, GetPeriodUsageUseCase(usage, time), time)
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = TodayViewModel(
+        handle,
+        usage,
+        prefs,
+        GetPeriodUsageUseCase(usage, time),
+        ObserveClockUseCase(usage, time),
+        time,
+    )
 
     private fun session(day: LocalDate, minutes: Int): UsageSession {
         val start = day.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
@@ -254,6 +267,58 @@ class TodayViewModelTest {
         }
     }
 
+    // ---- RANGE-13: the visible period follows the clock ----
+
+    @Test
+    fun `a rolling window advances on resume`() = runTest {
+        prefs.setDefaultPeriodKind(PeriodKind.LAST_24H)
+        val vm = viewModel()
+        vm.uiState.test {
+            val before = awaitSuccess()
+            time.now += 2 * HOUR
+            vm.onEvent(TodayEvent.Resumed)
+            val after = awaitSuccessUntil { it.usage.range.toMillis != before.usage.range.toMillis }
+            assertThat(after.usage.range.toMillis).isEqualTo(before.usage.range.toMillis + 2 * HOUR)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a worker ingestion moves a rolling window while the screen stays visible`() = runTest {
+        prefs.setDefaultPeriodKind(PeriodKind.LAST_24H)
+        val vm = viewModel()
+        vm.uiState.test {
+            val before = awaitSuccess()
+            time.now += HOUR
+            usage.setLastRefreshedAt(time.now) // the hourly worker finished
+            val after = awaitSuccessUntil { it.usage.range.toMillis != before.usage.range.toMillis }
+            assertThat(after.usage.range.toMillis).isEqualTo(time.now)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the current day rolls over at midnight but a chosen past day stays`() = runTest {
+        usage.setFirstDay(today.minusDays(10))
+        time.now = today.atTime(23, 50).atZone(zone).toInstant().toEpochMilli() - testScheduler.currentTime
+        time.elapsed = { testScheduler.currentTime } // waiting below lets virtual time (and the clock) pass midnight
+        val pastDay = PeriodSelection(PeriodKind.DAY, today.minusDays(3)).encode()
+        val current = viewModel()
+        val past = viewModel(SavedStateHandle(mapOf("period_selection" to pastDay)))
+        current.uiState.test {
+            assertThat(awaitPeriod()).isEqualTo(UsagePeriod.Day(today))
+            past.uiState.test {
+                assertThat(awaitPeriod()).isEqualTo(UsagePeriod.Day(today.minusDays(3)))
+                val pastAfter = awaitSuccessUntil { it.today == today.plusDays(1) }
+                assertThat(pastAfter.period).isEqualTo(UsagePeriod.Day(today.minusDays(3)))
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(awaitSuccessUntil { it.today == today.plusDays(1) }.period)
+                .isEqualTo(UsagePeriod.Day(today.plusDays(1)))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `week start preference changes week boundaries`() = runTest {
         prefs.setDefaultPeriodKind(PeriodKind.WEEK)
@@ -262,6 +327,10 @@ class TodayViewModelTest {
             val week = awaitPeriod() as UsagePeriod.Week
             assertThat(week.weekFields).isEqualTo(WeekFields.of(Locale.getDefault()))
         }
+    }
+
+    private companion object {
+        const val HOUR = 60 * 60_000L
     }
 
     private suspend fun ReceiveTurbine<TodayUiState>.awaitPeriod(): UsagePeriod =

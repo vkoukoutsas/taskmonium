@@ -36,4 +36,7 @@ sealed interface AppDetailEvent {
     data object Next : AppDetailEvent
     data object GoToNow : AppDetailEvent
     data class SelectPeriod(val period: UsagePeriod) : AppDetailEvent
+
+    /** Screen became visible: re-read the clock (rolling windows, "today") and pull fresh events (RANGE-13). */
+    data object Resumed : AppDetailEvent
 }
