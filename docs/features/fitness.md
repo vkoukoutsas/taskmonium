@@ -4,8 +4,8 @@
   `core:database`, `core:data`, `core:domain`, `core:work`, `feature:goals`, `feature:settings`, `feature:onboarding`
 - **Backlog epic:** FIT
 - **Decision:** [ADR-0015](../adr/0015-health-connect-fitness-source.md)
-- **Status:** designed 2026-11-30, scope set by the owner the same day. Nothing implemented. Open decisions are at
-  the end.
+- **Status:** implemented 2026-11-30 (FIT-01..14), JVM-tested; not yet run on the phone (FIT-15). Decisions are at
+  the end; implementation notes follow them.
 
 ## Goal
 
@@ -416,8 +416,9 @@ Connect." **Connect** / **Not now**.
 - Everything stays on the phone. No INTERNET permission, no account (ADR-0004). Read only.
 - **Backup (decided 2026-11-30):** the fitness tables are in the main database, so Android backup and device transfer
   include them, as for usage history (DATA-17). `data_extraction_rules.xml` needs no change. `health_sync` lives in
-  its own DataStore file and follows the same rule as the other preferences; after a restore, the catch-up sync
-  starts from the restored newest data.
+  its own DataStore file, which (like the ingestion checkpoint) is not backed up: after a restore the history import
+  runs again over the restored rows (upserts, nothing deleted) and the catch-up starts from the restored newest data.
+  The "Show fitness" and "Goal reached" switches are user preferences and are backed up.
 - The privacy text (onboarding, rationale activity, Settings) says what is read and that it stays on the phone.
 - Export (DATA epic): a later format version adds the fitness tables (FIT-16).
 
@@ -464,3 +465,27 @@ All decided 2026-11-30:
 - **Reminder window:** fitness uses the same 10:30–18:30 window as screen time (sendable until 19:30).
 
 No open decisions remain for v1.
+
+## Implementation (2026-11-30)
+
+| Piece | Where |
+|-------|-------|
+| Model | `core:model` `Fitness.kt` (`TrackingDomain`, `FitnessMetric`, `ActivityType`, `ActivityGroup`, `TrackedFitnessData`, `ActivityCluster`, sync and import states), `RuleMetric` and `RuleTarget.Fitness` in `UsageRule.kt`, `Amounts` in `RuleTexts.kt` |
+| Health Connect | `core:healthconnect`: `HealthDataSource`, `HealthConnectStatus`, `HealthConnectDataSource` (client 1.1.0), `HealthPermissionNames`; manifest permissions and `<queries>` |
+| Database | schema v4, `MIGRATION_3_4`, `FitnessHourEntity`, `ActivitySessionEntity`, `ActivitySessionValueEntity`, `FitnessDao` |
+| Sync | `core:data` `HealthConnectSync` (`catchUp`, `importHistory`, `itemsToImport`), `FitnessRepository`; DataStore `health_sync` (`HealthSyncDataSource`) |
+| Workers | `core:work` `FitnessSyncWorker` (hourly), `FitnessHistoryImportWorker` (unique, KEEP), `WorkManagerFitnessImportScheduler` |
+| Domain | `EvaluateFitnessRulesUseCase`, `GetFitnessSummaryUseCase`, `FitnessNotificationTexts`; `ObserveRuleProgressUseCase` merges both areas; `CheckRuleNotificationsUseCase` refreshes per area |
+| UI | `feature:fitness` (`FitnessScreen`, `ActivityDetailScreen`); Goals tabs and fitness editor (`RuleFitnessSection.kt`, `RuleForms.kt`); Settings `HealthConnectSection`; onboarding `HealthConnectPage`; `core:ui` `HealthConnectUi.kt` (permission request, settings and store intents, Apps / Categories switch); app `HealthPermissionsRationaleActivity`, tabs in `TopLevelDestination` |
+
+Details decided while implementing:
+- **Per-item import:** an item is imported only once its permission is granted; granting exercise later imports only
+  the activities. Re-import in Settings clears the imported items and reads everything again (upserts).
+- **Exercise minutes** of overlapping recordings: union of their intervals × their combined active share (pauses
+  excluded proportionally). A session's own steps come from its app only.
+- **Rate limits:** Health Connect reports an exceeded quota as an exception naming the rate limit or quota; it is
+  mapped to `RateLimited`, the cursor stays and the worker retries with backoff.
+- **No `connect-testing`:** it pins an alpha client, so the adapter is thin and untested on the JVM; everything above
+  it is tested against a fake `HealthDataSource`.
+- **Notification tap** opens the Goals tab on the notification's area (`RuleNotifier.EXTRA_OPEN_GOALS`).
+- **Onboarding** offers Health Connect only on the first run, and only when it is available and not connected.

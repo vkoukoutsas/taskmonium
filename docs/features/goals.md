@@ -10,7 +10,7 @@
 Decide how much time you want to spend, per app, per category or in total, and get told when you're close or over.
 Also support positive goals ("at least 15 min of Duolingo").
 
-## Two domains: screen time and fitness (planned, FIT-12/13/14)
+## Two domains: screen time and fitness (FIT-12/13/14, implemented 2026-11-30)
 Goals are split into **Screen time** and **Fitness**, on screen and in the code
 ([fitness.md](fitness.md), ADR-0015):
 

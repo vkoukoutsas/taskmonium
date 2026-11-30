@@ -65,7 +65,7 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | 18 | **Do not track** (planned): Keep daily totals in Other, or Erase and exclude | Persistent modes, prospective re-enable and database/WAL verification. [ADR-0014](adr/0014-do-not-track.md) |
 | 19 | **Time ranges** (implemented): rolling 24 h / 48 h, last 7 calendar days, calendar day / week / month / year | Date reconciliation and refresh work remain in RANGE-11–14. [features/time-ranges.md](features/time-ranges.md) |
 | 17 | **History semantics** (planned): category totals use current categories; goal history uses daily snapshots | Simple now, stable streaks later. [ADR-0013](adr/0013-history-semantics-categories-rules.md) |
-| 20 | **Fitness from Health Connect only** (planned, MF): steps plus walking, hiking and cycling, read only, copied to Room in metric/activity-keyed tables; full history import, then catch-up from the last data day; data kept and backed up; fitness goals share the rule table | One merged, de-duplicated source for phone and watch; still offline. [ADR-0015](adr/0015-health-connect-fitness-source.md), [features/fitness.md](features/fitness.md) |
+| 20 | **Fitness from Health Connect only** (implemented, MF): steps plus walking, hiking and cycling, read only, copied to Room in metric/activity-keyed tables; full history import, then catch-up from the last data day; data kept and backed up; fitness goals share the rule table | One merged, de-duplicated source for phone and watch; still offline. [ADR-0015](adr/0015-health-connect-fitness-source.md), [features/fitness.md](features/fitness.md) |
 | 16 | **Data portability via an open file format + SAF** (planned, M4): monthly CSV sessions + JSON metadata, mirror folder, import with device ids | Backups, web platform, phone changes, still offline. [ADR-0012](adr/0012-data-portability.md), [EXPORT_FORMAT.md](EXPORT_FORMAT.md) |
 
 ### Deliberately deferred (and where it plugs in)
@@ -142,8 +142,8 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | `today` | ✅ range dashboard, hourly Day and separate daily 7d chart; reconciliation and freshness planned |
 | `appdetail` | ✅ per-app ranges, session/bucket rows and Hide |
 | `settings` | ✅ access and freshness, appearance and week policy; hidden-app recovery planned |
-| `categories` | 🚧 placeholder screen (M2) |
-| `goals` | 🚧 placeholder screen (M3) |
+| `categories` | ✅ inside the Screen time tab ("Apps | Categories") |
+| `goals` | ✅ Screen time and Fitness tabs, rule editor for both |
 | `portability` | 📋 planned (M4): Data & backup screen. With `core:portability` (format writer/reader) |
 
 Each feature: `XxxScreen.kt` (stateful wrapper + stateless `XxxContent` + previews), `XxxUiState.kt`,

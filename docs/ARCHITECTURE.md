@@ -58,14 +58,14 @@ instant ([USAGE_TRACKING.md §5](USAGE_TRACKING.md#5-ingestion-copying-the-os-lo
 
 ```mermaid
 flowchart LR
-    app --> feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_settings
+    app --> feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_fitness & feature_settings
     app --> core_work
-    feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_settings --> core_domain & core_ui
+    feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_fitness & feature_settings --> core_domain & core_ui
     core_ui --> core_designsystem & core_model
     core_domain --> core_data
     core_work --> core_data
-    core_data --> core_database & core_datastore & core_usagestats
-    core_database & core_datastore & core_usagestats --> core_model
+    core_data --> core_database & core_datastore & core_usagestats & core_healthconnect
+    core_database & core_datastore & core_usagestats & core_healthconnect --> core_model
     core_data & core_usagestats & core_datastore --> core_common
 ```
 
@@ -123,7 +123,7 @@ flowchart LR
 - The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
   upload is done by that provider or sync app.
 
-## Planned (MF): fitness from Health Connect
+## Fitness from Health Connect (MF, implemented 2026-11-30)
 
 Spec: [features/fitness.md](features/fitness.md) · ADR-0015.
 
@@ -183,7 +183,7 @@ flowchart LR
 - Android Auto Backup includes the database (encrypted by Google's backup). The user can disable it in system settings.
 - Planned exports (M4) leave the sandbox only to a location the user explicitly picks; optional password encryption (DATA-12).
 - Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).
-- Planned (MF): Health Connect read permissions for steps and exercise, plus optional history and background reads.
+- MF: Health Connect read permissions for steps and exercise, plus optional history and background reads.
   Read only; the data stays on the phone and is part of Android backup with the rest of the database (ADR-0015).
 
 ## Planned reliability contracts

@@ -42,7 +42,7 @@ INFRA-01/02 established the application ID, Gradle wrapper and first green build
 - **Phase B:** mirror, weekly archives, optional aliases and device filters, provider guide and later retention (DATA-07/15/09/10/13/02). Only start after manual recovery works. DNT-09 must protect local privacy choices whenever DNT and portability are both available.
 - **Exit for Phase A:** export and restore to a reinstall, then import twice and refresh without duplication or history loss. Verify second-phone restore with the same evidence. Phase A can move earlier if recovery is needed before M2 or M3.
 
-## MF · Fitness from Health Connect (planned 2026-11-30)
+## MF · Fitness from Health Connect (implemented 2026-11-30; device verification FIT-15 open)
 
 Spec: [features/fitness.md](features/fitness.md) · [ADR-0015](adr/0015-health-connect-fitness-source.md) · backlog FIT.
 

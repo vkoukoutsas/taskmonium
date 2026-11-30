@@ -1,6 +1,6 @@
 # ADR-0015: Health Connect as the only fitness data source
 
-- **Status:** accepted for planning 2026-11-30 (scope set by the owner), nothing implemented
+- **Status:** accepted 2026-11-30 (scope set by the owner); implemented the same day (FIT-01..14), device check pending (FIT-15)
 - **Date:** 2026-11-30
 - **Spec:** [Fitness](../features/fitness.md)
 
