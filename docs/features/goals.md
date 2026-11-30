@@ -1,0 +1,87 @@
+# Feature: Goals & limits
+
+- **Module:** `feature:goals` (+ a limit-notification worker in `core:work`)
+- **Backlog epic:** GOAL
+- **Status:** planned (M3). Data model + evaluation done; screen is a placeholder. Read ADR-0009.
+
+## Goal
+Decide how much time you want to spend, per app, per category or in total, and get told when you're close or over.
+Also support positive goals ("at least 15 min of Duolingo").
+
+## Rule types
+| Type | Meaning | Statuses |
+|------|---------|----------|
+| `LIMIT` | Don't exceed X min/day. Notifies (GOAL-06), may enforce (GOAL-07) | ON_TRACK → WARNING (≥ 80 %) → EXCEEDED (≥ 100 %) |
+| `MAX_GOAL` | Try to stay under X (soft, no interruptions) | same as LIMIT, no notifications by default |
+| `MIN_GOAL` | Reach at least X | ON_TRACK → REACHED |
+
+Targets: `App(packageName)`, `CategoryTarget(id)`, `TotalScreenTime`. Active days: any subset of Mon–Sun.
+
+**First version = progress and warnings.** The Goals tab replaces the placeholder with a rule editor (GOAL-02) and a
+daily progress view (GOAL-01), reusing the existing evaluator (minimum goals, maximum goals, limits, active weekdays).
+App blocking is a separate, later feature (GOAL-07, ADR-0009).
+
+## Overlapping rules (GOAL-09, DET-05)
+App, category and total rules are **evaluated independently**, so the same minutes count toward every rule that
+covers them. That is how `EvaluateUsageRulesUseCase` already sums usage per target; GOAL-09 adds the explicit test
+and UI.
+
+Example: *Social* limit 60 min, *Instagram* limit 20 min (Instagram is in Social), total limit 3 h.
+After 15 min of Instagram + 30 min of WhatsApp (also Social):
+
+| Rule | Used | Status |
+|------|------|--------|
+| Instagram ≤ 20 min | 15 min | ON_TRACK (75 %, warning starts at 80 %) |
+| Social ≤ 60 min | 45 min | ON_TRACK (75 %) |
+| Total ≤ 3 h | 45 min | ON_TRACK |
+
+At 17 min of Instagram, Instagram reaches WARNING (85 %) while Social is still on track. App detail lists **all**
+rules that apply to the app (its own, its category's, total) with their progress and highlights the nearest threshold
+(DET-05). Notifications (GOAL-06) name the rule that triggered ("Social: 48 of 60 min").
+
+## History & editing (ADR-0013)
+- Daily results are **snapshotted** (`rule_day_results`, GOAL-10) at the end of each day; history and streaks
+  (GOAL-03) read the snapshots only.
+- Editing a rule or recategorizing an app changes today onward, never past results.
+- Rule targets get typed columns with a foreign key to categories (GOAL-11). Deleting a category deletes or disables
+  its rules in the same transaction (CAT-07).
+
+## Screens & states
+| Screen | States | Notes |
+|--------|--------|-------|
+| Goals tab | Empty (explainer + "Add"), Success | Card per rule: target icon/name, progress bar (UsageColors), "25m of 30m" |
+| Edit rule sheet | — | Target picker, type segmented button, minutes (presets 15/30/60/120 + custom), weekday chips |
+| History (GOAL-03) | — | Calendar of respected/exceeded days, current streak |
+
+## Data
+- `usage_rules` table (schema v1), `UsageRuleRepository` (done), mapping with weekday bitmask (done).
+- `EvaluateUsageRulesUseCase` (done + tested; overlap test added in GOAL-09).
+- New (GOAL-10/11, one migration): `rule_day_results` snapshots; typed targets `target_package` /
+  `target_category_id` (FK → categories) instead of text `target_value`; rule `uid` (shared with DATA-06).
+- Notification de-duplication: DataStore key per (rule, threshold, day) (GOAL-06).
+
+## Navigation
+Tab; App detail "Set a limit" → edit sheet prefilled (DET-04).
+
+## Permissions / platform APIs
+- GOAL-06: `POST_NOTIFICATIONS` (runtime, ask when the first LIMIT rule is created), notification channel "Limits".
+- GOAL-06b: one-time WorkManager work with initial delay = remaining time.
+- GOAL-07 (optional): `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`, `SYSTEM_ALERT_WINDOW`. Play
+  declaration needed.
+
+## Edge cases & errors
+- Rule edited mid-day: re-evaluate immediately; don't re-notify thresholds already notified today.
+- Target app uninstalled: rule kept (shows "not installed") until deleted.
+- Category deleted: the user chooses to delete or disable its rules, in the same transaction (CAT-07, categories.md).
+- App moved to another category mid-day: today's category rule progress changes immediately; past snapshots don't.
+- App marked **Do not track**: rules targeting it are erased with it (listed in the confirm dialog). **Total-time**
+  rules still include its minutes (through Other's daily totals); **category** rules don't (it has no category any
+  more). Past snapshots keep their numbers.
+- Usage access revoked: rules can't be evaluated, so show a banner instead of "on track".
+
+## Test plan
+Evaluation tests (done) + overlap test (GOAL-09); snapshot test (editing a rule doesn't change yesterday's result);
+ViewModel tests; worker test with work-testing (threshold crossing → exactly one notification).
+
+## Open questions
+- "5 more minutes" snooze semantics for GOAL-07 (once per day? per open?).

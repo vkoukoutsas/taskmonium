@@ -1,0 +1,19 @@
+# ADR-0010: Distribution: sideload first, Play internal track for 1.0
+
+- **Status:** accepted
+- **Date:** 2026-11-30
+
+## Context
+The app is for one person and one Pixel 9. Play adds review steps for `PACKAGE_USAGE_STATS` (permissions declaration),
+plus a Data safety form and a privacy policy.
+
+## Decision
+- M1–M3: install via `./gradlew installDebug` (USB or Wireless debugging).
+- M5: Play **internal testing** track via `release.yml` (minutes to availability, auto-updates, no public listing).
+- Moving history from the debug build (`.debug` app id) to the release build: export → import → device alias
+  (DATA-01/08/09, ADR-0012). They are separate apps with separate databases.
+- Public launch only if ever wanted (closed test with ≥ 12 testers for 14 days for personal developer accounts).
+
+## Consequences
++ Zero friction while iterating. − Sideloaded builds can show "Restricted setting" for some special accesses
+  (not for Usage access today); a Play build avoids that.

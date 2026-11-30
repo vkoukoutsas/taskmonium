@@ -1,0 +1,53 @@
+package com.vkoukoutsas.taskmonium.core.datastore
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.vkoukoutsas.taskmonium.core.datastore.di.UserPrefs
+import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+import javax.inject.Inject
+
+/**
+ * Reads/writes user preferences. Enums are stored by NAME; an unknown/renamed value falls back to the default.
+ */
+class UserPreferencesDataSource @Inject constructor(
+    @UserPrefs private val dataStore: DataStore<Preferences>,
+) {
+    private val defaults = UserPreferences()
+
+    val userPreferences: Flow<UserPreferences> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { p ->
+            UserPreferences(
+                themeMode = p[Keys.THEME_MODE].toEnumOr(defaults.themeMode),
+                useDynamicColor = p[Keys.DYNAMIC_COLOR] ?: defaults.useDynamicColor,
+                hasCompletedOnboarding = p[Keys.ONBOARDING_DONE] ?: defaults.hasCompletedOnboarding,
+            )
+        }
+
+    suspend fun setThemeMode(mode: ThemeMode) = set { it[Keys.THEME_MODE] = mode.name }
+    suspend fun setDynamicColor(enabled: Boolean) = set { it[Keys.DYNAMIC_COLOR] = enabled }
+    suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
+
+    private suspend fun set(block: (MutablePreferences) -> Unit) {
+        dataStore.edit { block(it) }
+    }
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+    }
+}
+
+private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
+    this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default

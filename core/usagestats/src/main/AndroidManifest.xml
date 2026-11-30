@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Merged into the app manifest. Declares what this data source needs from the OS.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      "Usage access". A SPECIAL app-op permission: declaring it does nothing by itself, the user must enable
+      it in Settings > Apps > Special app access > Usage access (Settings.ACTION_USAGE_ACCESS_SETTINGS).
+      It is "protected" (signature|privileged|appop|...), hence tools:ignore. Allowed on Google Play for
+      apps whose core purpose is device-usage tracking.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!--
+      Package visibility (Android 11+): we only need apps that have a launcher icon, to show their name and icon.
+      This avoids QUERY_ALL_PACKAGES, which Google Play restricts. Packages outside this set still appear
+      in usage data; they're shown with their package name (and are mostly system components we hide anyway).
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+</manifest>

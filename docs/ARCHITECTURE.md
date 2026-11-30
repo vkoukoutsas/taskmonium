@@ -1,0 +1,159 @@
+# Architecture
+
+Based on Google's official [app architecture guide](https://developer.android.com/topic/architecture) and the
+module layout of the open-source **Now in Android** app, the same as the sibling project *tastymonium*, minus the
+backend. There is **no server**: the "remote" data source is the Android OS itself.
+
+## Layers
+
+```mermaid
+flowchart TB
+    subgraph UI["UI layer (feature:*)"]
+        S[Screen / Content<br/>Composables] -->|events| VM[ViewModel]
+        VM -->|StateFlow&lt;UiState&gt;| S
+    end
+    subgraph Domain["Domain layer (core:domain)"]
+        UC[EvaluateUsageRulesUseCase<br/>GetCategoryUsageUseCase]
+    end
+    subgraph Data["Data layer (core:data)"]
+        R[Repositories]
+        IN[UsageIngestor<br/>+ UsageSessionizer]
+    end
+    subgraph Sources["Data sources"]
+        DB[(Room DB<br/>core:database)]
+        DS[DataStore<br/>core:datastore]
+        OS[UsageStatsManager · AppOps · PackageManager<br/>core:usagestats]
+    end
+    subgraph Sched["Scheduling (core:work)"]
+        WM[UsageIngestionWorker<br/>hourly]
+    end
+    VM --> UC
+    VM --> R
+    UC --> R
+    R --> DB
+    R --> DS
+    R -->|refresh| IN
+    WM -->|refresh| R
+    IN --> OS
+    IN --> DB
+    OS --> AND[(Android OS<br/>usage event log)]
+```
+
+- **UI layer:** Composables render `UiState`. User actions become `Event`s sent to the ViewModel, and one-off things
+  (navigate after onboarding) are `Effect`s. The ViewModel is the single writer of state (unidirectional data flow).
+- **Domain layer:** business rules shared across features, as pure functions with a thin Flow wrapper
+  (`EvaluateUsageRulesUseCase.evaluate(...)` is used by Goals, by Today badges, and later by the limit notifier).
+- **Data layer:** repositories are the only entry point to data. **All reads come from Room.** `refresh()` runs the
+  ingestor, which turns the OS event log into sessions and replaces whole days in Room. Room emits, and the UI updates.
+- **Data sources:** `core:usagestats` wraps every Android API that reads usage, permission state or app metadata
+  behind interfaces (`UsageEventsDataSource`, `UsageAccessChecker`, `InstalledAppsDataSource`), so everything above it
+  runs in plain JVM tests.
+- **Scheduling:** `core:work` decides *when* ingestion runs. `core:data` decides *what* it does.
+
+Why Room and not "just ask the OS each time"? The OS keeps the raw event log **only for a few days**, and querying
+and re-sessionizing a week of events on every screen is wasteful. Room is the long-term memory and makes every screen
+instant ([USAGE_TRACKING.md §5](USAGE_TRACKING.md#5-ingestion-copying-the-os-log-into-room)).
+
+## Module dependency graph
+
+```mermaid
+flowchart LR
+    app --> feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_settings
+    app --> core_work
+    feature_onboarding & feature_today & feature_appdetail & feature_categories & feature_goals & feature_settings --> core_domain & core_ui
+    core_ui --> core_designsystem & core_model
+    core_domain --> core_data
+    core_work --> core_data
+    core_data --> core_database & core_datastore & core_usagestats
+    core_database & core_datastore & core_usagestats --> core_model
+    core_data & core_usagestats & core_datastore --> core_common
+```
+
+Rules:
+1. Features never depend on other features.
+2. Features never depend on data *sources* (`core:database`, `core:usagestats`) directly, only on repositories/use cases.
+3. `core:model` depends on nothing; it is pure Kotlin (java.time only).
+4. Android framework usage APIs (`UsageStatsManager`, `AppOpsManager`, `PackageManager`) never leave
+   `core:usagestats` (implementations are `internal`). Exceptions: UI-only intents (opening Settings) and app icons
+   (`core:ui/AppIcon`).
+5. Only `app` sees everything; it is the composition root (DI graph + navigation graph).
+
+## Data flow: "Open the app in the evening"
+
+```mermaid
+sequenceDiagram
+    participant UI as TodayScreen
+    participant VM as TodayViewModel
+    participant R as UsageRepository
+    participant I as UsageIngestor
+    participant OS as UsageStatsManager
+    participant DB as Room
+    UI->>VM: Resumed
+    VM->>R: observeDailyUsage(today)
+    R->>DB: SUM/COUNT GROUP BY package (Flow)
+    DB-->>VM: rows from the last ingestion (instant)
+    VM->>R: refresh()
+    R->>I: ingest()
+    I->>OS: queryEvents(startOf(lastRunDay), now)
+    OS-->>I: RESUMED/PAUSED/SCREEN_* events
+    I->>I: sessionize (merge, split at midnight)
+    I->>DB: replace days >= lastRunDay (1 transaction)
+    DB-->>VM: Flow re-emits, totals update
+```
+
+## Planned (M4): data portability
+
+Spec: [features/portability.md](features/portability.md) · format: [EXPORT_FORMAT.md](EXPORT_FORMAT.md) · ADR-0012.
+
+```mermaid
+flowchart LR
+    DB[(Room<br/>usage_sessions + device_id)] --> PR[PortabilityRepository<br/>core:data]
+    PR --> FMT[core:portability<br/>format v1 writer/reader]
+    PR --> SAF[DocumentStorageDataSource<br/>Storage Access Framework]
+    SAF --> LOC[User-chosen location<br/>local folder · SD · Drive · cloud provider]
+    LOC -.sync app / provider.-> CLOUD[(Cloud)]
+    LOC --> WEB[Web platform / DuckDB / pandas]
+    LOC --> OTHER[Another phone: import]
+    WM[core:work<br/>MirrorWorker after ingestion<br/>weekly ArchiveBackupWorker] --> PR
+```
+
+- New modules: `core:portability` (pure Kotlin format code) and `feature:portability` (Data & backup screen).
+  `core:data` gets `PortabilityRepository`.
+- **Schema v2:** sessions get a `device_id`. Ingestion replaces only **this device's** rows, so imported history is
+  never touched by it.
+- The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
+  upload is done by that provider or sync app.
+
+## Threading
+
+- Coroutines everywhere. Room and DataStore are main-safe. `queryEvents` runs on the injected IO dispatcher and
+  sessionization on Default.
+- ViewModels use `viewModelScope`, and flows are exposed with `stateIn(WhileSubscribed(5_000))`.
+- Durable background work uses WorkManager. The ingestor is a `@Singleton` with a `Mutex`, so the worker and the UI
+  never interleave.
+
+## Error handling
+
+- No access → explicit UI state (`TodayUiState.NoUsageAccess`), never an exception.
+- An empty OS log never deletes stored data (`IngestResult.NothingNew`).
+- Worker failures → `Result.retry()` with exponential backoff (max 3 attempts). The next hourly run tries again anyway.
+
+## Persistence & migrations
+
+- Room schema JSON is exported to `core/database/schemas` and committed.
+- Every schema change = version bump + migration (prefer `AutoMigration`) + `MigrationTest`.
+- `fallbackToDestructiveMigration` is **forbidden**: history older than the OS log exists only here.
+
+## Time
+
+- Days are `LocalDate` in the **current** zone (`TimeSource.zone()`), never UTC. A session is assigned to the day it
+  happened in, and sessions are split at local midnight.
+- `TimeSource` is injected so tests control "now" and the zone.
+
+## Security & privacy
+
+- **No INTERNET permission.** Usage data physically cannot leave the phone through this app.
+- One special access (Usage access), requested with an explanation. No `QUERY_ALL_PACKAGES`.
+- Android Auto Backup includes the database (encrypted by Google's backup). The user can disable it in system settings.
+- Planned exports (M4) leave the sandbox only to a location the user explicitly picks; optional password encryption (DATA-12).
+- Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).

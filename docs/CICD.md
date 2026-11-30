@@ -1,0 +1,39 @@
+# CI/CD
+
+Same pipeline design as tastymonium, minus Firebase. All workflows live in `.github/workflows/`.
+
+| Workflow | Trigger | Does | Secrets |
+|----------|---------|------|---------|
+| `ci.yml` | every PR + push to main | install SDK 37 → lint → unit tests → debug APK → **R8 release build** → upload reports, APK, lint SARIF | none |
+| `instrumented-tests.yml` | nightly, manual, push to main | `pixel9Api37DebugAndroidTest`: Gradle Managed Device, **Pixel 9 on Android 17**, ATD image, KVM | none |
+| `release.yml` | tag `vX.Y.Z` | versionCode from tag → signed AAB → Fastlane → Play **internal** track → GitHub Release (AAB + mapping) | `production` environment |
+| `promote.yml` | manual | move the same binary internal → alpha/beta/production (staged rollout) | `production` environment |
+
+## Why SDK 37 is installed in CI
+GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the newest platform. Each workflow runs
+`sdkmanager "platforms;android-37.0"` before building (Android 17 uses the new `android-37.0` minor-version package
+naming).
+
+## Versioning
+- `versionName` = tag without `v` (`1.2.3`), and `versionCode` = `MAJOR*1_000_000 + MINOR*1_000 + PATCH`.
+- Local builds: `0.0.1-dev` / `1`. Debug builds add `-debug` and the `.debug` applicationId suffix.
+
+## Signing
+- **Play App Signing**: Google holds the app-signing key, and we keep only an **upload key** (resettable if lost).
+- Locally: `keystore.properties` (gitignored, template `keystore.properties.example`).
+- CI: GitHub Environment `production` secrets:
+  `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD`,
+  `PLAY_SERVICE_ACCOUNT_JSON`.
+- Generate: `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 9125`
+  then `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks"))` → secret. Keep an offline backup.
+
+## Getting the app on the Pixel 9
+1. **Sideload (M1–M3, simplest):** enable Developer options → USB debugging (or Wireless debugging), then
+   `./gradlew installDebug` (or `installRelease` with a signing config). Updates overwrite in place, and data is kept.
+2. **Play internal track (M5, REL-01..05):** up to 100 testers, available within minutes, auto-updates.
+   Play requires a **Permissions declaration** for `PACKAGE_USAGE_STATS` (core purpose: usage tracking), a
+   **Data safety** form (no data collected or shared: the app has no INTERNET permission) and a **privacy policy URL**.
+
+## Dependabot
+Weekly Gradle PRs (grouped: Kotlin toolchain, Compose, AndroidX), monthly Actions and Bundler.
+Toolchain bumps (AGP / Gradle / Kotlin) must be checked together; see the header of `libs.versions.toml`.

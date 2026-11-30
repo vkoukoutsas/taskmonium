@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup / device-transfer rules (API 31+).
+  The Room DB is backed up: usage history older than a few days exists ONLY there (the OS purges its log).
+  The ingestion checkpoint is excluded on purpose: after a restore on a new phone, the first run must backfill
+  from that phone's own OS log instead of trusting a timestamp from the old phone. (DATA-03 verifies restore.)
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/user_prefs.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/user_prefs.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

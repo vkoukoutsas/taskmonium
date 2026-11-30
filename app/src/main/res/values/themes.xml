@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XML themes exist only for what happens BEFORE Compose draws (window background, splash screen).
+  All real theming is in core/designsystem (Compose MaterialTheme).
+-->
+<resources>
+    <style name="Theme.Taskmonium" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Taskmonium.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.Taskmonium</item>
+    </style>
+</resources>

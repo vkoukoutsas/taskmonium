@@ -1,0 +1,8 @@
+# Normalize line endings (repo is edited on Windows, built on Linux CI)
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.jar binary
+*.png binary
+*.jpg binary
+*.webp binary

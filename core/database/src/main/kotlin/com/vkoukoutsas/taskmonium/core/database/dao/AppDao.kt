@@ -1,0 +1,59 @@
+package com.vkoukoutsas.taskmonium.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AppDao {
+
+    @Query("SELECT * FROM apps WHERE package_name = :packageName")
+    fun observeApp(packageName: String): Flow<AppEntity?>
+
+    @Query("SELECT * FROM apps ORDER BY label COLLATE NOCASE")
+    fun observeAll(): Flow<List<AppEntity>>
+
+    @Query("SELECT package_name FROM apps")
+    suspend fun knownPackages(): List<String>
+
+    /**
+     * Inserts unknown apps and refreshes SYSTEM-derived columns of known ones,
+     * without touching the user's columns (category_id, user_excluded).
+     */
+    @Transaction
+    suspend fun upsertMetadata(apps: List<AppEntity>) {
+        insertIgnore(apps)
+        apps.forEach { updateMetadata(it.packageName, it.label, it.systemCategory, it.isInstalled, it.excludedByDefault) }
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(apps: List<AppEntity>)
+
+    @Query(
+        """
+        UPDATE apps SET label = :label, system_category = :systemCategory, is_installed = :isInstalled,
+                        excluded_by_default = :excludedByDefault
+        WHERE package_name = :packageName
+        """,
+    )
+    suspend fun updateMetadata(
+        packageName: String,
+        label: String,
+        systemCategory: String,
+        isInstalled: Boolean,
+        excludedByDefault: Boolean,
+    )
+
+    @Query("UPDATE apps SET is_installed = 0 WHERE package_name = :packageName")
+    suspend fun markUninstalled(packageName: String)
+
+    @Query("UPDATE apps SET user_excluded = :excluded WHERE package_name = :packageName")
+    suspend fun setUserExcluded(packageName: String, excluded: Boolean?)
+
+    @Query("UPDATE apps SET category_id = :categoryId WHERE package_name = :packageName")
+    suspend fun setCategory(packageName: String, categoryId: Long?)
+}

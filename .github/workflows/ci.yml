@@ -1,0 +1,74 @@
+# PR / main-branch pipeline. Goal: < 10 min feedback. Runs on a plain Linux runner (no emulator).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write # upload lint SARIF to code scanning
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25  # same as Android Studio's bundled JDK (Gradle 9.7 runs on 17-27)
+
+      # Caches ~/.gradle, validates the wrapper jar checksum (supply-chain protection).
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # compileSdk 37 (Android 17): the runner's preinstalled SDK may lag behind; install it explicitly.
+      - name: Install Android SDK Platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+
+      - name: Static analysis (Android lint)
+        run: ./gradlew lintDebug --continue
+        # TODO(INFRA-03): prepend `spotlessCheck detekt` once those plugins are applied in build.gradle.kts
+
+      - name: Unit tests (JVM)
+        run: ./gradlew testDebugUnitTest :core:model:test
+
+      # TODO(INFRA-08): enable kover plugin, then:
+      # - name: Coverage report + gate
+      #   run: ./gradlew koverXmlReport koverVerify
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Assemble release (R8) - catches minification breakage early
+        run: ./gradlew :app:assembleRelease
+        # Unsigned on PRs (no secrets on forks) - that's fine, we only verify it builds.
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: app/build/reports/lint-results-debug.sarif
+          category: android-lint

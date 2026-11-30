@@ -1,0 +1,32 @@
+package com.vkoukoutsas.taskmonium.core.database.di
+
+import android.content.Context
+import androidx.room.Room
+import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
+import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase =
+        Room.databaseBuilder(context, TaskmoniumDatabase::class.java, "taskmonium.db")
+            // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
+            .build()
+
+    @Provides fun providesUsageSessionDao(db: TaskmoniumDatabase): UsageSessionDao = db.usageSessionDao()
+    @Provides fun providesAppDao(db: TaskmoniumDatabase): AppDao = db.appDao()
+    @Provides fun providesCategoryDao(db: TaskmoniumDatabase): CategoryDao = db.categoryDao()
+    @Provides fun providesUsageRuleDao(db: TaskmoniumDatabase): UsageRuleDao = db.usageRuleDao()
+}

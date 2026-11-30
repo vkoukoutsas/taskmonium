@@ -1,0 +1,37 @@
+# Manual promotion between Play tracks (no rebuild: the SAME binary moves forward - "build once, deploy many").
+# For a personal app the internal track may be all you ever need (ADR-0010); this exists for a public launch.
+name: Promote release
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Source track
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      to:
+        description: Target track
+        type: choice
+        options: [alpha, beta, production]
+        default: alpha
+      rollout:
+        description: Staged rollout fraction (production only), e.g. 0.1 = 10%
+        default: "0.1"
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Promote
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: >
+          bundle exec fastlane android promote
+          from:${{ inputs.from }} to:${{ inputs.to }} rollout:${{ inputs.rollout }}

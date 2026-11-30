@@ -1,0 +1,30 @@
+# Detekt = Kotlin static analysis (code smells, complexity). Overrides on top of the default config.
+# Run: ./gradlew detekt     (wired up in INFRA-03)
+build:
+  maxIssues: 0
+
+complexity:
+  LongParameterList:
+    # Composables legitimately take many params (state + callbacks + modifier)
+    functionThreshold: 10
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable', 'Preview']
+  CyclomaticComplexMethod:
+    # The sessionizer's event `when` is intentionally one flat state machine (see UsageSessionizer KDoc)
+    ignoreFunction: ['buildIntervals']
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable', 'Test']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9]*'
+
+style:
+  MagicNumber:
+    ignoreAnnotated: ['Preview']
+    ignorePropertyDeclaration: true
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  ForbiddenComment:
+    active: false # TODO(...) markers are how this project links code to the backlog

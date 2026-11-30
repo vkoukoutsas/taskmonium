@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto Backup rules (Google Drive backup of app data, managed by the OS).
+  Only used on API <= 30, i.e. never with minSdk 31; kept because the manifest attribute expects it.
+  See data_extraction_rules.xml for the rules that actually apply.
+-->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="file" path="datastore/user_prefs.preferences_pb" />
+</full-backup-content>

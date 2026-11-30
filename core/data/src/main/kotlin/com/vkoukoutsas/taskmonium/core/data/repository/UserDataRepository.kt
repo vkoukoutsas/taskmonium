@@ -1,0 +1,23 @@
+package com.vkoukoutsas.taskmonium.core.data.repository
+
+import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
+import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import kotlinx.coroutines.flow.Flow
+import javax.inject.Inject
+
+interface UserDataRepository {
+    val userPreferences: Flow<UserPreferences>
+    suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setDynamicColor(enabled: Boolean)
+    suspend fun setOnboardingCompleted()
+}
+
+internal class DefaultUserDataRepository @Inject constructor(
+    private val dataSource: UserPreferencesDataSource,
+) : UserDataRepository {
+    override val userPreferences: Flow<UserPreferences> = dataSource.userPreferences
+    override suspend fun setThemeMode(mode: ThemeMode) = dataSource.setThemeMode(mode)
+    override suspend fun setDynamicColor(enabled: Boolean) = dataSource.setDynamicColor(enabled)
+    override suspend fun setOnboardingCompleted() = dataSource.setOnboardingCompleted()
+}

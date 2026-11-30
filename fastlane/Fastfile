@@ -1,0 +1,47 @@
+# Fastlane = scriptable release automation (Play upload, metadata, track promotion).
+default_platform(:android)
+
+platform :android do
+  desc "Run unit tests"
+  lane :test do
+    gradle(task: "testDebugUnitTest")
+  end
+
+  desc "Upload the already-built release AAB to the internal testing track"
+  lane :internal do
+    upload_to_play_store(
+      track: "internal",
+      aab: "app/build/outputs/bundle/release/app-release.aab",
+      mapping: "app/build/outputs/mapping/release/mapping.txt", # de-obfuscated crash reports
+      release_status: "completed",
+      skip_upload_metadata: true,   # store listing changes go through the `metadata` lane
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Promote an existing build between tracks without rebuilding"
+  lane :promote do |options|
+    to = options[:to] || "alpha"
+    params = {
+      track: options[:from] || "internal",
+      track_promote_to: to,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    }
+    if to == "production"
+      params[:rollout] = options[:rollout] || "0.1" # staged rollout: 10% first, watch vitals, then increase
+      params[:release_status] = "inProgress"
+    end
+    upload_to_play_store(params)
+  end
+
+  desc "Push store listing text/images from fastlane/metadata (version-controlled store listing)"
+  lane :metadata do
+    upload_to_play_store(skip_upload_aab: true, skip_upload_apk: true)
+  end
+
+  # TODO(REL-06): `screenshots` lane (Compose screenshot tests -> fastlane/metadata images)
+end

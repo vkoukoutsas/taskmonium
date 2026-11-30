@@ -1,0 +1,37 @@
+# Feature: Onboarding
+
+- **Module:** `feature:onboarding`
+- **Backlog epic:** ONB
+- **Status:** in progress (code complete, M1)
+
+## Goal
+Get the one permission the app needs ("Usage access") with a clear reason and a privacy promise, in as few taps as
+possible.
+
+## User stories
+ONB-01, ONB-02.
+
+## Screens & states
+| Screen | States | Notes |
+|--------|--------|-------|
+| Onboarding | access off / access granted (auto-continues) | Button opens our toggle directly (`ACTION_USAGE_ACCESS_SETTINGS` + `package:` URI) |
+
+## Data
+Sets `UserPreferences.hasCompletedOnboarding`; triggers the first ingestion (backfill of up to 9 days).
+
+## Navigation
+- Entry: start destination when onboarding isn't completed **or** access is off; from Today's NoUsageAccess state.
+- Exit: `onDone` → back to Today (if it came from there) or replaces itself with Today.
+
+## Permissions / platform APIs
+`PACKAGE_USAGE_STATS` (app-op). There's no grant callback: `LifecycleResumeEffect` → `OnboardingViewModel.onResume()`.
+
+## Edge cases & errors
+- The user grants access, then revokes it later: Today shows NoUsageAccess; Settings shows "Off".
+- OEMs without the per-app deep link: falls back to the full Usage access list.
+
+## Test plan
+`OnboardingViewModelTest` (no access → nothing; access on return → onboarding completed, ingestion, Done effect).
+
+## Open questions
+- Show a short animation or screenshot of the toggle? (DES)

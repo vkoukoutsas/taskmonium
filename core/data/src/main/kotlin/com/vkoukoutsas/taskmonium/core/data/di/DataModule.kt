@@ -1,0 +1,27 @@
+package com.vkoukoutsas.taskmonium.core.data.di
+
+import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultAppRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultCategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUserDataRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+/** Interface -> implementation bindings. Tests replace this module with fakes (@TestInstallIn). */
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class DataModule {
+    @Binds abstract fun bindsUsageRepository(impl: OfflineFirstUsageRepository): UsageRepository
+    @Binds abstract fun bindsAppRepository(impl: DefaultAppRepository): AppRepository
+    @Binds abstract fun bindsCategoryRepository(impl: DefaultCategoryRepository): CategoryRepository
+    @Binds abstract fun bindsUsageRuleRepository(impl: DefaultUsageRuleRepository): UsageRuleRepository
+    @Binds abstract fun bindsUserDataRepository(impl: DefaultUserDataRepository): UserDataRepository
+}

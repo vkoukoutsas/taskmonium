@@ -1,0 +1,129 @@
+import com.android.build.api.dsl.ManagedVirtualDevice
+import java.util.Properties
+
+// :app = the "composition root". It owns: the Application class, the single Activity,
+// top-level navigation, WorkManager setup, signing & release config. It contains almost no business logic.
+
+plugins {
+    alias(libs.plugins.taskmonium.android.application)
+    alias(libs.plugins.taskmonium.android.application.compose)
+    alias(libs.plugins.taskmonium.hilt)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// ---- Versioning -------------------------------------------------------------------------
+// CI injects both (see .github/workflows/release.yml); local builds fall back to dev values.
+val ciVersionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
+val ciVersionName = providers.environmentVariable("VERSION_NAME").orNull ?: "0.0.1-dev"
+
+// ---- Signing ----------------------------------------------------------------------------
+// Release signing material NEVER lives in git. Locally: keystore.properties (gitignored,
+// see keystore.properties.example). In CI: env vars populated from GitHub secrets.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(key: String, env: String): String? =
+    keystoreProps.getProperty(key) ?: providers.environmentVariable(env).orNull
+
+android {
+    // !! applicationId can NEVER change after the first Play upload (INFRA-01).
+    namespace = "com.vkoukoutsas.taskmonium"
+
+    defaultConfig {
+        applicationId = "com.vkoukoutsas.taskmonium"
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+        testInstrumentationRunner = "com.vkoukoutsas.taskmonium.core.testing.HiltTestRunner"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    signingConfigs {
+        create("release") {
+            val storePath = signingValue("storeFile", "SIGNING_STORE_FILE")
+            if (storePath != null) {
+                storeFile = file(storePath)
+                storePassword = signingValue("storePassword", "SIGNING_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "SIGNING_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "SIGNING_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug" // debug & release side by side on the Pixel 9
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
+        }
+        // TODO(INFRA-09): add a `benchmark` build type for Macrobenchmark / Baseline Profiles.
+    }
+
+    // Reference test device: Pixel 9 on Android 17 (API 37), as a Gradle Managed Device so the emulator definition
+    // lives in the build, not on a developer's machine:  ./gradlew pixel9Api37DebugAndroidTest
+    // (first run downloads the system image). See docs/TESTING.md#devices.
+    testOptions {
+        managedDevices {
+            allDevices {
+                create<ManagedVirtualDevice>("pixel9Api37") {
+                    device = "Pixel 9"
+                    apiLevel = 37
+                    systemImageSource = "aosp-atd" // Automated Test Device image: headless, fast
+                    // A retail Pixel 9 uses 4 KB memory pages (16 KB is a developer option). Match the real phone.
+                    pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES
+                }
+            }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+dependencies {
+    // Features (app is the only module allowed to see all of them, to wire navigation)
+    implementation(projects.feature.onboarding)
+    implementation(projects.feature.today)
+    implementation(projects.feature.appdetail)
+    implementation(projects.feature.categories)
+    implementation(projects.feature.goals)
+    implementation(projects.feature.settings)
+
+    // Core
+    implementation(projects.core.designsystem)
+    implementation(projects.core.ui)
+    implementation(projects.core.data)
+    implementation(projects.core.model)
+    implementation(projects.core.work)
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.navigation.suite)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.hilt.work) // HiltWorkerFactory (Application provides WorkManager config)
+
+    testImplementation(projects.core.testing)
+    testImplementation(libs.junit4)
+
+    androidTestImplementation(projects.core.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}

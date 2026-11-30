@@ -1,0 +1,17 @@
+package com.vkoukoutsas.taskmonium.core.testing.repository
+
+import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+
+class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : UserDataRepository {
+    private val prefs = MutableStateFlow(initial)
+    override val userPreferences: StateFlow<UserPreferences> = prefs
+
+    override suspend fun setThemeMode(mode: ThemeMode) = prefs.update { it.copy(themeMode = mode) }
+    override suspend fun setDynamicColor(enabled: Boolean) = prefs.update { it.copy(useDynamicColor = enabled) }
+    override suspend fun setOnboardingCompleted() = prefs.update { it.copy(hasCompletedOnboarding = true) }
+}

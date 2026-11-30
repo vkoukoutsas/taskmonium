@@ -1,0 +1,181 @@
+package com.vkoukoutsas.taskmonium.feature.settings
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
+import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UserPreferences
+import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
+
+@Composable
+internal fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LifecycleResumeEffect(Unit) {
+        viewModel.onEvent(SettingsEvent.Resumed)
+        onPauseOrDispose { }
+    }
+    SettingsContent(
+        uiState = uiState,
+        onEvent = viewModel::onEvent,
+        onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsContent(
+    uiState: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+    onUsageAccessClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
+        when (uiState) {
+            SettingsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            is SettingsUiState.Success -> SettingsList(uiState, onEvent, onUsageAccessClick, Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun SettingsList(
+    state: SettingsUiState.Success,
+    onEvent: (SettingsEvent) -> Unit,
+    onUsageAccessClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        SectionHeader("Tracking")
+        ListItem(
+            headlineContent = { Text("Usage access") },
+            supportingContent = {
+                Text(
+                    if (state.hasUsageAccess) {
+                        "Allowed" + (state.lastRefreshedAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
+                    } else {
+                        "Off: nothing is tracked. Tap to open Android settings."
+                    },
+                )
+            },
+            leadingContent = {
+                if (state.hasUsageAccess) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
+                } else {
+                    Icon(Icons.Filled.Error, contentDescription = null, tint = UsageColors.Exceeded)
+                }
+            },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onUsageAccessClick),
+        )
+        ListItem(
+            headlineContent = { Text("Hidden apps") },
+            supportingContent = { Text("Coming soon. For now, hide an app from its detail screen.") },
+        )
+        // TODO(SET-04): hidden apps list (launchers/System UI hidden by default; user can unhide).
+        // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
+
+        HorizontalDivider()
+        SectionHeader("Appearance")
+        ListItem(headlineContent = { Text("Theme") })
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.preferences.themeMode == mode,
+                    onClick = { onEvent(SettingsEvent.SetThemeMode(mode)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                ) {
+                    Text(
+                        when (mode) {
+                            ThemeMode.SYSTEM -> "System"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        },
+                    )
+                }
+            }
+        }
+        ListItem(
+            headlineContent = { Text("Dynamic color") },
+            supportingContent = { Text("Use colors from your wallpaper") },
+            trailingContent = {
+                Switch(
+                    checked = state.preferences.useDynamicColor,
+                    onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
+                )
+            },
+            modifier = Modifier.clickable { onEvent(SettingsEvent.SetDynamicColor(!state.preferences.useDynamicColor)) },
+        )
+
+        HorizontalDivider()
+        SectionHeader("Privacy")
+        ListItem(
+            headlineContent = { Text("Your data stays on this phone") },
+            supportingContent = { Text("No account, no server, no internet permission. Export comes later (DATA-01).") },
+        )
+
+        HorizontalDivider()
+        SectionHeader("About")
+        ListItem(headlineContent = { Text("Version") }, supportingContent = { Text(state.appVersion) })
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Preview
+@Composable
+private fun SettingsPreview() {
+    TaskmoniumTheme {
+        SettingsContent(
+            uiState = SettingsUiState.Success(UserPreferences(), hasUsageAccess = true, lastRefreshedAt = 0, appVersion = "0.0.1-dev"),
+            onEvent = {},
+            onUsageAccessClick = {},
+        )
+    }
+}
