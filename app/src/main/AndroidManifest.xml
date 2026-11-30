@@ -13,7 +13,7 @@
                                   cloud backup and device transfer still apply, see data_extraction_rules.xml
         QUERY_ALL_PACKAGES      - restricted by Play; <queries> for launcher apps is enough
         BIND_ACCESSIBILITY_SERVICE / SYSTEM_ALERT_WINDOW - only if GOAL-07 (blocking) is ever built (ADR-0009)
-      Coming with GOAL-06: POST_NOTIFICATIONS (limit warnings).
+      POST_NOTIFICATIONS comes from core/work (GOAL-06 limit warnings and goal reminders).
     -->
 
     <application

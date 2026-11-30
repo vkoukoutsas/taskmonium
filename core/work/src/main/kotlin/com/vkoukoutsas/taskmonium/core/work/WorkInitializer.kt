@@ -3,12 +3,17 @@ package com.vkoukoutsas.taskmonium.core.work
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
+import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
+import com.vkoukoutsas.taskmonium.core.work.workers.RuleCheckWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.UsageIngestionWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
-/** Called once from Application.onCreate(): makes sure the periodic ingestion job exists. */
-class WorkInitializer @Inject constructor(@ApplicationContext private val context: Context) {
+/** Called once from Application.onCreate(): makes sure the periodic jobs and notification channels exist. */
+class WorkInitializer @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val notifier: RuleNotifier,
+) {
     fun initialize() {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             UsageIngestionWorker.UNIQUE_PERIODIC,
@@ -16,6 +21,12 @@ class WorkInitializer @Inject constructor(@ApplicationContext private val contex
             ExistingPeriodicWorkPolicy.UPDATE,
             UsageIngestionWorker.periodicRequest(),
         )
-        // TODO(GOAL-06): schedule the limit monitor (only while at least one LIMIT rule is enabled).
+        // GOAL-06: limit warnings and goal reminders. Cheap when no rule is enabled (one table read).
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            RuleCheckWorker.UNIQUE_PERIODIC,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            RuleCheckWorker.periodicRequest(),
+        )
+        notifier.ensureChannels()
     }
 }

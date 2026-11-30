@@ -13,7 +13,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
-/** Two separate files: resetting ingestion state never touches the user's settings (and vice versa). */
+/** Separate files: resetting ingestion state never touches the user's settings (and vice versa). */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class UserPrefs
@@ -21,6 +21,11 @@ annotation class UserPrefs
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class IngestionPrefs
+
+/** GOAL-06: which rule notifications were posted (device-local bookkeeping). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class NotificationPrefs
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -36,4 +41,10 @@ internal object DataStoreModule {
     @IngestionPrefs
     fun providesIngestionDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("ingestion") }
+
+    @Provides
+    @Singleton
+    @NotificationPrefs
+    fun providesNotificationDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("notifications") }
 }

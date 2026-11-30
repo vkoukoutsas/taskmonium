@@ -160,10 +160,10 @@ Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-001
 | GOAL-03 | History: days a limit was respected / goal reached, streaks (reads GOAL-10 snapshots, not recomputed) | Needs GOAL-10 | P2 | M | M3 | ☐ |
 | GOAL-04 | Summary card on Today ("2 of 3 limits respected") | Implemented: card under the total on the current Day ("1 of 2 limits respected · 1 of 1 goals reached"); hidden on other periods. JVM test | P2 | S | M3 | ◐ |
 | GOAL-05 | Badges on Today rows (near/over limit) | Implemented: "Near limit" (amber) / "Over limit" (red) next to opens for the app's own limits, current Day only, read by TalkBack. JVM test | P2 | S | M3 | ◐ |
-| GOAL-06 | Notifications at 80 % / 100 % via 15-min WorkManager check (POST_NOTIFICATIONS) | One notification per rule per threshold per day | P1 | M | M3 | ☐ |
+| GOAL-06 | Notifications at 80 % / 100 % via 15-min WorkManager check (POST_NOTIFICATIONS) | One notification per rule per threshold per day. Implemented (phone notifications only, no blocking): `RuleCheckWorker` every 15 min refreshes usage and posts what `RuleNotificationPlanner` says is due; LIMIT rules once at 80 % and once at 100 % per window (day/week/month/dates), "Stay under" silent; goal reminders (see GOAL-08); sent keys in DataStore `notifications` (pruned after 40 days, not backed up); channels "Limits" and "Goal reminders"; Goals tab asks for the permission. Nothing is sent after a failed refresh or without usage access. JVM tests; device check pending | P1 | M | M3 | ◐ |
 | GOAL-06b | Predicted-hit scheduling while a limited app is open (docs/USAGE_TRACKING.md §6) | Lag < 1 min in manual test | P2 | M | M3 | ☐ |
 | GOAL-07 | Optional enforcement: foreground watcher + "time's up" overlay (SYSTEM_ALERT_WINDOW), "5 more minutes" | Decision recorded in ADR-0009 first | P3 | L | — | ☐ |
-| GOAL-08 | Min-goal celebration + reminder ("15 min of Duolingo left today") in the evening | — | P3 | S | — | ☐ |
+| GOAL-08 | Min-goal celebration + reminder ("15 min of Duolingo left today") in the evening | Reminder implemented with GOAL-06 (decided 2026-11-30): one per goal per day at a random time 10:30–18:30 (fixed per rule and day; a late check still sends until 19:30), "not started" vs "in progress" texts with a motivational line, weekly/monthly/date goals show the pace per remaining day. Celebration not built | P3 | S | — | ◐ |
 
 ## SET: Settings (feature:settings, core:datastore)
 | ID | Story | Pri | Size | M | Status |

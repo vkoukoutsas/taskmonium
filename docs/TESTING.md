@@ -57,6 +57,8 @@ Bundled pass 2026-11-30 (SET-03a, TRK-13/14, RANGE-11/12/13, SET-02/04; no devic
 
 Categories and goals pass 2026-11-30 (CAT-01/02/03/05/06/07, DET-03/04/05, GOAL-01/02/04/05/09/11, schema v2; no device connected): `spotlessCheck detekt` clean, `testDebugUnitTest :core:model:test` **187 passed, 0 skipped**, `assembleDebug lintDebug` passed. New: Room runs on the JVM under Robolectric (`core:database` `src/test`): `MigrationJvmTest` migrates populated v1 files built from `1.json` and lets Room validate v2 (fails when an index is removed from the migration), `CategoryDaoTest` (seeding SQL, bulk assignment, CAT-07 both paths, FK). Not run (freeze): device `MigrationTest`, `UsageSessionDaoTest`. On-device v1 → v2 upgrade not yet observed.
 
+Periods and notifications pass 2026-11-30 (GOAL-12, GOAL-06/08, schema v3; no device): `spotlessCheck detekt` clean, `testDebugUnitTest :core:model:test` **208 passed, 0 skipped**, `assembleDebug lintDebug` passed. `MigrationJvmTest` covers 1→3 and 2→3. Pending on device: v2→v3 upgrade, notification permission prompt, actual posting and timing of the 15-minute check under Doze.
+
 ## Accuracy runbook (TRK-09, before 1.0 and after sessionizer changes)
 
 1. Install on the reference Pixel 9, grant access and compare for seven days.

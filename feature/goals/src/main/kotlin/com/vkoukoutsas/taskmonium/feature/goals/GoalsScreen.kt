@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,7 +64,14 @@ internal fun GoalsScreen(
         viewModel.onEvent(GoalsEvent.Resumed)
         onPauseOrDispose { }
     }
-    GoalsContent(uiState, viewModel::onEvent, onAddRule, onEditRule, onGrantAccessClick)
+    GoalsContent(
+        uiState,
+        viewModel::onEvent,
+        onAddRule,
+        onEditRule,
+        onGrantAccessClick,
+        notifications = rememberNotificationPermission(),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +83,7 @@ internal fun GoalsContent(
     onEditRule: (Long) -> Unit,
     onGrantAccessClick: () -> Unit,
     modifier: Modifier = Modifier,
+    notifications: NotificationPermission = NotificationPermission(allowed = true, request = {}),
 ) {
     Scaffold(
         modifier = modifier,
@@ -106,7 +115,7 @@ internal fun GoalsContent(
                     modifier = Modifier.padding(padding),
                 )
             } else {
-                RuleList(uiState, onEvent, onEditRule, onGrantAccessClick, Modifier.padding(padding))
+                RuleList(uiState, onEvent, onEditRule, onGrantAccessClick, notifications, Modifier.padding(padding))
             }
         }
     }
@@ -118,6 +127,7 @@ private fun RuleList(
     onEvent: (GoalsEvent) -> Unit,
     onEditRule: (Long) -> Unit,
     onGrantAccessClick: () -> Unit,
+    notifications: NotificationPermission,
     modifier: Modifier = Modifier,
 ) {
     val measured = state.hasUsageAccess
@@ -142,9 +152,19 @@ private fun RuleList(
                 )
             }
         }
+        if (!notifications.allowed && state.items.any { it.rule.enabled }) {
+            item {
+                Banner(
+                    icon = Icons.Outlined.NotificationsOff,
+                    text = "Notifications are off: no limit alerts or goal reminders.",
+                    action = "Allow",
+                    onAction = notifications.request,
+                )
+            }
+        }
         if (measured) item { Summary(state) }
-        section("Limits today", state.limits, measured, onEditRule)
-        section("Goals today", state.goals, measured, onEditRule)
+        section("Limits", state.limits, measured, onEditRule)
+        section("Goals", state.goals, measured, onEditRule)
         section("Not active today", state.notToday, measured, onEditRule)
         section("Paused", state.paused, measured, onEditRule)
         item {

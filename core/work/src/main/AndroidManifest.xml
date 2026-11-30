@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- GOAL-06: limit warnings and goal reminders. Runtime permission on Android 13+, asked from the Goals tab. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+</manifest>

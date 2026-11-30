@@ -30,6 +30,21 @@ window show "Starts 1 Dec" or "Ended". Today's summary and row badges stay daily
 daily progress view (GOAL-01), reusing the existing evaluator (minimum goals, maximum goals, limits, active weekdays).
 App blocking is a separate, later feature (GOAL-07, ADR-0009).
 
+## Notifications (GOAL-06 / GOAL-08, decided 2026-11-30)
+Phone notifications only; nothing is blocked (GOAL-07 stays optional). `RuleCheckWorker` runs every 15 minutes:
+it refreshes usage, evaluates the rules and posts what `RuleNotificationPlanner` returns. Nothing is sent without
+enabled rules, without usage access, or after a failed refresh (stale numbers could say "not started" wrongly).
+
+| Rule | When | Text |
+|------|------|------|
+| Limit (LIMIT) | Once at 80 % and once at 100 % per window (day, week, month, dates); both crossed between checks → only "reached" | "YouTube: 48m of 1h 00m today" / "12m left before your limit." · "Limit reached: YouTube" / "1h 05m used today. Your limit is 1h 00m." |
+| Stay under (MAX_GOAL) | never | — |
+| Goal (MIN_GOAL), not reached | Once a day at a random time 10:30–18:30, fixed per rule and day; a delayed check still sends until 19:30 | Not started: "Time for German learning" / "You haven't started German learning today. Your goal is 2h 00m." In progress: "German learning: 1h 15m of 2h 00m" / "Only 45m left to reach today's goal." Longer periods add the pace: "about 1h 40m a day for 5 days". A short motivational line ends each reminder. |
+
+Sent notifications are recorded in DataStore `notifications` (keys `uid|warn|windowStart`, `uid|over|…`,
+`uid|remind|day`, pruned after 40 days; excluded from backup). Channels: "Limits" and "Goal reminders". The Goals
+tab shows "Notifications are off" with Allow (Android 13+ prompt, then app notification settings).
+
 ## Overlapping rules (GOAL-09, DET-05)
 App, category and total rules are **evaluated independently**, so the same minutes count toward every rule that
 covers them. That is how `EvaluateUsageRulesUseCase` already sums usage per target; GOAL-09 adds the explicit test
