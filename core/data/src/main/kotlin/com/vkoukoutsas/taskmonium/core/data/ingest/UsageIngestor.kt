@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
+import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,8 +27,18 @@ import javax.inject.Singleton
 
 sealed interface IngestResult {
     data class Success(val sessionCount: Int) : IngestResult
+
+    /** Access is off, or was revoked while this run was reading (TRK-13). Nothing was written. */
     data object NoUsageAccess : IngestResult
+
+    /** The OS returned no events. Stored data and the checkpoint are unchanged. */
     data object NothingNew : IngestResult
+
+    /**
+     * The run failed (database, OS or DataStore error). Stored data stays as it was before the run; callers keep
+     * showing it and offer a retry. Only [UsageRepository.refresh] produces this; the ingester itself throws.
+     */
+    data class Failed(val cause: Throwable) : IngestResult
 }
 
 /**
@@ -61,14 +72,36 @@ class UsageIngestor @Inject constructor(
 
         val now = timeSource.nowMillis()
         val zone = timeSource.zone()
-        val today = timeSource.today()
         val lastIngestedAt = checkpoint.lastIngestedAtNow()
-        val queryFrom = fromDay(lastIngestedAt, today, zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val queryFrom = fromDay(lastIngestedAt, timeSource.today(), zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val events = readEvents(queryFrom, now)
+        when {
+            events == null -> IngestResult.NoUsageAccess
 
-        val events = eventsDataSource.events(queryFrom, now)
-        // Guard: an empty log (OS hiccup, access revoked between the check and the query) must never wipe stored days.
-        if (events.isEmpty()) return IngestResult.NothingNew
+            // Guard: an empty log must never wipe stored days. Without access the OS also returns an empty log, so
+            // tell a revoke during this run apart from a genuinely empty log.
+            events.isEmpty() ->
+                if (usageAccessChecker.hasUsageAccess()) IngestResult.NothingNew else IngestResult.NoUsageAccess
 
+            else -> store(events, lastIngestedAt, queryFrom, now, zone)
+        }
+    }
+
+    /** The OS log for [from, to), or null when access was revoked between the check and the query. */
+    private suspend fun readEvents(from: Long, to: Long): List<RawUsageEvent>? = try {
+        eventsDataSource.events(from, to)
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private suspend fun store(
+        events: List<RawUsageEvent>,
+        lastIngestedAt: Long?,
+        queryFrom: Long,
+        now: Long,
+        zone: ZoneId,
+    ): IngestResult {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val plan = plan(
             lastIngestedAt = lastIngestedAt,
             queryFrom = queryFrom,
@@ -101,7 +134,7 @@ class UsageIngestor @Inject constructor(
         )
         // Checkpoint last, after the data is durable.
         checkpoint.recordSuccess(now, protectedUntil = if (plan.trusted) null else plan.replaceFrom)
-        IngestResult.Success(sessions.size)
+        return IngestResult.Success(sessions.size)
     }
 
     /** Label/category/installed for packages in this batch. User columns are preserved (see AppDao.upsertMetadata). */

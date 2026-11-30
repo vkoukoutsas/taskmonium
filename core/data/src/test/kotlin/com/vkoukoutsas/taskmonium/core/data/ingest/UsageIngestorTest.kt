@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.ingest
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
@@ -166,6 +167,50 @@ class UsageIngestorTest {
             .containsExactly("reader" to old.toEpochDay(), "chat" to today.toEpochDay())
     }
 
+    // ---- TRK-13: access revoked while a run is reading ----
+
+    @Test
+    fun `access revoked during the query is reported as no access, not as an empty log`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+        ingestor.ingest()
+        val checkpointBefore = checkpoint.lastIngestedAtNow()
+
+        os.revokeDuringQuery = true
+        val result = ingestor.ingest()
+
+        assertThat(result).isEqualTo(IngestResult.NoUsageAccess)
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+        assertThat(checkpoint.lastIngestedAtNow()).isEqualTo(checkpointBefore)
+    }
+
+    @Test
+    fun `a SecurityException from the OS means no access and writes nothing`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        os.revokeDuringQuery = true
+        os.throwOnRevoke = true
+
+        val result = ingestor().ingest()
+
+        assertThat(result).isEqualTo(IngestResult.NoUsageAccess)
+        assertThat(sessionDao.rows).isEmpty()
+        assertThat(checkpoint.lastIngestedAtNow()).isNull()
+    }
+
+    @Test
+    fun `the repository turns a failed run into a Failed result and stays usable`() = runTest {
+        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os)
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        sessionDao.failNextWrite = true
+
+        val failed = repository.refresh()
+        val retried = repository.refresh()
+
+        assertThat(failed).isInstanceOf(IngestResult.Failed::class.java)
+        assertThat(retried).isEqualTo(IngestResult.Success(1))
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+    }
+
     // ---- TRK-14: restored history and incomplete event windows ----
 
     @Test
@@ -309,8 +354,17 @@ class UsageIngestorTest {
             pause(pkg, to)
         }
 
-        override suspend fun events(fromMillis: Long, toMillis: Long): List<RawUsageEvent> =
-            if (!hasAccess) emptyList() else events.filter { it.timestampMillis in fromMillis until toMillis }
+        /** The user revokes access while the query runs: the OS answers with an empty log, or throws. */
+        var revokeDuringQuery = false
+        var throwOnRevoke = false
+
+        override suspend fun events(fromMillis: Long, toMillis: Long): List<RawUsageEvent> {
+            if (revokeDuringQuery) {
+                hasAccess = false
+                if (throwOnRevoke) throw SecurityException("usage access revoked")
+            }
+            return if (!hasAccess) emptyList() else events.filter { it.timestampMillis in fromMillis until toMillis }
+        }
 
         override fun hasUsageAccess() = hasAccess
 

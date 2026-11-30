@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.model.RangeTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,6 +35,16 @@ class TestUsageRepository : UsageRepository {
     var refreshResult: IngestResult = IngestResult.Success(0)
     var refreshCount = 0
         private set
+
+    /** When set, refresh() suspends until it completes: lets tests observe a refresh in flight or cancel it. */
+    var refreshGate: CompletableDeferred<Unit>? = null
+
+    /** Wall-clock time a successful refresh records (like the real checkpoint); null = leave it unchanged. */
+    var successfulRefreshAt: Long? = null
+
+    fun setLastRefreshedAt(millis: Long?) {
+        lastRefreshed.value = millis
+    }
 
     fun setDailyUsage(usage: DailyUsage) {
         daily.value = daily.value + (usage.date to usage)
@@ -129,7 +140,10 @@ class TestUsageRepository : UsageRepository {
 
     override suspend fun refresh(): IngestResult {
         refreshCount++
-        return refreshResult
+        refreshGate?.await()
+        val result = refreshResult
+        if (result is IngestResult.Success) successfulRefreshAt?.let { lastRefreshed.value = it }
+        return result
     }
 
     override fun hasUsageAccess(): Boolean = usageAccess

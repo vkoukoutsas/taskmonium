@@ -19,9 +19,25 @@ sealed interface TodayUiState {
         /** Apps (most used first), chart buckets and stats for [period]. */
         val usage: PeriodUsage,
         val isRefreshing: Boolean,
+        val refreshStatus: RefreshStatus = RefreshStatus(),
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
     }
+}
+
+/**
+ * Freshness of the stored usage (TRK-13). The screen keeps showing stored data whatever happens here.
+ * @property lastSuccessAt last successful copy from the OS (wall clock millis), null = never on this install.
+ * @property lastAttemptFailed the latest refresh failed; stored data is older than it should be.
+ * @property isStale no successful refresh for longer than [TodayViewModel.STALE_AFTER_MILLIS].
+ */
+data class RefreshStatus(
+    val lastSuccessAt: Long? = null,
+    val lastAttemptFailed: Boolean = false,
+    val isStale: Boolean = false,
+) {
+    /** Show the status row (with Retry) instead of silently showing old numbers. */
+    val needsAttention: Boolean get() = lastAttemptFailed || isStale
 }
 
 sealed interface TodayEvent {

@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.RangeTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -56,7 +57,10 @@ interface UsageRepository {
     /** When usage was last copied from the OS (wall clock millis). */
     val lastRefreshedAt: Flow<Long?>
 
-    /** Pull new events from the OS now. */
+    /**
+     * Pull new events from the OS now. Never throws except for cancellation: failures come back as
+     * [IngestResult.Failed] with stored data unchanged (TRK-13). Worker and UI runs are serialized.
+     */
     suspend fun refresh(): IngestResult
 
     /** Live check of the "Usage access" special permission (the user can revoke it any time in Settings). */
@@ -127,7 +131,14 @@ internal class OfflineFirstUsageRepository @Inject constructor(
 
     override val lastRefreshedAt: Flow<Long?> = checkpoint.lastIngestedAt
 
-    override suspend fun refresh(): IngestResult = ingestor.ingest()
+    @Suppress("TooGenericExceptionCaught") // any failure must become a recoverable result, never a crash
+    override suspend fun refresh(): IngestResult = try {
+        ingestor.ingest()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        IngestResult.Failed(e)
+    }
 
     override fun hasUsageAccess(): Boolean = usageAccessChecker.hasUsageAccess()
 

@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,15 +11,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -28,6 +34,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -48,6 +57,7 @@ import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -165,6 +175,9 @@ private fun UsageList(
                 onTitleClick = onPickPeriod,
             )
         }
+        if (state.refreshStatus.needsAttention && !state.isRefreshing) {
+            item { RefreshStatusRow(state.refreshStatus, onRetry = { onEvent(TodayEvent.Refresh) }) }
+        }
         item { TotalCard(state) }
         if (apps.isEmpty()) {
             item { NoDataState(state) }
@@ -195,6 +208,54 @@ private fun TotalCard(state: TodayUiState.Success) {
             PeriodChart(usage = state.usage, today = state.today)
         }
     }
+}
+
+/** TRK-13: a failed or overdue refresh is visible, with the time of the data shown and a retry. */
+@Composable
+private fun RefreshStatusRow(status: RefreshStatus, onRetry: () -> Unit) {
+    val failed = status.lastAttemptFailed
+    val since = status.lastSuccessAt?.let { "Showing data from ${formatRefreshTime(it)}." }
+    val text = when {
+        failed -> listOfNotNull("Couldn't update usage.", since).joinToString(" ")
+        since != null -> "Not updated recently. $since"
+        else -> "Usage hasn't been read yet."
+    }
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (failed) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Icon(
+                if (failed) Icons.Outlined.ErrorOutline else Icons.Outlined.Schedule,
+                contentDescription = null,
+            )
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(12.dp))
+            TextButton(onClick = onRetry) { Text("Retry") }
+        }
+    }
+}
+
+private fun formatRefreshTime(millis: Long): String {
+    val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    val sameDay = time.toLocalDate() == LocalDate.now(time.zone)
+    val formatter = if (sameDay) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    } else {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    }
+    return time.format(formatter)
 }
 
 @Composable

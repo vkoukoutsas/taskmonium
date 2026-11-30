@@ -13,7 +13,6 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Copies new OS usage events into Room. WorkManager guarantees it runs eventually (even after the app is killed
@@ -26,17 +25,14 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     private val usageRepository: UsageRepository,
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result = try {
-        when (usageRepository.refresh()) {
-            is IngestResult.Success, IngestResult.NothingNew -> Result.success()
+    // Cancellation propagates from refresh(): WorkManager stopped us (constraints no longer met) and reschedules.
+    override suspend fun doWork(): Result = when (usageRepository.refresh()) {
+        is IngestResult.Success, IngestResult.NothingNew -> Result.success()
 
-            // Not an error to retry: the user hasn't granted (or revoked) Usage access. Next period tries again.
-            IngestResult.NoUsageAccess -> Result.success()
-        }
-    } catch (e: CancellationException) {
-        throw e // WorkManager stopped us (constraints no longer met): let it reschedule
-    } catch (_: Exception) {
-        if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+        // Not an error to retry: the user hasn't granted (or revoked) Usage access. Next period tries again.
+        IngestResult.NoUsageAccess -> Result.success()
+
+        is IngestResult.Failed -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
     }
 
     companion object {

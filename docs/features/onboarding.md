@@ -17,7 +17,8 @@ ONB-01, ONB-02.
 | Onboarding | access off / access granted (auto-continues) | Button opens our toggle directly (`ACTION_USAGE_ACCESS_SETTINGS` + `package:` URI) |
 
 ## Data
-Sets `UserPreferences.hasCompletedOnboarding`; triggers the first ingestion (backfill of up to 9 days).
+Sets `UserPreferences.hasCompletedOnboarding` and leaves. It doesn't wait for ingestion (TRK-13): Today ingests on
+resume (backfill of up to 9 days) and shows a failure with Retry. Done is sent once per ViewModel.
 
 ## Navigation
 - Entry: start destination when onboarding isn't completed **or** access is off; from Today's NoUsageAccess state.

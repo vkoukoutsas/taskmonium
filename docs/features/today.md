@@ -19,6 +19,7 @@ picker (tap the title; replaces TODAY-04). Still open: long-press a row → Hide
 | Screen | States | Notes |
 |--------|--------|-------|
 | Today | Loading, NoUsageAccess, Success (with/without apps), refreshing | Pull-to-refresh + refresh action; ingests on every resume |
+| Refresh status row (TRK-13) | Last refresh failed ("Couldn't update usage. Showing data from 14:05.") or stale (no success for > 2 h, or never) | Stored data stays visible; Retry; access revoked during a refresh switches to NoUsageAccess |
 | Period picker | Day: date picker (first recorded day → today); Week/Month/Year: list, newest first | Not shown for 24 h / 48 h / 7 d |
 | No data | "No data for this period. Tracking started on …" (+ "pull down to refresh" on the current period) | |
 

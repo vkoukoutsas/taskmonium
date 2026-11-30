@@ -25,7 +25,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `access granted on return completes onboarding, ingests and navigates`() = runTest {
+    fun `access granted on return completes onboarding and navigates without waiting for ingestion`() = runTest {
         usage.usageAccess = false
         val vm = OnboardingViewModel(usage, prefs)
         usage.usageAccess = true // user flipped the toggle in Settings
@@ -34,6 +34,19 @@ class OnboardingViewModelTest {
             assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
         }
         assertThat(prefs.userPreferences.value.hasCompletedOnboarding).isTrue()
-        assertThat(usage.refreshCount).isEqualTo(1)
+        // TRK-13: Today ingests on resume and shows failures with Retry; a failed first read can't block onboarding.
+        assertThat(usage.refreshCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `resuming again while leaving never navigates twice`() = runTest {
+        val vm = OnboardingViewModel(usage, prefs)
+        vm.effects.test {
+            vm.onResume()
+            vm.onResume()
+            vm.onResume()
+            assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
+            expectNoEvents()
+        }
     }
 }

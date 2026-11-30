@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
@@ -50,9 +51,19 @@ class TodayViewModel @Inject constructor(
 
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
     private val isRefreshing = MutableStateFlow(false)
+    private val lastAttemptFailed = MutableStateFlow(false)
 
     /** Bumped after each refresh: re-resolves "now" so rolling windows and "Today" move with the clock. */
     private val refreshes = MutableStateFlow(0)
+
+    private val refreshStatus: Flow<RefreshStatus> =
+        combine(usageRepository.lastRefreshedAt, lastAttemptFailed, refreshes) { lastSuccess, failed, _ ->
+            RefreshStatus(
+                lastSuccessAt = lastSuccess,
+                lastAttemptFailed = failed,
+                isStale = lastSuccess == null || timeSource.nowMillis() - lastSuccess > STALE_AFTER_MILLIS,
+            )
+        }
 
     val uiState: StateFlow<TodayUiState> = hasAccess.flatMapLatest { access ->
         if (!access) {
@@ -60,7 +71,7 @@ class TodayViewModel @Inject constructor(
         } else {
             combine(selection, refreshes) { (sel, weekFields), _ -> sel.resolve(timeSource.today(), weekFields) }
                 .flatMapLatest { period ->
-                    combine(getPeriodUsage(period), isRefreshing) { usage, refreshing ->
+                    combine(getPeriodUsage(period), isRefreshing, refreshStatus) { usage, refreshing, status ->
                         val today = timeSource.today()
                         TodayUiState.Success(
                             period = period,
@@ -69,6 +80,7 @@ class TodayViewModel @Inject constructor(
                             canGoForward = PeriodNavigation.canGoForward(period, today),
                             usage = usage,
                             isRefreshing = refreshing,
+                            refreshStatus = status,
                         )
                     }
                 }
@@ -104,21 +116,32 @@ class TodayViewModel @Inject constructor(
         savedStateHandle[KEY_SELECTION] = selection.encode()
     }
 
+    /**
+     * TRK-13: stored data stays visible whatever the outcome. A failure is shown with Retry, a revoke switches to the
+     * NoUsageAccess state. Cancellation (screen gone) propagates from refresh(); the finally block still resets.
+     */
     private fun refresh() {
         hasAccess.value = usageRepository.hasUsageAccess()
         if (!hasAccess.value || isRefreshing.value) return
+        isRefreshing.value = true // synchronously, so two quick events can't start two runs
         viewModelScope.launch {
-            isRefreshing.update { true }
             try {
-                usageRepository.refresh()
+                when (usageRepository.refresh()) {
+                    is IngestResult.Success, IngestResult.NothingNew -> lastAttemptFailed.value = false
+                    IngestResult.NoUsageAccess -> hasAccess.value = false
+                    is IngestResult.Failed -> lastAttemptFailed.value = true
+                }
             } finally {
-                isRefreshing.update { false }
+                isRefreshing.value = false
                 refreshes.update { it + 1 }
             }
         }
     }
 
-    private companion object {
-        const val KEY_SELECTION = "period_selection"
+    companion object {
+        private const val KEY_SELECTION = "period_selection"
+
+        /** The worker runs hourly; two missed runs in a row are worth telling the user about. */
+        const val STALE_AFTER_MILLIS = 2 * 60 * 60 * 1000L
     }
 }

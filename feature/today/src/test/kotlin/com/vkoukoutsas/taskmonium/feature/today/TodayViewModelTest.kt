@@ -5,6 +5,7 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
@@ -15,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -174,6 +176,84 @@ class TodayViewModelTest {
         assertThat(usage.refreshCount).isEqualTo(1)
     }
 
+    // ---- TRK-13: refresh failures and permission changes ----
+
+    @Test
+    fun `a failed refresh keeps stored usage and shows the failure with the last good time`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        val lastGood = time.nowMillis() - 30 * 60_000L
+        usage.setLastRefreshedAt(lastGood)
+        usage.refreshResult = IngestResult.Failed(IllegalStateException("disk full"))
+        val vm = viewModel()
+        vm.uiState.test {
+            assertThat(awaitSuccess().refreshStatus.needsAttention).isFalse()
+            vm.onEvent(TodayEvent.Refresh)
+            val failed = awaitSuccessUntil { !it.isRefreshing && it.refreshStatus.lastAttemptFailed }
+            assertThat(failed.usage.stats.totalMillis).isEqualTo(30 * 60_000L)
+            assertThat(failed.refreshStatus.lastSuccessAt).isEqualTo(lastGood)
+            assertThat(failed.refreshStatus.needsAttention).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `retry after a failure clears the failure`() = runTest {
+        usage.setLastRefreshedAt(time.nowMillis() - 60_000L)
+        usage.refreshResult = IngestResult.Failed(IllegalStateException("disk full"))
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitSuccess()
+            vm.onEvent(TodayEvent.Refresh)
+            awaitSuccessUntil { it.refreshStatus.lastAttemptFailed }
+            usage.refreshResult = IngestResult.Success(3)
+            usage.successfulRefreshAt = time.nowMillis()
+            vm.onEvent(TodayEvent.Refresh)
+            val ok = awaitSuccessUntil { !it.isRefreshing && !it.refreshStatus.lastAttemptFailed }
+            assertThat(ok.refreshStatus.needsAttention).isFalse()
+            assertThat(ok.refreshStatus.lastSuccessAt).isEqualTo(time.nowMillis())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `no successful refresh for a while is shown as stale`() = runTest {
+        usage.setLastRefreshedAt(time.nowMillis() - TodayViewModel.STALE_AFTER_MILLIS - 1)
+        viewModel().uiState.test {
+            val state = awaitSuccess()
+            assertThat(state.refreshStatus.isStale).isTrue()
+            assertThat(state.refreshStatus.lastAttemptFailed).isFalse()
+        }
+    }
+
+    @Test
+    fun `access revoked during a refresh switches to NoUsageAccess`() = runTest {
+        usage.refreshResult = IngestResult.NoUsageAccess // the run found access gone after the initial check
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitSuccess()
+            vm.onEvent(TodayEvent.Resumed)
+            assertThat(awaitItemUntil { it == TodayUiState.NoUsageAccess }).isEqualTo(TodayUiState.NoUsageAccess)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refresh in flight is not started twice and shows progress`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        usage.refreshGate = gate
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitSuccess()
+            vm.onEvent(TodayEvent.Resumed)
+            vm.onEvent(TodayEvent.Refresh)
+            assertThat(awaitSuccessUntil { it.isRefreshing }.isRefreshing).isTrue()
+            assertThat(usage.refreshCount).isEqualTo(1)
+            gate.complete(Unit)
+            awaitSuccessUntil { !it.isRefreshing }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `week start preference changes week boundaries`() = runTest {
         prefs.setDefaultPeriodKind(PeriodKind.WEEK)
@@ -186,4 +266,21 @@ class TodayViewModelTest {
 
     private suspend fun ReceiveTurbine<TodayUiState>.awaitPeriod(): UsagePeriod =
         (awaitItem() as TodayUiState.Success).period
+
+    private suspend fun ReceiveTurbine<TodayUiState>.awaitSuccess(): TodayUiState.Success =
+        awaitItemUntil { it is TodayUiState.Success } as TodayUiState.Success
+
+    private suspend fun ReceiveTurbine<TodayUiState>.awaitSuccessUntil(
+        predicate: (TodayUiState.Success) -> Boolean,
+    ): TodayUiState.Success = awaitItemUntil { it is TodayUiState.Success && predicate(it) } as TodayUiState.Success
+
+    /** Skips intermediate emissions (combine may emit once per changed input). */
+    private suspend fun ReceiveTurbine<TodayUiState>.awaitItemUntil(
+        predicate: (TodayUiState) -> Boolean,
+    ): TodayUiState {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
+        }
+    }
 }
