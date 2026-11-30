@@ -1,8 +1,8 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vkoukoutsas.taskmonium.core.common.app.AppVersionProvider
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
@@ -10,7 +10,6 @@ import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,14 +39,13 @@ sealed interface SettingsEvent {
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    @ApplicationContext context: Context, // only to read the installed version name once
     private val userDataRepository: UserDataRepository,
     private val usageRepository: UsageRepository,
     appRepository: AppRepository,
+    appVersionProvider: AppVersionProvider,
 ) : ViewModel() {
 
-    private val appVersion: String =
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    private val appVersion: String = appVersionProvider.versionName()
 
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
 

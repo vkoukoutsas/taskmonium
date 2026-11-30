@@ -168,7 +168,7 @@ Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-001
 | ID | Story | Pri | Size | M | Status |
 |----|-------|-----|------|---|--------|
 | SET-01 | Settings screen: usage access status, theme, dynamic color, version | P1 | S | M1 | ☑ |
-| SET-02 | Replace ignored Settings tests. Inject a version provider; test initial state, permission/freshness, theme and week policy persistence | P2 | M | M1 | ☐ |
+| SET-02 | Replace ignored Settings tests. Inject a version provider; test initial state, permission/freshness, theme and week policy persistence. Implemented: `AppVersionProvider` (core:common), ignored stubs replaced by 5 JVM tests, all pass, 0 skipped (bundled pass 2026-11-30) | P2 | M | M1 | ☑ |
 | SET-03 | Add open-source licenses and a privacy statement to About before distribution. Align with SET-03a and the verified release configuration | P1 | S | M5 | ☐ |
 | SET-03a | Align onboarding and Settings privacy copy with DATA-17 before pilot. Explain on-device processing and Android-managed backup and transfer. Copy updated in onboarding, Settings, manifest comment and Fastlane listing; build and on-device check pending | P1 | S | M1 | ◐ |
 | SET-04 | Manage hidden apps and restore visibility, including user-hidden and default-hidden system packages. Cover Key Chain in a manual fixture. Implemented: Settings → Hidden apps (count) → screen with Hidden by you / Hidden by default / Shown by you, Show / Hide again, snackbar Undo, package name and "Not installed" shown. JVM tests pass (bundled pass 2026-11-30); Key Chain check on device pending | P1 | M | M1 | ◐ |

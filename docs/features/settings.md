@@ -21,7 +21,7 @@ See whether tracking works, and adjust appearance.
 `UserDataRepository` (DataStore `user_prefs`), `UsageRepository.hasUsageAccess()` / `lastRefreshedAt`.
 
 ## Test plan
-SET-02: move the versionName lookup behind an interface, then ViewModel tests with fakes.
+SET-02 (implemented): `AppVersionProvider` replaces the Context lookup; `SettingsViewModelTest` covers initial state, version, last refresh, access on resume, theme, dynamic color, week policy and the hidden count. `HiddenAppsViewModelTest` covers grouping, Show for user- and default-hidden apps, Hide again and Undo. Manual: on the reference phone, find Key Chain under Hidden by default, show it, check Today counts it, then Hide again.
 
 ## Next delivery
 

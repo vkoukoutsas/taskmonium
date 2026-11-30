@@ -1,20 +1,90 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.test
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
-import org.junit.Ignore
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
+/** SET-02: the version comes from a fake provider, so no Robolectric is needed. */
 class SettingsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    // The ViewModel reads versionName from a Context: these need Robolectric
-    // (or move the version lookup behind an interface, SET-02).
-    @Test
-    @Ignore("TODO(SET-01)")
-    fun `emits Success with current preferences and access state`() = Unit
+    private val prefs = TestUserDataRepository()
+    private val usage = TestUsageRepository()
+    private val apps = TestAppRepository()
+
+    private fun viewModel() = SettingsViewModel(prefs, usage, apps) { "1.2.3-test" }
 
     @Test
-    @Ignore("TODO(SET-02)")
-    fun `changing theme persists via repository`() = Unit
+    fun `emits Success with current preferences, access, last refresh and version`() = runTest {
+        usage.setLastRefreshedAt(1_234L)
+        viewModel().uiState.test {
+            val state = awaitSuccess()
+            assertThat(state.preferences).isEqualTo(prefs.userPreferences.value)
+            assertThat(state.hasUsageAccess).isTrue()
+            assertThat(state.lastRefreshedAt).isEqualTo(1_234L)
+            assertThat(state.appVersion).isEqualTo("1.2.3-test")
+        }
+    }
+
+    @Test
+    fun `changing theme persists via repository and is shown`() = runTest {
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitSuccess()
+            vm.onEvent(SettingsEvent.SetThemeMode(ThemeMode.DARK))
+            assertThat(awaitSuccess().preferences.themeMode).isEqualTo(ThemeMode.DARK)
+        }
+        assertThat(prefs.userPreferences.value.themeMode).isEqualTo(ThemeMode.DARK)
+    }
+
+    @Test
+    fun `dynamic color and week policy persist`() = runTest {
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.SetDynamicColor(false))
+        vm.onEvent(SettingsEvent.SetWeekStart(WeekStart.LOCALE))
+        assertThat(prefs.userPreferences.value.useDynamicColor).isFalse()
+        assertThat(prefs.userPreferences.value.weekStart).isEqualTo(WeekStart.LOCALE)
+    }
+
+    @Test
+    fun `access revoked in Android settings shows up on resume`() = runTest {
+        val vm = viewModel()
+        vm.uiState.test {
+            assertThat(awaitSuccess().hasUsageAccess).isTrue()
+            usage.usageAccess = false
+            vm.onEvent(SettingsEvent.Resumed)
+            assertThat(awaitSuccess().hasUsageAccess).isFalse()
+        }
+    }
+
+    @Test
+    fun `counts hidden apps for the Hidden apps row`() = runTest {
+        apps.setApps(
+            listOf(
+                TrackedApp("chat", "Chat"),
+                TrackedApp("launcher", "Launcher", isExcluded = true, isExcludedByDefault = true),
+                TrackedApp("game", "Game", isExcluded = true, hasUserChoice = true),
+            ),
+        )
+        viewModel().uiState.test {
+            assertThat(awaitSuccess().hiddenAppCount).isEqualTo(2)
+        }
+    }
+
+    private suspend fun ReceiveTurbine<SettingsUiState>.awaitSuccess(): SettingsUiState.Success {
+        while (true) {
+            val item = awaitItem()
+            if (item is SettingsUiState.Success) return item
+        }
+    }
 }
