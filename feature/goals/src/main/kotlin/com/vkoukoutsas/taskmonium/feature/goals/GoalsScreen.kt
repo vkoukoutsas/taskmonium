@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +20,14 @@ import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -97,16 +100,33 @@ internal fun GoalsContent(
     notifications: NotificationPermission = NotificationPermission(allowed = true, request = {}),
 ) {
     val success = uiState as? GoalsUiState.Success
+    val reordering = success?.reordering == true
+    BackHandler(enabled = reordering) { onEvent(GoalsEvent.SetReordering(false)) }
     Scaffold(
         modifier = modifier,
         topBar = {
             Column {
-                TopAppBar(title = { Text("Goals") })
+                TopAppBar(
+                    title = { Text(if (reordering) "Order" else "Goals") },
+                    actions = {
+                        when {
+                            reordering -> TextButton(onClick = { onEvent(GoalsEvent.SetReordering(false)) }) {
+                                Text("Done")
+                            }
+
+                            (success?.items?.size ?: 0) >= 2 -> IconButton(
+                                onClick = { onEvent(GoalsEvent.SetReordering(true)) },
+                            ) {
+                                Icon(Icons.Outlined.SwapVert, contentDescription = "Change order")
+                            }
+                        }
+                    },
+                )
                 if (success?.showsDomainTabs == true) DomainTabs(success.domain, onEvent)
             }
         },
         floatingActionButton = {
-            if (success != null && success.items.isNotEmpty()) {
+            if (success != null && success.items.isNotEmpty() && !reordering) {
                 ExtendedFloatingActionButton(
                     onClick = { actions.onAddRule(success.domain) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -122,6 +142,8 @@ internal fun GoalsContent(
 
             is GoalsUiState.Success -> if (uiState.items.isEmpty()) {
                 EmptyGoals(uiState.domain, actions, Modifier.padding(padding))
+            } else if (uiState.reordering) {
+                ReorderList(uiState.items, { onEvent(GoalsEvent.SaveOrder(it)) }, Modifier.padding(padding))
             } else {
                 RuleList(uiState, onEvent, actions, notifications, Modifier.padding(padding))
             }

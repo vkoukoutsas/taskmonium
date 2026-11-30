@@ -48,6 +48,16 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
 
     suspend fun setCategoriesSeeded() = set { it[Keys.CATEGORIES_SEEDED] = true }
 
+    /**
+     * GOAL-15: the user's order of goals and limits as rule uids, first = top. Kept here instead of a Room column, so
+     * no migration is needed; uids survive export and import. Empty until the user reorders.
+     */
+    val ruleOrder: Flow<List<String>> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { p -> p[Keys.RULE_ORDER]?.split(ORDER_SEPARATOR)?.filter { it.isNotBlank() }.orEmpty() }
+
+    suspend fun setRuleOrder(uids: List<String>) = set { it[Keys.RULE_ORDER] = uids.joinToString(ORDER_SEPARATOR) }
+
     suspend fun setThemeMode(mode: ThemeMode) = set { it[Keys.THEME_MODE] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = set { it[Keys.DYNAMIC_COLOR] = enabled }
     suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
@@ -69,8 +79,12 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val CATEGORIES_SEEDED = booleanPreferencesKey("categories_seeded")
         val FITNESS_ENABLED = booleanPreferencesKey("fitness_enabled")
         val CELEBRATE_FITNESS = booleanPreferencesKey("celebrate_fitness_goals")
+        val RULE_ORDER = stringPreferencesKey("rule_order")
     }
 }
+
+/** Uids are UUIDs, so they never contain a comma. */
+private const val ORDER_SEPARATOR = ","
 
 private inline fun <reified T : Enum<T>> String?.toEnumOr(default: T): T =
     this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default

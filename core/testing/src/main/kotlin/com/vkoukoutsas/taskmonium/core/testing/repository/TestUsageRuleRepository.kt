@@ -35,6 +35,14 @@ class TestUsageRuleRepository : UsageRuleRepository {
 
     override suspend fun deleteRule(id: Long) = rules.update { list -> list.filterNot { it.id == id } }
 
+    private val order = MutableStateFlow<List<String>>(emptyList())
+
+    override fun observeRuleOrder(): Flow<List<String>> = order
+
+    override suspend fun setRuleOrder(uids: List<String>) {
+        order.value = uids
+    }
+
     /** What CategoryDao.deleteWithRules does to the rules (CAT-07). */
     fun resolveCategoryDeletion(categoryId: Long, categoryName: String, deleteRules: Boolean) = rules.update { list ->
         val target = RuleTarget.CategoryTarget(categoryId)

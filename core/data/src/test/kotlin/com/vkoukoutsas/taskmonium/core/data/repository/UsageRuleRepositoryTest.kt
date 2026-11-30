@@ -1,27 +1,46 @@
 package com.vkoukoutsas.taskmonium.core.data.repository
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.time.DayOfWeek
 
 /** GOAL-02 / GOAL-11: validation on save, uid assignment and the typed-target mapping. */
 class UsageRuleRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+
     private val dao = FakeUsageRuleDao()
-    private val repository = DefaultUsageRuleRepository(dao)
+    private val prefs by lazy {
+        val scope = CoroutineScope(SupervisorJob())
+        UserPreferencesDataSource(PreferenceDataStoreFactory.create(scope = scope) { tmp.newFile("p.preferences_pb") })
+    }
+    private val repository by lazy { DefaultUsageRuleRepository(dao, prefs) }
+
+    @Test
+    fun `the user's order is kept as uids, empty until set`() = runTest {
+        assertThat(repository.observeRuleOrder().first()).isEmpty()
+        repository.setRuleOrder(listOf("b", "a", "c"))
+        assertThat(repository.observeRuleOrder().first()).containsExactly("b", "a", "c").inOrder()
+    }
 
     @Test
     fun `a new rule gets a uid and typed target columns`() = runTest {

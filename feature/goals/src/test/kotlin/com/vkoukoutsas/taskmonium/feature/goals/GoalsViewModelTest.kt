@@ -29,6 +29,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -85,8 +86,52 @@ class GoalsViewModelTest {
         ),
         ObserveClockUseCase(usage, time),
         fitness,
+        rules,
         handle,
     )
+
+    @Test
+    fun `the user's order drives the list, the ring and the tiles, and keeps the other tab's order`() = runTest {
+        val learning = rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
+        val steps = rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
+        val duo = rules.saveRule(UsageRule(0, RuleTarget.App("duo"), RuleType.MIN_GOAL, 5))
+        val entertainment = rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(FUN), RuleType.LIMIT, 60))
+
+        val vm = viewModel()
+        vm.uiState.test {
+            val before = awaitItem() as GoalsUiState.Success
+            assertThat(before.hasUserOrder).isFalse()
+            assertThat(before.hero?.rule?.id).isEqualTo(learning)
+
+            vm.onEvent(GoalsEvent.SetReordering(true))
+            assertThat((awaitItem() as GoalsUiState.Success).reordering).isTrue()
+            vm.onEvent(GoalsEvent.SaveOrder(listOf(duo, learning, entertainment)))
+            val after = awaitItem() as GoalsUiState.Success
+            assertThat(after.items.map { it.rule.id }).containsExactly(duo, learning, entertainment).inOrder()
+            assertThat(after.hasUserOrder).isTrue()
+            assertThat(after.hero?.rule?.id).isEqualTo(duo)
+            // The user's order wins over urgency: the near-limit tile no longer jumps ahead.
+            assertThat(after.tiles.map { it.rule.id }).containsExactly(learning, entertainment).inOrder()
+            assertThat(after.goals.map { it.rule.id }).containsExactly(duo, learning).inOrder()
+            // The fitness tab keeps its place after this tab's rules.
+            assertThat(rules.observeRuleOrder().first())
+                .containsExactly("uid-$duo", "uid-$learning", "uid-$entertainment", "uid-$steps").inOrder()
+        }
+    }
+
+    @Test
+    fun `rules missing from the saved order come last in creation order`() {
+        fun item(id: Long) = RuleProgressItem(
+            RuleProgress(
+                UsageRule(id, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60, uid = "u$id"),
+                0,
+                RuleStatus.ON_TRACK,
+            ),
+            RuleTargetInfo("r$id"),
+        )
+        val ordered = applyUserOrder(listOf(item(1), item(2), item(3), item(4)), listOf("u3", "gone", "u1"))
+        assertThat(ordered.map { it.rule.id }).containsExactly(3L, 1L, 2L, 4L).inOrder()
+    }
 
     @Test
     fun `groups today's rules into limits, goals, not today and paused, with names and a summary`() = runTest {

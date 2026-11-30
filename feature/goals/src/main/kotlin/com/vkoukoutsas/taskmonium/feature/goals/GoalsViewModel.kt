@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
@@ -31,7 +32,7 @@ sealed interface GoalsUiState {
     data object Loading : GoalsUiState
 
     data class Success(
-        /** Every rule of both areas with today's progress, in creation order. */
+        /** Every rule of both areas with today's progress, in the user's order (GOAL-15), new ones last. */
         val allItems: List<RuleProgressItem>,
         val today: LocalDate,
         /** The tab shown: Screen time or Fitness (FIT-13). */
@@ -42,6 +43,10 @@ sealed interface GoalsUiState {
         /** No successful refresh for a while: today's numbers may be behind. */
         val isStale: Boolean,
         val fitness: FitnessSyncStatus? = null,
+        /** GOAL-15: rule uids in the user's order; empty until the user reorders. */
+        val order: List<String> = emptyList(),
+        /** GOAL-15: the reorder list is shown instead of tiles and sections. */
+        val reordering: Boolean = false,
     ) : GoalsUiState {
         /** The rules of the shown tab. */
         val items: List<RuleProgressItem> get() = allItems.filter { it.domain == domain }
@@ -63,15 +68,29 @@ sealed interface GoalsUiState {
         val limitsRespected: Int get() = limits.count { it.progress.status != RuleStatus.EXCEEDED }
         val goalsReached: Int get() = goals.count { it.progress.status == RuleStatus.REACHED }
 
+        /** GOAL-15: the user has put this tab's rules in an order of their own. */
+        val hasUserOrder: Boolean get() = items.any { it.rule.uid in order }
+
         /**
-         * GOAL-14: the ring at the top: the first running rule in the user's order. Until GOAL-15 adds reordering, that
-         * is creation order. Null when nothing runs today.
+         * GOAL-14: the ring at the top: the first running rule in the user's order (creation order until the user
+         * reorders). Null when nothing runs today.
          */
         val hero: RuleProgressItem? get() = items.firstOrNull { it.progress.status !in INACTIVE }
 
-        /** GOAL-13 / GOAL-16: every other rule of the tab as a tile, goals and limits mixed, most urgent first. */
-        val tiles: List<RuleProgressItem> get() = tileOrder(items.filter { it != hero })
+        /**
+         * GOAL-13 / GOAL-16: every other rule of the tab as a tile, goals and limits mixed: in the user's order when
+         * set (GOAL-15), otherwise most urgent first.
+         */
+        val tiles: List<RuleProgressItem>
+            get() = items.filter { it != hero }.let { if (hasUserOrder) it else tileOrder(it) }
     }
+}
+
+/** GOAL-15: [items] in [order] (rule uids); rules not in it (new ones) follow in creation order. Stable. */
+internal fun applyUserOrder(items: List<RuleProgressItem>, order: List<String>): List<RuleProgressItem> {
+    if (order.isEmpty()) return items
+    val position = order.withIndex().associate { (index, uid) -> uid to index }
+    return items.sortedBy { position[it.rule.uid] ?: Int.MAX_VALUE }
 }
 
 private val INACTIVE = setOf(RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY)
@@ -98,6 +117,12 @@ sealed interface GoalsEvent {
     data object Resumed : GoalsEvent
     data object Refresh : GoalsEvent
     data class SelectDomain(val domain: TrackingDomain) : GoalsEvent
+
+    /** GOAL-15: show or leave the reorder list of the shown tab. */
+    data class SetReordering(val reordering: Boolean) : GoalsEvent
+
+    /** GOAL-15: the shown tab's rules in their new order, top first. Saved right away. */
+    data class SaveOrder(val ruleIds: List<Long>) : GoalsEvent
 }
 
 /**
@@ -111,11 +136,13 @@ class GoalsViewModel @Inject constructor(
     observeRuleProgress: ObserveRuleProgressUseCase,
     observeClock: ObserveClockUseCase,
     private val fitnessRepository: FitnessRepository,
+    private val ruleRepository: UsageRuleRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
+    private val reordering = MutableStateFlow(false)
     private var refreshing = false
 
     private val domain = savedStateHandle.getStateFlow<String?>(KEY_DOMAIN, null).map { name ->
@@ -127,10 +154,12 @@ class GoalsViewModel @Inject constructor(
             observeRuleProgress(snapshot),
             combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
             fitnessRepository.status,
-            domain,
-        ) { items, (access, lastRefreshed), fitness, shown ->
+            combine(domain, ruleRepository.observeRuleOrder(), reordering, ::Triple),
+        ) { items, (access, lastRefreshed), fitness, (shown, order, reorder) ->
             GoalsUiState.Success(
-                allItems = items,
+                allItems = applyUserOrder(items, order),
+                order = order,
+                reordering = reorder,
                 today = snapshot.today,
                 domain = if (fitness.enabled) shown else TrackingDomain.SCREEN_TIME,
                 hasUsageAccess = access,
@@ -150,8 +179,24 @@ class GoalsViewModel @Inject constructor(
 
             GoalsEvent.Refresh -> refresh()
 
-            is GoalsEvent.SelectDomain -> savedStateHandle[KEY_DOMAIN] = event.domain.name
+            is GoalsEvent.SelectDomain -> {
+                reordering.value = false
+                savedStateHandle[KEY_DOMAIN] = event.domain.name
+            }
+
+            is GoalsEvent.SetReordering -> reordering.value = event.reordering
+
+            is GoalsEvent.SaveOrder -> saveOrder(event.ruleIds)
         }
+    }
+
+    /** The tab's new order first, then the other tab's rules in their current order, so both tabs keep theirs. */
+    private fun saveOrder(ruleIds: List<Long>) {
+        val state = uiState.value as? GoalsUiState.Success ?: return
+        val byId = state.allItems.associateBy { it.rule.id }
+        val moved = ruleIds.mapNotNull { byId[it]?.rule?.uid }
+        val others = state.allItems.map { it.rule.uid }.filterNot { it in moved }
+        viewModelScope.launch { ruleRepository.setRuleOrder((moved + others).filter { it.isNotBlank() }) }
     }
 
     private fun refresh() {

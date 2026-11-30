@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import com.vkoukoutsas.taskmonium.core.data.mapping.toEntity
 import com.vkoukoutsas.taskmonium.core.data.mapping.toUsageRule
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
+import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,10 +26,21 @@ interface UsageRuleRepository {
     suspend fun saveRule(rule: UsageRule): Long
 
     suspend fun deleteRule(id: Long)
+
+    /** GOAL-15: the user's order as rule uids, first = top; empty until the user reorders. Unknown uids are ignored. */
+    fun observeRuleOrder(): Flow<List<String>>
+
+    suspend fun setRuleOrder(uids: List<String>)
 }
 
-internal class DefaultUsageRuleRepository @Inject constructor(private val ruleDao: UsageRuleDao) :
-    UsageRuleRepository {
+internal class DefaultUsageRuleRepository @Inject constructor(
+    private val ruleDao: UsageRuleDao,
+    private val preferences: UserPreferencesDataSource,
+) : UsageRuleRepository {
+    override fun observeRuleOrder(): Flow<List<String>> = preferences.ruleOrder
+
+    override suspend fun setRuleOrder(uids: List<String>) = preferences.setRuleOrder(uids)
+
     override fun observeRules(): Flow<List<UsageRule>> =
         ruleDao.observeAll().map { list -> list.mapNotNull { it.toUsageRule() } }
 
