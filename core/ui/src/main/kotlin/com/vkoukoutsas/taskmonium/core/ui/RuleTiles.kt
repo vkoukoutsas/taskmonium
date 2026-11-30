@@ -1,0 +1,347 @@
+package com.vkoukoutsas.taskmonium.core.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.Amounts
+import com.vkoukoutsas.taskmonium.core.model.Durations
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.shortDate
+
+/** What a tile or the ring needs besides the progress: the target's name and icon. */
+data class RuleTileTarget(
+    val name: String,
+    val packageName: String? = null,
+    val categoryColorArgb: Long? = null,
+    val isMissing: Boolean = false,
+)
+
+/**
+ * GOAL-13: one goal or limit as a rounded tile whose background fills with its progress. Goals turn green with a check
+ * when reached; limits stay neutral below 80 %, then amber, then red. Paused, not active today and no data are outlined
+ * with no fill, so they never look like zero.
+ */
+@Composable
+fun RuleTile(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val look = tileLook(progress)
+    val description = tileDescription(progress, target.name)
+    val content: @Composable () -> Unit = {
+        TileContent(
+            progress,
+            target,
+            look,
+            Modifier.semantics(mergeDescendants = true) {
+                contentDescription = description
+            },
+        )
+    }
+    val shape = RoundedCornerShape(TILE_CORNER.dp)
+    if (look.filled) {
+        val accent = look.accent
+        val fraction = progress.fraction.coerceIn(0f, 1f)
+        Card(
+            onClick = onClick,
+            shape = shape,
+            colors = CardDefaults.cardColors(
+                containerColor = accent.copy(alpha = BASE_ALPHA).compositeOn(MaterialTheme.colorScheme.surface),
+            ),
+            modifier = modifier,
+        ) {
+            Box(
+                Modifier.drawBehind {
+                    val width = size.width * fraction
+                    val left = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+                    drawRect(
+                        accent.copy(alpha = FILL_ALPHA),
+                        topLeft = Offset(left, 0f),
+                        size = Size(width, size.height),
+                    )
+                },
+            ) { content() }
+        }
+    } else {
+        OutlinedCard(
+            onClick = onClick,
+            shape = shape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = modifier,
+        ) { content() }
+    }
+}
+
+@Composable
+private fun TileContent(progress: RuleProgress, target: RuleTileTarget, look: TileLook, modifier: Modifier) {
+    val dimmed = !look.filled
+    val textColor = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .size(PILL_SIZE.dp)
+                    .background(look.accent.copy(alpha = PILL_ALPHA), RoundedCornerShape(PILL_CORNER.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Category dots and app icons keep their own colors; the walker / bike / phone take the accent.
+                CompositionLocalProvider(LocalContentColor provides if (dimmed) textColor else look.accent) {
+                    RuleTargetIcon(target.packageName, target.categoryColorArgb, target.isMissing, progress.rule.target)
+                }
+            }
+            Text(
+                target.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (progress.status == RuleStatus.REACHED) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
+            }
+        }
+        if (look.showsNumbers) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    bigNumber(progress, progress.used),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    maxLines = 1,
+                )
+                Text(
+                    " / ${bigNumber(progress, progress.targetAmount)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
+            }
+        }
+        Text(
+            tileStatusText(progress),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * GOAL-14: the main rule of the tab as a large ring: the number in the middle, the target and the period under it, in
+ * the same colors as the tiles.
+ */
+@Composable
+fun RuleHeroRing(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val look = tileLook(progress)
+    val description = tileDescription(progress, target.name)
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(TILE_CORNER.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(12.dp)
+                .semantics(mergeDescendants = true) { contentDescription = description },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        ) {
+            Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
+                val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
+                val sweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = RING_STROKE.dp.toPx()
+                    val inset = stroke / 2
+                    val arcSize = Size(size.width - stroke, size.height - stroke)
+                    drawArc(track, 0f, FULL_CIRCLE, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                    if (sweep > 0f) {
+                        drawArc(
+                            look.accent,
+                            START_ANGLE,
+                            sweep,
+                            false,
+                            Offset(inset, inset),
+                            arcSize,
+                            style = Stroke(stroke, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (look.showsNumbers) bigNumber(progress, progress.used) else "–",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        "of ${bigNumber(progress, progress.targetAmount)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Text(
+                target.name,
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${periodTitle(progress.rule.period)} · ${tileStatusText(progress)}",
+                style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
+                color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** How a tile is drawn for its status. */
+private data class TileLook(
+    val accent: Color,
+    /** Background fill and numbers; false = outlined (paused, not today, no data). */
+    val filled: Boolean,
+    val showsNumbers: Boolean,
+    /** The status line takes the accent (reached, near or over a limit). */
+    val statusColored: Boolean,
+)
+
+@Composable
+private fun tileLook(progress: RuleProgress): TileLook {
+    val inactive = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
+    val accent = when (progress.status) {
+        RuleStatus.REACHED -> UsageColors.OnTrack
+        RuleStatus.WARNING -> UsageColors.Warning
+        RuleStatus.EXCEEDED -> UsageColors.Exceeded
+        RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY -> MaterialTheme.colorScheme.outline
+        RuleStatus.ON_TRACK -> targetAccent(progress.rule.target)
+    }
+    return TileLook(
+        accent = accent,
+        filled = !inactive && progress.hasData,
+        showsNumbers = !inactive && progress.hasData,
+        statusColored = progress.status in setOf(RuleStatus.REACHED, RuleStatus.WARNING, RuleStatus.EXCEEDED),
+    )
+}
+
+/** The tile's own color while on track: per fitness group, the category's color, primary otherwise. */
+@Composable
+private fun targetAccent(target: RuleTarget): Color = when (target) {
+    is RuleTarget.Fitness -> when {
+        target.metric == RuleMetric.STEPS -> MaterialTheme.colorScheme.tertiary
+        target.group == ActivityGroup.WALKING_HIKING -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    else -> MaterialTheme.colorScheme.primary
+}
+
+/** Line under the number: the status, or what's left before a limit while it's fine. */
+fun tileStatusText(progress: RuleProgress): String = when {
+    progress.status == RuleStatus.ON_TRACK && !progress.hasData -> "No data yet"
+
+    progress.status == RuleStatus.ON_TRACK && progress.rule.type.isCap ->
+        "${progress.rule.formatAmount(progress.remaining)} left"
+
+    progress.status == RuleStatus.ON_TRACK -> "${progress.rule.formatAmount(progress.remaining)} to go"
+
+    else -> statusText(progress) ?: ""
+}
+
+/** One spoken summary: "Steps, 4,235 steps of 5,000 steps, 765 steps to go". */
+fun tileDescription(progress: RuleProgress, name: String): String {
+    val inactive = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
+    val amounts = if (progress.rule.metric.isTime) {
+        "${formatDurationForAccessibility(progress.used)} of ${formatDurationForAccessibility(progress.targetAmount)}"
+    } else {
+        "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
+    }
+    val kind = if (progress.rule.type == RuleType.MIN_GOAL) "goal" else "limit"
+    return listOfNotNull(
+        "$name $kind",
+        amounts.takeIf { !inactive && progress.hasData },
+        tileStatusText(progress).takeIf { it.isNotEmpty() },
+    ).joinToString(", ")
+}
+
+/** "4,235" for counts, "1h 05m" for time: the unit is in the name and the line under it. */
+private fun bigNumber(progress: RuleProgress, value: Long): String =
+    if (progress.rule.metric.isTime) Durations.format(value) else Amounts.number(value)
+
+/** "Today", "This week", "This month", "Until 14 Dec". */
+private fun periodTitle(period: RulePeriod): String = when (period) {
+    RulePeriod.Daily -> "Today"
+    RulePeriod.Weekly -> "This week"
+    RulePeriod.Monthly -> "This month"
+    is RulePeriod.Custom -> "Until ${shortDate(period.end)}"
+}
+
+private fun Color.compositeOn(background: Color): Color {
+    val a = alpha
+    return Color(
+        red = red * a + background.red * (1 - a),
+        green = green * a + background.green * (1 - a),
+        blue = blue * a + background.blue * (1 - a),
+    )
+}
+
+private const val TILE_CORNER = 24
+private const val PILL_SIZE = 36
+private const val PILL_CORNER = 12
+private const val BASE_ALPHA = 0.10f
+private const val FILL_ALPHA = 0.22f
+private const val PILL_ALPHA = 0.18f
+private const val RING_SIZE = 132
+private const val RING_STROKE = 12
+private const val RING_TRACK_ALPHA = 0.18f
+private const val FULL_CIRCLE = 360f
+private const val START_ANGLE = -90f

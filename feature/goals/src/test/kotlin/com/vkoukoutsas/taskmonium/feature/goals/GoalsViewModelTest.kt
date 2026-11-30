@@ -8,10 +8,13 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.FitnessHour
 import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
+import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -109,6 +112,44 @@ class GoalsViewModelTest {
             assertThat(state.isStale).isFalse()
             assertThat(state.hasUsageAccess).isTrue()
         }
+    }
+
+    @Test
+    fun `the first running rule gets the ring and the other tiles are sorted by urgency`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.App("yt"), RuleType.LIMIT, 10, enabled = false))
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
+        rules.saveRule(UsageRule(0, RuleTarget.App("duo"), RuleType.MIN_GOAL, 5))
+        rules.saveRule(
+            UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60, activeDays = setOf(DayOfWeek.SUNDAY)),
+        )
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(FUN), RuleType.LIMIT, 60))
+
+        viewModel().uiState.test {
+            val state = awaitItem() as GoalsUiState.Success
+            // The paused YouTube limit is older but not running, so the ring goes to German learning.
+            assertThat(state.hero?.target?.name).isEqualTo("German learning")
+            assertThat(state.tiles.map { it.target.name })
+                .containsExactly("Entertainment", "Duolingo", "All screen time", "YouTube").inOrder()
+        }
+    }
+
+    @Test
+    fun `tile order puts over and near limits first, then goals in progress, limits on track, reached, inactive`() {
+        fun item(id: Long, type: RuleType, status: RuleStatus) = RuleProgressItem(
+            RuleProgress(UsageRule(id, RuleTarget.TotalScreenTime, type, 60), 0, status),
+            RuleTargetInfo("r$id"),
+        )
+        val items = listOf(
+            item(1, RuleType.MIN_GOAL, RuleStatus.PAUSED),
+            item(2, RuleType.MIN_GOAL, RuleStatus.REACHED),
+            item(3, RuleType.LIMIT, RuleStatus.ON_TRACK),
+            item(4, RuleType.MIN_GOAL, RuleStatus.ON_TRACK),
+            item(5, RuleType.LIMIT, RuleStatus.NOT_ACTIVE_TODAY),
+            item(6, RuleType.LIMIT, RuleStatus.WARNING),
+            item(7, RuleType.MAX_GOAL, RuleStatus.EXCEEDED),
+            item(8, RuleType.MIN_GOAL, RuleStatus.ON_TRACK),
+        )
+        assertThat(tileOrder(items).map { it.rule.id }).containsExactly(7L, 6L, 4L, 8L, 3L, 2L, 5L, 1L).inOrder()
     }
 
     @Test

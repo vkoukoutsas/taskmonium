@@ -62,10 +62,37 @@ sealed interface GoalsUiState {
         /** "2 of 3 limits respected" (GOAL-04 wording). */
         val limitsRespected: Int get() = limits.count { it.progress.status != RuleStatus.EXCEEDED }
         val goalsReached: Int get() = goals.count { it.progress.status == RuleStatus.REACHED }
+
+        /**
+         * GOAL-14: the ring at the top: the first running rule in the user's order. Until GOAL-15 adds reordering, that
+         * is creation order. Null when nothing runs today.
+         */
+        val hero: RuleProgressItem? get() = items.firstOrNull { it.progress.status !in INACTIVE }
+
+        /** GOAL-13 / GOAL-16: every other rule of the tab as a tile, goals and limits mixed, most urgent first. */
+        val tiles: List<RuleProgressItem> get() = tileOrder(items.filter { it != hero })
     }
 }
 
 private val INACTIVE = setOf(RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY)
+
+/**
+ * GOAL-16: over a limit, near a limit, goals in progress, limits on track, reached goals, then not active today and
+ * paused. Stable, so rules with the same urgency keep creation order.
+ */
+internal fun tileOrder(items: List<RuleProgressItem>): List<RuleProgressItem> = items.sortedBy { item ->
+    when (item.progress.status) {
+        RuleStatus.EXCEEDED -> Urgency.OVER
+        RuleStatus.WARNING -> Urgency.NEAR
+        RuleStatus.ON_TRACK -> if (item.rule.type == RuleType.MIN_GOAL) Urgency.GOAL_TO_DO else Urgency.LIMIT_FINE
+        RuleStatus.REACHED -> Urgency.REACHED
+        RuleStatus.NOT_ACTIVE_TODAY -> Urgency.NOT_TODAY
+        RuleStatus.PAUSED -> Urgency.PAUSED
+    }
+}
+
+/** Most urgent first; the declaration order is the tile order. */
+private enum class Urgency { OVER, NEAR, GOAL_TO_DO, LIMIT_FINE, REACHED, NOT_TODAY, PAUSED }
 
 sealed interface GoalsEvent {
     data object Resumed : GoalsEvent

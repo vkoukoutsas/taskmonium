@@ -194,7 +194,11 @@ private fun RuleList(
                 )
             }
         }
-        if (measured) item { Summary(state) }
+        if (measured) {
+            item(key = "summary") { Summary(state) }
+            // GOAL-13: the tiles answer "how am I doing?" at a glance; the list below keeps details and editing.
+            item(key = "tiles") { GoalTiles(state, actions.onEditRule) }
+        }
         section("Limits", state.limits, measured, actions.onEditRule)
         section("Goals", state.goals, measured, actions.onEditRule)
         section("Not active today", state.notToday, measured, actions.onEditRule)

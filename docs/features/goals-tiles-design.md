@@ -1,7 +1,8 @@
 # Design: goal tiles (GOAL-13 to GOAL-17, proposal, not implemented)
 
-- **Status:** design only, 2026-11-30. Backlog items GOAL-13–17 follow the recommendations below; the owner can
-  still change any decision before implementation.
+- **Status:** designed 2026-11-30. GOAL-13, GOAL-14 and GOAL-16 implemented 2026-12-01 with the recommendations
+  below (the ring goes to the first running rule in creation order until GOAL-15 adds reordering). GOAL-15 and
+  GOAL-17 are open.
 - **Inspiration:** the owner likes a tile-grid health dashboard: one large ring and colored tiles whose fill shows
   progress. This is our own design in that style, using Material 3 and our `UsageColors`. No copied branding.
 
