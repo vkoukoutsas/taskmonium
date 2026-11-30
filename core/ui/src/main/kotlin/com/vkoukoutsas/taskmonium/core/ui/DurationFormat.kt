@@ -1,5 +1,9 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -19,6 +23,15 @@ fun formatDuration(millis: Long): String {
         hours == 0L -> "${minutes}m"
         else -> "${hours}h %02dm".format(minutes)
     }
+}
+
+/** Applies tabular digits to the displayed duration while preserving the surrounding text style. */
+fun formatDurationText(millis: Long, prefix: String = "", suffix: String = ""): AnnotatedString = buildAnnotatedString {
+    append(prefix)
+    withStyle(SpanStyle(fontFeatureSettings = "tnum")) {
+        append(formatDuration(millis))
+    }
+    append(suffix)
 }
 
 /** Spoken form for TalkBack: "2 hours 5 minutes". */

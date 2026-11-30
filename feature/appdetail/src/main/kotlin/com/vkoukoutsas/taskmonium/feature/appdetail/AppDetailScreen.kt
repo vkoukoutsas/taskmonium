@@ -40,8 +40,8 @@ import com.vkoukoutsas.taskmonium.core.model.DayTotal
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
-import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -122,9 +122,13 @@ internal fun AppDetailContent(
                 items(uiState.sessions.reversed(), key = { it.startMillis }) { session ->
                     ListItem(
                         headlineContent = {
-                            Text("${formatTimeOfDay(session.startMillis)} – ${formatTimeOfDay(session.endMillis)}")
+                            // Tabular figures keep the times of stacked rows aligned (DES-02).
+                            Text(
+                                "${formatTimeOfDay(session.startMillis)} – ${formatTimeOfDay(session.endMillis)}",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                            )
                         },
-                        trailingContent = { Text(formatDuration(session.durationMillis)) },
+                        trailingContent = { Text(formatDurationText(session.durationMillis)) },
                     )
                 }
             }
@@ -141,9 +145,9 @@ private fun Header(state: AppDetailUiState.Success) {
     ) {
         AppIcon(state.app.packageName, size = 56.dp)
         Column {
-            Text(formatDuration(state.dayTotalMillis), style = MaterialTheme.typography.headlineMedium)
+            Text(formatDurationText(state.dayTotalMillis), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "${state.sessions.size} opens · longest ${formatDuration(state.longestSessionMillis)}",
+                formatDurationText(state.longestSessionMillis, prefix = "${state.sessions.size} opens · longest "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -159,7 +163,7 @@ private fun WeekCard(state: AppDetailUiState.Success) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "Last 7 days · avg ${formatDuration(state.weekAverageMillis)}/day",
+                formatDurationText(state.weekAverageMillis, prefix = "Last 7 days · avg ", suffix = "/day"),
                 style = MaterialTheme.typography.titleSmall,
             )
             BarChart(

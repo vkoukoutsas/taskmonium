@@ -35,7 +35,7 @@ fun TaskmoniumTheme(
     }
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography(), // TODO(DES-02): custom typography (tabular figures for durations)
+        typography = Typography(),
         content = content,
     )
 }

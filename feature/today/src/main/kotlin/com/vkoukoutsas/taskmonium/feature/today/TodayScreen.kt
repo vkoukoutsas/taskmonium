@@ -46,8 +46,8 @@ import com.vkoukoutsas.taskmonium.core.model.DailyUsage
 import com.vkoukoutsas.taskmonium.core.model.DayTotal
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.ui.AppUsageRow
-import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -185,7 +185,7 @@ private fun TotalCard(state: TodayUiState.Success) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                formatDuration(state.usage.totalForegroundMillis),
+                formatDurationText(state.usage.totalForegroundMillis),
                 style = MaterialTheme.typography.displaySmall,
             )
             Text(

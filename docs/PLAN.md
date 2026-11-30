@@ -90,7 +90,7 @@ every later schema change then builds on v2.
 a sample export opens in DuckDB/pandas using only EXPORT_FORMAT.md.
 
 ## M5: Polish & distribution → 1.0
-- A11Y-01, I18N-01, DES-02/03, UI-03, SET-03, DATA-03, INFRA-09/10/11
+- A11Y-01, I18N-01, DES-03, UI-03, SET-03, DATA-03, INFRA-09/10/11 (DES-02 tabular figures: done early)
 - REL-01..05, REL-07 Play internal track (optional for a personal app; sideloading via `installDebug` works throughout)
 - Moving from the debug build to the release build: export (DATA-01) from debug → import into release → alias (DATA-09)
 **Exit:** a release build installed from the Play internal track (or a signed sideload) is the only Taskmonium on the

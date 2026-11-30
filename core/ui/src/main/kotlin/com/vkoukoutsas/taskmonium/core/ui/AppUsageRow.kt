@@ -47,7 +47,7 @@ fun AppUsageRow(usage: AppUsage, fractionOfMax: Float, onClick: () -> Unit, modi
             }
         },
         trailingContent = {
-            Text(formatDuration(usage.foregroundMillis), style = MaterialTheme.typography.titleMedium)
+            Text(formatDurationText(usage.foregroundMillis), style = MaterialTheme.typography.titleMedium)
         },
     )
 }
