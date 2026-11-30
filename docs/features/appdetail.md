@@ -2,7 +2,7 @@
 
 - **Module:** `feature:appdetail`
 - **Backlog epic:** DET
-- **Status:** in progress (code complete, M1)
+- **Status:** detail and range selection implemented; reliability and feature additions open.
 
 ## Goal
 Understand one app: how much, how often, when, and the trend over the week.
@@ -45,3 +45,7 @@ reads both from `SavedStateHandle` by name and writes selector changes back to `
 ## Test plan
 `AppDetailViewModelTest` (day sessions/totals/hourly buckets, opens on the passed range, selector, fallback label,
 hide).
+
+## Hardening acceptance
+
+RANGE-13 refreshes rolling windows on resume and after successful ingestion using the same time/zone snapshot for the chart, totals and clipped session rows. Verify a historical selection survives recreation. TRK-11 verifies that uninstalled entries retain their cached identity and usable history. SET-04 provides a recovery route for hidden apps. DNT actions use the planned policy and cutoff described in [do-not-track](do-not-track.md).

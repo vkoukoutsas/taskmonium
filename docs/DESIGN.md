@@ -34,11 +34,11 @@ flowchart LR
 | Screen | Content | States |
 |--------|---------|--------|
 | **Onboarding** | Icon, headline, 3 points (what, why the permission, privacy), "Allow usage access" button, hint | granted → auto-continue on return |
-| **Today** | Day navigator (◀ Today ▶, "Today" chip on past days); total card (big duration, apps · opens, 7-day bars); app list (icon, name, opens, relative bar, duration) | Loading, NoUsageAccess (with action), Success/empty ("No usage recorded"), refreshing (pull-to-refresh) |
+| **Today** | Range selector, hourly Day chart, separate 7d chart, total and sorted apps | Loading, no access, empty, ready and refreshing; stale, partial and retry states planned in TRK-13/RANGE-12/13 |
 | **Today → Usage (M2)** | Range selector `24h · 48h · 7d · Day · Week · Month · Year`; title + ◀ ▶ for calendar periods ("Week 48 · 23–29 Nov 2026", "September 2026", "2026"); hourly / daily / monthly bars; total, daily average, change vs previous period; long-press row → Hide / Don't track | See [features/time-ranges.md](features/time-ranges.md) |
-| **Don't track dialog (M2)** | Destructive confirm: keeps only daily totals (shown under Other); erases sessions, category, rules; secondary "Erase everything"; what can't be erased (exports, OS backup until its next run); no undo | See [features/do-not-track.md](features/do-not-track.md) |
+| **Don't track dialog (M2)** | Choose Keep daily totals or Erase and exclude; explain retained policy marker and effects on history and external copies | See [Do-not-track](features/do-not-track.md) |
 | **Other (M2)** | Last row of the usage list ("Other · 4 apps not tracked · 1h 12m"); tap → per-app daily totals for the range; tap an app → its daily bars. No sessions or hourly view | Included in total screen time |
-| **App detail** | Icon + day total + opens + longest; 7-day chart + average; "Hide from screen time" switch; sessions list (start – end, duration), newest first | Loading, Success, "Not used on this day", "No longer installed" |
+| **App detail** | Selected-period total, opens, chart and session or bucket rows; Hide switch | Loading, success, empty, uninstalled; range freshness follow-up RANGE-13 |
 | **Categories** | (M2) category list with time + color; breakdown chart; tap → apps | placeholder now |
 | **Goals** | (M3) rules with progress bars (green / amber 80 % / red 100 %), create/edit sheet | placeholder now |
 | **Settings** | Tracking (usage access status → system settings, hidden apps), Data & backup (M4), Appearance (theme, dynamic color), Privacy, About | Loading, Success |
@@ -60,3 +60,7 @@ accessible. Category donut chart: DES-05.
 - Rows merge descendants with one spoken summary ("Chat, 1 hour 15 minutes, 12 opens").
 - Day title is a heading; arrows have content descriptions; disabled when navigation isn't possible.
 - To do: font-scale 200 % pass, touch targets on the chart (future: tap a bar to select the day).
+
+## Next UX checks
+
+SET-03a aligns permission and privacy copy with Android-managed backup. SET-04 gives users a clear unhide route. Keep Other and Uncategorized visually and verbally distinct. Check selections, range boundary states, bar summaries, dialog confirmation, TalkBack and 200% font scaling under A11Y-01.

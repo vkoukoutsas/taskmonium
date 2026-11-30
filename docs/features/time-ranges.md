@@ -3,13 +3,13 @@
 - **Modules:** `core:model` (period model), `core:data` + `core:database` (range queries), `core:domain` (stats),
   `feature:today` (range selector), `feature:appdetail`
 - **Backlog epic:** RANGE (RANGE-01..10); supersedes TRK-10, TRK-12, TODAY-04
-- **Status:** RANGE-01..09 implemented (M2, 2026-11-30); tests written, first full test run pending.
-  Open: RANGE-10 (M3), the not-tracked "Other" row (DNT-10).
+- **Status:** RANGE-01–09 implemented. Local build, JVM and connected database tests passed at the review baseline. RANGE-11–14 track remaining reconciliation, freshness and performance.
+  Open: RANGE-10 for Categories and Goals, and DNT-10 for reduced daily totals.
 
 ## Goal
 See usage not only for "a day" but for the windows people actually think in:
 - **Rolling, ending now:** last **24 h**, last **48 h**: "how much in the last day or two, right now?"
-- **Last 7 days:** today + the 6 previous calendar days (the same span as the 7-day chart on the Day view).
+- **Last 7 days:** today + the 6 previous calendar days. Day uses an hourly chart.
 - **Calendar:** a **day**, a **week** ("Week 1, 2026"), a **month** ("September 2026"), a **year** ("2026"), with
   previous/next navigation.
 
@@ -45,7 +45,7 @@ See usage not only for "a day" but for the windows people actually think in:
 | Screen | Change |
 |--------|--------|
 | Usage (Today tab) | Segmented selector `24h · 48h · 7d · Day · Week · Month · Year` above the total card. Title + ◀ ▶ for calendar periods; "Now" chip when not on the current period. Chart and app list follow the range. Default: Day |
-| Period picker (RANGE-07) | Tap the title: calendar for days, list of week numbers with date spans, months, years (only those with data) |
+| Period picker (RANGE-07) | Tap the title: calendar for days, list of week numbers with date spans, months, years (within the available history span; empty periods are selectable) |
 | App detail (RANGE-08) | Same selector; chart and stats for that app; sessions list only for 24 h / 48 h / Day (otherwise per-day rows) |
 | Empty | "No data for this period. Tracking started on 21 Nov 2026." |
 
@@ -60,12 +60,12 @@ See usage not only for "a day" but for the windows people actually think in:
 - Excluded/hidden apps are left out as today.
 - **Not-tracked apps** contribute one **Other** row from `untracked_daily_totals` (daily granularity only, see
   do-not-track.md): exact for Day / 7 days / Week / Month / Year. In 24 h / 48 h it shows the totals of the calendar
-  days touched, marked "≈ whole days", and is left out of the hourly chart (DNT-10).
+  days touched as a separate figure, marked "≈ whole days". The exact tracked headline, comparison and hourly chart exclude the estimate (DNT-10).
 
 ## Edge cases
 - Week 1 starting in the previous year (e.g. ISO week 1 of 2027 starts on 4 Jan 2027, but week 1 of 2026 starts 29 Dec 2025).
 - Week 53 years (2026 has 53 ISO weeks).
-- Time-zone change inside a period: calendar bounds use the current zone; sessions keep their recorded `day`.
+- Time-zone changes currently expose mixed ownership: instant ranges use the current zone, while SQL day/month buckets use the stored date. RANGE-11 reconciles tracked reporting without rewriting stored dates.
 - Rolling windows when the app hasn't ingested recently: refresh first (as today), then compute.
 
 ## Test plan
@@ -102,3 +102,11 @@ Details decided while implementing:
 - **Picker** offers every week / month / year from the first recorded day to today (not only those with sessions).
 - **Week setting** "Follow my locale" uses `WeekFields.of(Locale.getDefault())` (e.g. Sunday start in the US).
   It changes week boundaries, numbers and titles everywhere at once.
+
+## Next acceptance contract
+
+- **RANGE-11:** tracked intervals are assigned by exact overlap in the viewing zone. Use this basis for headers, list, detail and buckets. Retain the original date in storage and interchange. Reduced daily totals keep their recorded date and are never allocated to hours. Empty instant ranges return zero and no rows.
+- **RANGE-12:** use elapsed calendar days with confirmed tracking coverage for the average, counting recorded zero-usage days. Until coverage can be established, label the denominator honestly or omit the average for known gaps. Compare equal covered windows per period on the chosen calendar or elapsed basis and suppress misleading comparisons when the prior period is shorter, missing or incompletely covered. Define and label the “opens” metric consistently across views; use genuine starts if supportable, otherwise label overlapping session segments. Test DST, partial coverage, shorter months and midnight splits.
+- **RANGE-13:** advance the visible current period on resume, successful ingestion and midnight. Resolve “now” and zone once per query set. Keep stale results identified until a successful refresh.
+- **RANGE-14:** benchmark realistic year history and check consistency after ingestion; optimize duplicate or unscoped package reads when measurement justifies it.
+- **DNT-10:** calendar totals include retained daily totals on their recorded date. In rolling 24 h and 48 h, keep the headline, comparison and chart exact for tracked sessions. Show a separately labelled approximate whole-day Other figure.

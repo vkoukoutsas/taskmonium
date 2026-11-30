@@ -32,8 +32,12 @@ GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the new
    `./gradlew installDebug` (or `installRelease` with a signing config). Updates overwrite in place, and data is kept.
 2. **Play internal track (M5, REL-01..05):** up to 100 testers, available within minutes, auto-updates.
    Play requires a **Permissions declaration** for `PACKAGE_USAGE_STATS` (core purpose: usage tracking), a
-   **Data safety** form (no data collected or shared: the app has no INTERNET permission) and a **privacy policy URL**.
+   **Data safety** form and a **privacy policy URL**. Verify the effective merged manifest, backup/transfer configuration and signed recovery path for REL-05/07/08.
 
 ## Dependabot
 Weekly Gradle PRs (grouped: Kotlin toolchain, Compose, AndroidX), monthly Actions and Bundler.
 Toolchain bumps (AGP / Gradle / Kotlin) must be checked together; see the header of `libs.versions.toml`.
+
+## Readiness evidence
+
+INFRA-04 records repository visibility, required PR checks and an actual hosted CI result. INFRA-06 verifies that the managed-device workflow runs the active app and database suites, including skip reporting. INFRA-14 adds schema and supported migration checks when the first migration lands. Use disposable installs for connected instrumentation and restore testing. See [TESTING.md](TESTING.md).

@@ -37,8 +37,8 @@
 - **Interactive emulator** in Android Studio: Device Manager → Create device → **Pixel 9** → system image
   **API 37 "Google Play"** (`system-images;android-37.0;google_apis_playstore;x86_64`). Use it to see Digital
   Wellbeing side by side.
-- **Real Pixel 9:** `./gradlew connectedDebugAndroidTest` with the phone connected (USB or Wireless debugging).
-- Instrumented tests grant Usage access via `appops set <pkg> GET_USAGE_STATS allow` (see `AppNavigationTest`).
+- **Physical device:** run connected tests on a disposable installation or emulator. In the prior connected run Taskmonium was absent afterward and had to be reinstalled. Use the normally installed app for the reference Pixel 9 accuracy run.
+- The ignored `AppNavigationTest` scaffold attempts to grant Usage access via app-ops. INFRA-06 must provide controlled grant/deny/revoke and reset test state. Verify that the managed workflow discovers active app **and** database tests.
 
 ## Commands
 ```powershell
@@ -49,15 +49,31 @@
 ```
 Reports: `<module>/build/reports/tests/` (HTML). CI uploads them as artifacts.
 
-## Accuracy runbook (TRK-09, before 1.0 and after any sessionizer change)
-1. Install on the Pixel 9, grant access, use the phone normally for 7 days.
-2. Each evening, compare Taskmonium's Today with Settings → Digital Wellbeing → Dashboard: the total and the top 5 apps.
-3. Write the numbers down (a table in the PR). Differences above about 5 % on an app → capture
-   `adb shell dumpsys usagestats`, reduce it to the relevant events, and add a `UsageSessionizerTest` case.
-4. Edge cases to provoke: midnight crossing, video with screen timeout, split screen, PiP, phone restart,
-   revoking and re-granting access, airplane mode (should not matter: no network).
+## Recorded baseline
 
-## Definition of Done (per backlog item)
-- Acceptance criteria covered by at least one automated test (unit preferred).
-- New UI has previews (light/dark) and an empty or error state.
-- CI green; no new lint errors.
+At `37ba291`: Spotless, Detekt, lint, debug and R8 release builds passed. JVM tests: 91 passed, 2 Settings stubs skipped. Connected Pixel 8 Pro, API 37: 7 database tests passed, navigation and migration stubs skipped. This evidence is separate from the Pixel 9 runbook and hosted CI. See [implementation review](IMPLEMENTATION_REVIEW.md).
+
+## Accuracy runbook (TRK-09, before 1.0 and after sessionizer changes)
+
+1. Install on the reference Pixel 9, grant access and compare for seven days.
+2. Record Taskmonium and Digital Wellbeing totals and top five, with app version, zone, access state, exclusions and last refresh. Use the same period and document any known difference in accounting.
+3. Investigate material unexplained gaps (about 5% as a starting signal). Reduce relevant events to anonymized/synthetic fixtures. Keep the device's raw usage history private.
+4. Exercise midnight, time-zone travel, quick lock/unlock, app switch, split screen, PiP, timeout, restart and access revocation and return. Record differences for overlapped intervals and system surfaces.
+
+## Regression work to schedule
+
+| Work | Evidence |
+|---|---|
+| TRK-13/14 and DATA-03 | Typed permission and stale states; initial failure/retry; worker/UI ordering; interrupted writes; restore populated v1 with absent checkpoint, short nonempty OS log, and two refreshes. Record cloud backup and device transfer separately. |
+| RANGE-11/12/13 | DST, cross-zone midnight/month, zero-width interval, history gaps, unequal comparison windows and open counts. Reconcile header, chart, list and detail; cover resume and midnight with a fake clock. |
+| INFRA-06 and SET-02/04 | Real navigation from cold start through permission, tab/range selection, App Detail, hide/undo and revocation. Enable Settings tests with a version fake. Cover theme, week policy and last refresh. |
+| INFRA-14 and DATA-06/08/09a/18 | Populated fixture for every supported old schema, stable identity, mixed sources, partial overlap, import retry and unchanged data on failure. For recovery tests use a disposable install and verified export. |
+| DNT-01–10 and GOAL-09/10/11 | DNT conversion/import races, post-cutoff protection and database/WAL verification. Overlapping rules and thresholds, disable/delete integrity, missing usage and late evaluation without rewriting history. |
+| A11Y-01, RANGE-14 and REL-08 | TalkBack, 200% font scale, meaningful chart summaries and touch targets; year-view query measurement; signed installation/recovery smoke test. |
+
+## Definition of Done
+
+- Record code/spec completion, automated evidence, reference-device evidence and hosted confirmation separately where applicable. Link results, list skips and keep unresolved acceptance criteria open.
+- Cover each changed contract with the smallest meaningful test and verify failure/retry for data-changing operations.
+- New UI covers its relevant loading, empty, partial and error states plus light/dark and accessibility. Run the checks appropriate to the changed workflow.
+- Schema work includes committed schema JSON and a populated migration test. Access/distribution changes include merged-manifest evidence before release.

@@ -2,7 +2,7 @@
 
 - **Module:** `feature:portability` (UI), `core:portability` (format), `core:work` (mirror and backup scheduling)
 - **Backlog epic:** DATA (DATA-01, 04–16)
-- **Status:** planned (M4). Nothing implemented yet. Decision: [ADR-0012](../adr/0012-data-portability.md).
+- **Status:** manual archive and mirror features are planned. Android backup/transfer already configured; current restore verification starts in M1. Decision: [ADR-0012](../adr/0012-data-portability.md).
   Format: [EXPORT_FORMAT.md](../EXPORT_FORMAT.md).
 
 ## Goal
@@ -15,11 +15,9 @@ while the app itself stays **offline** (no INTERNET permission, ADR-0004). The u
 app does any cloud transfer. **Room stays the live database**; exported files are copies.
 
 ## Delivery order
-1. **Phase A, manual:** Export backup + Import backup in Settings (DATA-01, DATA-08, DATA-14) on top of the format
-   and device identity (DATA-04/05/06), verified by the restore runbook (DATA-18). Test Android Auto Backup and device
-   transfer alongside (DATA-03), and decide on the OS cloud copy (DATA-17).
-2. **Phase B, automatic:** mirror folder (DATA-07), weekly archives (DATA-15), aliases and device filter
-   (DATA-09/10), categories/rules import (DATA-16), cloud guide (DATA-13).
+1. **Current OS path (M1):** DATA-03 verifies cloud backup and device transfer with populated v1 history and absent checkpoint. TRK-14 protects retained data during first refresh. DATA-17 keeps the OS policy.
+2. **Phase A, manual:** DATA-04/05/06 plus export, import, Settings, minimum same-phone recovery (DATA-09a) and the DATA-18 runbook. Include DATA-16 if archives contain categories/rules.
+3. **Phase B, automation:** mirrors, weekly archives, optional device aliases/filters and provider guide after Phase A passes.
 
 ## User stories
 | ID | Story |
@@ -43,33 +41,17 @@ Entry: Settings → **Data & backup** (DATA-14). It replaces the "Export comes l
 | Export progress | Determinate progress (months written), then "Saved to …" with Share/Open | Running / Done / Failed |
 | Import preview | Source device(s), date range, sessions, apps, categories, rules; "Merge as separate device" (default) or "This was me" (alias); Import | Validating / Invalid (version too new, hash mismatch) / Ready / Importing / Done with a report |
 
-## Data
-- **Schema v2 (DATA-06):** `usage_sessions.device_id` (existing rows = this device's id), unique
-  (device_id, package_name, start_ms); `devices` table (id, label, alias_of, last_imported_export_at);
-  `categories.uid`, `usage_rules.uid`. AutoMigration + `MigrationTest`.
-- **Ingestion change (protects restored history):** today the ingester deletes and replaces all sessions from the
-  last run's day onward. After a restore, the next refresh would wipe imported sessions for overlapping days.
-  `replaceFromDay` must delete only rows with `device_id = this device`; imported rows (carrying their source device
-  id from the archive) are never touched by ingestion.
-- **Reinstall on the same phone:** DataStore is wiped, so the reinstalled app gets a **new** device id and
-  re-ingests the ~week the OS still has, while the restored archive covers the same days under the old id. A
-  **same-phone alias** (DATA-09) resolves this: per day, this device's own rows win and the alias's rows for that day
-  are hidden, so nothing is counted twice. A **previous-phone** alias sums instead (both phones may have been used that day).
-- **Import transaction:** the archive is fully validated and parsed into memory or a temporary table before anything
-  is written; then sessions, apps, categories, rules and devices are applied in **one** Room transaction.
-- **DataStore:** this device's id and label; mirror tree URI; per-file hashes of the last mirror write (to skip
-  unchanged files); weekly backup settings.
-- **Repository:** `PortabilityRepository` in `core:data` (export, mirror, import orchestration) using
-  `core:portability` (format, pure Kotlin) and a `DocumentStorageDataSource` (SAF via ContentResolver and DocumentFile).
-- **Queries:** device filter parameter added to the aggregate queries (DATA-10); "This phone" = this device + its aliases.
+## Data and import contract
+
+- **Provenance (DATA-06):** use stable recording source for each session and stable category/rule IDs. Resolve v1 active history and restored copies separately during migration. Unknown origin stays protected. Choose the migration version after ordering DNT and GOAL schema work and test populated upgrades (INFRA-14).
+- **Refresh safety:** replace only rows from the authoritative local source over sufficiently observed periods. Preserve restored, imported and uncertain historical rows. Document coverage assumptions and prove the first nonempty refresh is safe.
+- **Same-phone recovery (DATA-09a):** identify reinstall or debug → release in the preview, reconcile duplicated coverage, and retain valid non-overlapping history even on the same calendar day. Device aliases for managing past/concurrent phone timelines remain optional Phase B (DATA-09).
+- **Import boundary (DATA-08/16):** stage size, parse, format, manifest, hashes, identities, coverage and metadata checks before live writes. Apply one transaction coordinated with ingestion. Imported archives can supersede that source's previous records only within declared and verified coverage. Preserve authoritative local rows, unknown coverage and local settings conflicts. Show conflicts and retained history in the preview/report. A failed or cancelled import leaves live data intact.
+- **Export consistency:** take a stable read snapshot while ingestion runs. Stream large archives. Keep device label, provider permissions and backup preferences separate from recorded source identity.
 
 ## Not-tracked apps (DNT-09)
-- Exports never contain sessions or metadata of not-tracked apps (there are none in the DB, by DNT-02/04), only
-  their **daily totals** (`untracked_daily.csv`) and the list (`untracked.json`); both opt-out in the export dialog.
-- Import converts incoming sessions of packages on this phone's not-tracked list into daily totals (never stores the
-  sessions) and merges incoming `untracked_daily.csv` rows idempotently.
-- After a conversion, the mirror rewrites **every** month file that contained the package (not just the current
-  month), so the detail in your backup folder is erased too. Archives saved earlier can't be changed; the dialog says so.
+
+Honor local data-reduction rules and cutoff at every write. Import may reduce incoming detail only where daily totals are allowed; exclude-all never restores totals. Keep supported historical eras distinct after Track again. Mirror rewrites every affected month after conversion; older standalone and provider-held copies have a separate lifecycle.
 
 ## Background work
 - After each successful ingestion, `MirrorWorker` (chained in `core:work`) writes changed months + metadata +
@@ -94,9 +76,7 @@ Settings → Data & backup (`feature:portability`, route `PortabilityRoute`). Th
 - **Same file imported twice:** no changes (identity key + upsert).
 - **Newer export of the same device:** its rows replace that device's rows for the covered range; older exports
   don't overwrite newer data.
-- **Import onto the same device id** (e.g. restoring a backup after reinstalling, before any new ingestion): rows
-  merge into this device; ingestion later replaces only days the OS still has.
-- **Import contains this device's own rows:** never overwrite local rows (the local data is authoritative).
+- **Reinstall and partial overlap:** require the DATA-09a reconciliation path and preserve authoritative local rows plus valid non-overlapping history.
 - **Mirror folder deleted or permission revoked** (another app, SD card removed): error state, no crash, no data loss.
 - **Sync app uploads mid-write:** tmp + rename + manifest-last; readers verify hashes.
 - **Export during ingestion:** both use the repository lock, so the export is a consistent snapshot.
@@ -107,14 +87,14 @@ Settings → Data & backup (`feature:portability`, route `PortabilityRoute`). Th
 ## Test plan
 - `core:portability`: round-trip, golden files (v1 sample in `docs/schemas/v1/`), unknown fields/columns ignored,
   CSV escaping (package names are safe; labels in JSON), hash verification.
-- `MigrationTest` 1 → 2 (device_id backfilled, unique index, uids generated).
+- Populated migration from every supported schema, including restored v1 and retry-stable identities.
 - Ingestor test: imported rows survive ingestion (device filter).
-- Import idempotency: import twice → same row counts; newer-export-wins.
+- Import twice, attempt an older archive, reject damaged/oversized input and verify partial overlap, cancellation, category/rule conflicts and refresh immediately after merge.
 - Instrumented on the Pixel 9: SAF export to Downloads, mirror to a local folder, revoke permission → error state.
 - Manual DATA-13: Google Drive export, a synced folder, re-import on a second phone (see TESTING.md devices).
 - **Restore runbook DATA-18 on the Pixel 9:** export → uninstall → reinstall → import → the next refresh preserves
   restored sessions and today isn't double counted; import the same file twice (no change); restore on a second phone.
-- DATA-03: Android Auto Backup restore and device transfer (new-phone setup), compared with the manual result.
+- DATA-03: verify Android Auto Backup and device transfer separately on disposable installs, with old and recent rows, omitted checkpoint and a short nonempty source log. Re-run after provenance changes.
 
 ## OS-managed backup vs "local only" (DATA-17)
 `app/src/main/res/xml/data_extraction_rules.xml` currently includes the database and preferences in **both** Google's

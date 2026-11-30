@@ -48,7 +48,7 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | # | Decision | Why (short) |
 |---|----------|-------------|
 | 1 | **Kotlin + Jetpack Compose**, no XML layouts | Modern, declarative, previews, testable. [ADR-0002](adr/0002-jetpack-compose-ui.md) |
-| 2 | **Multi-module** (`app` / `core:*` / `feature:*`) | Enforced boundaries; categories/goals features slot in without redesign. [ADR-0003](adr/0003-modularization.md) |
+| 2 | **Multi-module** (`app` / `core:*` / `feature:*`) | Convention plugins define module boundaries. INFRA-05 adds automatic enforcement. [ADR-0003](adr/0003-modularization.md) |
 | 3 | **Local-only**: Room is the source of truth, no backend, no INTERNET permission | Privacy, simplicity, history outlives the OS log. [ADR-0004](adr/0004-local-only-room.md) |
 | 4 | **Hilt** for DI | Official, compile-time checked, works with ViewModel/WorkManager. [ADR-0005](adr/0005-hilt-di.md) |
 | 5 | **UsageStatsManager raw events** as the source | Only public, precise, policy-safe source. [ADR-0007](adr/0007-usage-data-source.md) |
@@ -62,8 +62,8 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | 13 | **Charts drawn with Compose Canvas** | A 7-day bar chart doesn't justify a charting library. |
 | 14 | **Fakes over mocks** | `core:testing` fakes; tests assert behaviour. |
 | 15 | **`TODO("ID")` markers** link stubs to backlog IDs | `git grep "GOAL-0"` shows what a story touches. |
-| 18 | **Do not track** (planned): keep only per-app daily totals, shown as one "Other" row; erase detail (one transaction, secure delete) | Clean UI and privacy, spikes still visible. [ADR-0014](adr/0014-do-not-track.md) |
-| 19 | **Time ranges** (planned): rolling 24 h / 48 h, last 7 calendar days, calendar day / ISO week / month / year | Same queries with clipping; no schema change. [features/time-ranges.md](features/time-ranges.md) |
+| 18 | **Do not track** (planned): Keep daily totals in Other, or Erase and exclude | Persistent modes, prospective re-enable and database/WAL verification. [ADR-0014](adr/0014-do-not-track.md) |
+| 19 | **Time ranges** (implemented): rolling 24 h / 48 h, last 7 calendar days, calendar day / week / month / year | Date reconciliation and refresh work remain in RANGE-11–14. [features/time-ranges.md](features/time-ranges.md) |
 | 17 | **History semantics** (planned): category totals use current categories; goal history uses daily snapshots | Simple now, stable streaks later. [ADR-0013](adr/0013-history-semantics-categories-rules.md) |
 | 16 | **Data portability via an open file format + SAF** (planned, M4): monthly CSV sessions + JSON metadata, mirror folder, import with device ids | Backups, web platform, phone changes, still offline. [ADR-0012](adr/0012-data-portability.md), [EXPORT_FORMAT.md](EXPORT_FORMAT.md) |
 
@@ -129,7 +129,7 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | `datastore` | User preferences; ingestion checkpoint |
 | `data` | `UsageSessionizer`, `UsageIngestor`, repositories (`Usage`, `App`, `Category`, `UsageRule`, `UserData`), mappers |
 | `work` | `UsageIngestionWorker`, `WorkInitializer` |
-| `domain` | `EvaluateUsageRulesUseCase`, `GetCategoryUsageUseCase` |
+| `domain` | `EvaluateUsageRulesUseCase`, `GetCategoryUsageUseCase`, `GetPeriodUsageUseCase` |
 | `designsystem` | Theme, `UsageColors`, `EmptyState`, `BarChart` |
 | `ui` | `AppIcon`, `AppUsageRow`, duration/time formatting |
 | `testing` | `MainDispatcherRule`, `HiltTestRunner`, fakes (`TestUsageRepository`...), `TestData` |
@@ -138,9 +138,9 @@ Formal records with the trade-offs considered are in [adr/](adr/).
 | Module | Status |
 |--------|--------|
 | `onboarding` | ✅ explain + grant Usage access |
-| `today` | ✅ daily dashboard, day navigation, 7-day chart |
-| `appdetail` | ✅ per-app sessions, week chart, hide |
-| `settings` | ✅ access status, theme |
+| `today` | ✅ range dashboard, hourly Day and separate daily 7d chart; reconciliation and freshness planned |
+| `appdetail` | ✅ per-app ranges, session/bucket rows and Hide |
+| `settings` | ✅ access and freshness, appearance and week policy; hidden-app recovery planned |
 | `categories` | 🚧 placeholder screen (M2) |
 | `goals` | 🚧 placeholder screen (M3) |
 | `portability` | 📋 planned (M4): Data & backup screen. With `core:portability` (format writer/reader) |

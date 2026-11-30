@@ -14,14 +14,13 @@ about a week exists only in this database (USAGE_TRACKING.md §5).
    **monthly session CSVs**, zipped for archives. It's a public contract, independent of the Room schema.
 2. Write it only to locations the user picks through the **Storage Access Framework**: a one-shot "Save as" archive,
    and a **mirror folder** updated incrementally after each ingestion (changed months only).
-3. **Import** archives or mirror folders idempotently, with every session tagged by `device_id` (schema v2), and
+3. **Import** archives or mirror folders idempotently, with every session tagged by `device_id` after a supported migration, and
    **device aliases** to join timelines (old phone → new phone, debug → release).
 4. The app stays **offline**. Cloud transfer is done by the storage provider or a sync app the user chose.
 5. **Room remains the live database**; files are copies. Manual export/restore ships first, automation second.
-6. **Ingestion is scoped to this device's rows**, so a restore is never overwritten by the next refresh.
+6. **Ingestion replaces only authoritative local rows with sufficient event coverage.** Protect restored, imported and uncertain source history.
 7. **OS-managed backup (DATA-17, decided 2026-11-30): keep it.** `data_extraction_rules.xml` keeps the DB and
-   preferences in Google cloud backup (encrypted with the lock-screen credential, restored on reinstall or new-phone
-   sign-in) and in device transfer. It's the only safety net until manual export ships. Revisit after the backup
+   preferences eligible for Android cloud backup and device transfer. Verify actual recovery under DATA-03. Revisit after the backup
    folder (DATA-07) works: then dropping `database` from `<cloud-backup>` (device transfer only) is an option.
 8. **No account required.** Google sign-in only arrives with a hosted feature (ACCT epic, features/account.md), and
    signing in doesn't replace a backup file.
@@ -40,8 +39,12 @@ about a week exists only in this database (USAGE_TRACKING.md §5).
   Remains the Phase 2 SYNC epic, only if needed.
 
 ## Consequences
-+ Data survives uninstalls, phone changes and build changes. + Any tool can read it, which enables the WEB epic.
++ The intended recovery path covers uninstalls, phone changes and build changes once DATA-18 passes. The open format enables the WEB epic.
 + Still no INTERNET permission and no storage permission.
-− Schema v2 migration (device_id, uids) and an ingestion change (only replace this device's rows).
+− A populated migration test is needed for provenance and stable IDs. Confirm the next schema version with INFRA-14.
 − Provider differences (e.g. Drive tree access) need testing and user guidance (DATA-13).
 − Exported files are sensitive and outside the app's sandbox. Optional encryption (DATA-12) and clear UI warnings.
+
+## Delivery clarification
+
+DATA-03/TRK-14 start with the existing Android restore path. Phase A includes DATA-09a same-phone reconciliation for partial days and installer identity changes. Phase B adds optional aliases and automated mirrors. Source coverage, conflict and retention rules must be explicit before archive import can replace rows.

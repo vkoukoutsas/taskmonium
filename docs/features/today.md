@@ -2,13 +2,13 @@
 
 - **Module:** `feature:today`
 - **Backlog epic:** TODAY
-- **Status:** in progress (code complete, M1)
+- **Status:** daily and range UI implemented; reliability and device validation open.
 
 ## Goal
 Answer "how long have I been on my phone today, and on what?" at a glance, and the same for any previous day.
 
 ## User stories
-TODAY-01..03 (done), TODAY-05, GOAL-04/05 (later).
+TODAY-01/02 and RANGE-01–09 are implemented. TODAY-03 is superseded by the hourly Day chart and separate 7d selection. Pending: TRK-13, RANGE-11/12/13, TODAY-05 and GOAL-04/05.
 **M2: the screen is range-based** ([time-ranges.md](time-ranges.md), RANGE-03..07, done): a selector
 `24h · 48h · 7d · Day · Week · Month · Year` (default Day = the M1 behaviour), ◀ ▶ + "Now" for calendar periods,
 period stats (total, "so far", opens, avg/day, change vs the previous period), a chart per period and the period
@@ -37,9 +37,9 @@ Entry: tab / start destination. Exits: `onAppClick(packageName, kind, anchor)` �
 None directly (reads via repository).
 
 ## Edge cases & errors
-- Midnight while the screen is open: the "Today" title stays on the selected date; next resume refreshes. (TODO: tick at midnight.)
+- RANGE-13 target: a current period updates after resume, successful ingestion and visible midnight. Explicit historical selections stay fixed.
 - Days older than the OS log that were never ingested: empty with an explanation.
-- Time-zone change: days follow the current zone (see USAGE_TRACKING.md §4).
+- Time-zone change: RANGE-11 will reconcile viewing-zone totals and charts (see [time ranges](time-ranges.md)).
 
 ## Test plan
 `TodayViewModelTest` (default Day, default kind from DataStore, kind switch keeps the place, navigation bounds for
@@ -47,3 +47,7 @@ days and weeks, "Now", picker bounds, process death, week setting, ingestion on 
 
 ## Open questions
 - Show screen-on time (TRK-06) next to the app total? They differ (launcher time, lock screen).
+
+## Hardening acceptance
+
+Keep the last trustworthy totals visible with freshness and retry when a refresh fails. Distinguish unavailable access, stale data, a known zero day and a date outside available history. Show rolling Other as a separate approximate value when DNT ships. See TRK-13 and [time ranges](time-ranges.md).

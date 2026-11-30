@@ -1,37 +1,21 @@
-# ADR-0014: "Do not track" = daily totals only, shown as "Other"
+# ADR-0014: Policies for apps excluded from detailed tracking
 
-- **Status:** proposed (accept when DNT starts, M2). Revised 2026-11-30 after user feedback: keep per-app daily totals.
+- **Status:** product policy selected for planning. Implementation and migration are open.
 - **Date:** 2026-11-30
+- **Spec:** [Do-not-track apps](../features/do-not-track.md)
 
 ## Context
-The user wants to mark apps as "do not track": no detailed data about them, existing detail erased. They still want
-to be able to check whether such an app "took way too much time in a day", and want the UI to stay clean.
-**Hide** (DET-02) only filters the display and keeps everything. Android's own usage log can't be changed by an app,
-so reduction must happen while reading it.
 
-## Decision (proposed)
-1. **Store only one number per not-tracked app per day** (`untracked_daily_totals`: package, day, foreground ms) and
-   the list itself (`untracked_apps`). No sessions, opens, times of day, labels, categories or rules.
-2. **Reduce at ingestion, in memory:** sessions of untracked packages are summed per day and only the totals are
-   written, with the same idempotent whole-day replace as sessions.
-3. **Convert in one transaction** when an app is marked: sessions → daily totals, then delete sessions, the `apps` row
-   and rules targeting it. A secondary "Erase everything" option deletes the totals too.
-4. **Physical erasure:** `PRAGMA secure_delete = ON` + WAL checkpoint, so erased detail doesn't linger in the file.
-5. **UI:** all not-tracked apps are one **Other** row, included in total screen time, drillable to per-app daily
-   totals. Labels and icons are resolved live from the system, never stored.
-6. **No undo** of the erased detail; "Track again" records detail from then on (+ what the OS still has).
-7. Exports contain only the daily totals and the list (both opt-out), never detail.
+The user wants reduced or erased detail, with optional daily totals for checking use. The app currently offers Hide, which changes reporting and preserves the detail. Android's usage log and external copies have separate lifecycles.
 
-## Alternatives considered
-- **Store nothing (original request):** strongest privacy, but you can't investigate a suspicious day, and totals
-  no longer match Digital Wellbeing. Kept as the "Erase everything" option.
-- **Hourly totals:** would make Other exact in 24 h / 48 h rolling views and the hourly chart, but reveals time of
-  day, which is more than the user asked to keep.
-- **One anonymous "untracked" total per day:** clean, but loses which app caused a spike.
-- **Soft-delete flag on the app row:** keeps all detail stored, which contradicts the request.
+## Decision
+
+1. Offer two persistent policies. **Keep daily totals** removes detail and keeps daily foreground totals. **Erase and exclude** removes totals as well and prevents new usage writes until re-enabled. Keep the identifier and effective cutoff needed to honor the chosen mode.
+2. **Track again starts prospectively.** Preserve retained aggregate history and use a cutoff so later ingestion, import or retry cannot restore erased detail. Resolve the partial day without double counting.
+3. Apply conversion atomically and coordinate ingestion/import with the current policy before commit. Prove local database and WAL behavior before making erasure claims.
+4. **Other** includes retained reduced daily totals. Calendar reports include those totals on their recorded dates. Rolling reports show their approximate whole-day figure alongside exact tracked usage. Daily total rules include Other; categories and app rules use tracked usage.
+5. Explain the operation and scope before confirmation. Keep the accepted separate Android backup policy under DATA-17. DNT-09 applies the data-reduction policy to files and import.
 
 ## Consequences
-+ Clean UI (one row), comparable totals, a way to investigate spikes, while detail is truly gone.
-− Other is approximate in rolling 24 h / 48 h views ("≈ whole days").
-− Two extra tables and a conversion path; total queries add the Other source.
-− Copies outside the app (exported archives, the OS cloud backup until its next run) can't be erased; the dialog says so.
+
+The schema must retain policy and cutoff state, and aggregate/data-recovery queries need coordinated tests. Confirm the next Room migration and provenance policy before implementing destructive controls.

@@ -42,7 +42,7 @@ flowchart TB
 - **UI layer:** Composables render `UiState`. User actions become `Event`s sent to the ViewModel, and one-off things
   (navigate after onboarding) are `Effect`s. The ViewModel is the single writer of state (unidirectional data flow).
 - **Domain layer:** business rules shared across features, as pure functions with a thin Flow wrapper
-  (`EvaluateUsageRulesUseCase.evaluate(...)` is used by Goals, by Today badges, and later by the limit notifier).
+  (`EvaluateUsageRulesUseCase.evaluate(...)` is implemented and tested; Goals, Today badges and the limit notifier are planned consumers).
 - **Data layer:** repositories are the only entry point to data. **All reads come from Room.** `refresh()` runs the
   ingestor, which turns the OS event log into sessions and replaces whole days in Room. Room emits, and the UI updates.
 - **Data sources:** `core:usagestats` wraps every Android API that reads usage, permission state or app metadata
@@ -119,8 +119,7 @@ flowchart LR
 
 - New modules: `core:portability` (pure Kotlin format code) and `feature:portability` (Data & backup screen).
   `core:data` gets `PortabilityRepository`.
-- **Schema v2:** sessions get a `device_id`. Ingestion replaces only **this device's** rows, so imported history is
-  never touched by it.
+- **Provenance migration (DATA-06):** sessions get a source identity. Replacement is scoped to covered local input, preserving imported and uncertain history. Final schema version follows the agreed migration order.
 - The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
   upload is done by that provider or sync app.
 
@@ -152,8 +151,12 @@ flowchart LR
 
 ## Security & privacy
 
-- **No INTERNET permission.** Usage data physically cannot leave the phone through this app.
+- **On-device processing.** The app has no INTERNET permission or backend; Android-managed cloud backup and device transfer are configured separately under DATA-17.
 - One special access (Usage access), requested with an explanation. No `QUERY_ALL_PACKAGES`.
 - Android Auto Backup includes the database (encrypted by Google's backup). The user can disable it in system settings.
 - Planned exports (M4) leave the sandbox only to a location the user explicitly picks; optional password encryption (DATA-12).
 - Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).
+
+## Planned reliability contracts
+
+TRK-13 publishes recoverable refresh and permission states. TRK-14 preserves restored and uncertain days and validates transaction/checkpoint boundaries. RANGE-11/13 reconcile viewing-zone intervals and shared refresh; raw recorded dates and reduced daily dates remain in storage. INFRA-05 enforces module edges and INFRA-14 verifies populated migrations. [Plan](PLAN.md) · [Backlog](BACKLOG.md)

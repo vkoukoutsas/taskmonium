@@ -12,7 +12,7 @@ See whether tracking works, and adjust appearance.
 |---------|-------|--------|
 | Tracking | Usage access status + last update time → system settings; Hidden apps (SET-04); **Not tracked apps** with "Track again" (DNT-06, [do-not-track.md](do-not-track.md)); week numbering ISO / locale (RANGE-09, done: "Weeks" segmented control) | ✅ / 🚧 |
 | Appearance | Theme (System/Light/Dark), Dynamic color | ✅ |
-| Privacy | "Your data stays on this phone" | ✅ |
+| Privacy | Copy currently says data stays on the phone. SET-03a will explain on-device processing and configured OS backup and transfer. | 🚧 |
 | About | Version; licenses + privacy policy (SET-03) | ✅ / 🚧 |
 | Data | "Data & backup" → `feature:portability`: export, mirror folder, weekly backups, import, devices (DATA-14, see [portability.md](portability.md)). Replaces the "Export comes later" row | 🚧 M4 |
 | Later | Day starts at (SET-05), retention (DATA-02) | 🚧 |
@@ -22,3 +22,10 @@ See whether tracking works, and adjust appearance.
 
 ## Test plan
 SET-02: move the versionName lookup behind an interface, then ViewModel tests with fakes.
+
+## Next delivery
+
+- SET-02 enables the ignored tests with a fake version provider. Verify initial preferences, access, last successful refresh, theme and week policy.
+- SET-03a brings the privacy correction forward. Suggested copy: “Taskmonium processes usage on your device. Android may back up or transfer usage history and preferences according to your device settings.” Licenses and the full privacy policy remain in SET-03 for release preparation.
+- SET-04 adds Hidden apps with immediate undo/unhide and clear handling for apps hidden by default. Verify Key Chain as a system-package example. Keep reduced-detail and exclude-all controls in Not tracked apps once DNT ships.
+- SET-05 remains a product decision until day cutoff behavior is specified across ranges, goals, DNT and archives.

@@ -1,20 +1,16 @@
 # Taskmonium (Android)
 
-Know where your phone time goes. Taskmonium tracks how long you use each app **every day**, using native Android APIs
-(Kotlin, Jetpack Compose, Room, WorkManager, Hilt). Everything stays on the phone: no account, no server, no
-INTERNET permission.
+Taskmonium tracks app usage on-device using native Android APIs. It has no account, backend or INTERNET permission.
+Android may back up or transfer app history and preferences according to the device's settings.
 
-Coming next: **time ranges** (last 24 h / 48 h / 7 days, and calendar weeks, months, years), **do-not-track
-apps** (only a daily total kept, shown as "Other"; detailed history erased), **categories** (group apps, time per group), **goals & limits** (daily caps with warnings, minimum
-goals with streaks) and **data portability** (export and an auto-updated backup folder in an open format, for cloud
-backup, a web platform and import on other phones).
+**Available:** daily tracking, rolling and calendar ranges, App Detail and Settings. **Next:** verify tracking accuracy,
+range consistency and recovery, then build category assignment, Do-not-track controls and app/category goals.
+Manual export and restore come before automated backups. See the [roadmap](docs/PLAN.md) for dependencies.
 
-> **Status:** milestone **M1** (daily tracking) is code-complete and builds: `assembleDebug`, `assembleRelease` (R8),
-> `testDebugUnitTest` (39 tests, all green) and `lintDebug` all pass. Categories and goals have their data model and
-> logic in place and placeholder screens. Next step: a week of real use on the Pixel 9 compared with Digital
-> Wellbeing (TRK-09).
+> **Validation:** local builds, JVM tests and connected database tests passed at the reviewed revision. The
+> seven-day Pixel 9 accuracy check and app navigation journey remain open. See [test evidence](docs/TESTING.md).
 
-**Target:** Android 17 (compileSdk/targetSdk **37**), minSdk 31. **Reference device: Pixel 9.**
+**Target:** Android 17 (compile SDK **37.2**, target SDK **37**), minSdk 31. **Reference device: Pixel 9.**
 
 ## Start here
 

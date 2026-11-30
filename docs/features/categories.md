@@ -25,13 +25,13 @@ CAT-01..08, TODAY-05, DET-03.
 - `GetCategoryUsageUseCase` (done + tested): groups a `DailyUsage`; uncategorized last.
 - Seeding (CAT-02) from `SystemAppCategory`: SOCIAL→Social, VIDEO+AUDIO→Entertainment, GAME→Games,
   PRODUCTIVITY→Productivity, NEWS→News, MAPS→Navigation, IMAGE→Photos; UNDEFINED stays uncategorized.
-  Seed only once; never overwrite a user assignment.
+  Seed only once. Preserve assignments and intentionally cleared or deleted defaults after restart and retry.
 
 ## Navigation
 Tab. Category detail → App detail (wired in `AppNavHost`).
 
 ## Scope for the first version (M2)
-- **One category per app** (matches the current schema: `apps.category_id`), so category totals add up to the day total.
+- **One category per app.** Group totals reconcile with tracked, non-hidden usage. Reduced daily totals appear separately as Other when DNT ships.
 - Create, rename, recolor, reorder and delete categories (CAT-05).
 - **Bulk assignment:** multi-select apps from a category's screen; single app from App detail (CAT-03, DET-03).
 - **Uncategorized** is a real group: listed last, drillable like any category (CAT-01).
@@ -62,3 +62,7 @@ failure).
 
 ## Open questions
 - One category per app (current model) vs tags (many-to-many)? One keeps totals additive (no double counting). Keep.
+
+## Delivery and acceptance dependencies
+
+Deliver list, drill-down, single and bulk assignment, Uncategorized, basic CRUD and the history explanation together. The App Detail path depends on CAT-03. CAT-07 and GOAL-11 must be in place before category rules can be saved. Verify both deletion options and rollback. If disabled, the rule remains a retargetable draft with a null category FK and an optional display label.

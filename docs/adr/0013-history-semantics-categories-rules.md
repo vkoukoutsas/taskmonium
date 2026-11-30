@@ -38,3 +38,7 @@ when a category is deleted.
 + Snapshots are tiny (rules × days) and portable: added to the export format as an additive file (`rule_results.csv`).
 − Category totals for past days can change after recategorizing (documented in the UI).
 − One extra table, a worker step and a migration in M3.
+
+## Planning clarification
+
+Keep the existing category history decision. Before enabling category rules, implement CAT-07 and GOAL-11 together: disabling a rule clears the deleted category's FK and keeps a retargetable draft. Enabled rules require a valid target. GOAL-10 preserves the rule definition and applicable membership before a later edit can change a closed day's result. Treat insufficiently covered days as unknown; test late evaluation, timezone changes and deletion before displaying streaks.

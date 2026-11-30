@@ -85,3 +85,10 @@ ViewModel tests; worker test with work-testing (threshold crossing → exactly o
 
 ## Open questions
 - "5 more minutes" snooze semantics for GOAL-07 (once per day? per open?).
+
+## Acceptance before shipping
+
+- GOAL-09 covers independent evaluation at app, category and total levels. DET-05 demonstrates the overlapping rules in the UI. Preserve exact boundary tests around 80% and 100%. A fixed limit reaches its threshold at equality; MAX_GOAL uses the same boundary unless a later product change explicitly distinguishes it.
+- GOAL-02/11 validates scope, target, 1–1440 minutes and nonempty active days on save. A category deletion can disable a rule and clear its FK while preserving its identity as a retargetable draft. Enabled rules always have valid targets.
+- Explicit app goals in the first version use the same tracked, non-hidden daily population as the evaluator. Explain Hide's effect in App Detail and rule UI. App/category rules exclude reduced daily data. Total rules include retained daily totals in daily evaluation once DNT ships. Unavailable or unverified usage is not zero; show an unknown/stale state.
+- GOAL-10 resolves the rule and membership effective for the closed day, even if ingest runs late or settings change first. Preserve prior results through later edits/deletion. Specify timezone and missed-day handling with fixtures before displaying streaks.

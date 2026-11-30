@@ -167,3 +167,7 @@ adb shell dumpsys jobscheduler | Select-String taskmonium                # is th
 
 In Android Studio: **App Inspection → Database Inspector** shows `usage_sessions` and `apps` live;
 **Background Task Inspector** shows the `usage-ingestion-periodic` work.
+
+## Reliability follow-ups
+
+TRK-11 verifies overlap, lock/merge boundaries, stale resumes, system-surface defaults, and cached labels after uninstall. TRK-13 distinguishes permission changes and failed refreshes. TRK-14 protects an existing database when a checkpoint or trustworthy coverage is missing and adds populated restore and partial-input tests. The existing replacement policy described above remains the implementation baseline until those items land. RANGE-11 reconciles report date ownership without rewriting recorded dates. See the [test plan](TESTING.md).

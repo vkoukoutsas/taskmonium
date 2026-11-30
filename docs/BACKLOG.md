@@ -8,7 +8,9 @@
 - **Milestone:** see [PLAN.md](PLAN.md).
 - Promote an item to a GitHub Issue (template: `.github/ISSUE_TEMPLATE/feature.md`) when you start it.
 
-Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done" for M1 items still needs the on-device check TRK-09)
+Status: ☐ todo · ◐ partial or in progress · ☑ implementation or decision complete. Record automated, physical-device and hosted verification separately when applicable. Device and release gates are in [PLAN.md](PLAN.md) and [TESTING.md](TESTING.md).
+Estimates describe focused implementation effort. Calendar time for observations and access to devices or hosted settings are separate.
+Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.md).
 
 ---
 
@@ -21,16 +23,16 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 | INFRA-03 | Spotless (ktlint 1.8, IntelliJ style) on all `.kt`/`.gradle.kts` + detekt 2.0.0-alpha.7 on all modules (config migrated to 2.x); both in CI; existing findings fixed | P1 | S | M1 | ☑ |
 | INFRA-03b | Enable Kotlin `allWarningsAsErrors = true` in the Android and JVM conventions. Migrate deprecated APIs and add scoped coroutine test opt-ins. Verified with local builds, JVM tests, and connected database tests on the Pixel 8 Pro. | P2 | S | M1 | ☑ |
 | INFRA-03c | Upgrade Detekt to 2.0.0 stable when released | P2 | S | — | ☐ |
-| INFRA-04 | GitHub repo (private), branch protection, required CI check. Done: local git repo on `main` with history. Open: create the private GitHub repo + push, branch protection, CI as a required check | P1 | S | M1 | ◐ |
-| INFRA-05 | Gradle check: fail if `feature:*` depends on another feature or on `core:database/usagestats` | P2 | M | M2 | ☐ |
-| INFRA-06 | Instrumented tests in CI on the `pixel9Api37` managed device; real `AppNavigationTest` journey | P2 | M | M2 | ◐ |
+| INFRA-04 | GitHub primary repo: main tracks origin and push is configured. Confirm private visibility, a green hosted CI run, protected main and required PR check. Record hosted evidence | P1 | S | M1 | ◐ |
+| INFRA-05 | Add a Gradle CI check for forbidden feature dependencies. Include a negative fixture and verify before adding cross-feature category and rule flows | P2 | M | M2 | ☐ |
+| INFRA-06 | Managed Pixel workflow exists. Implement the app navigation journey with controlled permission state and verify the workflow executes active app AND database suites. Use a disposable install for instrumentation and report skipped tests | P1 | L | M1 | ◐ |
 | INFRA-07 | Compose compiler metrics/reports behind a flag | P3 | S | — | ☐ |
-| INFRA-08 | Kover coverage report + gate (≥ 80 % on `core:data/ingest`, `core:domain`) | P2 | S | M2 | ☐ |
+| INFRA-08 | Establish Kover baseline for ingestion and domain, then enforce ≥ 80 % once fixtures cover critical branches. Publish coverage and test skips in CI | P2 | M | M2 | ☐ |
 | INFRA-09 | Baseline Profile + Macrobenchmark (startup, Today scroll) | P3 | L | M5 | ☐ |
 | INFRA-10 | StrictMode in debug builds | P2 | S | M5 | ☐ |
 | INFRA-11 | Logging (Timber) behind an interface; no crash SDK (no INTERNET permission, see ADR-0004) | P2 | S | M5 | ☐ |
 | INFRA-13 | Compose screenshot tests (Roborazzi) for designsystem/core:ui | P3 | M | — | ☐ |
-| INFRA-14 | CI check: schema JSON committed & `MigrationTest` covers every version | P2 | S | M2 | ☐ |
+| INFRA-14 | With the first Room change, verify schema JSON in CI and run on-device migrations from all supported schemas using populated history, app metadata and user choices. Include retry and restored-v1 ingestion | P1 | M | First schema change | ☐ |
 
 ## TRK: Usage tracking engine (core:usagestats, core:data/ingest, core:work)
 | ID | Item | Pri | Size | M | Status |
@@ -43,10 +45,12 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 | TRK-06 | Unlocks / pickups per day (`queryEventStats` or KEYGUARD_HIDDEN count) | P2 | S | M2 | ☐ |
 | TRK-07 | Backfill days older than the raw log from daily buckets (`queryUsageStats`), flagged "approximate" | P3 | M | — | ☐ |
 | TRK-08 | API 35+: `queryEvents(UsageEventsQuery)` filtered by event type | P3 | S | — | ☐ |
-| TRK-09 | Accuracy runbook: 7 days vs Digital Wellbeing on the Pixel 9; mismatches become sessionizer tests | P1 | S | M1 | ☐ |
+| TRK-09 | Seven-day Pixel 9 comparison: aggregate and top five, access/freshness, exclusions, lock/restart/midnight/split screen, and explain expected differences. Reduce unexpected results to sanitized fixtures. Seven elapsed days | P1 | S | M1 | ☐ |
 | TRK-10 | ~~Week / month trends~~ → superseded by the RANGE epic (rolling and calendar periods) | — | — | — | ➜ RANGE |
-| TRK-11 | Known-limitations follow-ups: PiP, time-zone travel, very long stale "resumed" (cap?) | P3 | M | — | ☐ |
+| TRK-11 | Replay PiP, travel, stale resume, quick lock/unlock and app switching. Prevent merges across device-close boundaries, define overlap accounting and validate system-surface defaults and cached labels after uninstall | P1 | L | M1 | ☐ |
 | TRK-12 | ~~Hourly distribution of the day~~ → part of RANGE-03 (hourly chart for 24 h / 48 h / day) | — | — | — | ➜ RANGE |
+| TRK-13 | Make foreground refresh and onboarding recoverable. Preserve cached data on failure, show permission or stale status and last successful refresh, offer retry, and propagate cancellation. Test a revoke during refresh, initial failure/retry and worker/UI concurrency | P1 | M | M1 | ☐ |
+| TRK-14 | Protect retained sessions from destructive recompute when a checkpoint is absent or the event window is incomplete. Current OS restore is in scope; DATA-06 handles durable provenance. Validate a populated v1 restore, short nonempty log, interruptions between session/metadata/checkpoint, repeat refresh and uncertain day coverage | P1 | L | M1 | ☐ |
 
 ## UI: App shell & navigation
 | ID | Item | Pri | Size | M | Status |
@@ -54,7 +58,7 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 | UI-01 | Adaptive scaffold (bottom bar / rail), 4 tabs, per-tab state, bar hidden on onboarding/detail | P1 | M | M1 | ☑ |
 | UI-02 | Splash kept until start destination known; onboarding vs Today | P1 | S | M1 | ☑ |
 | UI-03 | App-wide snackbar host (e.g. "Usage access was turned off") | P2 | S | M5 | ☐ |
-| A11Y-01 | Accessibility pass: content descriptions, chart summaries, touch targets, TalkBack, font scaling | P1 | M | M5 | ◐ |
+| A11Y-01 | Validate chart and selected range semantics, TalkBack, 200% font size, touch targets and dialogs on reference hardware. Cover empty, partial and error states | P1 | M | M2 | ◐ |
 | I18N-01 | Move UI text to `strings.xml` per module; plurals for durations; Greek translation | P2 | M | M5 | ☐ |
 
 ## DES: Design system
@@ -77,18 +81,18 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 |----|-------|---------------------|-----|------|---|--------|
 | TODAY-01 | I see today's total screen time, number of apps/opens, apps sorted by time | Refresh on open and pull-to-refresh; launchers hidden | P1 | M | M1 | ☑ |
 | TODAY-02 | I can go back day by day (and jump to Today) | Never before first recorded day, never into the future; survives rotation | P1 | S | M1 | ☑ |
-| TODAY-03 | 7-day mini chart with the selected day highlighted | Zero-filled days; TalkBack summary | P1 | S | M1 | ☑ |
+| TODAY-03 | ~~Seven-day mini chart on Day~~ → RANGE-03: hourly Day chart; daily bars in the separate 7d selection | See RANGE-03 | — | — | — | ➜ RANGE |
 | TODAY-04 | ~~Date picker~~ → RANGE-07 (period picker: any day, week, month, year) | — | — | — | — | ➜ RANGE |
-| TODAY-05 | Category breakdown on Today (needs CAT) | — | P2 | S | M2 | ☐ |
+| TODAY-05 | Category breakdown on Today after CAT-01/03; reconcile against tracked non-hidden usage | — | P2 | S | M2 | ☐ |
 
 ## DET: App detail (feature:appdetail)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
-| DET-01 | For one app: day total, opens, longest session, 7-day chart + average, sessions list | Uninstalled apps still shown from cache | P1 | M | M1 | ☑ |
+| DET-01 | For one app: selected-period total, opens, longest session and chart; sessions or bucket rows depending on range | Main UI complete; cached label and history after uninstall are tracked in TRK-11 | P1 | M | M1 | ☑ |
 | DET-02 | Hide/unhide an app from totals | Immediate effect on Today | P1 | S | M1 | ☑ |
-| DET-03 | Set category from detail (needs CAT-03) | — | P2 | S | M2 | ☐ |
+| DET-03 | Assign or clear a category from App Detail (single app path from CAT-03) | Assignment immediately updates group totals, including Uncategorized | P1 | S | M2 | ☐ |
 | DET-04 | Set goal/limit from detail (needs GOAL-02) | — | P2 | S | M3 | ☐ |
-| DET-05 | Show **every rule that applies** to the app on App detail: its own rule, its category's rule, total screen time, each with progress | With Social 60 min + Instagram 20 min, Instagram's detail shows both, and which threshold is nearest | P1 | S | M3 | ☐ |
+| DET-05 | Show applicable app, category and total rules with progress on App Detail | Social 60 min and Instagram 20 min appear together with the nearest threshold. Distinguish unavailable usage from zero | P1 | M | M3 | ☐ |
 
 ## RANGE: Time ranges & periods (feature:today, feature:appdetail, core:data, core:domain)
 Spec: [features/time-ranges.md](features/time-ranges.md). Two kinds of range:
@@ -99,58 +103,59 @@ Spec: [features/time-ranges.md](features/time-ranges.md). Two kinds of range:
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
 | RANGE-01 | Domain model `UsagePeriod` (Day, Rolling(24h/48h), Last7Days (calendar: today + 6 previous days), Week, Month, Year) → `[from, to)` instants in the current zone, labels, previous/next, chart bucket size | Unit tests incl. DST days (23/25 h), ISO week 53, leap years, week 1 starting in the previous December | P1 | S | M2 | ☑ |
-| RANGE-02 | Range queries on sessions: totals per app / per bucket for any `[from, to)`, **clipping** sessions that cross the range edges (`MIN(end, to) - MAX(start, from)`) | Rolling 24 h at 15:00 counts yesterday 15:00→now exactly; DAO tests | P1 | M | M2 | ☑ |
+| RANGE-02 | Clipped queries per app and per bucket | Initial SQL and DAO tests delivered. Empty interval and date ownership are tracked in RANGE-11 | P1 | M | M2 | ☑ |
 | RANGE-03 | Charts per period: 24 h / 48 h / Day → **hourly** bars; 7 d / Week → 7 daily bars; Month → one bar per day; Year → 12 monthly bars | Selected/current bucket highlighted; TalkBack summary per chart | P1 | M | M2 | ☑ |
 | RANGE-04 | Range selector on the usage screen (Today tab): `24h · 48h · 7d · Day · Week · Month · Year`, default **Day** | Selection persisted (SavedStateHandle + DataStore for the default); app list re-sorts for the range | P1 | M | M2 | ☑ |
 | RANGE-05 | Calendar navigation: ◀ ▶ moves by one period ("Week 47, 2026" → "Week 48, 2026"); "Now" chip returns to the current period; never into the future, never before the first recorded day | Bounds tested | P1 | S | M2 | ☑ |
-| RANGE-06 | Period stats: total, **daily average** (over days that have data and have elapsed, so the current month counts days so far), opens, top apps, change vs the previous equivalent period (e.g. "-12 % vs last week") | Partial periods labelled "so far"; days before tracking started excluded from averages | P1 | M | M2 | ☑ |
-| RANGE-07 | Period picker: tap the title → choose any day, week (number + date span), month or year with data | Replaces TODAY-04 | P2 | S | M2 | ☑ |
+| RANGE-06 | Show total, average, opens, top apps and previous-period change | Initial implementation delivered. Align average, baseline, partial coverage and opens with RANGE-12 | P1 | M | M2 | ☑ |
+| RANGE-07 | Tap the title to pick any day, week, month or year from the recorded history span through today | Empty periods within that span are selectable and have an empty state | P2 | S | M2 | ☑ |
 | RANGE-08 | Same range selector on **App detail** (history of one app per period) | Shares state with the usage screen when opened from it | P1 | S | M2 | ☑ |
 | RANGE-09 | Week settings: weeks start Monday with **ISO 8601** numbering by default; option "follow my locale" (e.g. Sunday start, US numbering) | Setting changes labels and boundaries; documented | P2 | S | M2 | ☑ |
-| RANGE-10 | Ranges in Categories (per-category totals per period) and Goals (per-day results over a period) | After CAT-01 / GOAL-10 | P2 | S | M3 | ☐ |
+| RANGE-10 | Ranges in Categories (per-category totals per period) and Goals (per-day results over a period) | Categories after CAT-01 and RANGE-11; goal history after GOAL-10 | P2 | S | M3 | ☐ |
+| RANGE-11 | Reconcile tracked calendar totals and buckets in the viewing zone; keep reduced daily totals in their recorded day | A session near midnight after travel appears in the same day/month in total, chart and detail. Cover DST, empty intervals and month/year boundaries | P1 | L | M1 | ☐ |
+| RANGE-12 | Align averages, comparison coverage and the opens label with the reporting contract | Verify known gaps, incomplete baseline, short previous month, DST, midnight session segments and zero-duration range | P1 | M | M1 | ☐ |
+| RANGE-13 | Shared visible-period refresh for Today and App Detail using one clock/zone snapshot per calculation | Rolling windows advance on resume and successful refresh; current day rolls at midnight; historical choices and process restoration stay stable | P1 | M | M1 | ☐ |
+| RANGE-14 | Profile year-view query time and read consistency on representative history | Measure the 100,000-session case against the spec target, inspect App Detail for duplicate reads and apply query changes justified by evidence | P2 | M | M2 | ☐ |
 
 ## DNT: Do-not-track apps (core:data, core:database, feature:appdetail, feature:settings)
 Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-0014](adr/0014-do-not-track.md).
-Different from **Hide** (DET-02), which keeps full detail and only leaves the app out of lists and totals.
-**Do not track** keeps **only one number per app per day** (total foreground time): no sessions, opens, times of
-day, label, category or rules. Detailed history is erased. In the UI all not-tracked apps appear as a single
-**Other** row, which can be opened to check whether one of them took too much time on a given day.
+**Hide** (DET-02) is a reversible reporting filter. **Keep daily totals** removes detailed history and contributes to Other. **Erase and exclude** removes totals and excludes future usage while active. Track again starts prospectively. Keep a policy marker to protect the selected behavior during refresh and import.
 
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
-| DNT-01 | Data model: `untracked_apps(package_name PK, since_ms)` + `untracked_daily_totals(package_name, day_epoch, foreground_ms, PK(package_name, day_epoch))` | Migration + MigrationTest (bundle with the next schema change) | P1 | S | M2 | ☐ |
-| DNT-02 | Ingestion: sessions of untracked packages are **summed per day in memory** and only the daily totals are written (replace days ≥ fromDay, same idempotent rule as sessions). No session rows, no `apps` metadata row | Ingestor test: untracked package in the event log → only `untracked_daily_totals` rows; re-running gives identical totals | P1 | S | M2 | ☐ |
-| DNT-03 | "Don't track this app" on App detail (and long-press on a usage row) with a confirm dialog: what is kept (daily totals), what's erased (sessions, opens, times of day, category assignment, goals and limits targeting it), no undo, what's outside the app's reach (exports, Android's cloud backup until its next run). Secondary choice: **"Erase everything"** (totals too) | Explicit destructive confirm; default = keep daily totals | P1 | S | M2 | ☐ |
-| DNT-04 | **Convert in one transaction:** sum the app's existing sessions per day into `untracked_daily_totals` (skipped for "Erase everything"), then delete its sessions, `apps` row (label, category, hidden flag) and rules targeting it, then insert into `untracked_apps` | Afterwards the package appears only in `untracked_apps` + `untracked_daily_totals`; per-day totals equal the previous session sums; failure rolls back everything | P1 | S | M2 | ☐ |
-| DNT-05 | Physical erasure: `PRAGMA secure_delete = ON` (deleted content is overwritten, not just unlinked) + WAL checkpoint after a conversion | Erased sessions/labels not found in the `.db`/`-wal` files (byte search on a pulled DB) | P2 | S | M2 | ☐ |
-| DNT-06 | Settings → **Not tracked apps** list: icon + name (resolved live from PackageManager, not stored), "Track again", "Erase totals" per app | Works for uninstalled apps (shows the package name) | P1 | S | M2 | ☐ |
-| DNT-07 | **Track again:** remove from `untracked_apps`; keep its daily totals for past days (shown as day totals without detail); backfill sessions from whatever the OS still has (about a week) for that package only | Erased detail doesn't come back; no day counted twice (totals rows for backfilled days are dropped) | P2 | S | M2 | ☐ |
-| DNT-08 | **Other row:** usage list shows one row "Other · N not-tracked apps · 1h 12m" (last, generic icon); tap → per-app daily totals for the selected range (labels resolved live), with a per-day chart for one app | Total screen time and total-time limits **include** Other; app/category rules and categories don't see untracked apps; Other isn't drillable to sessions | P1 | M | M2 | ☐ |
-| DNT-10 | Ranges: Other is exact for Day / 7 d / Week / Month / Year; in 24 h / 48 h rolling views it shows the totals of the calendar days touched, marked "≈ whole days", and isn't in the hourly chart | Labelled in the UI; documented in time-ranges.md | P2 | S | M2 | ☐ |
-| DNT-09 | Portability: exports contain no sessions or metadata of untracked apps, only their daily totals (`untracked_daily.csv`) + the list (`untracked.json`), both opt-out; import adds totals and drops sessions of locally untracked packages; after a conversion the mirror rewrites every month file that contained the package | Covered by DATA-05/07/08 tests | P1 | S | M4 | ☐ |
+| DNT-01 | Add persistent daily-totals-only and exclude-all policies, effective cutoff and reduced daily storage | DNT-04/07 can preserve privacy on re-ingestion; migration with INFRA-14; coordinate source identity with DATA-06 | P1 | M | M2 | ☐ |
+| DNT-02 | Apply current privacy policy at the ingestion commit boundary. Sum only for daily-totals-only mode; exclude-all writes no usage totals or detail | Replay and race against DNT-04 and import; erased detail and excluded totals stay absent | P1 | M | M2 | ☐ |
+| DNT-03 | Offer Keep daily totals and Erase and exclude in App Detail. Explain retained identifier, removed detail/rules, affected totals and limits of external erasure | Explicit confirmation, default Keep daily totals, and no promised backup deletion schedule | P1 | M | M2 | ☐ |
+| DNT-04 | Convert app data and apply the new policy in one transaction | Convert or erase totals as selected, delete detail/metadata/direct rules, retain the exclusion marker, roll back on failures and prevent a stale ingest from recreating data | P1 | L | M2 | ☐ |
+| DNT-05 | Validate local database and WAL cleanup for the configured SQLite setup | Test with active readers and a copied test database. Document results and scope of erasure claims before shipping destructive controls | P1 | M | M2 | ☐ |
+| DNT-06 | Manage not-tracked apps in Settings with Track again and Erase and exclude | Live label or package fallback for uninstalled apps; display active policy and require confirmation for erasure | P1 | M | M2 | ☐ |
+| DNT-07 | Track again from the time of confirmation; preserve retained daily totals for the earlier part of the day | No OS backfill, no restored pre-cutoff detailed history during recompute/import and no overlap with retained totals | P1 | M | M2 | ☐ |
+| DNT-08 | Show Other roll-up and per-app daily totals from the reduce-detail mode | Calendar totals include Other; app/category rules exclude it; total-time rules include it for daily periods. No sessions or opens in Other | P1 | M | M2 | ☐ |
+| DNT-10 | Rolling 24 h / 48 h keeps tracked headline, comparison and chart exact; show Other estimate separately | Other labelled approximate whole recorded days, no hourly bars for it. Calendar roll-ups use recorded dates | P1 | M | M2 | ☐ |
+| DNT-09 | Enforce local privacy policy before export, import and mirror commits | Archives include only permitted reduced totals/policy metadata; import never revives detail across a local cutoff or totals under exclude-all; rewrite every affected mirror month | P1 | M | M4 | ☐ |
 
 ## CAT: Categories (feature:categories, CategoryRepository, GetCategoryUsageUseCase)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
 | CAT-00 | Data model: `categories` table, `apps.category_id` FK (SET NULL), repository, grouping use case + test | — | P1 | S | M1 | ☑ |
-| CAT-01 | Categories tab: each category's usage total for the selected day, tap → drill down to its apps | **Uncategorized** is a real group (last, also drillable); one category per app (matches the schema; totals add up to the day total) | P1 | M | M2 | ☐ |
-| CAT-02 | Default categories seeded from `ApplicationInfo.category` on first run (implements the `TODO("CAT-02")` in `CategoryRepository.seedDefaultsIfEmpty`) | Social, Entertainment (video+audio), Games, Productivity, News, Navigation, Photos; undeclared apps stay Uncategorized; runs once, never overwrites user assignments | P1 | S | M2 | ☐ |
+| CAT-01 | Show daily category totals and drill-down, with Uncategorized last | Category totals reconcile with tracked, non-hidden usage. Other is separately accounted for when DNT lands | P1 | M | M2 | ☐ |
+| CAT-02 | Seed defaults and infer first assignments once | Idempotent after retry; deleting all categories or clearing an assignment never triggers default re-seeding | P1 | M | M2 | ☐ |
 | CAT-03 | Assign apps to a category: **bulk** multi-select from the category screen, single app from App detail (DET-03) | Re-assignment reflected everywhere immediately | P1 | M | M2 | ☐ |
 | CAT-04 | Category breakdown chart (Today + Categories) | — | P2 | M | M2 | ☐ |
 | CAT-05 | Create / rename / recolor / reorder / delete categories | Deleting → apps Uncategorized (FK SET NULL); rules handled by CAT-07 | P1 | M | M2 | ☐ |
 | CAT-06 | **History semantics v1:** category totals for past days use the app's *current* category (the query joins sessions to today's assignment); make that explicit in the UI | Info text on Categories ("Totals use current categories, also for past days"); decision recorded in ADR-0013 | P1 | S | M2 | ☐ |
-| CAT-07 | Deleting a category shows the rules that target it and removes or disables them **in the same transaction** | Confirm dialog lists affected rules (delete / disable choice, **default: Disable**); no orphan rule can remain (see GOAL-11) | P1 | S | M2 | ☐ |
+| CAT-07 | Delete a category and resolve dependent rules atomically before enabling category rules | List affected rules. Default Disable keeps a retargetable draft with a NULL category FK. Verify rollback, SET NULL and that no enabled orphan rule remains | P1 | M | Before category rules | ☐ |
 | CAT-08 | (Option, decided in ADR-0013) category assignment history (`app_category_history` with effective-from day) so past days keep their original category | Only if snapshots (GOAL-10) prove insufficient | P3 | M | — | ☐ |
 
 ## GOAL: Goals & limits (feature:goals, UsageRuleRepository, EvaluateUsageRulesUseCase, core:work)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
 |----|-------|---------------------|-----|------|---|--------|
 | GOAL-00 | Data model + evaluation (LIMIT / MAX_GOAL / MIN_GOAL; app / category / total; weekdays) + tests | 80 % warning | P1 | S | M1 | ☑ |
-| GOAL-01 | Goals tab replaces the placeholder: daily progress view of all rules (progress bar, status color, "25m of 30m") | Reuses `EvaluateUsageRulesUseCase` (min goal / max goal / limit, active weekdays); **progress and warnings only**, blocking is GOAL-07 | P1 | M | M3 | ☐ |
-| GOAL-02 | Rule editor: create/edit/delete a rule (target app / category / total, type, minutes, active days) | Validation: 1–1440 min | P1 | M | M3 | ☐ |
-| GOAL-09 | **Overlapping rules apply together:** app, category and total rules are evaluated independently, so the same minutes count toward each | Test: Social limit 60 + Instagram limit 20, 15 min Instagram → Instagram 75 % (on track), Social ≥ 15 min; both visible (DET-05) | P1 | S | M3 | ☐ |
-| GOAL-10 | **Daily rule result snapshots** (`rule_day_results`: rule uid, day, used, limit, type, status), written at end of day / next ingestion; prerequisite for GOAL-03 | Editing a rule or recategorizing an app never rewrites past results | P1 | M | M3 | ☐ |
-| GOAL-11 | Rule target integrity (next schema version; bundle with GOAL-10 and, if pulled forward, DATA-06 into one migration): replace text `target_value` by typed columns (`target_package`, `target_category_id` FK → categories) | No rule can point to a deleted category; deletion behaviour per CAT-07; MigrationTest | P1 | S | M3 | ☐ |
+| GOAL-01 | Daily progress view for app, category and total rules | Distinguish no access or stale data from zero usage. Show paused drafts and weekday status with accessible labels | P1 | M | M3 | ☐ |
+| GOAL-02 | Rule editor for app, category and total | Validate 1–1440 min, at least one active day, valid target/type and enablement in editor and persistence. Category targets require GOAL-11 and CAT-07 | P1 | M | M3 | ☐ |
+| GOAL-09 | Verify independent evaluation of overlapping app, category and total rules | Explicit regression with Instagram 15/20 and Social ≥ 15/60, plus total usage and threshold boundaries. DET-05 covers UI | P1 | S | M3 | ☐ |
+| GOAL-10 | Create immutable daily rule results with stable rule identity and definition/membership effective for that day | Late ingestion and edits before evaluation cannot rewrite history. Distinguish unknown days from results; cover zone change and deleted rules | P1 | L | M3 | ☐ |
+| GOAL-11 | Enforce typed targets and category FK; allow a disabled category draft with no target after deletion | Enabled rule must resolve its target. Validate migrations, existing rules and atomic delete/disable via CAT-07 | P1 | M | Before category rules | ☐ |
 | GOAL-03 | History: days a limit was respected / goal reached, streaks (reads GOAL-10 snapshots, not recomputed) | Needs GOAL-10 | P2 | M | M3 | ☐ |
 | GOAL-04 | Summary card on Today ("2 of 3 limits respected") | — | P2 | S | M3 | ☐ |
 | GOAL-05 | Badges on Today rows (near/over limit) | — | P2 | S | M3 | ☐ |
@@ -163,46 +168,48 @@ day, label, category or rules. Detailed history is erased. In the UI all not-tra
 | ID | Story | Pri | Size | M | Status |
 |----|-------|-----|------|---|--------|
 | SET-01 | Settings screen: usage access status, theme, dynamic color, version | P1 | S | M1 | ☑ |
-| SET-02 | Settings ViewModel tests (move versionName lookup behind an interface) | P2 | S | M2 | ☐ |
-| SET-03 | About: open-source licenses, privacy statement | P1 | S | M5 | ☐ |
-| SET-04 | Hidden apps list (unhide launchers/system components or user-hidden apps) | P2 | S | M2 | ☐ |
-| SET-05 | "Day starts at" (e.g. 04:00) for late nights | P3 | M | — | ☐ |
+| SET-02 | Replace ignored Settings tests. Inject a version provider; test initial state, permission/freshness, theme and week policy persistence | P2 | M | M1 | ☐ |
+| SET-03 | Add open-source licenses and a privacy statement to About before distribution. Align with SET-03a and the verified release configuration | P1 | S | M5 | ☐ |
+| SET-03a | Align onboarding and Settings privacy copy with DATA-17 before pilot. Explain on-device processing and Android-managed backup and transfer | P1 | S | M1 | ☐ |
+| SET-04 | Manage hidden apps and restore visibility, including user-hidden and default-hidden system packages. Cover Key Chain in a manual fixture | P1 | M | M1 | ☐ |
+| SET-05 | Configurable day cutoff. Define historical, range, goal, backup and DNT day-boundary behavior before estimating implementation | P3 | L | — | ☐ |
 
 ## DATA: Portability, backup & import (feature:portability, core:portability, core:work)
 Spec: [features/portability.md](features/portability.md) · File format: [EXPORT_FORMAT.md](EXPORT_FORMAT.md) ·
 Decision: [ADR-0012](adr/0012-data-portability.md). The app stays offline (no INTERNET permission): files go to a
 location the user picks, and any cloud sync is done by the user's storage provider or sync app.
 Room stays the live database; files are copies. **Order:** manual export + restore first (phase A: DATA-04/05/06,
-DATA-01, DATA-08, DATA-14, DATA-18, DATA-03), automation after (phase B: DATA-07, DATA-15, DATA-09/10/16, DATA-13).
+DATA-01, DATA-08, DATA-09a, DATA-14, DATA-18), automation after (phase B: DATA-07, DATA-15, DATA-09/10, DATA-13). DATA-03 starts with the current OS path in M1. DATA-16 is required before promising category/rule restoration when those records exist.
 
 **Foundation**
 | ID | Item | Acceptance criteria | Pri | Size | M | Status |
 |----|------|---------------------|-----|------|---|--------|
 | DATA-04 | Export format v1: finalize [EXPORT_FORMAT.md](EXPORT_FORMAT.md), add JSON Schemas + sample export under `docs/schemas/` | A web/desktop developer can parse a sample export with only the docs | P1 | S | M4 | ☐ |
 | DATA-05 | `core:portability` module: pure-Kotlin writer/reader for v1 (manifest, apps, categories, rules, monthly session CSVs, zip), SHA-256 per file | Round-trip test (write → read → equal); golden-file test against `docs/schemas` sample; reader ignores unknown fields/columns | P1 | M | M4 | ☐ |
-| DATA-06 | Device identity + schema change (v2, or v3 if GOAL-10/11 ship first): random `device_id` + editable device label (DataStore); `usage_sessions.device_id` (existing rows = this device) + unique (device_id, package_name, start_ms); stable `uid` for categories and rules (used by the export format) | AutoMigration 1→2 + `MigrationTest`; **ingestion's delete-and-replace is scoped to `device_id = this device`**, so restored/imported sessions survive the next refresh. Note: a reinstall generates a new id (DataStore is wiped), see DATA-09 | P1 | M | M4 | ☐ |
+| DATA-06 | Add recording-source provenance, stable category/rule UIDs and device labels. Define legacy v1 ownership on active installations versus restored copies before migration | Populated migration with INFRA-14, stable IDs on retry, and replacement limited to owned and sufficiently covered local rows. Unknown provenance stays protected under TRK-14 | P1 | L | First schema change planning / M4 | ☐ |
 
 **Export & backup**
 | ID | Item | Acceptance criteria | Pri | Size | M | Status |
 |----|------|---------------------|-----|------|---|--------|
 | DATA-01 | **Export backup**: full history (sessions, app assignments, categories, rules) as a `.zip` archive (format v1) via the system file picker "Save as" (local folder such as Downloads/Documents that survives uninstall, SD card, Drive, any provider) | No permission needed; progress + result shown; works offline; 5 years of typical data exports in < 10 s on the Pixel 9 | P1 | M | M4 | ☐ |
-| DATA-07 | Mirror folder: user picks a folder once (SAF document tree, persisted permission); after each ingestion, write only the changed month files + metadata, manifest last | Only the current month (2 at month boundaries) is rewritten; unchanged files skipped by hash; a reader never sees a half-written export (temp file + rename, manifest last) | P2 | L | M4 | ☐ |
+| DATA-07 | Mirror folder: user picks a folder once (SAF document tree, persisted permission); after each ingestion, write only the changed month files + metadata, manifest last | Normal refresh rewrites only changed months; DNT conversion can invalidate older months. Verify hashes, provider capabilities and manifest-last publication; reject incomplete snapshots | P2 | L | M4 | ☐ |
 | DATA-14 | "Data & backup" screen (from Settings): **Export backup** and **Import backup** first; later mirror folder status (folder, last write, errors), device label | Mirror errors (folder deleted, permission revoked) shown with a "choose folder again" action | P1 | M | M4 | ☐ |
 | DATA-17 | **Decided 2026-11-30: keep the OS-managed copy** (option A). `data_extraction_rules.xml` keeps the database + preferences in both Google cloud backup and device transfer, as the safety net until manual export exists. Revisit once DATA-07 (backup folder) runs: option B = drop `database` from `<cloud-backup>`, keep `<device-transfer>` | Recorded in ADR-0012; no change needed now | P1 | S | M4 | ☑ |
 | DATA-15 | Scheduled archive backups: weekly `.zip` into the mirror folder, keep the last N (default 4) | Runs in the ingestion worker chain; old archives pruned | P2 | S | M4 | ☐ |
 | DATA-13 | Cloud backup guide + verification: Google Drive (one-shot export), a synced local folder (e.g. Syncthing, FolderSync, Autosync), providers that support folder trees (Nextcloud, Dropbox...) | `docs/BACKUP.md` table of what works on the Pixel 9, tested | P2 | S | M4 | ☐ |
-| DATA-03 | Verify Android Auto Backup **and device transfer** (new-phone setup) restore history alongside the manual flow (checkpoint excluded → backfill) | Documented result for both paths on the Pixel 9 | P2 | S | M4 | ☐ |
+| DATA-03 | Exercise current Android cloud backup and device transfer separately (DATA-17). Re-run after provenance changes | Record populated v1 restore, absent checkpoint, first nonempty refresh, retention of recent/old history and access re-grant on safe test installations | P1 | M | M1 | ☐ |
 | DATA-11 | Raw SQLite snapshot (`VACUUM INTO`) for an exact same-app restore | Restorable by DATA-08 | P3 | S | — | ☐ |
 | DATA-12 | Optional encryption of archives/mirror (password, AES-256-GCM, key from Argon2id/PBKDF2) | Format v1 `encryption` block in manifest; wrong password → clear error | P3 | M | — | ☐ |
 
 **Import & multiple devices**
 | ID | Item | Acceptance criteria | Pri | Size | M | Status |
 |----|------|---------------------|-----|------|---|--------|
-| DATA-08 | **Import backup**: an archive (`.zip`), later also a mirror folder. Validate **everything before writing** (format version, hashes, parse all files), show a preview (devices, date range, sessions, apps, categories, rules), then apply as **one database transaction** | Invalid/partial archive → nothing written; idempotent (same file twice changes nothing); newer export of a device supersedes older rows of that device; local rows of this device are never touched | P1 | L | M4 | ☐ |
-| DATA-09 | Device aliases: "treat device X as this phone" so history is one timeline. Two kinds: **same phone** (reinstall, debug → release: per day, this device's own rows win and alias rows for that day are hidden, so no double count with the OS's re-ingested week) and **previous phone** (old → new phone: summed) | Totals for "This phone" include aliases; no day is counted twice after a reinstall; can be undone | P1 | M | M4 | ☐ |
-| DATA-18 | **Restore verification runbook on the Pixel 9:** (1) export → uninstall → reinstall → import; (2) import the same file twice; (3) let the next refresh/worker run and confirm restored sessions are preserved and today isn't double counted; (4) restore onto a second phone | All four pass; results in `docs/BACKUP.md` | P1 | S | M4 | ☐ |
+| DATA-08 | Validate and stage a complete archive before any live writes. Preview scope/conflicts, apply atomically and serialize with ingestion | Reject corrupt, oversized and unsupported input. Repeat import, older archive, partial overlap, cancellation/failure and first refresh leave correct counts. Newer source export may replace only declared covered rows | P1 | L | M4 | ☐ |
+| DATA-09 | Optional Phase B device aliases and device timeline management, extending Phase A same-phone recovery | Undo links; distinguish concurrent distinct devices from reinstall duplicates; preserve non-overlapping history | P2 | M | M4 | ☐ |
+| DATA-09a | Minimum same-phone reconciliation for reinstall and debug → release in Phase A | Explicit restore intent plus source and coverage policy. Duplicate sessions count once and partial local days do not hide valid older usage. Blocks DATA-18 | P1 | L | M4 | ☐ |
+| DATA-18 | Verify manual restore on reference/disposable installations: reinstall, repeated import, refresh and second-phone restore | Record before/after counts and totals, partial overlap, non-overlapping history and active permissions in docs/BACKUP.md | P1 | M | M4 | ☐ |
 | DATA-10 | Device filter in Today / App detail / trends: This phone · All devices · per device | Default "This phone"; filter persisted | P2 | M | M4 | ☐ |
-| DATA-16 | Import categories & rules from another device (match by `uid`, then by name; conflicts keep local, report) | Report lists what was added/skipped | P2 | S | M4 | ☐ |
+| DATA-16 | Restore category assignments and rules when the archive contains them (Phase A if available). Match stable IDs; report conflicts and preserve local edits | Preview, preserve valid bindings and report each item added/skipped. Test legacy fallback only if explicitly defined | P1 | M | M4 | ☐ |
 
 **Retention**
 | ID | Item | Pri | Size | M | Status |
@@ -212,14 +219,15 @@ DATA-01, DATA-08, DATA-14, DATA-18, DATA-03), automation after (phase B: DATA-07
 ## REL: Release & distribution
 | ID | Item | Pri | Size | M | Status |
 |----|------|-----|------|---|--------|
-| REL-00 | Run on the Pixel 9 via USB / wireless debugging (`installDebug`), README steps | P1 | S | M1 | ☑ |
+| REL-00 | Document USB and wireless debug installation (`installDebug`); validated debug APK installation on Pixel 8 Pro. Pixel 9 accuracy evidence remains in TRK-09 | P1 | S | M1 | ☑ |
 | REL-01 | Play developer account; create app; Play App Signing | P2 | S | M5 | ☐ |
 | REL-02 | Upload keystore; base64 + passwords as GitHub Environment secrets; offline backup | P2 | S | M5 | ☐ |
 | REL-03 | First manual upload to internal track | P2 | S | M5 | ☐ |
 | REL-04 | Play service account + Fastlane `internal` lane from CI | P2 | M | M5 | ☐ |
-| REL-05 | Play "Permissions declaration" for Usage access (PACKAGE_USAGE_STATS) + Data safety form ("no data collected") | P1 | S | M5 | ☐ |
+| REL-05 | Verify the merged release manifest, Usage access declaration and Data Safety answers against the actual app and backup paths | P1 | M | M5 | ☐ |
 | REL-06 | Store listing + screenshots (only for a public launch) | P3 | M | — | ☐ |
 | REL-07 | Privacy policy page (required by Play for sensitive permissions even without data collection) | P1 | S | M5 | ☐ |
+| REL-08 | Verify a signed release-like install and history recovery on a disposable reference installation before wider distribution | P1 | M | M5 | ☐ |
 
 ## Phase 2 epics (post-1.0, each = new module or additive change)
 | Epic | Summary | New module(s) |

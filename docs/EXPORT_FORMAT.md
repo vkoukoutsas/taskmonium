@@ -155,10 +155,12 @@ s.groupby(["day", "package_name"]).minutes.sum()
 ```
 
 ## Not-tracked apps
-- Sessions and metadata of not-tracked apps are **never** in an export (they don't exist in the database, see
-  features/do-not-track.md). Only their daily totals are, if the user doesn't opt out.
-- `untracked.json` (optional): `[ { "packageName": "com.example.bank", "since": "2026-12-03T10:00:00Z" } ]`.
-  Importers add these to their own not-tracked list (after asking) and convert matching incoming sessions to totals.
+- Filter detail and metadata for every protected history interval before exporting. Retained daily totals can be
+  omitted at the user's choice. Exclude-all periods contribute no usage data. After Track again, only detail from
+  the confirmed cutoff onward can be exported. See [Do-not-track](features/do-not-track.md).
+- `untracked.json` (optional): DATA-04 must define mode and effective cutoff alongside package identity. Preview
+  imported policy changes and preserve local protection. Reduce matching incoming sessions only where the
+  applicable policy permits daily totals.
 - `untracked_daily.csv` (optional): `device_id,package_name,day,foreground_ms`, one row per not-tracked app per day.
   Identity key (`device_id`, `package_name`, `day`). Readers show these as an "Other" group.
 
@@ -170,3 +172,7 @@ s.groupby(["day", "package_name"]).minutes.sum()
 - Store the UTC offset per session (exact local time-of-day across time-zone travel)? It would be an appended CSV
   column, so additive.
 - A Parquet variant for very large histories? CSV is fine at the expected sizes (§6.4); revisit for the WEB epic.
+
+## Before freezing version 1 (DATA-04)
+
+Specify how a manifest declares source-specific covered windows and ordering. Import may replace an older record only within verified authoritative coverage. Add fixtures for mixed devices, unknown/partial coverage, duplicate and older archives, local privacy cutoffs and metadata conflicts. Keep recorded day and UTC instants distinguishable. Define validation and bounded staging for corrupt/oversized archives, and version any change to the meaning of an existing field.
