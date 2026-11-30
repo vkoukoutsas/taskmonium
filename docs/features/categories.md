@@ -2,7 +2,8 @@
 
 - **Module:** `feature:categories`
 - **Backlog epic:** CAT
-- **Status:** planned (M2). Data model + grouping use case done; screen is a placeholder.
+- **Status:** first slice implemented (CAT-01/02/03/05/06, DET-03); device check, chart (CAT-04), suggestion
+  chips and manual reorder open. Category rules wait for CAT-07/GOAL-11.
 
 ## Goal
 Group apps ("Social", "Work", "Games", "Learning"...) and see time per group, because limits and goals often make
@@ -62,6 +63,22 @@ failure).
 
 ## Open questions
 - One category per app (current model) vs tags (many-to-many)? One keeps totals additive (no double counting). Keep.
+
+## Implementation (2026-11-30)
+| Piece | Where |
+|-------|-------|
+| Seeding (CAT-02) | `DefaultCategories` (core:model), `CategoryDao.seedIfEmpty` (one transaction: insert defaults, assign only uncategorized apps by system category), DataStore `categories_seeded`; triggered by `CategoriesViewModel` |
+| Totals per period (CAT-01, RANGE-10) | `GetCategoryUsageUseCase(range)`: the usage screen's clipped, viewing-zone, non-hidden app totals grouped by current category, so groups add up to the usage total |
+| Tab | `CategoriesScreen`: same selector, ◀ ▶, picker as Today; rows with color, time, share and app count; unused categories listed; Uncategorized last when used; "New category" |
+| Detail | `CategoryDetailScreen` (`CategoryDetailRoute(categoryId, period)`, -1 = Uncategorized): members with time (unused members too), Add apps (search, multi-select), remove, Undo, edit, delete |
+| App Detail (DET-03) | Category row → `CategoryPickerSheet` (core:ui) with "New category" |
+
+Details decided while implementing:
+- Unused categories stay in the list (0 min), so a goal category such as "German learning" is visible on days
+  without use. Uncategorized is listed only when it has usage in the period.
+- Uncategorized detail lists only apps used in the period; a real category lists all its non-hidden members.
+- Hidden apps are neither counted nor offered in "Add apps".
+- Apps seen after seeding stay uncategorized until assigned (suggestion chip still open).
 
 ## Delivery and acceptance dependencies
 

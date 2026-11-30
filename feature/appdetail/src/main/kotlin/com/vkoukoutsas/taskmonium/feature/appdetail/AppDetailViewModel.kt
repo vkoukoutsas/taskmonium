@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
@@ -12,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
+import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -34,6 +36,7 @@ class AppDetailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val usageRepository: UsageRepository,
     private val appRepository: AppRepository,
+    private val categoryRepository: CategoryRepository,
     userDataRepository: UserDataRepository,
     private val getPeriodUsage: GetPeriodUsageUseCase,
     observeClock: ObserveClockUseCase,
@@ -66,7 +69,8 @@ class AppDetailViewModel @Inject constructor(
             appRepository.observeApp(packageName),
             getPeriodUsage(period, packageName, snapshot),
             sessions,
-        ) { app, usage, sessionList ->
+            categoryRepository.observeCategories(),
+        ) { app, usage, sessionList, categories ->
             val today = snapshot.today
             AppDetailUiState.Success(
                 app = app ?: TrackedApp(packageName = packageName, label = packageName),
@@ -76,6 +80,7 @@ class AppDetailViewModel @Inject constructor(
                 canGoForward = PeriodNavigation.canGoForward(period, today),
                 usage = usage,
                 sessions = sessionList,
+                categories = categories,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppDetailUiState.Loading)
@@ -85,6 +90,17 @@ class AppDetailViewModel @Inject constructor(
         when (event) {
             is AppDetailEvent.SetHidden -> viewModelScope.launch {
                 appRepository.setExcluded(packageName, event.hidden)
+            }
+
+            is AppDetailEvent.SetCategory -> viewModelScope.launch {
+                appRepository.setCategory(packageName, event.categoryId)
+            }
+
+            is AppDetailEvent.CreateCategory -> viewModelScope.launch {
+                val id = categoryRepository.saveCategory(
+                    Category(id = 0, name = event.name, colorArgb = event.colorArgb),
+                )
+                appRepository.setCategory(packageName, id)
             }
 
             is AppDetailEvent.SelectKind -> save(

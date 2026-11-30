@@ -7,12 +7,14 @@ import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.test.runTest
@@ -29,6 +31,7 @@ class AppDetailViewModelTest {
     private val usage = TestUsageRepository()
     private val apps = TestAppRepository()
     private val prefs = TestUserDataRepository()
+    private val categories = TestCategoryRepository(onDelete = apps::clearCategory)
     private val pkg = "com.example.chat"
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
@@ -40,6 +43,7 @@ class AppDetailViewModelTest {
         SavedStateHandle(mapOf("packageName" to pkg, "period" to selection.encode())),
         usage,
         apps,
+        categories,
         prefs,
         GetPeriodUsageUseCase(usage, time),
         ObserveClockUseCase(usage, time),
@@ -161,6 +165,45 @@ class AppDetailViewModelTest {
             assertThat((awaitItem() as AppDetailUiState.Success).app.isExcluded).isFalse()
             vm.onEvent(AppDetailEvent.SetHidden(true))
             assertThat((awaitItem() as AppDetailUiState.Success).app.isExcluded).isTrue()
+        }
+    }
+
+    // ---- DET-03 ----
+
+    @Test
+    fun `assigning, clearing and creating a category from App Detail`() = runTest {
+        apps.setApps(listOf(TestData.app(pkg, "Chat")))
+        categories.setCategories(listOf(Category(1, "Social", 0xFF1E88E5)))
+        val vm = viewModel()
+        vm.uiState.test {
+            assertThat((awaitItem() as AppDetailUiState.Success).category).isNull()
+
+            vm.onEvent(AppDetailEvent.SetCategory(1))
+            assertThat((awaitItem() as AppDetailUiState.Success).category?.name).isEqualTo("Social")
+
+            vm.onEvent(AppDetailEvent.SetCategory(null))
+            assertThat((awaitItem() as AppDetailUiState.Success).category).isNull()
+
+            vm.onEvent(AppDetailEvent.CreateCategory("Chat apps", 0xFF43A047))
+            var state = awaitItem() as AppDetailUiState.Success
+            while (state.category == null) state = awaitItem() as AppDetailUiState.Success
+            assertThat(state.category?.name).isEqualTo("Chat apps")
+            assertThat(state.categories.map { it.name }).containsExactly("Social", "Chat apps").inOrder()
+        }
+    }
+
+    @Test
+    fun `deleting the app's category shows it as uncategorized`() = runTest {
+        apps.setApps(listOf(TestData.app(pkg, "Chat", categoryId = 1)))
+        categories.setCategories(listOf(Category(1, "Social", 0xFF1E88E5)))
+        viewModel().uiState.test {
+            assertThat((awaitItem() as AppDetailUiState.Success).category?.name).isEqualTo("Social")
+            categories.deleteCategory(1)
+            var state = awaitItem() as AppDetailUiState.Success
+            while (state.categories.isNotEmpty() || state.app.categoryId != null) {
+                state = awaitItem() as AppDetailUiState.Success
+            }
+            assertThat(state.category).isNull()
         }
     }
 }

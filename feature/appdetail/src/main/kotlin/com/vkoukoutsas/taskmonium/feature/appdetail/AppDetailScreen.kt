@@ -47,6 +47,9 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
+import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
+import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
+import com.vkoukoutsas.taskmonium.core.ui.CategoryPickerSheet
 import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
@@ -80,6 +83,7 @@ internal fun AppDetailContent(
     modifier: Modifier = Modifier,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -108,7 +112,14 @@ internal fun AppDetailContent(
             }
 
             is AppDetailUiState.Success -> {
-                DetailList(uiState, onEvent, onPickPeriod = { showPicker = true }, Modifier.padding(padding))
+                DetailList(
+                    state = uiState,
+                    onEvent = onEvent,
+                    onPickPeriod = { showPicker = true },
+                    onPickCategory = { categoryDialog = CategoryDialog.PICK },
+                    modifier = Modifier.padding(padding),
+                )
+                CategoryDialogs(uiState, categoryDialog, onEvent, onChange = { categoryDialog = it })
                 if (showPicker) {
                     PeriodPickerDialog(
                         period = uiState.period,
@@ -126,11 +137,48 @@ internal fun AppDetailContent(
     }
 }
 
+private enum class CategoryDialog { NONE, PICK, CREATE }
+
+/** DET-03: pick a category for this app, or create one and put the app in it. */
+@Composable
+private fun CategoryDialogs(
+    state: AppDetailUiState.Success,
+    dialog: CategoryDialog,
+    onEvent: (AppDetailEvent) -> Unit,
+    onChange: (CategoryDialog) -> Unit,
+) {
+    when (dialog) {
+        CategoryDialog.PICK -> CategoryPickerSheet(
+            categories = state.categories,
+            selectedId = state.category?.id,
+            onSelect = {
+                onEvent(AppDetailEvent.SetCategory(it))
+                onChange(CategoryDialog.NONE)
+            },
+            onCreateNew = { onChange(CategoryDialog.CREATE) },
+            onDismiss = { onChange(CategoryDialog.NONE) },
+        )
+
+        CategoryDialog.CREATE -> CategoryEditDialog(
+            initial = null,
+            takenNames = state.categories.mapTo(HashSet()) { it.name },
+            onSave = { name, color ->
+                onEvent(AppDetailEvent.CreateCategory(name, color))
+                onChange(CategoryDialog.NONE)
+            },
+            onDismiss = { onChange(CategoryDialog.NONE) },
+        )
+
+        CategoryDialog.NONE -> Unit
+    }
+}
+
 @Composable
 private fun DetailList(
     state: AppDetailUiState.Success,
     onEvent: (AppDetailEvent) -> Unit,
     onPickPeriod: () -> Unit,
+    onPickCategory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize()) {
@@ -155,6 +203,14 @@ private fun DetailList(
         }
         item { Header(state) }
         item {
+            val category = state.category
+            ListItem(
+                content = { Text("Category") },
+                supportingContent = { Text(category?.name ?: "Uncategorized") },
+                leadingContent = { CategoryDot(category?.colorArgb, size = 16.dp) },
+                trailingContent = { Text("Change", color = MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable(onClickLabel = "Change category", onClick = onPickCategory),
+            )
             ListItem(
                 content = { Text("Hide from screen time") },
                 supportingContent = { Text("Leave this app out of totals and lists") },
@@ -166,7 +222,6 @@ private fun DetailList(
                 },
                 modifier = Modifier.clickable { onEvent(AppDetailEvent.SetHidden(!state.app.isExcluded)) },
             )
-            // TODO(CAT-03): "Category" row -> pick a category.  TODO(GOAL-02): "Set a goal or limit".
             HorizontalDivider()
         }
         if (state.showsSessions) {
