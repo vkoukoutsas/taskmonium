@@ -2,22 +2,32 @@ package com.vkoukoutsas.taskmonium.feature.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class OnboardingUiState(val hasUsageAccess: Boolean = false)
+/** The onboarding pages: usage access, then (first run only, FIT-10) the optional Health Connect page. */
+enum class OnboardingStep { USAGE_ACCESS, HEALTH_CONNECT }
+
+data class OnboardingUiState(
+    val hasUsageAccess: Boolean = false,
+    val step: OnboardingStep = OnboardingStep.USAGE_ACCESS,
+)
 
 sealed interface OnboardingEffect {
-    /** Access granted: leave onboarding. */
+    /** Access granted (and the Health Connect page answered): leave onboarding. */
     data object Done : OnboardingEffect
 }
 
@@ -25,6 +35,7 @@ sealed interface OnboardingEffect {
 class OnboardingViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     private val userDataRepository: UserDataRepository,
+    private val fitnessRepository: FitnessRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState(usageRepository.hasUsageAccess()))
@@ -46,18 +57,46 @@ class OnboardingViewModel @Inject constructor(
     @Suppress("TooGenericExceptionCaught") // a DataStore failure must not block leaving onboarding
     fun onResume() {
         val granted = usageRepository.hasUsageAccess()
-        _uiState.value = OnboardingUiState(granted)
+        _uiState.update { it.copy(hasUsageAccess = granted) }
         if (!granted || finishing) return
         finishing = true
         viewModelScope.launch {
-            try {
+            val firstRun = try {
+                val wasCompleted = userDataRepository.userPreferences.first().hasCompletedOnboarding
                 userDataRepository.setOnboardingCompleted()
+                !wasCompleted
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // Not persisted: the next cold start shows onboarding again, which then passes straight through.
+                false
+            }
+            if (firstRun && offersHealthConnect()) {
+                _uiState.update { it.copy(step = OnboardingStep.HEALTH_CONNECT) }
+            } else {
+                _effects.send(OnboardingEffect.Done)
+            }
+        }
+    }
+
+    /** FIT-10: the Health Connect dialog closed (whatever was granted), or the user chose "Not now". */
+    fun onHealthConnectAnswered(connect: Boolean) {
+        viewModelScope.launch {
+            if (connect) {
+                fitnessRepository.refreshConnection()
+                fitnessRepository.importIfNeeded()
             }
             _effects.send(OnboardingEffect.Done)
         }
+    }
+
+    /** The permissions the Connect button asks for. */
+    suspend fun healthPermissionsToRequest(): Set<String> = fitnessRepository.permissionsToRequest()
+
+    /** Only when Health Connect is on the phone, fitness is on and it isn't connected yet. */
+    private suspend fun offersHealthConnect(): Boolean {
+        fitnessRepository.refreshConnection()
+        val status = fitnessRepository.status.first()
+        return status.enabled && status.availability == HealthAvailability.AVAILABLE && !status.connected
     }
 }

@@ -18,8 +18,13 @@ fun NavController.navigateToToday(navOptions: NavOptions? = null) = navigate(Tod
 fun NavGraphBuilder.todayScreen(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
+    onShowCategories: () -> Unit = {},
 ) {
     composable<TodayRoute> {
-        TodayScreen(onAppClick = onAppClick, onGrantAccessClick = onGrantAccessClick)
+        TodayScreen(
+            onAppClick = onAppClick,
+            onGrantAccessClick = onGrantAccessClick,
+            onShowCategories = onShowCategories,
+        )
     }
 }

@@ -14,6 +14,7 @@
         QUERY_ALL_PACKAGES      - restricted by Play; <queries> for launcher apps is enough
         BIND_ACCESSIBILITY_SERVICE / SYSTEM_ALERT_WINDOW - only if GOAL-07 (blocking) is ever built (ADR-0009)
       POST_NOTIFICATIONS comes from core/work (GOAL-06 limit warnings and goal reminders).
+      Health Connect read permissions (steps, exercise, history, background) come from core/healthconnect (FIT-02).
     -->
 
     <application
@@ -40,6 +41,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          FIT-02: Health Connect requires a privacy screen before it shows its permission dialog.
+          Android 13 and lower: ACTION_SHOW_PERMISSIONS_RATIONALE. Android 14+: the VIEW_PERMISSION_USAGE alias.
+          The read permissions themselves come from core/healthconnect.
+        -->
+        <activity
+            android:name=".HealthPermissionsRationaleActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Taskmonium">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".HealthPermissionsRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!--
           WorkManager is initialized on demand by TaskmoniumApplication (Configuration.Provider) so it can use

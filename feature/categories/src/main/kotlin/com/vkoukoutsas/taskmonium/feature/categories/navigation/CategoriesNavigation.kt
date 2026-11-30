@@ -26,8 +26,11 @@ fun NavController.navigateToCategories(navOptions: NavOptions? = null) = navigat
 fun NavController.navigateToCategoryDetail(categoryId: Long, kind: PeriodKind, anchor: LocalDate) =
     navigate(CategoryDetailRoute(categoryId, PeriodSelection(kind, anchor).encode()))
 
-fun NavGraphBuilder.categoriesScreen(onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit) {
-    composable<CategoriesRoute> { CategoriesScreen(onCategoryClick = onCategoryClick) }
+fun NavGraphBuilder.categoriesScreen(
+    onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit,
+    onShowApps: () -> Unit = {},
+) {
+    composable<CategoriesRoute> { CategoriesScreen(onCategoryClick = onCategoryClick, onShowApps = onShowApps) }
 }
 
 fun NavGraphBuilder.categoryDetailScreen(

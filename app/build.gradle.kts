@@ -97,6 +97,7 @@ dependencies {
     implementation(projects.feature.appdetail)
     implementation(projects.feature.categories)
     implementation(projects.feature.goals)
+    implementation(projects.feature.fitness)
     implementation(projects.feature.settings)
 
     // Core

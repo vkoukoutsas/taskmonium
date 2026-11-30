@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.amountSuffix
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import com.vkoukoutsas.taskmonium.core.model.shortDate
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -22,10 +23,10 @@ val RuleType.label: String
 
 /**
  * One line for a rule's amount: "At most 1h 00m a day", "Try to stay under 30m a day", "At least 10h 00m a week",
- * "At least 5h 00m from 1 Dec to 14 Dec".
+ * "At least 5h 00m from 1 Dec to 14 Dec", "At least 8,000 steps a day", "At least 3 rides a week".
  */
 fun ruleAmountText(rule: UsageRule): String {
-    val amount = formatDuration(rule.targetAmount)
+    val amount = rule.formatAmount(rule.targetAmount)
     val suffix = rule.period.amountSuffix()
     return when (rule.type) {
         RuleType.LIMIT -> "At most $amount $suffix"
@@ -48,7 +49,7 @@ fun activeDaysText(days: Set<DayOfWeek>, locale: Locale = Locale.getDefault()): 
 
 /** "25m of 30m", "1h 05m of 2h 00m". */
 fun progressText(progress: RuleProgress): String =
-    "${formatDuration(progress.used)} of ${formatDuration(progress.targetAmount)}"
+    "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
 
 /** Short status for a progress row; null when the numbers say enough (on track). */
 fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): String? = when (progress.status) {
@@ -59,9 +60,9 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
         else -> "Not active today"
     }
 
-    RuleStatus.WARNING -> "${formatDuration(progress.remaining)} left"
+    RuleStatus.WARNING -> "${progress.rule.formatAmount(progress.remaining)} left"
 
-    RuleStatus.EXCEEDED -> "Over by ${formatDuration(progress.used - progress.targetAmount)}"
+    RuleStatus.EXCEEDED -> "Over by ${progress.rule.formatAmount(progress.used - progress.targetAmount)}"
 
     RuleStatus.REACHED -> "Reached"
 
@@ -69,11 +70,14 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
         progress.rule.type != RuleType.MIN_GOAL -> null
 
         // A goal over several days: what it takes per day from here, so a low day can be made up later.
-        progress.daysLeft > 1 ->
-            "${formatDuration(progress.remaining)} to go · about ${formatDuration(progress.perDayToGo)} a day " +
-                "for ${progress.daysLeft} days"
+        // Fitness: no step in Health Connect yet is "no data", not "0 steps".
+        !progress.hasData -> "No data yet"
 
-        else -> "${formatDuration(progress.remaining)} to go"
+        progress.daysLeft > 1 ->
+            "${progress.rule.formatAmount(progress.remaining)} to go · about " +
+                "${progress.rule.formatAmount(progress.perDayToGo)} a day for ${progress.daysLeft} days"
+
+        else -> "${progress.rule.formatAmount(progress.remaining)} to go"
     }
 }
 

@@ -3,12 +3,15 @@ package com.vkoukoutsas.taskmonium.feature.goals
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
@@ -41,8 +44,15 @@ class RuleEditorViewModelTest {
         )
     }
 
-    private fun viewModel(ruleId: Long = 0, packageName: String? = null, categoryId: Long = 0) = RuleEditorViewModel(
-        SavedStateHandle(mapOf("ruleId" to ruleId, "packageName" to packageName, "categoryId" to categoryId)),
+    private fun viewModel(
+        ruleId: Long = 0,
+        packageName: String? = null,
+        categoryId: Long = 0,
+        domain: String? = null,
+    ) = RuleEditorViewModel(
+        SavedStateHandle(
+            mapOf("ruleId" to ruleId, "packageName" to packageName, "categoryId" to categoryId, "domain" to domain),
+        ),
         rules,
         apps,
         categories,
@@ -62,7 +72,7 @@ class RuleEditorViewModelTest {
             vm.onEvent(RuleEditorEvent.SelectKind(TargetKind.CATEGORY))
             vm.onEvent(RuleEditorEvent.SelectCategory(2))
             vm.onEvent(RuleEditorEvent.SetType(RuleType.MIN_GOAL))
-            vm.onEvent(RuleEditorEvent.SetMinutes(120))
+            vm.onEvent(RuleEditorEvent.SetAmount(120))
             cancelAndIgnoreRemainingEvents()
         }
         assertThat(vm.editing().target?.name).isEqualTo("German learning")
@@ -74,6 +84,45 @@ class RuleEditorViewModelTest {
         assertThat(saved.amount).isEqualTo(120)
         assertThat(saved.targetLabel).isEqualTo("German learning")
         assertThat(saved.enabled).isTrue()
+    }
+
+    @Test
+    fun `a new fitness goal starts at 8,000 steps a day and switches to 3 rides a week`() = runTest {
+        val vm = viewModel(domain = "FITNESS")
+        val start = vm.editing()
+        assertThat(start.domain).isEqualTo(TrackingDomain.FITNESS)
+        assertThat(start.form.target).isEqualTo(RuleTarget.Fitness(RuleMetric.STEPS))
+        assertThat(start.form.amount).isEqualTo(8000)
+        assertThat(start.fitnessChoice).isEqualTo(FitnessChoice.STEPS)
+
+        vm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Weekly))
+        vm.onEvent(RuleEditorEvent.SelectFitness(FitnessChoice.CYCLING))
+        assertThat(vm.editing().form.target)
+            .isEqualTo(RuleTarget.Fitness(RuleMetric.ACTIVITY_MINUTES, ActivityGroup.CYCLING))
+        assertThat(vm.editing().form.amount).isEqualTo(150) // a usual weekly amount for minutes
+        vm.onEvent(RuleEditorEvent.SetActivityMeasure(RuleMetric.ACTIVITY_SESSIONS))
+        assertThat(vm.editing().form.amount).isEqualTo(3)
+        vm.onEvent(RuleEditorEvent.SetAmount(99)) // clamped to 10 a day × 7 days
+        assertThat(vm.editing().form.amount).isEqualTo(70)
+        vm.onEvent(RuleEditorEvent.SetAmount(3))
+        vm.onEvent(RuleEditorEvent.Save)
+        vm.closed.first()
+
+        val saved = rules.current().single()
+        assertThat(saved.target).isEqualTo(RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING))
+        assertThat(saved.type).isEqualTo(RuleType.MIN_GOAL)
+        assertThat(saved.amount).isEqualTo(3)
+        assertThat(saved.period).isEqualTo(RulePeriod.Weekly)
+        assertThat(saved.targetLabel).isEqualTo("Cycling")
+    }
+
+    @Test
+    fun `editing a fitness goal opens the fitness editor`() = runTest {
+        val id = rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 10_000))
+        val state = viewModel(ruleId = id).editing()
+        assertThat(state.domain).isEqualTo(TrackingDomain.FITNESS)
+        assertThat(state.isNew).isFalse()
+        assertThat(state.form.amount).isEqualTo(10_000)
     }
 
     @Test
@@ -92,10 +141,10 @@ class RuleEditorViewModelTest {
         val vm = viewModel(packageName = "com.duolingo")
         vm.editing()
         vm.onEvent(RuleEditorEvent.SetDays(emptySet()))
-        vm.onEvent(RuleEditorEvent.SetMinutes(0))
-        assertThat(vm.editing().form.minutes).isEqualTo(1)
-        vm.onEvent(RuleEditorEvent.SetMinutes(5000))
-        assertThat(vm.editing().form.minutes).isEqualTo(1440)
+        vm.onEvent(RuleEditorEvent.SetAmount(0))
+        assertThat(vm.editing().form.amount).isEqualTo(1)
+        vm.onEvent(RuleEditorEvent.SetAmount(5000))
+        assertThat(vm.editing().form.amount).isEqualTo(1440)
         vm.onEvent(RuleEditorEvent.Save)
         assertThat(vm.editing().problems).containsExactly(RuleProblem.NO_ACTIVE_DAYS)
         assertThat(rules.current()).isEmpty()
@@ -113,7 +162,7 @@ class RuleEditorViewModelTest {
         assertThat(state.kind).isEqualTo(TargetKind.APP)
         assertThat(state.target?.name).isEqualTo("Duolingo")
         vm.onEvent(RuleEditorEvent.SetType(RuleType.MIN_GOAL))
-        vm.onEvent(RuleEditorEvent.SetMinutes(5))
+        vm.onEvent(RuleEditorEvent.SetAmount(5))
         vm.onEvent(RuleEditorEvent.Save)
         vm.closed.first()
         assertThat(rules.current().single().target).isEqualTo(RuleTarget.App("com.duolingo"))
@@ -126,7 +175,7 @@ class RuleEditorViewModelTest {
         val vm = viewModel(ruleId = id)
         assertThat(vm.editing().isNew).isFalse()
         vm.onEvent(RuleEditorEvent.SelectKind(TargetKind.TOTAL))
-        vm.onEvent(RuleEditorEvent.SetMinutes(180))
+        vm.onEvent(RuleEditorEvent.SetAmount(180))
         vm.onEvent(RuleEditorEvent.Save)
         vm.closed.first()
         val saved = rules.current().single()
@@ -163,8 +212,8 @@ class RuleEditorViewModelTest {
         vm.editing()
         vm.onEvent(RuleEditorEvent.SetType(RuleType.MIN_GOAL))
         vm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Weekly))
-        vm.onEvent(RuleEditorEvent.SetMinutes(600)) // 10 h a week: more than a day allows
-        assertThat(vm.editing().form.minutes).isEqualTo(600)
+        vm.onEvent(RuleEditorEvent.SetAmount(600)) // 10 h a week: more than a day allows
+        assertThat(vm.editing().form.amount).isEqualTo(600)
         vm.onEvent(RuleEditorEvent.SetDays(emptySet())) // weekdays don't matter for a week
         vm.onEvent(RuleEditorEvent.Save)
         vm.closed.first()
@@ -175,12 +224,12 @@ class RuleEditorViewModelTest {
         val other = viewModel(ruleId = weekly.id)
         other.editing()
         other.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Daily)) // back to a day: clamped to 24 h
-        assertThat(other.editing().form.minutes).isEqualTo(600)
-        other.onEvent(RuleEditorEvent.SetMinutes(5000))
-        assertThat(other.editing().form.minutes).isEqualTo(1440)
+        assertThat(other.editing().form.amount).isEqualTo(600)
+        other.onEvent(RuleEditorEvent.SetAmount(5000))
+        assertThat(other.editing().form.amount).isEqualTo(1440)
         val course = RulePeriod.Custom(java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 14))
         other.onEvent(RuleEditorEvent.SetPeriod(course))
-        other.onEvent(RuleEditorEvent.SetMinutes(900))
+        other.onEvent(RuleEditorEvent.SetAmount(900))
         other.onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.toSet()))
         other.onEvent(RuleEditorEvent.Save)
         other.closed.first()

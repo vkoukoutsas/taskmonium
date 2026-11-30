@@ -62,12 +62,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.amountSuffix
 import com.vkoukoutsas.taskmonium.core.model.shortDate
@@ -104,7 +107,15 @@ internal fun RuleEditorContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(if (editing?.isNew == false) "Edit" else "New goal or limit") },
+                title = {
+                    Text(
+                        when {
+                            editing?.isNew == false -> "Edit"
+                            editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
+                            else -> "New goal or limit"
+                        },
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 },
@@ -168,10 +179,14 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
                 )
             }
         }
-        TargetSection(state, onEvent)
-        TypeSection(form.type, onEvent)
+        if (state.domain == TrackingDomain.FITNESS) {
+            FitnessTargetSection(state, onEvent)
+        } else {
+            TargetSection(state, onEvent)
+            TypeSection(form.type, onEvent)
+        }
         PeriodSection(form.period, state.showProblems && RuleProblem.INVALID_DATES in state.problems, onEvent)
-        AmountSection(form.minutes, form.type, form.period, onEvent)
+        AmountSection(form, onEvent)
         if (form.period == RulePeriod.Daily) {
             DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
         }
@@ -305,13 +320,14 @@ private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AmountSection(minutes: Int, type: RuleType, period: RulePeriod, onEvent: (RuleEditorEvent) -> Unit) {
-    val step = when {
-        minutes < STEP_SWITCH_MINUTES -> SMALL_STEP
-        minutes < HOURLY_STEP_FROM_MINUTES -> LARGE_STEP
-        else -> HOUR_STEP
-    }
-    val max = UsageRule.MAX_MINUTES * period.maxDays
+private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
+    val metric = form.metric
+    val amount = form.amount
+    val period = form.period
+    val step = AmountPresets.step(metric, amount)
+    val max = metric.maxPerDay * period.maxDays
+    val group = (form.target as? RuleTarget.Fitness)?.group
+    fun text(value: Int) = Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
     val per = when (period) {
         RulePeriod.Daily -> "per day"
         RulePeriod.Weekly -> "per week"
@@ -319,32 +335,30 @@ private fun AmountSection(minutes: Int, type: RuleType, period: RulePeriod, onEv
         is RulePeriod.Custom -> "in total for these dates"
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(if (type == RuleType.MIN_GOAL) "At least, $per" else "At most, $per")
+        SectionTitle(if (form.type == RuleType.MIN_GOAL) "At least, $per" else "At most, $per")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FilledTonalIconButton(
-                onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes - step)) },
-                enabled = minutes > UsageRule.MIN_MINUTES,
+                onClick = { onEvent(RuleEditorEvent.SetAmount(amount - step)) },
+                enabled = amount > metric.minPerDay,
             ) { Icon(Icons.Filled.Remove, contentDescription = "Less") }
-            Text(
-                formatDuration(minutes * MINUTE_MS),
-                style = MaterialTheme.typography.headlineMedium,
-            )
+            Text(text(amount), style = MaterialTheme.typography.headlineMedium)
             FilledTonalIconButton(
-                onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes + step)) },
-                enabled = minutes < max,
+                onClick = { onEvent(RuleEditorEvent.SetAmount(amount + step)) },
+                enabled = amount < max,
             ) { Icon(Icons.Filled.Add, contentDescription = "More") }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            presetsFor(period).forEach { preset ->
+            AmountPresets.presets(metric, period).filter { it <= max }.forEach { preset ->
                 FilterChip(
-                    selected = minutes == preset,
-                    onClick = { onEvent(RuleEditorEvent.SetMinutes(preset)) },
-                    label = { Text(formatDuration(preset * MINUTE_MS)) },
+                    selected = amount == preset,
+                    onClick = { onEvent(RuleEditorEvent.SetAmount(preset)) },
+                    label = { Text(text(preset)) },
                 )
             }
         }
         Text(
-            formatDurationForAccessibility(minutes * MINUTE_MS) + " " + period.amountSuffix(),
+            (if (metric.isTime) formatDurationForAccessibility(amount * MINUTE_MS) else text(amount)) + " " +
+                period.amountSuffix(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -416,11 +430,6 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
     }
 }
 
-private const val STEP_SWITCH_MINUTES = 30
-private const val HOURLY_STEP_FROM_MINUTES = 240
-private const val SMALL_STEP = 5
-private const val LARGE_STEP = 15
-private const val HOUR_STEP = 60
 private const val WORKDAYS = 5
 private const val MINUTE_MS = 60_000L
 
@@ -432,6 +441,7 @@ private fun RuleEditorPreview() {
             uiState = RuleEditorUiState.Editing(
                 form = RuleForm(RuleTarget.CategoryTarget(2), RuleType.MIN_GOAL, 120),
                 isNew = true,
+                domain = TrackingDomain.SCREEN_TIME,
                 apps = emptyList(),
                 categories = listOf(Category(1, "Social", 0xFF1E88E5), Category(2, "German learning", 0xFF43A047)),
                 target = null,

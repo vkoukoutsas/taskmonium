@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -7,11 +8,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
 import com.vkoukoutsas.taskmonium.ui.TaskmoniumApp
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -24,10 +29,14 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainActivityViewModel by viewModels()
 
+    /** FIT-13: a notification tap asks to open the Goals tab on its area (screen time or fitness). */
+    private var openGoals by mutableStateOf<TrackingDomain?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openGoals = intent.goalsDomain()
 
         // Keep the system splash until we know whether to show onboarding (one DataStore read, a few ms).
         splash.setKeepOnScreenCondition { viewModel.uiState.value is MainActivityUiState.Loading }
@@ -45,9 +54,26 @@ class MainActivity : ComponentActivity() {
                 // Start destination is decided ONCE; later preference changes (theme) must not reset navigation.
                 val showOnboarding = remember { ready.showOnboarding }
                 TaskmoniumTheme(darkTheme = darkTheme, dynamicColor = prefs.useDynamicColor) {
-                    TaskmoniumApp(startWithOnboarding = showOnboarding)
+                    TaskmoniumApp(
+                        startWithOnboarding = showOnboarding,
+                        fitnessEnabled = prefs.fitnessEnabled,
+                        openGoals = openGoals,
+                        onGoalsOpened = { openGoals = null },
+                    )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.goalsDomain()?.let { openGoals = it }
+    }
+
+    private fun Intent.goalsDomain(): TrackingDomain? = getStringExtra(RuleNotifier.EXTRA_OPEN_GOALS)?.let { name ->
+        TrackingDomain.entries.firstOrNull {
+            it.name ==
+                name
         }
     }
 }

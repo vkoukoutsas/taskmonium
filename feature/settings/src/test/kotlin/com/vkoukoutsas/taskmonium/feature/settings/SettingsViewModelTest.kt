@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.test.runTest
@@ -22,7 +23,9 @@ class SettingsViewModelTest {
     private val usage = TestUsageRepository()
     private val apps = TestAppRepository()
 
-    private fun viewModel() = SettingsViewModel(prefs, usage, apps) { "1.2.3-test" }
+    private val fitness = TestFitnessRepository()
+
+    private fun viewModel() = SettingsViewModel(prefs, usage, apps, fitness) { "1.2.3-test" }
 
     @Test
     fun `emits Success with current preferences, access, last refresh and version`() = runTest {

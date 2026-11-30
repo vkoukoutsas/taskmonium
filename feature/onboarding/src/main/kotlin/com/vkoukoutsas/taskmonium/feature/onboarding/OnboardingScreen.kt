@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Timer
@@ -24,9 +26,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +42,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun OnboardingScreen(onDone: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
@@ -56,7 +62,59 @@ internal fun OnboardingScreen(onDone: () -> Unit, viewModel: OnboardingViewModel
         }
     }
 
-    OnboardingContent(uiState = uiState, onGrantClick = { context.openUsageAccessSettings() })
+    val scope = rememberCoroutineScope()
+    val request = rememberHealthConnectPermissionRequest { viewModel.onHealthConnectAnswered(connect = true) }
+    when (uiState.step) {
+        OnboardingStep.USAGE_ACCESS ->
+            OnboardingContent(uiState = uiState, onGrantClick = { context.openUsageAccessSettings() })
+
+        OnboardingStep.HEALTH_CONNECT -> HealthConnectPage(
+            onConnect = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
+            onNotNow = { viewModel.onHealthConnectAnswered(connect = false) },
+        )
+    }
+}
+
+/** FIT-10: optional, after usage access on the first run. "Not now" leaves the Fitness tab not connected. */
+@Composable
+internal fun HealthConnectPage(onConnect: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.DirectionsWalk,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp).align(Alignment.CenterHorizontally),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                "Also track steps, walks and rides?",
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Point(
+                Icons.Outlined.Favorite,
+                "Taskmonium can read your steps and your walks, hikes and bike rides from Health Connect, where your " +
+                    "phone, watch and fitness apps keep them. Then you can set fitness goals too.",
+            )
+            Point(
+                Icons.Outlined.Lock,
+                "It only reads, never changes anything in Health Connect, and the data stays on this phone.",
+            )
+            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
+            TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
+            Text(
+                "You can connect later from the Fitness tab or Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

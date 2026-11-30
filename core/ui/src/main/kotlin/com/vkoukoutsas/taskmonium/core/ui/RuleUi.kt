@@ -7,24 +7,34 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Hiking
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import java.time.DayOfWeek
 
 /** Bar and status color: green when reached or on track, amber at 80 %, red over a cap; grey when not measured. */
@@ -70,26 +80,52 @@ fun RuleProgressRow(
                 contentDescription = listOfNotNull(
                     targetName,
                     ruleAmountText(progress.rule),
-                    "used ${formatDurationForAccessibility(progress.used)}".takeIf { measured },
+                    "used ${spokenAmount(progress)}".takeIf { measured && progress.hasData },
                     status,
                     note,
                 ).joinToString(", ")
             },
-        leadingContent = { RuleTargetIcon(packageName, categoryColorArgb, isMissing) },
+        leadingContent = { RuleTargetIcon(packageName, categoryColorArgb, isMissing, progress.rule.target) },
         content = { Text(targetName) },
         supportingContent = { RuleProgressDetails(progress, measured, status, note) },
     )
 }
 
-/** App icon, category dot, a phone for all screen time, or a broken link for a missing target. */
+/**
+ * App icon, category dot, a phone for all screen time, a walker, bike or runner for a fitness goal, or a broken link
+ * for a missing target.
+ */
 @Composable
-fun RuleTargetIcon(packageName: String?, categoryColorArgb: Long?, isMissing: Boolean) {
+fun RuleTargetIcon(packageName: String?, categoryColorArgb: Long?, isMissing: Boolean, target: RuleTarget? = null) {
     when {
+        target is RuleTarget.Fitness -> Icon(
+            fitnessIcon(target),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+        )
+
         isMissing && packageName == null -> Icon(Icons.Outlined.LinkOff, contentDescription = null)
+
         packageName != null -> AppIcon(packageName)
+
         categoryColorArgb != null -> CategoryDot(categoryColorArgb, size = 24.dp)
+
         else -> Icon(Icons.Outlined.Smartphone, contentDescription = null, modifier = Modifier.size(24.dp))
     }
+}
+
+/** Steps and walks: a walker; rides: a bike; any activity: a runner. */
+fun fitnessIcon(target: RuleTarget.Fitness): ImageVector = when {
+    target.metric == RuleMetric.STEPS -> Icons.AutoMirrored.Outlined.DirectionsWalk
+    target.group == ActivityGroup.CYCLING -> Icons.AutoMirrored.Outlined.DirectionsBike
+    target.group == ActivityGroup.WALKING_HIKING -> Icons.Outlined.Hiking
+    else -> Icons.AutoMirrored.Outlined.DirectionsRun
+}
+
+private fun spokenAmount(progress: RuleProgress): String = if (progress.rule.metric.isTime) {
+    formatDurationForAccessibility(progress.used)
+} else {
+    progress.rule.formatAmount(progress.used)
 }
 
 @Composable
@@ -113,11 +149,9 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (showProgress) {
-                // DES-02: tabular figures for both durations.
-                Text(
-                    formatDurationText(progress.used) + formatDurationText(progress.targetAmount, prefix = " of "),
-                )
+            if (showProgress && progress.hasData) {
+                // DES-02: tabular figures for the numbers.
+                Text(progressText(progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
             }
             status?.let { Text(it, color = if (showProgress) color else Color.Unspecified) }
         }

@@ -48,6 +48,7 @@ import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
+import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import java.time.LocalDate
@@ -57,6 +58,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CategoriesScreen(
     onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit,
+    onShowApps: () -> Unit = {},
     viewModel: CategoriesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,7 +66,7 @@ internal fun CategoriesScreen(
         viewModel.onEvent(CategoriesEvent.Resumed)
         onPauseOrDispose { }
     }
-    CategoriesContent(uiState, viewModel::onEvent, onCategoryClick)
+    CategoriesContent(uiState, viewModel::onEvent, onCategoryClick, onShowApps = onShowApps)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,12 +76,24 @@ internal fun CategoriesContent(
     onEvent: (CategoriesEvent) -> Unit,
     onCategoryClick: (Long, PeriodKind, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    onShowApps: () -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Categories") }) },
+        topBar = {
+            Column {
+                TopAppBar(title = { Text("Screen time") })
+                // FIT-10: Categories live inside the Screen time tab.
+                ScreenTimeViewSwitch(
+                    showingCategories = true,
+                    onApps = onShowApps,
+                    onCategories = {},
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        },
         floatingActionButton = {
             if (uiState is CategoriesUiState.Success) {
                 ExtendedFloatingActionButton(

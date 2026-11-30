@@ -8,12 +8,15 @@ import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -29,22 +32,43 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import javax.inject.Inject
 
-/** What the editor is changing. [target] = null: nothing chosen yet. */
+/**
+ * What the editor is changing. [target] = null: nothing chosen yet. [amount] is in the target's unit: minutes for
+ * screen time and activity time, steps, or sessions.
+ */
 data class RuleForm(
     val target: RuleTarget?,
     val type: RuleType = RuleType.LIMIT,
-    val minutes: Int = DEFAULT_MINUTES,
+    val amount: Int = DEFAULT_MINUTES,
     val days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     val enabled: Boolean = true,
     val period: RulePeriod = RulePeriod.Daily,
 ) {
+    /** The metric of the target; screen time while nothing is chosen. */
+    val metric: RuleMetric get() = target?.metric ?: RuleMetric.SCREEN_TIME
+
     companion object {
         const val DEFAULT_MINUTES = 60
+
+        /** A new fitness goal: 8,000 steps a day. */
+        val NEW_FITNESS = RuleForm(
+            target = RuleTarget.Fitness(RuleMetric.STEPS),
+            type = RuleType.MIN_GOAL,
+            amount = AmountPresets.default(RuleMetric.STEPS, RulePeriod.Daily),
+        )
     }
 }
 
 /** Which kind of target the "What" chips show. */
 enum class TargetKind { APP, CATEGORY, TOTAL }
+
+/** FIT-13: what a fitness goal counts. */
+enum class FitnessChoice(val metric: RuleMetric?, val group: ActivityGroup?, val label: String) {
+    STEPS(RuleMetric.STEPS, null, "Steps"),
+    WALKING_HIKING(null, ActivityGroup.WALKING_HIKING, "Walking & hiking"),
+    CYCLING(null, ActivityGroup.CYCLING, "Cycling"),
+    ANY(null, null, "Any activity"),
+}
 
 sealed interface RuleEditorUiState {
     data object Loading : RuleEditorUiState
@@ -55,6 +79,8 @@ sealed interface RuleEditorUiState {
     data class Editing(
         val form: RuleForm,
         val isNew: Boolean,
+        /** Screen time or fitness: decides which sections the editor shows. */
+        val domain: TrackingDomain,
         /** Apps that can be targeted (not hidden), by name. */
         val apps: List<TrackedApp>,
         val categories: List<Category>,
@@ -67,7 +93,16 @@ sealed interface RuleEditorUiState {
         val showProblems: Boolean,
         /** The kind picked with the chips, before a concrete app or category is chosen. */
         val kind: TargetKind?,
-    ) : RuleEditorUiState
+    ) : RuleEditorUiState {
+        val fitnessChoice: FitnessChoice?
+            get() = (form.target as? RuleTarget.Fitness)?.let { target ->
+                if (target.metric == RuleMetric.STEPS) {
+                    FitnessChoice.STEPS
+                } else {
+                    FitnessChoice.entries.first { it.metric == null && it.group == target.group }
+                }
+            }
+    }
 }
 
 sealed interface RuleEditorEvent {
@@ -75,21 +110,29 @@ sealed interface RuleEditorEvent {
     data class SelectApp(val packageName: String) : RuleEditorEvent
     data class SelectCategory(val categoryId: Long) : RuleEditorEvent
     data class SetType(val type: RuleType) : RuleEditorEvent
-    data class SetMinutes(val minutes: Int) : RuleEditorEvent
+
+    /** The amount in the target's unit (minutes, steps, sessions). */
+    data class SetAmount(val amount: Int) : RuleEditorEvent
     data class ToggleDay(val day: DayOfWeek) : RuleEditorEvent
     data class SetDays(val days: Set<DayOfWeek>) : RuleEditorEvent
     data class SetEnabled(val enabled: Boolean) : RuleEditorEvent
 
     /** Every day, each week, each month or custom dates; the amount is for the whole period. */
     data class SetPeriod(val period: RulePeriod) : RuleEditorEvent
+
+    /** FIT-13: steps, or an activity group (or any activity). */
+    data class SelectFitness(val choice: FitnessChoice) : RuleEditorEvent
+
+    /** FIT-13: count an activity's minutes or its sessions. */
+    data class SetActivityMeasure(val metric: RuleMetric) : RuleEditorEvent
     data object Save : RuleEditorEvent
     data object Delete : RuleEditorEvent
 }
 
 /**
- * GOAL-02: create or edit an app, category or total rule. Opened empty, for a rule ([KEY_RULE] > 0), or prefilled with
- * an app (DET-04, [KEY_PACKAGE]) or a category ([KEY_CATEGORY]). Validation is the model's own (1–1440 min, ≥ 1 day,
- * an enabled rule needs a target), so editor and repository agree.
+ * GOAL-02 / FIT-13: create or edit a rule. Opened empty, for a rule ([KEY_RULE] > 0), prefilled with an app (DET-04,
+ * [KEY_PACKAGE]) or a category ([KEY_CATEGORY]), or as a new fitness goal ([KEY_DOMAIN] = FITNESS). Validation is the
+ * model's own, so editor and repository agree.
  */
 @HiltViewModel
 class RuleEditorViewModel @Inject constructor(
@@ -102,6 +145,9 @@ class RuleEditorViewModel @Inject constructor(
     private val ruleId: Long = savedStateHandle.get<Long>(KEY_RULE) ?: 0L
     private val presetPackage: String? = savedStateHandle.get<String>(KEY_PACKAGE)
     private val presetCategory: Long = savedStateHandle.get<Long>(KEY_CATEGORY) ?: 0L
+    private val presetDomain: TrackingDomain = savedStateHandle.get<String>(KEY_DOMAIN)
+        ?.let { name -> TrackingDomain.entries.firstOrNull { it.name == name } }
+        ?: TrackingDomain.SCREEN_TIME
 
     private var original: UsageRule? = null
     private val form = MutableStateFlow<RuleForm?>(null)
@@ -123,15 +169,10 @@ class RuleEditorViewModel @Inject constructor(
                     return@launch
                 }
                 original = rule
-                form.value = RuleForm(
-                    rule.target,
-                    rule.type,
-                    rule.amount,
-                    rule.activeDays,
-                    rule.enabled,
-                    rule.period,
-                )
+                form.value = RuleForm(rule.target, rule.type, rule.amount, rule.activeDays, rule.enabled, rule.period)
                 kind.value = rule.target.kind()
+            } else if (presetDomain == TrackingDomain.FITNESS) {
+                form.value = RuleForm.NEW_FITNESS
             } else {
                 val target = presetPackage?.let(RuleTarget::App)
                     ?: presetCategory.takeIf { it > 0 }?.let(RuleTarget::CategoryTarget)
@@ -160,6 +201,7 @@ class RuleEditorViewModel @Inject constructor(
             else -> RuleEditorUiState.Editing(
                 form = current,
                 isNew = ruleId == 0L,
+                domain = original?.domain ?: current.target?.metric?.domain ?: presetDomain,
                 apps = apps,
                 categories = categories,
                 target = describeTarget(current, apps, categories),
@@ -188,13 +230,11 @@ class RuleEditorViewModel @Inject constructor(
 
         is RuleEditorEvent.SetType -> copy(type = event.type)
 
-        is RuleEditorEvent.SetMinutes -> copy(
-            minutes = event.minutes.coerceIn(UsageRule.MIN_MINUTES, maxMinutes(period)),
-        )
+        is RuleEditorEvent.SetAmount -> copy(amount = event.amount.coerceIn(metric.minPerDay, maxAmount(period)))
 
         is RuleEditorEvent.SetPeriod -> copy(
             period = event.period,
-            minutes = minutes.coerceAtMost(maxMinutes(event.period)),
+            amount = amount.coerceAtMost(maxAmount(event.period)),
         )
 
         is RuleEditorEvent.ToggleDay -> copy(days = if (event.day in days) days - event.day else days + event.day)
@@ -202,6 +242,12 @@ class RuleEditorViewModel @Inject constructor(
         is RuleEditorEvent.SetDays -> copy(days = event.days)
 
         is RuleEditorEvent.SetEnabled -> copy(enabled = event.enabled)
+
+        is RuleEditorEvent.SelectFitness -> selectFitness(event.choice)
+
+        is RuleEditorEvent.SetActivityMeasure -> withFitnessTarget(
+            RuleTarget.Fitness(event.metric, (target as? RuleTarget.Fitness)?.group),
+        )
 
         else -> this
     }
@@ -257,13 +303,11 @@ class RuleEditorViewModel @Inject constructor(
         return rule(form, target).problems()
     }
 
-    private fun maxMinutes(period: RulePeriod) = UsageRule.MAX_MINUTES * period.maxDays
-
     private fun rule(form: RuleForm, target: RuleTarget) = UsageRule(
         id = original?.id ?: 0,
         target = target,
         type = form.type,
-        amount = form.minutes,
+        amount = form.amount,
         activeDays = form.days,
         enabled = form.enabled,
         uid = original?.uid.orEmpty(),
@@ -283,5 +327,53 @@ class RuleEditorViewModel @Inject constructor(
         const val KEY_RULE = "ruleId"
         const val KEY_PACKAGE = "packageName"
         const val KEY_CATEGORY = "categoryId"
+        const val KEY_DOMAIN = "domain"
+    }
+}
+
+/** GOAL-02 / FIT-13: presets, usual amounts and −/+ steps per metric and period. */
+@Suppress("MagicNumber") // the preset amounts themselves
+internal object AmountPresets {
+    fun presets(metric: RuleMetric, period: RulePeriod): List<Int> = when (metric) {
+        RuleMetric.SCREEN_TIME -> presetsFor(period)
+
+        RuleMetric.STEPS -> when (period) {
+            RulePeriod.Daily -> listOf(5_000, 8_000, 10_000, 12_000)
+            RulePeriod.Weekly, is RulePeriod.Custom -> listOf(35_000, 50_000, 60_000, 70_000)
+            else -> listOf(150_000, 250_000, 300_000)
+        }
+
+        RuleMetric.ACTIVITY_MINUTES -> when (period) {
+            RulePeriod.Daily -> listOf(20, 30, 45, 60)
+            RulePeriod.Weekly, is RulePeriod.Custom -> listOf(90, 150, 300)
+            else -> listOf(600, 900, 1200)
+        }
+
+        RuleMetric.ACTIVITY_SESSIONS -> when (period) {
+            RulePeriod.Daily -> listOf(1, 2)
+            RulePeriod.Weekly, is RulePeriod.Custom -> listOf(1, 2, 3, 5)
+            else -> listOf(4, 8, 12)
+        }
+    }
+
+    /** The usual amount when a metric is picked: 8,000 steps a day, 150 minutes a week, 3 sessions a week… */
+    fun default(metric: RuleMetric, period: RulePeriod): Int = when (metric) {
+        RuleMetric.SCREEN_TIME -> RuleForm.DEFAULT_MINUTES
+        RuleMetric.STEPS -> presets(metric, period)[1]
+        RuleMetric.ACTIVITY_MINUTES -> presets(metric, period)[1]
+        RuleMetric.ACTIVITY_SESSIONS -> if (period == RulePeriod.Daily) 1 else presets(metric, period)[2]
+    }
+
+    /** −/+ step for [amount]: 5 / 15 / 60 minutes, 500 / 1,000 steps, 1 session. */
+    fun step(metric: RuleMetric, amount: Int): Int = when (metric) {
+        RuleMetric.STEPS -> if (amount < 10_000) 500 else 1_000
+
+        RuleMetric.ACTIVITY_SESSIONS -> 1
+
+        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> when {
+            amount < 30 -> 5
+            amount < 240 -> 15
+            else -> 60
+        }
     }
 }

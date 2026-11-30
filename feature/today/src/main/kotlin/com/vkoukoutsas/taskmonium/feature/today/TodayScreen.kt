@@ -58,6 +58,7 @@ import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
+import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,6 +69,7 @@ import java.time.format.FormatStyle
 internal fun TodayScreen(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
+    onShowCategories: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +82,7 @@ internal fun TodayScreen(
         onEvent = viewModel::onEvent,
         onAppClick = onAppClick,
         onGrantAccessClick = onGrantAccessClick,
+        onShowCategories = onShowCategories,
     )
 }
 
@@ -91,21 +94,31 @@ internal fun TodayContent(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowCategories: () -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text("Screen time") },
-                actions = {
-                    if (uiState is TodayUiState.Success) {
-                        IconButton(onClick = { onEvent(TodayEvent.Refresh) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+            Column {
+                TopAppBar(
+                    title = { Text("Screen time") },
+                    actions = {
+                        if (uiState is TodayUiState.Success) {
+                            IconButton(onClick = { onEvent(TodayEvent.Refresh) }) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+                // FIT-10: Categories live inside the Screen time tab.
+                ScreenTimeViewSwitch(
+                    showingCategories = false,
+                    onApps = {},
+                    onCategories = onShowCategories,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
         },
     ) { padding ->
         when (uiState) {

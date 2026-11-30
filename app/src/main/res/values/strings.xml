@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Taskmonium</string>
-    <string name="tab_today">Today</string>
-    <string name="tab_categories">Categories</string>
+    <string name="tab_screen_time">Screen time</string>
+    <string name="tab_fitness">Fitness</string>
     <string name="tab_goals">Goals</string>
     <string name="tab_settings">Settings</string>
 </resources>

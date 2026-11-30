@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
@@ -8,10 +9,14 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.FitnessHour
+import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
@@ -38,6 +43,7 @@ class GoalsViewModelTest {
     private val apps = TestAppRepository()
     private val categories = TestCategoryRepository()
     private val rules = TestUsageRuleRepository()
+    private val fitness = TestFitnessRepository()
     private val time = object : TimeSource {
         override fun nowMillis() = at(15)
         override fun zone(): ZoneId = this@GoalsViewModelTest.zone
@@ -66,15 +72,17 @@ class GoalsViewModelTest {
 
     private fun at(hour: Int, minute: Int = 0) = today.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
 
-    private fun viewModel() = GoalsViewModel(
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = GoalsViewModel(
         usage,
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
-            EvaluateFitnessRulesUseCase(TestFitnessRepository(), rules, TestUserDataRepository()),
+            EvaluateFitnessRulesUseCase(fitness, rules, TestUserDataRepository()),
             apps,
             categories,
         ),
         ObserveClockUseCase(usage, time),
+        fitness,
+        handle,
     )
 
     @Test
@@ -130,6 +138,41 @@ class GoalsViewModelTest {
             assertThat((awaitItem() as GoalsUiState.Success).items).isEmpty()
             rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(FUN), RuleType.LIMIT, 60))
             assertThat((awaitItem() as GoalsUiState.Success).limits).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `goals are split into screen time and fitness, and the route picks the tab`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
+        rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
+        fitness.setHours(listOf(FitnessHour(FitnessMetric.STEPS, at(9), 3000.0)))
+
+        val vm = viewModel()
+        vm.uiState.test {
+            val screen = awaitItem() as GoalsUiState.Success
+            assertThat(screen.domain).isEqualTo(TrackingDomain.SCREEN_TIME)
+            assertThat(screen.showsDomainTabs).isTrue()
+            assertThat(screen.goals.map { it.target.name }).containsExactly("German learning")
+
+            vm.onEvent(GoalsEvent.SelectDomain(TrackingDomain.FITNESS))
+            val fit = awaitItem() as GoalsUiState.Success
+            assertThat(fit.goals.map { it.target.name }).containsExactly("Steps")
+            assertThat(fit.goals.single().progress.used).isEqualTo(3000)
+            assertThat(fit.limits).isEmpty()
+        }
+        val fromNotification = viewModel(SavedStateHandle(mapOf("domain" to "FITNESS")))
+        fromNotification.uiState.test {
+            assertThat((awaitItem() as GoalsUiState.Success).domain).isEqualTo(TrackingDomain.FITNESS)
+        }
+    }
+
+    @Test
+    fun `with fitness off there is only screen time`() = runTest {
+        fitness.updateStatus { it.copy(enabled = false) }
+        viewModel(SavedStateHandle(mapOf("domain" to "FITNESS"))).uiState.test {
+            val state = awaitItem() as GoalsUiState.Success
+            assertThat(state.showsDomainTabs).isFalse()
+            assertThat(state.domain).isEqualTo(TrackingDomain.SCREEN_TIME)
         }
     }
 

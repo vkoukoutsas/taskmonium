@@ -11,8 +11,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
@@ -23,7 +26,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +52,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.ui.RuleProgressRow
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
@@ -54,9 +60,10 @@ import java.time.LocalDate
 
 @Composable
 internal fun GoalsScreen(
-    onAddRule: () -> Unit,
+    onAddRule: (TrackingDomain) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
     onGrantAccessClick: () -> Unit,
+    onOpenFitness: () -> Unit,
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,31 +74,41 @@ internal fun GoalsScreen(
     GoalsContent(
         uiState,
         viewModel::onEvent,
-        onAddRule,
-        onEditRule,
-        onGrantAccessClick,
+        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness),
         notifications = rememberNotificationPermission(),
     )
 }
+
+/** What the Goals tab can open. */
+internal data class GoalsActions(
+    val onAddRule: (TrackingDomain) -> Unit,
+    val onEditRule: (Long) -> Unit,
+    val onGrantAccessClick: () -> Unit,
+    val onOpenFitness: () -> Unit,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GoalsContent(
     uiState: GoalsUiState,
     onEvent: (GoalsEvent) -> Unit,
-    onAddRule: () -> Unit,
-    onEditRule: (Long) -> Unit,
-    onGrantAccessClick: () -> Unit,
+    actions: GoalsActions,
     modifier: Modifier = Modifier,
     notifications: NotificationPermission = NotificationPermission(allowed = true, request = {}),
 ) {
+    val success = uiState as? GoalsUiState.Success
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Goals & limits") }) },
+        topBar = {
+            Column {
+                TopAppBar(title = { Text("Goals") })
+                if (success?.showsDomainTabs == true) DomainTabs(success.domain, onEvent)
+            }
+        },
         floatingActionButton = {
-            if (uiState is GoalsUiState.Success && uiState.items.isNotEmpty()) {
+            if (success != null && success.items.isNotEmpty()) {
                 ExtendedFloatingActionButton(
-                    onClick = onAddRule,
+                    onClick = { actions.onAddRule(success.domain) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("Add") },
                 )
@@ -104,20 +121,51 @@ internal fun GoalsContent(
             }
 
             is GoalsUiState.Success -> if (uiState.items.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Outlined.Flag,
-                    title = "No goals or limits yet",
-                    body = "Set a minimum for what you want more of, like “German learning: at least 2 hours”, " +
-                        "or a limit for what you want less of, like “Entertainment: at most 1 hour”. " +
-                        "Per app or per category.",
-                    actionLabel = "Add a goal or limit",
-                    onAction = onAddRule,
-                    modifier = Modifier.padding(padding),
-                )
+                EmptyGoals(uiState.domain, actions, Modifier.padding(padding))
             } else {
-                RuleList(uiState, onEvent, onEditRule, onGrantAccessClick, notifications, Modifier.padding(padding))
+                RuleList(uiState, onEvent, actions, notifications, Modifier.padding(padding))
             }
         }
+    }
+}
+
+/** FIT-13: "Screen time | Fitness", remembered by the view model. */
+@Composable
+private fun DomainTabs(domain: TrackingDomain, onEvent: (GoalsEvent) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = domain.ordinal) {
+        TrackingDomain.entries.forEach { option ->
+            Tab(
+                selected = option == domain,
+                onClick = { onEvent(GoalsEvent.SelectDomain(option)) },
+                text = { Text(if (option == TrackingDomain.SCREEN_TIME) "Screen time" else "Fitness") },
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyGoals(domain: TrackingDomain, actions: GoalsActions, modifier: Modifier) {
+    if (domain == TrackingDomain.FITNESS) {
+        EmptyState(
+            icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
+            title = "No fitness goals yet",
+            body = "Set a goal for steps, like “8,000 steps a day”, or for walks, hikes and rides, like " +
+                "“3 rides a week”. Weekly and monthly goals let a lazy day be made up later.",
+            actionLabel = "Add a fitness goal",
+            onAction = { actions.onAddRule(TrackingDomain.FITNESS) },
+            modifier = modifier,
+        )
+    } else {
+        EmptyState(
+            icon = Icons.Outlined.Flag,
+            title = "No goals or limits yet",
+            body = "Set a minimum for what you want more of, like “German learning: at least 2 hours”, " +
+                "or a limit for what you want less of, like “Entertainment: at most 1 hour”. " +
+                "Per app or per category.",
+            actionLabel = "Add a goal or limit",
+            onAction = { actions.onAddRule(TrackingDomain.SCREEN_TIME) },
+            modifier = modifier,
+        )
     }
 }
 
@@ -125,32 +173,16 @@ internal fun GoalsContent(
 private fun RuleList(
     state: GoalsUiState.Success,
     onEvent: (GoalsEvent) -> Unit,
-    onEditRule: (Long) -> Unit,
-    onGrantAccessClick: () -> Unit,
+    actions: GoalsActions,
     notifications: NotificationPermission,
     modifier: Modifier = Modifier,
 ) {
-    val measured = state.hasUsageAccess
+    val measured = state.measured
     LazyColumn(modifier.fillMaxSize()) {
-        when {
-            !state.hasUsageAccess -> item {
-                Banner(
-                    icon = Icons.Outlined.Lock,
-                    text = "Usage access is off, so today's progress can't be measured.",
-                    action = "Allow",
-                    onAction = onGrantAccessClick,
-                )
-            }
-
-            state.isStale -> item {
-                val since = state.lastRefreshedAt?.let { " Showing usage up to ${formatTimeOfDay(it)}." }.orEmpty()
-                Banner(
-                    icon = Icons.Outlined.Schedule,
-                    text = "Not updated recently.$since",
-                    action = "Retry",
-                    onAction = { onEvent(GoalsEvent.Refresh) },
-                )
-            }
+        if (state.domain == TrackingDomain.FITNESS) {
+            fitnessBanners(state, actions.onOpenFitness)
+        } else {
+            screenTimeBanners(state, onEvent, actions.onGrantAccessClick)
         }
         if (!notifications.allowed && state.items.any { it.rule.enabled }) {
             item {
@@ -163,19 +195,78 @@ private fun RuleList(
             }
         }
         if (measured) item { Summary(state) }
-        section("Limits", state.limits, measured, onEditRule)
-        section("Goals", state.goals, measured, onEditRule)
-        section("Not active today", state.notToday, measured, onEditRule)
-        section("Paused", state.paused, measured, onEditRule)
+        section("Limits", state.limits, measured, actions.onEditRule)
+        section("Goals", state.goals, measured, actions.onEditRule)
+        section("Not active today", state.notToday, measured, actions.onEditRule)
+        section("Paused", state.paused, measured, actions.onEditRule)
         item {
             Text(
-                "Today's usage of apps that aren't hidden. An app's minutes count for its own rules, its " +
-                    "category's rules and all screen time.",
+                if (state.domain == TrackingDomain.FITNESS) {
+                    "Steps, walks, hikes and rides from Health Connect. An activity recorded by two apps counts once."
+                } else {
+                    "Today's usage of apps that aren't hidden. An app's minutes count for its own rules, its " +
+                        "category's rules and all screen time."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
             )
         }
+    }
+}
+
+private fun LazyListScope.screenTimeBanners(
+    state: GoalsUiState.Success,
+    onEvent: (GoalsEvent) -> Unit,
+    onGrantAccessClick: () -> Unit,
+) {
+    when {
+        !state.hasUsageAccess -> item {
+            Banner(
+                icon = Icons.Outlined.Lock,
+                text = "Usage access is off, so today's progress can't be measured.",
+                action = "Allow",
+                onAction = onGrantAccessClick,
+            )
+        }
+
+        state.isStale -> item {
+            val since = state.lastRefreshedAt?.let { " Showing usage up to ${formatTimeOfDay(it)}." }.orEmpty()
+            Banner(
+                icon = Icons.Outlined.Schedule,
+                text = "Not updated recently.$since",
+                action = "Retry",
+                onAction = { onEvent(GoalsEvent.Refresh) },
+            )
+        }
+    }
+}
+
+/** FIT-13: Health Connect not connected, no background access, a failed sync, the history import. */
+private fun LazyListScope.fitnessBanners(state: GoalsUiState.Success, onOpenFitness: () -> Unit) {
+    val fitness = state.fitness ?: return
+    val permissions = fitness.permissions
+    val banner: Triple<ImageVector, String, String>? = when {
+        !fitness.connected -> Triple(Icons.Outlined.LinkOff, "Health Connect isn't connected.", "Connect")
+
+        permissions.backgroundAvailable && !permissions.background -> Triple(
+            Icons.Outlined.Schedule,
+            "No background access: progress updates when you open the app, and there are no fitness reminders.",
+            "Fix",
+        )
+
+        fitness.lastSyncFailed -> Triple(Icons.Outlined.ErrorOutline, "Couldn't read Health Connect.", "Open")
+
+        fitness.import.running -> Triple(
+            Icons.Outlined.Schedule,
+            "Importing history from Health Connect. Weekly and monthly progress fills in as it goes.",
+            "Open",
+        )
+
+        else -> null
+    }
+    banner?.let { (icon, text, action) ->
+        item(key = "fitness-banner") { Banner(icon, text, action, onOpenFitness) }
     }
 }
 
@@ -256,7 +347,7 @@ private fun GoalsPreview() {
     TaskmoniumTheme {
         GoalsContent(
             uiState = GoalsUiState.Success(
-                items = listOf(
+                allItems = listOf(
                     item(
                         1,
                         RuleTarget.CategoryTarget(2),
@@ -275,25 +366,15 @@ private fun GoalsPreview() {
                         RuleStatus.WARNING,
                         RuleTargetInfo("Entertainment", categoryColorArgb = 0xFFD81B60),
                     ),
-                    item(
-                        3,
-                        RuleTarget.App("com.duolingo"),
-                        RuleType.MIN_GOAL,
-                        5,
-                        12,
-                        RuleStatus.REACHED,
-                        RuleTargetInfo("Duolingo", packageName = "com.duolingo"),
-                    ),
                 ),
                 today = LocalDate.of(2026, 11, 30),
+                domain = TrackingDomain.SCREEN_TIME,
                 hasUsageAccess = true,
                 lastRefreshedAt = null,
                 isStale = false,
             ),
             onEvent = {},
-            onAddRule = {},
-            onEditRule = {},
-            onGrantAccessClick = {},
+            actions = GoalsActions({}, {}, {}, {}),
         )
     }
 }

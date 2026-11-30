@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,8 @@ import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
+import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(onHiddenAppsClick: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -52,11 +55,14 @@ internal fun SettingsScreen(onHiddenAppsClick: () -> Unit, viewModel: SettingsVi
         viewModel.onEvent(SettingsEvent.Resumed)
         onPauseOrDispose { }
     }
+    val scope = rememberCoroutineScope()
+    val request = rememberHealthConnectPermissionRequest { viewModel.onEvent(SettingsEvent.HealthPermissionsChanged) }
     SettingsContent(
         uiState = uiState,
         onEvent = viewModel::onEvent,
         onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
         onHiddenAppsClick = onHiddenAppsClick,
+        onConnectHealth = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
     )
 }
 
@@ -68,6 +74,7 @@ internal fun SettingsContent(
     onUsageAccessClick: () -> Unit,
     onHiddenAppsClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onConnectHealth: () -> Unit = {},
 ) {
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
         when (uiState) {
@@ -83,6 +90,7 @@ internal fun SettingsContent(
                 onEvent,
                 onUsageAccessClick,
                 onHiddenAppsClick,
+                onConnectHealth,
                 Modifier.padding(padding),
             )
         }
@@ -95,6 +103,7 @@ private fun SettingsList(
     onEvent: (SettingsEvent) -> Unit,
     onUsageAccessClick: () -> Unit,
     onHiddenAppsClick: () -> Unit,
+    onConnectHealth: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -151,6 +160,12 @@ private fun SettingsList(
         }
 
         HorizontalDivider()
+        SectionHeader("Health Connect")
+        state.fitness?.let {
+            HealthConnectSection(it, state.preferences.celebrateFitnessGoals, onEvent, onConnectHealth)
+        }
+
+        HorizontalDivider()
         SectionHeader("Appearance")
         ListItem(content = { Text("Theme") })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -190,9 +205,10 @@ private fun SettingsList(
             content = { Text("Usage is processed on this phone") },
             supportingContent = {
                 Text(
-                    "Taskmonium has no account, no server and no internet permission. Android may back up " +
-                        "your usage history and settings to your Google account, or transfer them to a new " +
-                        "phone, depending on your device's backup settings.",
+                    "Taskmonium has no account, no server and no internet permission. Steps and activities are " +
+                        "only read from Health Connect, never changed there. Android may back up your usage and " +
+                        "fitness history and settings to your Google account, or transfer them to a new phone, " +
+                        "depending on your device's backup settings.",
                 )
             },
         )

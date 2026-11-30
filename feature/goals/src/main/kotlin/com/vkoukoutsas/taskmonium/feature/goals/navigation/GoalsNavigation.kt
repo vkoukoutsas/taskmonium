@@ -4,28 +4,54 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.feature.goals.GoalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.RuleEditorScreen
 import kotlinx.serialization.Serializable
 
-@Serializable
-data object GoalsRoute
-
 /**
- * GOAL-02 editor. Property names are read by RuleEditorViewModel from SavedStateHandle: rename both together.
- * [ruleId] 0 = new rule; a new rule can be prefilled with an app ([packageName], DET-04) or a category ([categoryId]).
+ * The Goals tab. [domain] (a TrackingDomain name) opens the Screen time or Fitness tab, e.g. from a notification;
+ * null keeps the last one. Read by GoalsViewModel from SavedStateHandle: rename both together.
  */
 @Serializable
-data class RuleEditorRoute(val ruleId: Long = 0, val packageName: String? = null, val categoryId: Long = 0)
+data class GoalsRoute(val domain: String? = null)
 
-fun NavController.navigateToGoals(navOptions: NavOptions? = null) = navigate(GoalsRoute, navOptions)
+/**
+ * GOAL-02 / FIT-13 editor. Property names are read by RuleEditorViewModel from SavedStateHandle: rename both together.
+ * [ruleId] 0 = new rule; a new rule can be prefilled with an app ([packageName], DET-04), a category ([categoryId]) or
+ * be a fitness goal ([domain] = FITNESS).
+ */
+@Serializable
+data class RuleEditorRoute(
+    val ruleId: Long = 0,
+    val packageName: String? = null,
+    val categoryId: Long = 0,
+    val domain: String? = null,
+)
 
-fun NavController.navigateToRuleEditor(ruleId: Long = 0, packageName: String? = null, categoryId: Long = 0) =
-    navigate(RuleEditorRoute(ruleId, packageName, categoryId))
+fun NavController.navigateToGoals(domain: TrackingDomain? = null, navOptions: NavOptions? = null) =
+    navigate(GoalsRoute(domain?.name), navOptions)
 
-fun NavGraphBuilder.goalsScreen(onAddRule: () -> Unit, onEditRule: (Long) -> Unit, onGrantAccessClick: () -> Unit) {
+fun NavController.navigateToRuleEditor(
+    ruleId: Long = 0,
+    packageName: String? = null,
+    categoryId: Long = 0,
+    domain: TrackingDomain? = null,
+) = navigate(RuleEditorRoute(ruleId, packageName, categoryId, domain?.name))
+
+fun NavGraphBuilder.goalsScreen(
+    onAddRule: (TrackingDomain) -> Unit,
+    onEditRule: (Long) -> Unit,
+    onGrantAccessClick: () -> Unit,
+    onOpenFitness: () -> Unit,
+) {
     composable<GoalsRoute> {
-        GoalsScreen(onAddRule = onAddRule, onEditRule = onEditRule, onGrantAccessClick = onGrantAccessClick)
+        GoalsScreen(
+            onAddRule = onAddRule,
+            onEditRule = onEditRule,
+            onGrantAccessClick = onGrantAccessClick,
+            onOpenFitness = onOpenFitness,
+        )
     }
 }
 

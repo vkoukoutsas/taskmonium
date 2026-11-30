@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,14 +48,19 @@ class MigrationTest {
                 },
             )
         }
-        helper.runMigrationsAndValidate(DB, 3, true, MIGRATION_1_2, MIGRATION_2_3).use { db ->
+        helper.runMigrationsAndValidate(DB, 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).use { db ->
             db.query("SELECT COUNT(*) FROM usage_sessions").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0))
             }
-            db.query("SELECT enabled FROM usage_rules").use {
+            db.query("SELECT enabled, metric FROM usage_rules").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0))
+                assertEquals("SCREEN_TIME", it.getString(1)) // v4 (FIT-03): every older rule is screen time
+            }
+            db.query("SELECT COUNT(*) FROM fitness_hourly").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
             }
         }
     }

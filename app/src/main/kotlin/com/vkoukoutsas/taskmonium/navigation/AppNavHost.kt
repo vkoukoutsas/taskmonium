@@ -5,11 +5,17 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navOptions
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.appDetailScreen
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.navigateToAppDetail
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoriesScreen
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoryDetailScreen
+import com.vkoukoutsas.taskmonium.feature.categories.navigation.navigateToCategories
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.navigateToCategoryDetail
+import com.vkoukoutsas.taskmonium.feature.fitness.navigation.FitnessRoute
+import com.vkoukoutsas.taskmonium.feature.fitness.navigation.activityDetailScreen
+import com.vkoukoutsas.taskmonium.feature.fitness.navigation.fitnessScreen
+import com.vkoukoutsas.taskmonium.feature.fitness.navigation.navigateToActivityDetail
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToRuleEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
@@ -30,10 +36,10 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *   - `NavController.navigateToXxx(...)` to be navigated to
  * Features never reference each other; cross-feature navigation is wired HERE via lambdas.
  *
- *   Onboarding ──► Today ──► App detail
- *                  Categories | Goals | Settings   (tabs)
- *                  Categories ──► Category detail ──► App detail
- *                  Goals / App detail / Category detail ──► Rule editor
+ *   Onboarding ──► Screen time (Apps | Categories) ──► App detail / Category detail
+ *                  Fitness ──► Activity detail
+ *                  Goals (Screen time | Fitness) | Settings   (tabs)
+ *                  Goals / Fitness / App detail / Category detail ──► Rule editor
  *                                       Settings ──► Hidden apps
  */
 @Composable
@@ -55,23 +61,45 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
         todayScreen(
             onAppClick = navController::navigateToAppDetail,
             onGrantAccessClick = { navController.navigateToOnboarding() },
+            // FIT-10: Categories is the second view of the Screen time tab.
+            onShowCategories = {
+                navController.navigateToCategories(navOptions { launchSingleTop = true })
+            },
         )
         appDetailScreen(
             onBack = navController::popBackStack,
             onAddRule = { packageName -> navController.navigateToRuleEditor(packageName = packageName) },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
         )
-        categoriesScreen(onCategoryClick = navController::navigateToCategoryDetail)
+        categoriesScreen(
+            onCategoryClick = navController::navigateToCategoryDetail,
+            onShowApps = {
+                if (!navController.popBackStack(TodayRoute, inclusive = false)) navController.navigateToToday()
+            },
+        )
         categoryDetailScreen(
             onBack = navController::popBackStack,
             onAppClick = navController::navigateToAppDetail,
             onAddRule = { categoryId -> navController.navigateToRuleEditor(categoryId = categoryId) },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
         )
+        fitnessScreen(
+            onActivityClick = navController::navigateToActivityDetail,
+            onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+            onAddGoal = { navController.navigateToRuleEditor(domain = TrackingDomain.FITNESS) },
+        )
+        activityDetailScreen(onBack = navController::popBackStack)
         goalsScreen(
-            onAddRule = { navController.navigateToRuleEditor() },
+            onAddRule = { domain -> navController.navigateToRuleEditor(domain = domain) },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
             onGrantAccessClick = { navController.navigateToOnboarding() },
+            onOpenFitness = {
+                navController.navigate(FitnessRoute) {
+                    popUpTo(TodayRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
         )
         ruleEditorScreen(onClose = navController::popBackStack)
         settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)

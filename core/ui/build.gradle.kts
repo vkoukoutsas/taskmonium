@@ -13,4 +13,7 @@ dependencies {
     api(projects.core.designsystem)
     api(projects.core.model)
     implementation(libs.androidx.core.ktx) // Drawable.toBitmap() for app icons
+    // FIT-02: the Health Connect permission dialog and settings intents (UI only; data goes through core:healthconnect)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.health.connect.client)
 }
