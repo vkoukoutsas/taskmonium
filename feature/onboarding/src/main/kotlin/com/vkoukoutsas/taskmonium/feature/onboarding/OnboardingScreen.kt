@@ -40,10 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 
 @Composable
-internal fun OnboardingScreen(
-    onDone: () -> Unit,
-    viewModel: OnboardingViewModel = hiltViewModel(),
-) {
+internal fun OnboardingScreen(onDone: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -63,11 +60,7 @@ internal fun OnboardingScreen(
 }
 
 @Composable
-internal fun OnboardingContent(
-    uiState: OnboardingUiState,
-    onGrantClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -88,8 +81,15 @@ internal fun OnboardingContent(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Point(Icons.Outlined.Timer, "Daily screen time per app: how long, how often, and when.")
-            Point(Icons.Outlined.PhoneAndroid, "Android needs you to allow \"Usage access\" for Taskmonium. It's a system setting; the next screen opens it.")
-            Point(Icons.Outlined.Lock, "Your usage data stays on this phone. Taskmonium has no account, no server and no internet permission.")
+            Point(
+                Icons.Outlined.PhoneAndroid,
+                "Android needs you to allow \"Usage access\" for Taskmonium. " +
+                    "It's a system setting; the next screen opens it.",
+            )
+            Point(
+                Icons.Outlined.Lock,
+                "Your usage data stays on this phone. Taskmonium has no account, no server and no internet permission.",
+            )
             Button(onClick = onGrantClick, modifier = Modifier.fillMaxWidth()) {
                 Text(if (uiState.hasUsageAccess) "Access granted" else "Allow usage access")
             }

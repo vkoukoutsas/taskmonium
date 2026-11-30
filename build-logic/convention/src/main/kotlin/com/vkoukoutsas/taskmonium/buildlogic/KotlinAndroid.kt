@@ -17,8 +17,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
-internal fun VersionCatalog.version(alias: String): String =
-    findVersion(alias).get().requiredVersion
+internal fun VersionCatalog.version(alias: String): String = findVersion(alias).get().requiredVersion
 
 /**
  * Settings shared by EVERY Android module (app and libraries):
@@ -44,7 +43,7 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
     tasks.withType<KotlinJvmCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
-            allWarningsAsErrors.set(false) // TODO(INFRA-03): flip to true once the build is warning-free
+            allWarningsAsErrors.set(false) // TODO(INFRA-03b): flip to true after INFRA-02b
         }
     }
 

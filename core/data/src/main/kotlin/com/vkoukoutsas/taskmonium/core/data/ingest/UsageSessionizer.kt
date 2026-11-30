@@ -25,12 +25,7 @@ object UsageSessionizer {
 
     const val MERGE_GAP_MILLIS = 2_000L
 
-    fun sessionize(
-        events: List<RawUsageEvent>,
-        windowStart: Long,
-        windowEnd: Long,
-        zone: ZoneId,
-    ): List<UsageSession> {
+    fun sessionize(events: List<RawUsageEvent>, windowStart: Long, windowEnd: Long, zone: ZoneId): List<UsageSession> {
         val intervals = buildIntervals(events.sortedBy { it.timestampMillis }, windowStart, windowEnd)
         return merge(intervals)
             .mapNotNull { it.clip(windowStart, windowEnd) }
@@ -67,55 +62,74 @@ object UsageSessionizer {
     }
 
     private fun buildIntervals(sorted: List<RawUsageEvent>, windowStart: Long, windowEnd: Long): List<Interval> {
-        val open = LinkedHashMap<String, OpenSession>()
-        val seenPackages = HashSet<String>()
-        val result = mutableListOf<Interval>()
-        var firstDeviceCloseAt: Long? = null
+        val builder = IntervalBuilder(windowStart)
+        sorted.forEach(builder::onEvent)
+        return builder.finish(windowEnd) // Rule 4
+    }
 
-        fun close(pkg: String, at: Long) {
-            val session = open.remove(pkg) ?: return
-            if (at > session.start) result += Interval(pkg, session.start, at)
-        }
+    /** The state machine of rules 1–4, one method per kind of event. */
+    private class IntervalBuilder(private val windowStart: Long) {
+        private val open = LinkedHashMap<String, OpenSession>()
+        private val seenPackages = HashSet<String>()
+        private val result = mutableListOf<Interval>()
+        private var firstDeviceCloseAt: Long? = null
 
-        fun closeAll(at: Long) = open.keys.toList().forEach { close(it, at) }
-
-        for (e in sorted) {
+        fun onEvent(e: RawUsageEvent) {
             when (e.type) {
-                RawEventType.ACTIVITY_RESUMED -> {
-                    if (e.packageName.isEmpty()) continue
-                    open.getOrPut(e.packageName) { OpenSession(e.timestampMillis) }.activities += e.className
-                    seenPackages += e.packageName
-                }
+                RawEventType.ACTIVITY_RESUMED -> if (e.packageName.isNotEmpty()) onResumed(e)
 
-                RawEventType.ACTIVITY_PAUSED, RawEventType.ACTIVITY_STOPPED -> {
-                    if (e.packageName.isEmpty()) continue
-                    val session = open[e.packageName]
-                    if (session == null) {
-                        if (seenPackages.add(e.packageName)) {
-                            // Rule 3: already in the foreground when the window started.
-                            val end = minOf(e.timestampMillis, firstDeviceCloseAt ?: e.timestampMillis)
-                            if (end > windowStart) result += Interval(e.packageName, windowStart, end)
-                        }
-                    } else {
-                        session.activities -= e.className
-                        if (session.activities.isEmpty()) close(e.packageName, e.timestampMillis)
-                    }
-                }
+                RawEventType.ACTIVITY_PAUSED, RawEventType.ACTIVITY_STOPPED ->
+                    if (e.packageName.isNotEmpty()) onPausedOrStopped(e)
 
                 RawEventType.SCREEN_NON_INTERACTIVE,
                 RawEventType.KEYGUARD_SHOWN,
                 RawEventType.DEVICE_SHUTDOWN,
                 RawEventType.DEVICE_STARTUP,
-                -> {
-                    closeAll(e.timestampMillis)
-                    if (firstDeviceCloseAt == null) firstDeviceCloseAt = e.timestampMillis
-                }
+                -> onDeviceClosed(e.timestampMillis)
 
                 RawEventType.SCREEN_INTERACTIVE, RawEventType.KEYGUARD_HIDDEN -> Unit
             }
         }
-        closeAll(windowEnd) // Rule 4
-        return result
+
+        fun finish(windowEnd: Long): List<Interval> {
+            closeAll(windowEnd)
+            return result
+        }
+
+        // Rule 1: in the foreground while at least one activity is resumed.
+        private fun onResumed(e: RawUsageEvent) {
+            open.getOrPut(e.packageName) { OpenSession(e.timestampMillis) }.activities += e.className
+            seenPackages += e.packageName
+        }
+
+        private fun onPausedOrStopped(e: RawUsageEvent) {
+            val session = open[e.packageName]
+            when {
+                session != null -> {
+                    session.activities -= e.className
+                    if (session.activities.isEmpty()) close(e.packageName, e.timestampMillis)
+                }
+
+                // Rule 3: first event of this package is a pause -> it was in front when the window started.
+                seenPackages.add(e.packageName) -> {
+                    val end = minOf(e.timestampMillis, firstDeviceCloseAt ?: e.timestampMillis)
+                    if (end > windowStart) result += Interval(e.packageName, windowStart, end)
+                }
+            }
+        }
+
+        // Rule 2: screen off / keyguard / shutdown / startup close everything.
+        private fun onDeviceClosed(at: Long) {
+            closeAll(at)
+            if (firstDeviceCloseAt == null) firstDeviceCloseAt = at
+        }
+
+        private fun close(pkg: String, at: Long) {
+            val session = open.remove(pkg) ?: return
+            if (at > session.start) result += Interval(pkg, session.start, at)
+        }
+
+        private fun closeAll(at: Long) = open.keys.toList().forEach { close(it, at) }
     }
 
     private fun merge(intervals: List<Interval>): List<Interval> =

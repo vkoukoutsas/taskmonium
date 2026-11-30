@@ -182,24 +182,41 @@ class UsageIngestorTest {
     }
 
     /** The OS: an event log + usage access + package visibility. */
-    private class FakeOs : UsageEventsDataSource, UsageAccessChecker, InstalledAppsDataSource {
+    private class FakeOs :
+        UsageEventsDataSource,
+        UsageAccessChecker,
+        InstalledAppsDataSource {
         val events = mutableListOf<RawUsageEvent>()
         var hasAccess = true
         val launchers = mutableSetOf<String>()
         val invisible = mutableSetOf<String>()
 
-        fun resume(pkg: String, at: Long) { events += RawUsageEvent(at, ACTIVITY_RESUMED, pkg, "Main") }
-        fun pause(pkg: String, at: Long) { events += RawUsageEvent(at, ACTIVITY_PAUSED, pkg, "Main") }
-        fun use(pkg: String, from: Long, to: Long) { resume(pkg, from); pause(pkg, to) }
+        fun resume(pkg: String, at: Long) {
+            events += RawUsageEvent(at, ACTIVITY_RESUMED, pkg, "Main")
+        }
+        fun pause(pkg: String, at: Long) {
+            events += RawUsageEvent(at, ACTIVITY_PAUSED, pkg, "Main")
+        }
+        fun use(pkg: String, from: Long, to: Long) {
+            resume(pkg, from)
+            pause(pkg, to)
+        }
 
         override suspend fun events(fromMillis: Long, toMillis: Long): List<RawUsageEvent> =
             if (!hasAccess) emptyList() else events.filter { it.timestampMillis in fromMillis until toMillis }
 
         override fun hasUsageAccess() = hasAccess
 
-        override suspend fun appInfo(packageName: String): InstalledAppInfo? =
-            if (packageName in invisible) null
-            else InstalledAppInfo(packageName, packageName.replaceFirstChar(Char::uppercase), SystemAppCategory.UNDEFINED, false)
+        override suspend fun appInfo(packageName: String): InstalledAppInfo? = if (packageName in invisible) {
+            null
+        } else {
+            InstalledAppInfo(
+                packageName,
+                packageName.replaceFirstChar(Char::uppercase),
+                SystemAppCategory.UNDEFINED,
+                false,
+            )
+        }
 
         override suspend fun excludedByDefault(): Set<String> = launchers
     }
@@ -212,15 +229,20 @@ class UsageIngestorTest {
         fun minutesPerPackage(): Map<String, Long> =
             rows.groupBy { it.packageName }.mapValues { (_, s) -> s.sumOf { it.endMillis - it.startMillis } / 60_000 }
 
-        override suspend fun deleteFromDay(fromDayEpoch: Long) { rows.removeAll { it.dayEpoch >= fromDayEpoch } }
+        override suspend fun deleteFromDay(fromDayEpoch: Long) {
+            rows.removeAll { it.dayEpoch >= fromDayEpoch }
+        }
         override suspend fun insertAll(sessions: List<UsageSessionEntity>) {
             sessions.forEach { rows += it.copy(id = nextId++) }
         }
 
         override fun observeAppUsageForDay(dayEpoch: Long): Flow<List<AppDayUsageRow>> = emptyFlow()
         override fun observeDayTotals(fromDayEpoch: Long, toDayEpoch: Long): Flow<List<DayTotalRow>> = emptyFlow()
-        override fun observeAppDayTotals(packageName: String, fromDayEpoch: Long, toDayEpoch: Long): Flow<List<DayTotalRow>> =
-            emptyFlow()
+        override fun observeAppDayTotals(
+            packageName: String,
+            fromDayEpoch: Long,
+            toDayEpoch: Long,
+        ): Flow<List<DayTotalRow>> = emptyFlow()
         override fun observeSessions(packageName: String, dayEpoch: Long): Flow<List<UsageSessionEntity>> = emptyFlow()
         override fun observeFirstDay(): Flow<Long?> = flowOf(rows.minOfOrNull { it.dayEpoch })
     }
@@ -232,7 +254,9 @@ class UsageIngestorTest {
         override fun observeApp(packageName: String): Flow<AppEntity?> = flowOf(rows[packageName])
         override fun observeAll(): Flow<List<AppEntity>> = flowOf(rows.values.toList())
         override suspend fun knownPackages(): List<String> = rows.keys.toList()
-        override suspend fun insertIgnore(apps: List<AppEntity>) { apps.forEach { rows.putIfAbsent(it.packageName, it) } }
+        override suspend fun insertIgnore(apps: List<AppEntity>) {
+            apps.forEach { rows.putIfAbsent(it.packageName, it) }
+        }
         override suspend fun updateMetadata(
             packageName: String,
             label: String,
@@ -241,7 +265,12 @@ class UsageIngestorTest {
             excludedByDefault: Boolean,
         ) {
             rows.computeIfPresent(packageName) { _, e ->
-                e.copy(label = label, systemCategory = systemCategory, isInstalled = isInstalled, excludedByDefault = excludedByDefault)
+                e.copy(
+                    label = label,
+                    systemCategory = systemCategory,
+                    isInstalled = isInstalled,
+                    excludedByDefault = excludedByDefault,
+                )
             }
         }
         override suspend fun markUninstalled(packageName: String) {

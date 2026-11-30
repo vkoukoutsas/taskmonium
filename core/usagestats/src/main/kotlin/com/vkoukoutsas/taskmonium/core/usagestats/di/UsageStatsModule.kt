@@ -15,6 +15,8 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 internal abstract class UsageStatsModule {
     @Binds abstract fun bindsUsageEvents(impl: SystemUsageEventsDataSource): UsageEventsDataSource
+
     @Binds abstract fun bindsUsageAccess(impl: AppOpsUsageAccessChecker): UsageAccessChecker
+
     @Binds abstract fun bindsInstalledApps(impl: PackageManagerInstalledAppsDataSource): InstalledAppsDataSource
 }

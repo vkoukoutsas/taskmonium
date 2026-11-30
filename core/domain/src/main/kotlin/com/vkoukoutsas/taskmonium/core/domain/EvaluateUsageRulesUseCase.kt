@@ -37,8 +37,14 @@ class EvaluateUsageRulesUseCase @Inject constructor(
             }
 
         private fun usedMillis(target: RuleTarget, usage: DailyUsage): Long = when (target) {
-            is RuleTarget.App -> usage.apps.filter { it.app.packageName == target.packageName }.sumOf { it.foregroundMillis }
-            is RuleTarget.CategoryTarget -> usage.apps.filter { it.app.categoryId == target.categoryId }.sumOf { it.foregroundMillis }
+            is RuleTarget.App -> usage.apps.filter {
+                it.app.packageName == target.packageName
+            }.sumOf { it.foregroundMillis }
+
+            is RuleTarget.CategoryTarget -> usage.apps.filter {
+                it.app.categoryId == target.categoryId
+            }.sumOf { it.foregroundMillis }
+
             RuleTarget.TotalScreenTime -> usage.totalForegroundMillis
         }
 
@@ -51,6 +57,7 @@ class EvaluateUsageRulesUseCase @Inject constructor(
                     used >= limit * WARNING_FRACTION -> RuleStatus.WARNING
                     else -> RuleStatus.ON_TRACK
                 }
+
                 RuleType.MIN_GOAL -> if (used >= limit) RuleStatus.REACHED else RuleStatus.ON_TRACK
             }
         }

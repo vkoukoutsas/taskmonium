@@ -42,7 +42,9 @@ class AppDetailViewModel @Inject constructor(
 
     fun onEvent(event: AppDetailEvent) {
         when (event) {
-            is AppDetailEvent.SetHidden -> viewModelScope.launch { appRepository.setExcluded(packageName, event.hidden) }
+            is AppDetailEvent.SetHidden -> viewModelScope.launch {
+                appRepository.setExcluded(packageName, event.hidden)
+            }
         }
     }
 }

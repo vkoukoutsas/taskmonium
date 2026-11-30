@@ -24,12 +24,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
  * One app in a usage list: icon, name, time, opens, and a bar relative to the most-used app ([fractionOfMax]).
  */
 @Composable
-fun AppUsageRow(
-    usage: AppUsage,
-    fractionOfMax: Float,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun AppUsageRow(usage: AppUsage, fractionOfMax: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val opens = if (usage.sessionCount == 1) "1 open" else "${usage.sessionCount} opens"
     ListItem(
         modifier = modifier
@@ -51,7 +46,9 @@ fun AppUsageRow(
                 )
             }
         },
-        trailingContent = { Text(formatDuration(usage.foregroundMillis), style = MaterialTheme.typography.titleMedium) },
+        trailingContent = {
+            Text(formatDuration(usage.foregroundMillis), style = MaterialTheme.typography.titleMedium)
+        },
     )
 }
 

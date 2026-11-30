@@ -19,9 +19,7 @@ import javax.inject.Inject
 /**
  * Reads/writes user preferences. Enums are stored by NAME; an unknown/renamed value falls back to the default.
  */
-class UserPreferencesDataSource @Inject constructor(
-    @UserPrefs private val dataStore: DataStore<Preferences>,
-) {
+class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataStore: DataStore<Preferences>) {
     private val defaults = UserPreferences()
 
     val userPreferences: Flow<UserPreferences> = dataStore.data

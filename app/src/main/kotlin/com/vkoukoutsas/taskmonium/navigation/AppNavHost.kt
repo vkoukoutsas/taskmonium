@@ -28,11 +28,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *                  Categories | Goals | Settings   (tabs)
  */
 @Composable
-fun AppNavHost(
-    navController: NavHostController,
-    startWithOnboarding: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, modifier: Modifier = Modifier) {
     NavHost(
         navController = navController,
         startDestination = if (startWithOnboarding) OnboardingRoute else TodayRoute,
@@ -40,7 +36,8 @@ fun AppNavHost(
     ) {
         onboardingScreen(
             onDone = {
-                // Came from Today's "Allow usage access" -> just go back. First launch -> replace onboarding with Today.
+                // Came from Today's "Allow usage access" -> just go back.
+                // First launch -> replace onboarding with Today.
                 if (!navController.popBackStack(TodayRoute, inclusive = false)) {
                     navController.navigateToToday(navOptions { popUpTo(OnboardingRoute) { inclusive = true } })
                 }

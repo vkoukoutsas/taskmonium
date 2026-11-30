@@ -30,8 +30,20 @@ enum class TopLevelDestination(
     val routeClass: KClass<*>,
 ) {
     TODAY(R.string.tab_today, Icons.Filled.Timer, Icons.Outlined.Timer, TodayRoute, TodayRoute::class),
-    CATEGORIES(R.string.tab_categories, Icons.Filled.Category, Icons.Outlined.Category, CategoriesRoute, CategoriesRoute::class),
+    CATEGORIES(
+        R.string.tab_categories,
+        Icons.Filled.Category,
+        Icons.Outlined.Category,
+        CategoriesRoute,
+        CategoriesRoute::class,
+    ),
     GOALS(R.string.tab_goals, Icons.Filled.Flag, Icons.Outlined.Flag, GoalsRoute, GoalsRoute::class),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings, SettingsRoute, SettingsRoute::class),
+    SETTINGS(
+        R.string.tab_settings,
+        Icons.Filled.Settings,
+        Icons.Outlined.Settings,
+        SettingsRoute,
+        SettingsRoute::class,
+    ),
     // Later: TRENDS (week/month view, TRK-10)
 }

@@ -1,12 +1,12 @@
 package com.vkoukoutsas.taskmonium.core.data.ingest
 
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_PAUSED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_RESUMED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_STOPPED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.KEYGUARD_SHOWN
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.SCREEN_NON_INTERACTIVE
-import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import org.junit.Test
 import java.time.LocalDate

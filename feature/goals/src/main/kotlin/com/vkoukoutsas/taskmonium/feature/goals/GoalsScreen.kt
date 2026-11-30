@@ -30,7 +30,8 @@ internal fun GoalsScreen(modifier: Modifier = Modifier) {
         EmptyState(
             icon = Icons.Outlined.Flag,
             title = "Goals & limits are coming",
-            body = "Set a daily limit for an app or category, or a goal like \"15 minutes of Duolingo\", and see progress here.",
+            body = "Set a daily limit for an app or category, or a goal like \"15 minutes of Duolingo\", " +
+                "and see progress here.",
             modifier = Modifier.padding(padding),
         )
     }

@@ -22,6 +22,8 @@ class AppNavigationTest {
     }
 
     @Test
-    @Ignore("TODO(INFRA-06): HiltAndroidRule + createAndroidComposeRule<MainActivity>: onboarding -> Today -> tabs -> app detail")
+    @Ignore(
+        "TODO(INFRA-06): HiltAndroidRule + createAndroidComposeRule<MainActivity>: onboarding -> Today -> tabs -> app detail",
+    )
     fun onboardingThenTodayThenAppDetail() = Unit
 }

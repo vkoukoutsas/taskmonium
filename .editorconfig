@@ -9,6 +9,8 @@ indent_style = space
 indent_size = 4
 
 [*.{kt,kts}]
+# Kotlin coding conventions (same as Android Studio's formatter and `kotlin.code.style=official`).
+ktlint_code_style = intellij_idea
 max_line_length = 120
 ij_kotlin_allow_trailing_comma = true
 ij_kotlin_allow_trailing_comma_on_call_site = true

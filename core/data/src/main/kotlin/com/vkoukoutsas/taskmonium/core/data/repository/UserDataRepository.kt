@@ -13,9 +13,8 @@ interface UserDataRepository {
     suspend fun setOnboardingCompleted()
 }
 
-internal class DefaultUserDataRepository @Inject constructor(
-    private val dataSource: UserPreferencesDataSource,
-) : UserDataRepository {
+internal class DefaultUserDataRepository @Inject constructor(private val dataSource: UserPreferencesDataSource) :
+    UserDataRepository {
     override val userPreferences: Flow<UserPreferences> = dataSource.userPreferences
     override suspend fun setThemeMode(mode: ThemeMode) = dataSource.setThemeMode(mode)
     override suspend fun setDynamicColor(enabled: Boolean) = dataSource.setDynamicColor(enabled)

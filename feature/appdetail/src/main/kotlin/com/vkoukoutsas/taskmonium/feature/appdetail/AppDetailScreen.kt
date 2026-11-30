@@ -50,10 +50,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-internal fun AppDetailScreen(
-    onBack: () -> Unit,
-    viewModel: AppDetailViewModel = hiltViewModel(),
-) {
+internal fun AppDetailScreen(onBack: () -> Unit, viewModel: AppDetailViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     AppDetailContent(uiState = uiState, onEvent = viewModel::onEvent, onBack = onBack)
 }
@@ -86,9 +83,13 @@ internal fun AppDetailContent(
         },
     ) { padding ->
         when (uiState) {
-            AppDetailUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            AppDetailUiState.Loading -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator()
             }
+
             is AppDetailUiState.Success -> LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 item { Header(uiState) }
                 item { WeekCard(uiState) }
@@ -157,7 +158,10 @@ private fun Header(state: AppDetailUiState.Success) {
 private fun WeekCard(state: AppDetailUiState.Success) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Last 7 days · avg ${formatDuration(state.weekAverageMillis)}/day", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Last 7 days · avg ${formatDuration(state.weekAverageMillis)}/day",
+                style = MaterialTheme.typography.titleSmall,
+            )
             BarChart(
                 bars = state.week.map {
                     Bar(

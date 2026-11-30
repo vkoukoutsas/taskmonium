@@ -44,14 +44,11 @@ internal fun AppEntity.toTrackedApp() = TrackedApp(
 internal fun CategoryEntity.toCategory() = Category(id, name, colorArgb, iconKey, sortOrder)
 internal fun Category.toEntity() = CategoryEntity(id, name, colorArgb, iconKey, sortOrder)
 
+/** Unknown/corrupt rows (unknown target or type) map to null and are skipped rather than crashing. */
 internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
-    val target = when (targetType) {
-        TARGET_APP -> targetValue?.let(RuleTarget::App)
-        TARGET_CATEGORY -> targetValue?.toLongOrNull()?.let(RuleTarget::CategoryTarget)
-        TARGET_TOTAL -> RuleTarget.TotalScreenTime
-        else -> null
-    } ?: return null // unknown/corrupt row: skip rather than crash
-    val ruleType = RuleType.entries.firstOrNull { it.name == type } ?: return null
+    val target = toRuleTarget()
+    val ruleType = RuleType.entries.firstOrNull { it.name == type }
+    if (target == null || ruleType == null) return null
     return UsageRule(
         id = id,
         target = target,
@@ -60,6 +57,13 @@ internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
         activeDays = DayOfWeek.entries.filter { activeDaysMask and (1 shl it.ordinal) != 0 }.toSet(),
         enabled = enabled,
     )
+}
+
+private fun UsageRuleEntity.toRuleTarget(): RuleTarget? = when (targetType) {
+    TARGET_APP -> targetValue?.let(RuleTarget::App)
+    TARGET_CATEGORY -> targetValue?.toLongOrNull()?.let(RuleTarget::CategoryTarget)
+    TARGET_TOTAL -> RuleTarget.TotalScreenTime
+    else -> null
 }
 
 internal fun UsageRule.toEntity(): UsageRuleEntity {

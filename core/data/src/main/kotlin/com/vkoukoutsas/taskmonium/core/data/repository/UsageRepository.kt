@@ -68,7 +68,9 @@ internal class OfflineFirstUsageRepository @Inject constructor(
             list.map { UsageSession(it.packageName, it.startMillis, it.endMillis, LocalDate.ofEpochDay(it.dayEpoch)) }
         }
 
-    override fun observeFirstDay(): Flow<LocalDate?> = sessionDao.observeFirstDay().map { it?.let(LocalDate::ofEpochDay) }
+    override fun observeFirstDay(): Flow<LocalDate?> = sessionDao.observeFirstDay().map {
+        it?.let(LocalDate::ofEpochDay)
+    }
 
     override val lastRefreshedAt: Flow<Long?> = checkpoint.lastIngestedAt
 

@@ -1,12 +1,10 @@
-# Detekt = Kotlin static analysis (code smells, complexity). Overrides on top of the default config.
-# Run: ./gradlew detekt     (wired up in INFRA-03)
-build:
-  maxIssues: 0
+# Detekt = Kotlin static analysis (code smells, complexity, potential bugs). Overrides on top of the default config.
+# Run: .\gradlew.bat detekt      (also in CI). Format for detekt 2.x: any finding fails the build.
 
 complexity:
   LongParameterList:
     # Composables legitimately take many params (state + callbacks + modifier)
-    functionThreshold: 10
+    allowedFunctionParameters: 9
     ignoreAnnotated: ['Composable']
   LongMethod:
     ignoreAnnotated: ['Composable', 'Preview']
@@ -18,13 +16,20 @@ naming:
   FunctionNaming:
     ignoreAnnotated: ['Composable', 'Test']
   TopLevelPropertyNaming:
-    constantPattern: '[A-Z][A-Za-z0-9]*'
+    # Kotlin SCREAMING_CASE constants (TARGET_APP) and Compose-style PascalCase (Teal40) are both fine.
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+  MatchingDeclarationName:
+    # Off on purpose: `XxxNavigation.kt` holds the route + its NavGraphBuilder/NavController extensions, and
+    # `BarChart.kt` holds `Bar` + the `BarChart` composable (Now in Android conventions). The rule only sees classes.
+    active: false
 
 style:
   MagicNumber:
     ignoreAnnotated: ['Preview']
     ignorePropertyDeclaration: true
-  UnusedPrivateMember:
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']
+  UnusedPrivateProperty:
     ignoreAnnotated: ['Preview']
   ForbiddenComment:
     active: false # TODO(...) markers are how this project links code to the backlog

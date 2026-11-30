@@ -29,6 +29,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     override suspend fun doWork(): Result = try {
         when (usageRepository.refresh()) {
             is IngestResult.Success, IngestResult.NothingNew -> Result.success()
+
             // Not an error to retry: the user hasn't granted (or revoked) Usage access. Next period tries again.
             IngestResult.NoUsageAccess -> Result.success()
         }
@@ -41,6 +42,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     companion object {
         const val UNIQUE_PERIODIC = "usage-ingestion-periodic"
         private const val MAX_ATTEMPTS = 3
+        private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
 
         /**
          * Hourly is plenty: the OS keeps several days of events, and the UI ingests on open anyway.
@@ -49,7 +51,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
         fun periodicRequest(): PeriodicWorkRequest =
             PeriodicWorkRequestBuilder<UsageIngestionWorker>(Duration.ofHours(1))
                 .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofMinutes(5))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, INITIAL_BACKOFF)
                 .build()
     }
 }

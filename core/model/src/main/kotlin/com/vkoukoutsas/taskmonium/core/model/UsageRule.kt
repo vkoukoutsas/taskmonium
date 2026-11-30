@@ -36,11 +36,7 @@ sealed interface RuleTarget {
 }
 
 /** A rule evaluated against today's usage. */
-data class RuleProgress(
-    val rule: UsageRule,
-    val usedMillis: Long,
-    val status: RuleStatus,
-) {
+data class RuleProgress(val rule: UsageRule, val usedMillis: Long, val status: RuleStatus) {
     val limitMillis: Long get() = rule.minutesPerDay * 60_000L
     val fraction: Float get() = if (limitMillis == 0L) 0f else usedMillis.toFloat() / limitMillis
 }

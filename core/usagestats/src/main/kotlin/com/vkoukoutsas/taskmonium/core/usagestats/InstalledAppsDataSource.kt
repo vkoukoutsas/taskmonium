@@ -65,7 +65,8 @@ internal class PackageManagerInstalledAppsDataSource @Inject constructor(
     }
 }
 
-// The *Flags overloads exist only on API 33+; the int-flag versions are deprecated there but are the only option on 31-32.
+// The *Flags overloads exist only on API 33+; the int-flag versions are deprecated there
+// but are the only option on 31-32.
 private fun PackageManager.applicationInfoCompat(packageName: String): ApplicationInfo =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))

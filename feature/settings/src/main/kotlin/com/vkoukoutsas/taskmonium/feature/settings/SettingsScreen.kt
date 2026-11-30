@@ -68,9 +68,13 @@ internal fun SettingsContent(
 ) {
     Scaffold(modifier = modifier, topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
         when (uiState) {
-            SettingsUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            SettingsUiState.Loading -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
                 CircularProgressIndicator()
             }
+
             is SettingsUiState.Success -> SettingsList(uiState, onEvent, onUsageAccessClick, Modifier.padding(padding))
         }
     }
@@ -142,14 +146,18 @@ private fun SettingsList(
                     onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
                 )
             },
-            modifier = Modifier.clickable { onEvent(SettingsEvent.SetDynamicColor(!state.preferences.useDynamicColor)) },
+            modifier = Modifier.clickable {
+                onEvent(SettingsEvent.SetDynamicColor(!state.preferences.useDynamicColor))
+            },
         )
 
         HorizontalDivider()
         SectionHeader("Privacy")
         ListItem(
             headlineContent = { Text("Your data stays on this phone") },
-            supportingContent = { Text("No account, no server, no internet permission. Export comes later (DATA-01).") },
+            supportingContent = {
+                Text("No account, no server, no internet permission. Export comes later (DATA-01).")
+            },
         )
 
         HorizontalDivider()
@@ -173,7 +181,12 @@ private fun SectionHeader(text: String) {
 private fun SettingsPreview() {
     TaskmoniumTheme {
         SettingsContent(
-            uiState = SettingsUiState.Success(UserPreferences(), hasUsageAccess = true, lastRefreshedAt = 0, appVersion = "0.0.1-dev"),
+            uiState = SettingsUiState.Success(
+                UserPreferences(),
+                hasUsageAccess = true,
+                lastRefreshedAt = 0,
+                appVersion = "0.0.1-dev",
+            ),
             onEvent = {},
             onUsageAccessClick = {},
         )

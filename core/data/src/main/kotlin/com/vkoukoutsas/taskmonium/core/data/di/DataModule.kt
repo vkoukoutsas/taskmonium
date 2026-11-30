@@ -20,8 +20,12 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 internal abstract class DataModule {
     @Binds abstract fun bindsUsageRepository(impl: OfflineFirstUsageRepository): UsageRepository
+
     @Binds abstract fun bindsAppRepository(impl: DefaultAppRepository): AppRepository
+
     @Binds abstract fun bindsCategoryRepository(impl: DefaultCategoryRepository): CategoryRepository
+
     @Binds abstract fun bindsUsageRuleRepository(impl: DefaultUsageRuleRepository): UsageRuleRepository
+
     @Binds abstract fun bindsUserDataRepository(impl: DefaultUserDataRepository): UserDataRepository
 }

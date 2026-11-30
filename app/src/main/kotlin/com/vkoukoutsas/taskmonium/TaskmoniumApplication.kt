@@ -12,9 +12,12 @@ import javax.inject.Inject
  * Keep this class thin: heavy init here directly hurts cold-start time.
  */
 @HiltAndroidApp
-class TaskmoniumApplication : Application(), Configuration.Provider {
+class TaskmoniumApplication :
+    Application(),
+    Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
     @Inject lateinit var workInitializer: WorkInitializer
 
     /** Lets WorkManager construct @HiltWorker classes (UsageIngestionWorker) with injected dependencies. */

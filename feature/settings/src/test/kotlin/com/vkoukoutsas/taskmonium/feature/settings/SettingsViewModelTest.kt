@@ -8,7 +8,8 @@ import org.junit.Test
 class SettingsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
-    // The ViewModel reads versionName from a Context: these need Robolectric (or move version lookup behind an interface).
+    // The ViewModel reads versionName from a Context: these need Robolectric
+    // (or move the version lookup behind an interface, SET-02).
     @Test
     @Ignore("TODO(SET-01)")
     fun `emits Success with current preferences and access state`() = Unit

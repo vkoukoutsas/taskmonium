@@ -9,9 +9,7 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
 /** JUnit rule: replaces Dispatchers.Main (which needs an Android Looper) with a test dispatcher. */
-class MainDispatcherRule(
-    val testDispatcher: TestDispatcher = UnconfinedTestDispatcher(),
-) : TestWatcher() {
+class MainDispatcherRule(val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()) : TestWatcher() {
     override fun starting(description: Description) = Dispatchers.setMain(testDispatcher)
     override fun finished(description: Description) = Dispatchers.resetMain()
 }

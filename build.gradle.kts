@@ -1,6 +1,6 @@
-// Root build file. Intentionally almost empty: plugins are declared here with `apply false`
-// so that every module resolves the SAME plugin version (avoids classloader conflicts).
-// Real per-module configuration lives in build-logic/ convention plugins.
+// Root build file. Plugins are declared here with `apply false` so that every module resolves the SAME plugin
+// version (avoids classloader conflicts). Per-module configuration lives in build-logic/ convention plugins.
+// Code-quality tooling (Spotless + detekt) is configured here because it spans the whole repository.
 
 plugins {
     alias(libs.plugins.android.application) apply false
@@ -13,8 +13,34 @@ plugins {
     alias(libs.plugins.hilt) apply false
     alias(libs.plugins.room) apply false
     alias(libs.plugins.detekt) apply false
-    alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.spotless)
     alias(libs.plugins.kover) apply false
 }
 
-// TODO(INFRA-03): apply spotless + detekt to all subprojects here or via a convention plugin.
+// ---- Formatting: Spotless + ktlint (INFRA-03) ------------------------------------------------------------------
+// `.\gradlew.bat spotlessApply` fixes formatting; `spotlessCheck` (CI) fails on unformatted files.
+// ktlint reads its rules from .editorconfig (code style, Compose naming exception, max line length).
+spotless {
+    val ktlintVersion = libs.versions.ktlint.get()
+    kotlin {
+        target("**/src/**/*.kt")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion)
+    }
+    kotlinGradle {
+        target("*.gradle.kts", "**/*.gradle.kts")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion)
+    }
+}
+
+// ---- Static analysis: detekt (INFRA-03) ------------------------------------------------------------------------
+// `.\gradlew.bat detekt` analyses every module with config/detekt/detekt.yml on top of the default rules.
+subprojects {
+    pluginManager.apply("dev.detekt")
+    extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {
+        buildUponDefaultConfig.set(true)
+        config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+        parallel.set(true)
+    }
+}

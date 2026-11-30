@@ -101,6 +101,7 @@ internal fun TodayContent(
             TodayUiState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
+
             TodayUiState.NoUsageAccess -> EmptyState(
                 icon = Icons.Outlined.Lock,
                 title = "Usage access is off",
@@ -109,6 +110,7 @@ internal fun TodayContent(
                 onAction = onGrantAccessClick,
                 modifier = Modifier.padding(padding),
             )
+
             is TodayUiState.Success -> PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = { onEvent(TodayEvent.Refresh) },

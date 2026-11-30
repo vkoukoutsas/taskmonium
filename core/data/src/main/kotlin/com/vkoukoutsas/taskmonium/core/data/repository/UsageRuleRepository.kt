@@ -17,9 +17,8 @@ interface UsageRuleRepository {
     suspend fun deleteRule(id: Long)
 }
 
-internal class DefaultUsageRuleRepository @Inject constructor(
-    private val ruleDao: UsageRuleDao,
-) : UsageRuleRepository {
+internal class DefaultUsageRuleRepository @Inject constructor(private val ruleDao: UsageRuleDao) :
+    UsageRuleRepository {
     override fun observeRules(): Flow<List<UsageRule>> =
         ruleDao.observeAll().map { list -> list.mapNotNull { it.toUsageRule() } }
 

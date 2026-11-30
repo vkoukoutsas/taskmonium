@@ -11,9 +11,8 @@ interface UsageAccessChecker {
     fun hasUsageAccess(): Boolean
 }
 
-internal class AppOpsUsageAccessChecker @Inject constructor(
-    @ApplicationContext private val context: Context,
-) : UsageAccessChecker {
+internal class AppOpsUsageAccessChecker @Inject constructor(@ApplicationContext private val context: Context) :
+    UsageAccessChecker {
 
     override fun hasUsageAccess(): Boolean {
         val appOps = context.getSystemService(AppOpsManager::class.java)
@@ -24,10 +23,12 @@ internal class AppOpsUsageAccessChecker @Inject constructor(
         )
         return when (mode) {
             AppOpsManager.MODE_ALLOWED -> true
+
             // MODE_DEFAULT: fall back to the manifest permission check (some OEM/managed setups).
             AppOpsManager.MODE_DEFAULT ->
                 context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
+
             else -> false
         }
     }

@@ -18,13 +18,15 @@ interface CategoryRepository {
     /** Apps in the category become "Uncategorized" (FK ON DELETE SET NULL). */
     suspend fun deleteCategory(id: Long)
 
-    /** CAT-02: on first run create Social / Entertainment / Games / Productivity / ... and assign apps by system category. */
+    /**
+     * CAT-02: on first run create Social / Entertainment / Games / Productivity / ... and assign apps by their
+     * declared system category.
+     */
     suspend fun seedDefaultsIfEmpty()
 }
 
-internal class DefaultCategoryRepository @Inject constructor(
-    private val categoryDao: CategoryDao,
-) : CategoryRepository {
+internal class DefaultCategoryRepository @Inject constructor(private val categoryDao: CategoryDao) :
+    CategoryRepository {
     override fun observeCategories(): Flow<List<Category>> =
         categoryDao.observeAll().map { list -> list.map { it.toCategory() } }
 

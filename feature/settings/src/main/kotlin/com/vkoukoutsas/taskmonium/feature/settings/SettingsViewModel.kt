@@ -53,7 +53,11 @@ class SettingsViewModel @Inject constructor(
     fun onEvent(event: SettingsEvent) {
         when (event) {
             is SettingsEvent.SetThemeMode -> viewModelScope.launch { userDataRepository.setThemeMode(event.mode) }
-            is SettingsEvent.SetDynamicColor -> viewModelScope.launch { userDataRepository.setDynamicColor(event.enabled) }
+
+            is SettingsEvent.SetDynamicColor -> viewModelScope.launch {
+                userDataRepository.setDynamicColor(event.enabled)
+            }
+
             SettingsEvent.Resumed -> hasAccess.value = usageRepository.hasUsageAccess()
         }
     }

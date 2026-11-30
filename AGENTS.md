@@ -15,6 +15,7 @@ Use the checked-in Gradle wrapper. On Windows, use `.\gradlew.bat`.
 ## Verification
 
 - Run the smallest Gradle test task relevant to the change.
+- Before committing Kotlin/Gradle changes: `.\gradlew.bat spotlessApply detekt` (CI runs `spotlessCheck detekt`).
 - JVM suite: `.\gradlew.bat testDebugUnitTest :core:model:test`
 - Connected Android tests: `.\gradlew.bat connectedDebugAndroidTest`
 - Report what ran and what still needs verification. Check for skipped tests.

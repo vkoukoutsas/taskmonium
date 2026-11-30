@@ -19,15 +19,17 @@ interface AppRepository {
     suspend fun setCategory(packageName: String, categoryId: Long?)
 }
 
-internal class DefaultAppRepository @Inject constructor(
-    private val appDao: AppDao,
-) : AppRepository {
+internal class DefaultAppRepository @Inject constructor(private val appDao: AppDao) : AppRepository {
     override fun observeApp(packageName: String): Flow<TrackedApp?> =
         appDao.observeApp(packageName).map { it?.toTrackedApp() }
 
-    override fun observeApps(): Flow<List<TrackedApp>> = appDao.observeAll().map { list -> list.map { it.toTrackedApp() } }
+    override fun observeApps(): Flow<List<TrackedApp>> = appDao.observeAll().map { list ->
+        list.map { it.toTrackedApp() }
+    }
 
-    override suspend fun setExcluded(packageName: String, excluded: Boolean?) = appDao.setUserExcluded(packageName, excluded)
+    override suspend fun setExcluded(packageName: String, excluded: Boolean?) =
+        appDao.setUserExcluded(packageName, excluded)
 
-    override suspend fun setCategory(packageName: String, categoryId: Long?) = appDao.setCategory(packageName, categoryId)
+    override suspend fun setCategory(packageName: String, categoryId: Long?) =
+        appDao.setCategory(packageName, categoryId)
 }

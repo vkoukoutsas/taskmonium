@@ -35,9 +35,12 @@ jobs:
       - name: Install Android SDK Platform 37
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
 
+      - name: Formatting (Spotless + ktlint) and Kotlin static analysis (detekt)
+        run: ./gradlew spotlessCheck detekt --continue
+        # Fix formatting locally with `./gradlew spotlessApply`.
+
       - name: Static analysis (Android lint)
         run: ./gradlew lintDebug --continue
-        # TODO(INFRA-03): prepend `spotlessCheck detekt` once those plugins are applied in build.gradle.kts
 
       - name: Unit tests (JVM)
         run: ./gradlew testDebugUnitTest :core:model:test

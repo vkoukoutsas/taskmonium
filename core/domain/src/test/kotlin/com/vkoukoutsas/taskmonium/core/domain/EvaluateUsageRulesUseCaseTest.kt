@@ -26,9 +26,9 @@ class EvaluateUsageRulesUseCaseTest {
     @Test
     fun `limit statuses follow the warning threshold`() {
         val result = evaluate(
-            rule(RuleTarget.App("insta"), RuleType.LIMIT, 60),   // 25/60 -> on track
-            rule(RuleTarget.App("insta"), RuleType.LIMIT, 30),   // 25/30 = 83% -> warning
-            rule(RuleTarget.App("insta"), RuleType.LIMIT, 25),   // 100% -> exceeded
+            rule(RuleTarget.App("insta"), RuleType.LIMIT, 60), // 25/60 -> on track
+            rule(RuleTarget.App("insta"), RuleType.LIMIT, 30), // 25/30 = 83% -> warning
+            rule(RuleTarget.App("insta"), RuleType.LIMIT, 25), // 100% -> exceeded
         )
         assertThat(result.map { it.status })
             .containsExactly(RuleStatus.ON_TRACK, RuleStatus.WARNING, RuleStatus.EXCEEDED).inOrder()
@@ -63,8 +63,12 @@ class EvaluateUsageRulesUseCaseTest {
 
     private fun evaluate(vararg rules: UsageRule) = EvaluateUsageRulesUseCase.evaluate(rules.toList(), usage)
 
-    private fun rule(target: RuleTarget, type: RuleType, minutes: Int, days: Set<DayOfWeek> = DayOfWeek.entries.toSet()) =
-        UsageRule(id = 0, target = target, type = type, minutesPerDay = minutes, activeDays = days)
+    private fun rule(
+        target: RuleTarget,
+        type: RuleType,
+        minutes: Int,
+        days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    ) = UsageRule(id = 0, target = target, type = type, minutesPerDay = minutes, activeDays = days)
 
     private fun minutes(m: Int) = m * 60_000L
 }

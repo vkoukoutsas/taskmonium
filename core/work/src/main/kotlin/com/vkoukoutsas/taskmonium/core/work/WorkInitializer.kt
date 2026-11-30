@@ -8,9 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 /** Called once from Application.onCreate(): makes sure the periodic ingestion job exists. */
-class WorkInitializer @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
+class WorkInitializer @Inject constructor(@ApplicationContext private val context: Context) {
     fun initialize() {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             UsageIngestionWorker.UNIQUE_PERIODIC,

@@ -40,7 +40,6 @@ object DispatchersModule {
     @Provides
     @Singleton
     @ApplicationScope
-    fun providesApplicationScope(
-        @Dispatcher(AppDispatchers.Default) dispatcher: CoroutineDispatcher,
-    ): CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
+    fun providesApplicationScope(@Dispatcher(AppDispatchers.Default) dispatcher: CoroutineDispatcher): CoroutineScope =
+        CoroutineScope(SupervisorJob() + dispatcher)
 }

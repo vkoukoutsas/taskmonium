@@ -26,7 +26,10 @@ internal object DatabaseModule {
             .build()
 
     @Provides fun providesUsageSessionDao(db: TaskmoniumDatabase): UsageSessionDao = db.usageSessionDao()
+
     @Provides fun providesAppDao(db: TaskmoniumDatabase): AppDao = db.appDao()
+
     @Provides fun providesCategoryDao(db: TaskmoniumDatabase): CategoryDao = db.categoryDao()
+
     @Provides fun providesUsageRuleDao(db: TaskmoniumDatabase): UsageRuleDao = db.usageRuleDao()
 }

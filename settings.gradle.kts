@@ -30,20 +30,20 @@ include(":app")
 // ---- Core modules (shared, no UI flows of their own) ----
 include(":core:common")
 include(":core:model")
-include(":core:usagestats")   // the OS data source: UsageStatsManager events, usage-access check, installed apps
+include(":core:usagestats") // the OS data source: UsageStatsManager events, usage-access check, installed apps
 include(":core:database")
 include(":core:datastore")
-include(":core:data")         // repositories + ingestion (raw OS events -> sessions -> Room)
-include(":core:work")         // WorkManager: periodic ingestion (later: limit monitoring)
+include(":core:data") // repositories + ingestion (raw OS events -> sessions -> Room)
+include(":core:work") // WorkManager: periodic ingestion (later: limit monitoring)
 include(":core:domain")
 include(":core:designsystem")
 include(":core:ui")
 include(":core:testing")
 
 // ---- Feature modules (one user-facing capability each; never depend on each other) ----
-include(":feature:onboarding")   // explain + grant "Usage access"
-include(":feature:today")        // daily dashboard: total screen time + per-app list, browse previous days
-include(":feature:appdetail")    // one app: last 7 days chart, sessions of the day
-include(":feature:categories")   // group apps into categories (M2)
-include(":feature:goals")        // goals & limits per app / category (M3)
+include(":feature:onboarding") // explain + grant "Usage access"
+include(":feature:today") // daily dashboard: total screen time + per-app list, browse previous days
+include(":feature:appdetail") // one app: last 7 days chart, sessions of the day
+include(":feature:categories") // group apps into categories (M2)
+include(":feature:goals") // goals & limits per app / category (M3)
 include(":feature:settings")

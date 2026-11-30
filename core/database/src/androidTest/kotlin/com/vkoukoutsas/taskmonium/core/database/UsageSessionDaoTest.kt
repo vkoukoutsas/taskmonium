@@ -39,8 +39,18 @@ class UsageSessionDaoTest {
             fromDayEpoch = 100,
             sessions = listOf(
                 UsageSessionEntity(packageName = "com.example.a", startMillis = 0, endMillis = 1_000, dayEpoch = 100),
-                UsageSessionEntity(packageName = "com.example.a", startMillis = 2_000, endMillis = 4_000, dayEpoch = 100),
-                UsageSessionEntity(packageName = "com.launcher", startMillis = 5_000, endMillis = 9_000, dayEpoch = 100),
+                UsageSessionEntity(
+                    packageName = "com.example.a",
+                    startMillis = 2_000,
+                    endMillis = 4_000,
+                    dayEpoch = 100,
+                ),
+                UsageSessionEntity(
+                    packageName = "com.launcher",
+                    startMillis = 5_000,
+                    endMillis = 9_000,
+                    dayEpoch = 100,
+                ),
             ),
         )
 

@@ -27,7 +27,9 @@ interface AppDao {
     @Transaction
     suspend fun upsertMetadata(apps: List<AppEntity>) {
         insertIgnore(apps)
-        apps.forEach { updateMetadata(it.packageName, it.label, it.systemCategory, it.isInstalled, it.excludedByDefault) }
+        apps.forEach {
+            updateMetadata(it.packageName, it.label, it.systemCategory, it.isInstalled, it.excludedByDefault)
+        }
     }
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

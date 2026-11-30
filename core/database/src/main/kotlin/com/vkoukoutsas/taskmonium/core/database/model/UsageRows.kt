@@ -15,8 +15,4 @@ data class AppDayUsageRow(
     val isExcluded: Boolean,
 )
 
-data class DayTotalRow(
-    val dayEpoch: Long,
-    val foregroundMs: Long,
-    val sessionCount: Int,
-)
+data class DayTotalRow(val dayEpoch: Long, val foregroundMs: Long, val sessionCount: Int)

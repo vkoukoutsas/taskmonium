@@ -14,8 +14,13 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /** Two separate files: resetting ingestion state never touches the user's settings (and vice versa). */
-@Qualifier @Retention(AnnotationRetention.BINARY) annotation class UserPrefs
-@Qualifier @Retention(AnnotationRetention.BINARY) annotation class IngestionPrefs
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class UserPrefs
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class IngestionPrefs
 
 @Module
 @InstallIn(SingletonComponent::class)

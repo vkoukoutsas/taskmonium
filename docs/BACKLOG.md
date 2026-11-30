@@ -18,7 +18,8 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 | INFRA-01 | Final `applicationId` `com.vkoukoutsas.taskmonium` (irreversible after first Play upload) | P1 | S | M0 | ☑ |
 | INFRA-02 | Wrapper + catalog + first green build (`assembleDebug testDebugUnitTest lintDebug assembleRelease`) | P1 | M | M0 | ☑ |
 | INFRA-02b | Bump catalog to the latest releases lint reports (AGP 9.5.x, Gradle 9.9, Compose BOM 2026.11, lifecycle 2.11, navigation 2.10, work 2.12, hilt-androidx 1.4 incl. `hiltViewModel` package move, coroutines 1.11, serialization 1.13) | P2 | M | M1 | ☐ |
-| INFRA-03 | Spotless (ktlint) + detekt 2.x on all modules; in CI; `allWarningsAsErrors` | P1 | S | M1 | ☐ |
+| INFRA-03 | Spotless (ktlint 1.8, IntelliJ style) on all `.kt`/`.gradle.kts` + detekt 2.0.0-alpha.7 on all modules (config migrated to 2.x); both in CI; existing findings fixed | P1 | S | M1 | ☑ |
+| INFRA-03b | Kotlin `allWarningsAsErrors = true` (blocked by the deprecated `hiltViewModel` import, fixed in INFRA-02b); bump detekt to 2.0.0 stable when released | P2 | S | M1 | ☐ |
 | INFRA-04 | GitHub repo (private), branch protection, required CI check | P1 | S | M1 | ☐ |
 | INFRA-05 | Gradle check: fail if `feature:*` depends on another feature or on `core:database/usagestats` | P2 | M | M2 | ☐ |
 | INFRA-06 | Instrumented tests in CI on the `pixel9Api37` managed device; real `AppNavigationTest` journey | P2 | M | M2 | ◐ |

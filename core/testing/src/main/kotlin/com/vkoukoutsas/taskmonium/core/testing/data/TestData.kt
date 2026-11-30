@@ -17,7 +17,9 @@ object TestData {
         minutes: Int = 10,
         sessions: Int = 1,
         categoryId: Long? = null,
-    ) = AppUsage(app(packageName, packageName.substringAfterLast('.'), categoryId), minutes * 60_000L, sessions, 0)
+    ) = AppUsage(app(packageName, packageName.substringAfterLast('.'), categoryId), minutes * MINUTE_MS, sessions, 0)
+
+    private const val MINUTE_MS = 60_000L
 
     fun dailyUsage(date: LocalDate = today, vararg apps: AppUsage) = DailyUsage(date, apps.toList())
 }
