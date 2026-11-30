@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -35,6 +36,7 @@ data class RuleForm(
     val minutes: Int = DEFAULT_MINUTES,
     val days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     val enabled: Boolean = true,
+    val period: RulePeriod = RulePeriod.Daily,
 ) {
     companion object {
         const val DEFAULT_MINUTES = 60
@@ -77,6 +79,9 @@ sealed interface RuleEditorEvent {
     data class ToggleDay(val day: DayOfWeek) : RuleEditorEvent
     data class SetDays(val days: Set<DayOfWeek>) : RuleEditorEvent
     data class SetEnabled(val enabled: Boolean) : RuleEditorEvent
+
+    /** Every day, each week, each month or custom dates; the amount is for the whole period. */
+    data class SetPeriod(val period: RulePeriod) : RuleEditorEvent
     data object Save : RuleEditorEvent
     data object Delete : RuleEditorEvent
 }
@@ -118,7 +123,14 @@ class RuleEditorViewModel @Inject constructor(
                     return@launch
                 }
                 original = rule
-                form.value = RuleForm(rule.target, rule.type, rule.minutesPerDay, rule.activeDays, rule.enabled)
+                form.value = RuleForm(
+                    rule.target,
+                    rule.type,
+                    rule.targetMinutes,
+                    rule.activeDays,
+                    rule.enabled,
+                    rule.period,
+                )
                 kind.value = rule.target.kind()
             } else {
                 val target = presetPackage?.let(RuleTarget::App)
@@ -162,29 +174,36 @@ class RuleEditorViewModel @Inject constructor(
     fun onEvent(event: RuleEditorEvent) {
         when (event) {
             is RuleEditorEvent.SelectKind -> selectKind(event.kind)
-
-            is RuleEditorEvent.SelectApp -> edit { it.copy(target = RuleTarget.App(event.packageName)) }
-
-            is RuleEditorEvent.SelectCategory -> edit { it.copy(target = RuleTarget.CategoryTarget(event.categoryId)) }
-
-            is RuleEditorEvent.SetType -> edit { it.copy(type = event.type) }
-
-            is RuleEditorEvent.SetMinutes -> edit {
-                it.copy(minutes = event.minutes.coerceIn(UsageRule.MIN_MINUTES, UsageRule.MAX_MINUTES))
-            }
-
-            is RuleEditorEvent.ToggleDay -> edit {
-                it.copy(days = if (event.day in it.days) it.days - event.day else it.days + event.day)
-            }
-
-            is RuleEditorEvent.SetDays -> edit { it.copy(days = event.days) }
-
-            is RuleEditorEvent.SetEnabled -> edit { it.copy(enabled = event.enabled) }
-
             RuleEditorEvent.Save -> save()
-
             RuleEditorEvent.Delete -> delete()
+            else -> edit { it.applying(event) }
         }
+    }
+
+    /** Plain form edits: target, type, amount, period, days, on/off. */
+    private fun RuleForm.applying(event: RuleEditorEvent): RuleForm = when (event) {
+        is RuleEditorEvent.SelectApp -> copy(target = RuleTarget.App(event.packageName))
+
+        is RuleEditorEvent.SelectCategory -> copy(target = RuleTarget.CategoryTarget(event.categoryId))
+
+        is RuleEditorEvent.SetType -> copy(type = event.type)
+
+        is RuleEditorEvent.SetMinutes -> copy(
+            minutes = event.minutes.coerceIn(UsageRule.MIN_MINUTES, maxMinutes(period)),
+        )
+
+        is RuleEditorEvent.SetPeriod -> copy(
+            period = event.period,
+            minutes = minutes.coerceAtMost(maxMinutes(event.period)),
+        )
+
+        is RuleEditorEvent.ToggleDay -> copy(days = if (event.day in days) days - event.day else days + event.day)
+
+        is RuleEditorEvent.SetDays -> copy(days = event.days)
+
+        is RuleEditorEvent.SetEnabled -> copy(enabled = event.enabled)
+
+        else -> this
     }
 
     /** Total needs no further choice; switching between app and category clears the other kind's target. */
@@ -238,15 +257,18 @@ class RuleEditorViewModel @Inject constructor(
         return rule(form, target).problems()
     }
 
+    private fun maxMinutes(period: RulePeriod) = UsageRule.MAX_MINUTES * period.maxDays
+
     private fun rule(form: RuleForm, target: RuleTarget) = UsageRule(
         id = original?.id ?: 0,
         target = target,
         type = form.type,
-        minutesPerDay = form.minutes,
+        targetMinutes = form.minutes,
         activeDays = form.days,
         enabled = form.enabled,
         uid = original?.uid.orEmpty(),
         targetLabel = original?.targetLabel,
+        period = form.period,
     )
 
     private fun RuleTarget.kind(): TargetKind? = when (this) {

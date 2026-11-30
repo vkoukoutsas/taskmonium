@@ -27,6 +27,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -42,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,11 +63,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.amountSuffix
+import com.vkoukoutsas.taskmonium.core.model.shortDate
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
@@ -72,6 +78,9 @@ import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import com.vkoukoutsas.taskmonium.core.ui.label
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.TextStyle
 
 @Composable
@@ -161,8 +170,11 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
         }
         TargetSection(state, onEvent)
         TypeSection(form.type, onEvent)
-        AmountSection(form.minutes, form.type, onEvent)
-        DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
+        PeriodSection(form.period, state.showProblems && RuleProblem.INVALID_DATES in state.problems, onEvent)
+        AmountSection(form.minutes, form.type, form.period, onEvent)
+        if (form.period == RulePeriod.Daily) {
+            DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
+        }
         ListItem(
             content = { Text("On") },
             supportingContent = { Text("Paused rules are kept but not evaluated") },
@@ -178,7 +190,7 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -293,10 +305,21 @@ private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AmountSection(minutes: Int, type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
-    val step = if (minutes < STEP_SWITCH_MINUTES) SMALL_STEP else LARGE_STEP
+private fun AmountSection(minutes: Int, type: RuleType, period: RulePeriod, onEvent: (RuleEditorEvent) -> Unit) {
+    val step = when {
+        minutes < STEP_SWITCH_MINUTES -> SMALL_STEP
+        minutes < HOURLY_STEP_FROM_MINUTES -> LARGE_STEP
+        else -> HOUR_STEP
+    }
+    val max = UsageRule.MAX_MINUTES * period.maxDays
+    val per = when (period) {
+        RulePeriod.Daily -> "per day"
+        RulePeriod.Weekly -> "per week"
+        RulePeriod.Monthly -> "per month"
+        is RulePeriod.Custom -> "in total for these dates"
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(if (type == RuleType.MIN_GOAL) "At least, per day" else "At most, per day")
+        SectionTitle(if (type == RuleType.MIN_GOAL) "At least, $per" else "At most, $per")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FilledTonalIconButton(
                 onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes - step)) },
@@ -308,11 +331,11 @@ private fun AmountSection(minutes: Int, type: RuleType, onEvent: (RuleEditorEven
             )
             FilledTonalIconButton(
                 onClick = { onEvent(RuleEditorEvent.SetMinutes(minutes + step)) },
-                enabled = minutes < UsageRule.MAX_MINUTES,
+                enabled = minutes < max,
             ) { Icon(Icons.Filled.Add, contentDescription = "More") }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PRESETS.forEach { preset ->
+            presetsFor(period).forEach { preset ->
                 FilterChip(
                     selected = minutes == preset,
                     onClick = { onEvent(RuleEditorEvent.SetMinutes(preset)) },
@@ -321,7 +344,7 @@ private fun AmountSection(minutes: Int, type: RuleType, onEvent: (RuleEditorEven
             }
         }
         Text(
-            formatDurationForAccessibility(minutes * MINUTE_MS) + " a day",
+            formatDurationForAccessibility(minutes * MINUTE_MS) + " " + period.amountSuffix(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -393,10 +416,11 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
     }
 }
 
-private val PRESETS = listOf(5, 15, 30, 60, 120, 180)
 private const val STEP_SWITCH_MINUTES = 30
+private const val HOURLY_STEP_FROM_MINUTES = 240
 private const val SMALL_STEP = 5
 private const val LARGE_STEP = 15
+private const val HOUR_STEP = 60
 private const val WORKDAYS = 5
 private const val MINUTE_MS = 60_000L
 

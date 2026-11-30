@@ -17,7 +17,14 @@ Also support positive goals ("at least 15 min of Duolingo").
 | `MAX_GOAL` | Try to stay under X (soft, no interruptions) | same as LIMIT, no notifications by default |
 | `MIN_GOAL` | Reach at least X | ON_TRACK → REACHED |
 
-Targets: `App(packageName)`, `CategoryTarget(id)`, `TotalScreenTime`. Active days: any subset of Mon–Sun.
+Targets: `App(packageName)`, `CategoryTarget(id)`, `TotalScreenTime`. Active days: any subset of Mon–Sun (daily rules).
+
+**Periods (GOAL-12, decided 2026-11-30):** a rule's amount is for its period: **every day**, **each week** (week
+setting), **each month**, or **custom dates** (at most a year). Rules are independent, so a low daily goal ("German
+learning ≥ 15 min a day") and a higher weekly one ("≥ 10 h a week", above the daily average) work together: a light
+day can be made up later in the week. Progress counts from the window's first local midnight to now; a goal over
+several days shows "about X a day for N days" (what's left ÷ days left, today included). Custom dates outside their
+window show "Starts 1 Dec" or "Ended". Today's summary and row badges stay daily.
 
 **First version = progress and warnings.** The Goals tab replaces the placeholder with a rule editor (GOAL-02) and a
 daily progress view (GOAL-01), reusing the existing evaluator (minimum goals, maximum goals, limits, active weekdays).

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -94,7 +95,10 @@ fun RuleTargetIcon(packageName: String?, categoryColorArgb: Long?, isMissing: Bo
 @Composable
 private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, status: String?, note: String?) {
     val rule = progress.rule
-    val days = rule.activeDays.takeIf { it.size < DayOfWeek.entries.size }?.let { " · ${activeDaysText(it)}" }.orEmpty()
+    val days = rule.activeDays
+        .takeIf { rule.period == RulePeriod.Daily && it.size < DayOfWeek.entries.size }
+        ?.let { " · ${activeDaysText(it)}" }
+        .orEmpty()
     val dimmed = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
     val showProgress = measured && !dimmed
     val color = ruleStatusColor(progress)

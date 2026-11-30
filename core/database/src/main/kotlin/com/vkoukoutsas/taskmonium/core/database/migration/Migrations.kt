@@ -66,5 +66,17 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/**
+ * 2 -> 3: rules get a period (GOAL periods): `period_type` (DAY | WEEK | MONTH | CUSTOM, existing rules DAY) and the
+ * custom dates `period_start` / `period_end`. Columns are only added; nothing else changes.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `period_type` TEXT NOT NULL DEFAULT 'DAY'")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `period_start` INTEGER")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `period_end` INTEGER")
+    }
+}
+
 /** Every manual migration, oldest first. */
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

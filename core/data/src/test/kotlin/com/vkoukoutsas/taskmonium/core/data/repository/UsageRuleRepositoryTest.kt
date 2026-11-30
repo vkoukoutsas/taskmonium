@@ -39,8 +39,8 @@ class UsageRuleRepositoryTest {
     fun `editing keeps the id and uid`() = runTest {
         val id = repository.saveRule(rule(RuleTarget.TotalScreenTime, RuleType.LIMIT, 180))
         val saved = repository.observeRule(id).first()!!
-        assertThat(repository.saveRule(saved.copy(minutesPerDay = 150))).isEqualTo(id)
-        assertThat(repository.observeRule(id).first()).isEqualTo(saved.copy(minutesPerDay = 150))
+        assertThat(repository.saveRule(saved.copy(targetMinutes = 150))).isEqualTo(id)
+        assertThat(repository.observeRule(id).first()).isEqualTo(saved.copy(targetMinutes = 150))
     }
 
     @Test
@@ -82,7 +82,7 @@ class UsageRuleRepositoryTest {
     }
 
     private fun rule(target: RuleTarget, type: RuleType, minutes: Int) =
-        UsageRule(id = 0, target = target, type = type, minutesPerDay = minutes, activeDays = DayOfWeek.entries.toSet())
+        UsageRule(id = 0, target = target, type = type, targetMinutes = minutes, activeDays = DayOfWeek.entries.toSet())
 
     private class FakeUsageRuleDao : UsageRuleDao {
         val rows = linkedMapOf<Long, UsageRuleEntity>()

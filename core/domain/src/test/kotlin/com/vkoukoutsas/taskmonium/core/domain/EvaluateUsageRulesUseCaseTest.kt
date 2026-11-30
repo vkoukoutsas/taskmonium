@@ -3,6 +3,8 @@ package com.vkoukoutsas.taskmonium.core.domain
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -11,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.DayOfWeek
@@ -152,10 +155,62 @@ class EvaluateUsageRulesUseCaseTest {
         val rules = TestUsageRuleRepository().apply {
             saveRule(rule(RuleTarget.CategoryTarget(ENTERTAINMENT), RuleType.LIMIT, 60))
         }
-        EvaluateUsageRulesUseCase(usageRepository, rules)(ClockSnapshot(at(monday, 15), zone)).test {
+        EvaluateUsageRulesUseCase(
+            usageRepository,
+            rules,
+            TestUserDataRepository(),
+        )(ClockSnapshot(at(monday, 15), zone)).test {
             val progress = awaitItem().single()
             assertThat(progress.usedMillis).isEqualTo(minutes(50)) // 20 min after midnight + 30, hidden left out
             assertThat(progress.status).isEqualTo(RuleStatus.WARNING)
+        }
+    }
+
+    // ---- Periods: a low daily goal next to a higher weekly one ----
+
+    @Test
+    fun `a weekly goal sums the week so far and spreads what's left over the remaining days`() = runTest {
+        val zone = ZoneId.of("Europe/Berlin")
+        val wednesday = monday.plusDays(2)
+        fun at(day: LocalDate, h: Int, m: Int = 0) = day.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        val usageRepository = TestUsageRepository().apply {
+            setApps(listOf(TrackedApp("duo", "Duolingo", categoryId = LEARNING)))
+            setSessions(
+                listOf(
+                    UsageSession("duo", at(monday.minusDays(1), 9), at(monday.minusDays(1), 12), monday.minusDays(1)),
+                    UsageSession("duo", at(monday, 9), at(monday, 10), monday), // 60
+                    UsageSession("duo", at(monday.plusDays(1), 9), at(monday.plusDays(1), 9, 30), monday.plusDays(1)),
+                    UsageSession("duo", at(wednesday, 8), at(wednesday, 8, 10), wednesday), // 10 today
+                ),
+            )
+        }
+        val rules = TestUsageRuleRepository().apply {
+            saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 15)) // daily, low
+            saveRule(
+                UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 600, period = RulePeriod.Weekly),
+            )
+            saveRule(
+                UsageRule(
+                    0,
+                    RuleTarget.CategoryTarget(LEARNING),
+                    RuleType.MIN_GOAL,
+                    300,
+                    period = RulePeriod.Custom(monday.plusDays(7), monday.plusDays(20)),
+                ),
+            )
+        }
+        EvaluateUsageRulesUseCase(usageRepository, rules, TestUserDataRepository())(
+            ClockSnapshot(at(wednesday, 15), zone),
+        ).test {
+            val (daily, weekly, upcoming) = awaitItem()
+            assertThat(daily.usedMillis).isEqualTo(minutes(10))
+            assertThat(daily.status).isEqualTo(RuleStatus.ON_TRACK)
+            assertThat(weekly.usedMillis).isEqualTo(minutes(100)) // Mon 60 + Tue 30 + Wed 10, Sunday before excluded
+            assertThat(weekly.daysLeft).isEqualTo(5)
+            assertThat(weekly.perDayToGo).isEqualTo(minutes(100)) // 500 left over 5 days
+            assertThat(weekly.window).isEqualTo(DateWindow(monday, monday.plusDays(6)))
+            assertThat(upcoming.status).isEqualTo(RuleStatus.NOT_ACTIVE_TODAY)
+            assertThat(upcoming.window).isNull()
         }
     }
 
@@ -166,7 +221,7 @@ class EvaluateUsageRulesUseCaseTest {
         type: RuleType,
         minutes: Int,
         days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
-    ) = UsageRule(id = 0, target = target, type = type, minutesPerDay = minutes, activeDays = days)
+    ) = UsageRule(id = 0, target = target, type = type, targetMinutes = minutes, activeDays = days)
 
     private fun usage(pkg: String, label: String, category: Long? = null, minutes: Int) =
         AppUsage(TrackedApp(pkg, label, categoryId = category), minutes(minutes), 1, 0)

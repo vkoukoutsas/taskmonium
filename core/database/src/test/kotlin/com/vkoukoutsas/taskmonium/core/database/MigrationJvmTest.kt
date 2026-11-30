@@ -88,14 +88,49 @@ class MigrationJvmTest {
     }
 
     @Test
+    fun `2 to 3 makes existing rules daily and keeps everything else`() = runTest {
+        createVersion(2) { db ->
+            db.insertOrThrow("categories", null, category(id = 7, name = "German learning"))
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "CATEGORY")
+                    put("target_category_id", 7)
+                    put("target_label", "German learning")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 120)
+                    put("active_days_mask", 0b0011111)
+                    put("enabled", 1)
+                },
+            )
+            repeat(2) { i -> db.insertOrThrow("usage_sessions", null, session("duo", start = i * 1_000L)) }
+        }
+        withMigratedRoom { room ->
+            val rule = room.usageRuleDao().observeAll().first().single()
+            assertThat(rule.periodType).isEqualTo("DAY")
+            assertThat(rule.periodStart).isNull()
+            assertThat(rule.uid).isEqualTo("u-1")
+            assertThat(rule.targetCategoryId).isEqualTo(7)
+            assertThat(rule.minutesPerDay).isEqualTo(120)
+            assertThat(rule.activeDaysMask).isEqualTo(0b0011111)
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+        }
+    }
+
+    @Test
     fun `an empty v1 database migrates`() = runTest {
         createV1 { }
         withMigratedRoom { room -> assertThat(room.usageRuleDao().observeAll().first()).isEmpty() }
     }
 
-    /** A v1 file as v1 of the app left it: v1 tables + indices, Room's v1 identity hash, user_version 1. */
-    private fun createV1(populate: (SQLiteDatabase) -> Unit) {
-        val schema = JSONObject(File(SCHEMAS, "1.json").readText()).getJSONObject("database")
+    private fun createV1(populate: (SQLiteDatabase) -> Unit) = createVersion(1, populate)
+
+    /** A file as that app version left it: its tables + indices, Room's identity hash, user_version. */
+    private fun createVersion(version: Int, populate: (SQLiteDatabase) -> Unit) {
+        val schema = JSONObject(File(SCHEMAS, "$version.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             val entities = schema.getJSONArray("entities")
             for (i in 0 until entities.length()) {
@@ -109,7 +144,7 @@ class MigrationJvmTest {
             }
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
-            db.version = 1
+            db.version = version
             populate(db)
         }
     }

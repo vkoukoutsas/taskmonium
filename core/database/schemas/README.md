@@ -12,6 +12,7 @@ Room writes one JSON file per database version here
 |---------|--------|-----------|
 | 1 | usage_sessions, apps, categories, usage_rules | — |
 | 2 | usage_rules: typed targets with FK to categories (SET NULL), uid, target_label (GOAL-11 / CAT-07) | `MIGRATION_1_2` (table rebuild) |
+| 3 | usage_rules: period_type (DAY/WEEK/MONTH/CUSTOM, default DAY), period_start, period_end (goal periods) | `MIGRATION_2_3` (add columns) |
 
 Rule: any PR that changes an `@Entity` must bump `TaskmoniumDatabase.version`, add a migration
 (or an `AutoMigration`), and include the new JSON file (INFRA-14).

@@ -53,7 +53,7 @@ class AppDetailViewModelTest {
         categories,
         prefs,
         GetPeriodUsageUseCase(usage, time),
-        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules), apps, categories),
+        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()), apps, categories),
         ObserveClockUseCase(usage, time),
         time,
     )

@@ -41,4 +41,9 @@ data class UsageRuleEntity(
     @ColumnInfo(name = "minutes_per_day") val minutesPerDay: Int,
     @ColumnInfo(name = "active_days_mask") val activeDaysMask: Int = 0b1111111,
     val enabled: Boolean = true,
+    /** Schema v3: DAY | WEEK | MONTH | CUSTOM. minutes_per_day is the amount for the whole period. */
+    @ColumnInfo(name = "period_type", defaultValue = "DAY") val periodType: String = "DAY",
+    /** CUSTOM only: first and last day (epoch days, inclusive). */
+    @ColumnInfo(name = "period_start") val periodStart: Long? = null,
+    @ColumnInfo(name = "period_end") val periodEnd: Long? = null,
 )

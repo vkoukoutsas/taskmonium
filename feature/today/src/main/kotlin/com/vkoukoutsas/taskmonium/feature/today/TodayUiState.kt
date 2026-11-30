@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.feature.today
 
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -32,7 +33,8 @@ sealed interface TodayUiState {
         /** The rules describe today: the summary and badges appear on the current Day only. */
         val showsRules: Boolean get() = period is UsagePeriod.Day && isCurrent && rules.isNotEmpty()
 
-        private val activeRules get() = rules.filter { it.status in ACTIVE }
+        // Daily rules only: weekly or monthly progress isn't "today's" (it lives on the Goals tab).
+        private val activeRules get() = rules.filter { it.status in ACTIVE && it.rule.period == RulePeriod.Daily }
         val limits: List<RuleProgress> get() = activeRules.filter { it.rule.type.isCap }
         val goals: List<RuleProgress> get() = activeRules.filter { it.rule.type == RuleType.MIN_GOAL }
         val limitsRespected: Int get() = limits.count { it.status != RuleStatus.EXCEEDED }

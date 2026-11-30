@@ -2,49 +2,90 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
-import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Goals & limits against one day's usage: the Goals tab (GOAL-01), App Detail (DET-05), Today (GOAL-04/05) and,
- * later, the limit notifications (GOAL-06).
+ * Goals & limits against usage so far in each rule's current window: today for a daily rule, this week, this month,
+ * or the custom dates. Used by the Goals tab (GOAL-01), App Detail (DET-05), Today (GOAL-04/05) and the notification
+ * check (GOAL-06).
  *
- * The day is the [clock]'s local day in the viewing zone, with the same clipped, non-hidden app totals as the usage
- * screen (RANGE-11), so a rule's "used" matches what Today shows. App, category and total rules are evaluated
- * independently: the same minutes count toward every rule that covers them (GOAL-09). Categories are the apps'
- * current ones.
+ * Windows are local days in the [ClockSnapshot]'s zone with the usage screen's clipped, non-hidden app totals
+ * (RANGE-11), so a rule's "used" matches what the usage screen shows for the same days. Weeks follow the week
+ * setting. App, category and total rules are evaluated independently: the same minutes count toward every rule that
+ * covers them (GOAL-09). Categories are the apps' current ones.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class EvaluateUsageRulesUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
     private val ruleRepository: UsageRuleRepository,
+    private val userDataRepository: UserDataRepository,
 ) {
-    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> {
-        val day = UsagePeriod.Day(clock.today)
-        return combine(
-            ruleRepository.observeRules(),
-            usageRepository.observeAppUsageInRange(day.range(clock.nowMillis, clock.zone)),
-        ) { rules, apps -> evaluate(rules, apps, clock.today) }
-    }
+    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> = combine(
+        ruleRepository.observeRules(),
+        userDataRepository.userPreferences.map { it.weekStart.weekFields(Locale.getDefault()) }.distinctUntilChanged(),
+    ) { rules, weekFields -> rules to weekFields }
+        .flatMapLatest { (rules, weekFields) ->
+            val today = clock.today
+            // One query per distinct window: all daily rules share today, all weekly rules this week.
+            val windows = rules.mapNotNull { it.period.windowFor(today, weekFields) }.distinct()
+            if (windows.isEmpty()) {
+                flowOf(evaluate(rules, emptyMap(), today, weekFields))
+            } else {
+                combine(
+                    windows.map { window ->
+                        usageRepository.observeAppUsageInRange(window.rangeUntil(clock)).map { window to it }
+                    },
+                ) { pairs -> evaluate(rules, pairs.toMap(), today, weekFields) }
+            }
+        }
 
     companion object {
         /** Warn when this fraction of a limit is used. */
         const val WARNING_FRACTION = 0.8
 
         /** One result per rule, in the rules' order. Disabled rules come back as [RuleStatus.PAUSED]. */
-        fun evaluate(rules: List<UsageRule>, apps: List<AppUsage>, date: LocalDate): List<RuleProgress> =
-            rules.map { rule ->
-                val used = usedMillis(rule.target, apps)
-                RuleProgress(rule, used, status(rule, used, date))
-            }
+        fun evaluate(
+            rules: List<UsageRule>,
+            usageByWindow: Map<DateWindow, List<AppUsage>>,
+            today: LocalDate,
+            weekFields: WeekFields = WeekFields.ISO,
+        ): List<RuleProgress> = rules.map { rule ->
+            val window = rule.period.windowFor(today, weekFields)
+            val used = window?.let { usedMillis(rule.target, usageByWindow[it].orEmpty()) } ?: 0
+            RuleProgress(
+                rule = rule,
+                usedMillis = used,
+                status = status(rule, used, today, window),
+                window = window,
+                daysLeft = window?.daysLeft(today) ?: 0,
+            )
+        }
+
+        /** Convenience for one set of app totals used for every window (tests, a single day). */
+        fun evaluate(rules: List<UsageRule>, apps: List<AppUsage>, today: LocalDate): List<RuleProgress> {
+            val windows = rules.mapNotNull { it.period.windowFor(today) }.distinct()
+            return evaluate(rules, windows.associateWith { apps }, today)
+        }
 
         fun usedMillis(target: RuleTarget, apps: List<AppUsage>): Long = when (target) {
             is RuleTarget.App -> apps.filter { it.app.packageName == target.packageName }.sumOf { it.foregroundMillis }
@@ -58,12 +99,18 @@ class EvaluateUsageRulesUseCase @Inject constructor(
         }
 
         /** Thresholds are inclusive: exactly 80 % warns, exactly 100 % is exceeded or reached. */
-        fun status(rule: UsageRule, used: Long, date: LocalDate): RuleStatus {
+        fun status(
+            rule: UsageRule,
+            used: Long,
+            today: LocalDate,
+            window: DateWindow? = rule.period.windowFor(today),
+        ): RuleStatus {
             val limit = rule.limitMillis
+            val dailyOff = rule.period == RulePeriod.Daily && today.dayOfWeek !in rule.activeDays
             return when {
                 !rule.enabled -> RuleStatus.PAUSED
 
-                date.dayOfWeek !in rule.activeDays -> RuleStatus.NOT_ACTIVE_TODAY
+                window == null || dailyOff -> RuleStatus.NOT_ACTIVE_TODAY
 
                 rule.type == RuleType.MIN_GOAL -> if (used >= limit) RuleStatus.REACHED else RuleStatus.ON_TRACK
 
@@ -74,6 +121,14 @@ class EvaluateUsageRulesUseCase @Inject constructor(
 
                 else -> RuleStatus.ON_TRACK
             }
+        }
+
+        /** The window's days from their first local midnight up to now (a window never reaches into the future). */
+        private fun DateWindow.rangeUntil(clock: ClockSnapshot): TimeRange {
+            val from = first.atStartOfDay(clock.zone).toInstant().toEpochMilli()
+            val end = last.plusDays(1).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+            val to = minOf(end, clock.nowMillis).coerceAtLeast(from)
+            return TimeRange(from, to, first, minOf(last, clock.today).coerceAtLeast(first))
         }
     }
 }

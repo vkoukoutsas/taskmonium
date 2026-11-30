@@ -58,7 +58,7 @@ class TodayViewModelTest {
         usage,
         prefs,
         GetPeriodUsageUseCase(usage, time),
-        EvaluateUsageRulesUseCase(usage, rules),
+        EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
         ObserveClockUseCase(usage, time),
         time,
     )

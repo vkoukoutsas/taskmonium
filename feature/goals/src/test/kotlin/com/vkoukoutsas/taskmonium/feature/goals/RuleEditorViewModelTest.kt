@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -70,7 +71,7 @@ class RuleEditorViewModelTest {
         val saved = rules.current().single()
         assertThat(saved.target).isEqualTo(RuleTarget.CategoryTarget(2))
         assertThat(saved.type).isEqualTo(RuleType.MIN_GOAL)
-        assertThat(saved.minutesPerDay).isEqualTo(120)
+        assertThat(saved.targetMinutes).isEqualTo(120)
         assertThat(saved.targetLabel).isEqualTo("German learning")
         assertThat(saved.enabled).isTrue()
     }
@@ -132,7 +133,7 @@ class RuleEditorViewModelTest {
         assertThat(saved.id).isEqualTo(id)
         assertThat(saved.uid).isEqualTo(uid)
         assertThat(saved.target).isEqualTo(RuleTarget.TotalScreenTime)
-        assertThat(saved.minutesPerDay).isEqualTo(180)
+        assertThat(saved.targetMinutes).isEqualTo(180)
     }
 
     @Test
@@ -154,6 +155,37 @@ class RuleEditorViewModelTest {
         assertThat(saved.enabled).isTrue()
         assertThat(saved.target).isEqualTo(RuleTarget.CategoryTarget(2))
         assertThat(saved.targetLabel).isEqualTo("German learning")
+    }
+
+    @Test
+    fun `a weekly goal and a custom-date goal keep their period, amounts follow the period's maximum`() = runTest {
+        val vm = viewModel(categoryId = 2)
+        vm.editing()
+        vm.onEvent(RuleEditorEvent.SetType(RuleType.MIN_GOAL))
+        vm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Weekly))
+        vm.onEvent(RuleEditorEvent.SetMinutes(600)) // 10 h a week: more than a day allows
+        assertThat(vm.editing().form.minutes).isEqualTo(600)
+        vm.onEvent(RuleEditorEvent.SetDays(emptySet())) // weekdays don't matter for a week
+        vm.onEvent(RuleEditorEvent.Save)
+        vm.closed.first()
+        val weekly = rules.current().single()
+        assertThat(weekly.period).isEqualTo(RulePeriod.Weekly)
+        assertThat(weekly.targetMinutes).isEqualTo(600)
+
+        val other = viewModel(ruleId = weekly.id)
+        other.editing()
+        other.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Daily)) // back to a day: clamped to 24 h
+        assertThat(other.editing().form.minutes).isEqualTo(600)
+        other.onEvent(RuleEditorEvent.SetMinutes(5000))
+        assertThat(other.editing().form.minutes).isEqualTo(1440)
+        val course = RulePeriod.Custom(java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 14))
+        other.onEvent(RuleEditorEvent.SetPeriod(course))
+        other.onEvent(RuleEditorEvent.SetMinutes(900))
+        other.onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.toSet()))
+        other.onEvent(RuleEditorEvent.Save)
+        other.closed.first()
+        assertThat(rules.current().single().period).isEqualTo(course)
+        assertThat(rules.current().single().targetMinutes).isEqualTo(900)
     }
 
     @Test

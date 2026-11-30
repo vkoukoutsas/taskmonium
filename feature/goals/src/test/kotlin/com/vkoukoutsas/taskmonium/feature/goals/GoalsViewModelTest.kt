@@ -18,6 +18,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -65,7 +66,7 @@ class GoalsViewModelTest {
 
     private fun viewModel() = GoalsViewModel(
         usage,
-        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules), apps, categories),
+        ObserveRuleProgressUseCase(EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()), apps, categories),
         ObserveClockUseCase(usage, time),
     )
 

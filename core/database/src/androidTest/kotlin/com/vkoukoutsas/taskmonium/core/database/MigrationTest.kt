@@ -6,6 +6,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +47,7 @@ class MigrationTest {
                 },
             )
         }
-        helper.runMigrationsAndValidate(DB, 2, true, MIGRATION_1_2).use { db ->
+        helper.runMigrationsAndValidate(DB, 3, true, MIGRATION_1_2, MIGRATION_2_3).use { db ->
             db.query("SELECT COUNT(*) FROM usage_sessions").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0))

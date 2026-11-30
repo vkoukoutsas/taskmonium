@@ -6,12 +6,14 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 internal fun AppDayUsageRow.toAppUsage() = AppUsage(
     app = TrackedApp(
@@ -48,17 +50,41 @@ internal fun Category.toEntity() = CategoryEntity(id, name, colorArgb, iconKey, 
 internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
     val target = toRuleTarget()
     val ruleType = RuleType.entries.firstOrNull { it.name == type }
-    if (target == null || ruleType == null) return null
+    val period = toRulePeriod()
+    if (target == null || ruleType == null || period == null) return null
     return UsageRule(
         id = id,
         target = target,
         type = ruleType,
-        minutesPerDay = minutesPerDay,
+        targetMinutes = minutesPerDay,
+        period = period,
         activeDays = DayOfWeek.entries.filter { activeDaysMask and (1 shl it.ordinal) != 0 }.toSet(),
         enabled = enabled && target != RuleTarget.NoTarget,
         uid = uid,
         targetLabel = targetLabel,
     )
+}
+
+private fun UsageRuleEntity.toRulePeriod(): RulePeriod? = when (periodType) {
+    PERIOD_DAY -> RulePeriod.Daily
+
+    PERIOD_WEEK -> RulePeriod.Weekly
+
+    PERIOD_MONTH -> RulePeriod.Monthly
+
+    PERIOD_CUSTOM -> {
+        val start = periodStart
+        val end = periodEnd
+        if (start != null &&
+            end != null
+        ) {
+            RulePeriod.Custom(LocalDate.ofEpochDay(start), LocalDate.ofEpochDay(end))
+        } else {
+            null
+        }
+    }
+
+    else -> null
 }
 
 private fun UsageRuleEntity.toRuleTarget(): RuleTarget? = when (targetType) {
@@ -84,7 +110,15 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         targetCategoryId = categoryId,
         targetLabel = targetLabel,
         type = type.name,
-        minutesPerDay = minutesPerDay,
+        minutesPerDay = targetMinutes,
+        periodType = when (period) {
+            RulePeriod.Daily -> PERIOD_DAY
+            RulePeriod.Weekly -> PERIOD_WEEK
+            RulePeriod.Monthly -> PERIOD_MONTH
+            is RulePeriod.Custom -> PERIOD_CUSTOM
+        },
+        periodStart = (period as? RulePeriod.Custom)?.start?.toEpochDay(),
+        periodEnd = (period as? RulePeriod.Custom)?.end?.toEpochDay(),
         activeDaysMask = activeDays.fold(0) { mask, day -> mask or (1 shl day.ordinal) },
         enabled = enabled,
     )
@@ -96,3 +130,7 @@ private fun String?.toSystemCategory(): SystemAppCategory =
 private const val TARGET_APP = "APP"
 private const val TARGET_CATEGORY = "CATEGORY"
 private const val TARGET_TOTAL = "TOTAL"
+private const val PERIOD_DAY = "DAY"
+private const val PERIOD_WEEK = "WEEK"
+private const val PERIOD_MONTH = "MONTH"
+private const val PERIOD_CUSTOM = "CUSTOM"
