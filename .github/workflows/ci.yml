@@ -56,7 +56,7 @@ jobs:
         run: ./gradlew :app:assembleRelease
         # Unsigned on PRs (no secrets on forks) - that's fine, we only verify it builds.
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reports
@@ -64,7 +64,7 @@ jobs:
             **/build/reports/
             **/build/test-results/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
