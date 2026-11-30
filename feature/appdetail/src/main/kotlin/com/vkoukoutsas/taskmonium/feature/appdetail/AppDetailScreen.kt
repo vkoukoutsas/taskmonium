@@ -35,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
@@ -151,7 +151,7 @@ private fun DetailList(
         item { Header(state) }
         item {
             ListItem(
-                headlineContent = { Text("Hide from screen time") },
+                content = { Text("Hide from screen time") },
                 supportingContent = { Text("Leave this app out of totals and lists") },
                 trailingContent = {
                     Switch(
@@ -175,11 +175,11 @@ private fun DetailList(
 private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
     item { SectionTitle("Sessions") }
     if (state.sessions.isEmpty()) {
-        item { ListItem(headlineContent = { Text("Not used in this period") }) }
+        item { ListItem(content = { Text("Not used in this period") }) }
     }
     items(state.sessions.reversed(), key = { it.startMillis }) { session ->
         ListItem(
-            headlineContent = {
+            content = {
                 // Tabular figures keep the times of stacked rows aligned (DES-02).
                 Text(
                     "${formatTimeOfDay(session.startMillis)} – ${formatTimeOfDay(session.endMillis)}",
@@ -204,7 +204,7 @@ private fun LazyListScope.bucketRows(state: AppDetailUiState.Success) {
     val used = state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
     item { SectionTitle(if (state.period.bucketSize == BucketSize.MONTH) "By month" else "By day") }
     if (used.isEmpty()) {
-        item { ListItem(headlineContent = { Text("Not used in this period") }) }
+        item { ListItem(content = { Text("Not used in this period") }) }
     }
     items(used, key = { it.bucket.fromMillis }) { bucket -> BucketRow(bucket, state.period.bucketSize) }
 }
@@ -218,7 +218,7 @@ private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
     }
     val opens = if (bucket.sessionCount == 1) "1 open" else "${bucket.sessionCount} opens"
     ListItem(
-        headlineContent = { Text(label) },
+        content = { Text(label) },
         supportingContent = { Text(opens) },
         trailingContent = {
             Text(

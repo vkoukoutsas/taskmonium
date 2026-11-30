@@ -17,9 +17,10 @@ Status: ☐ todo · ◐ in progress · ☑ done (code + tests in the repo; "done
 |----|------|-----|------|---|--------|
 | INFRA-01 | Final `applicationId` `com.vkoukoutsas.taskmonium` (irreversible after first Play upload) | P1 | S | M0 | ☑ |
 | INFRA-02 | Wrapper + catalog + first green build (`assembleDebug testDebugUnitTest lintDebug assembleRelease`) | P1 | M | M0 | ☑ |
-| INFRA-02b | Bump catalog to the latest releases lint reports (AGP 9.5.x, Gradle 9.9, Compose BOM 2026.11, lifecycle 2.11, navigation 2.10, work 2.12, hilt-androidx 1.4 incl. `hiltViewModel` package move, coroutines 1.11, serialization 1.13) | P2 | M | M1 | ☐ |
+| INFRA-02b | Upgrade the toolchain (AGP 9.5.3, Gradle 9.9.3, compile SDK 37.2, Compose BOM 2026.11, lifecycle 2.11, navigation 2.10, work 2.12, AndroidX Hilt 1.4, coroutines 1.11, serialization 1.13). Migrate `hiltViewModel` to the lifecycle Compose artifact. Verified with local lint, JVM tests, and debug and release builds. | P2 | M | M1 | ☑ |
 | INFRA-03 | Spotless (ktlint 1.8, IntelliJ style) on all `.kt`/`.gradle.kts` + detekt 2.0.0-alpha.7 on all modules (config migrated to 2.x); both in CI; existing findings fixed | P1 | S | M1 | ☑ |
-| INFRA-03b | Kotlin `allWarningsAsErrors = true` (blocked by the deprecated `hiltViewModel` import, fixed in INFRA-02b); bump detekt to 2.0.0 stable when released | P2 | S | M1 | ☐ |
+| INFRA-03b | Enable Kotlin `allWarningsAsErrors = true` in the Android and JVM conventions. Migrate deprecated APIs and add scoped coroutine test opt-ins. Verified with local builds, JVM tests, and connected database tests on the Pixel 8 Pro. | P2 | S | M1 | ☑ |
+| INFRA-03c | Upgrade Detekt to 2.0.0 stable when released | P2 | S | — | ☐ |
 | INFRA-04 | GitHub repo (private), branch protection, required CI check. Done: local git repo on `main` with history. Open: create the private GitHub repo + push, branch protection, CI as a required check | P1 | S | M1 | ◐ |
 | INFRA-05 | Gradle check: fail if `feature:*` depends on another feature or on `core:database/usagestats` | P2 | M | M2 | ☐ |
 | INFRA-06 | Instrumented tests in CI on the `pixel9Api37` managed device; real `AppNavigationTest` journey | P2 | M | M2 | ◐ |

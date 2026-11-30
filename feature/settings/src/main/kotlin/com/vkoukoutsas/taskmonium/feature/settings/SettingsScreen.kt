@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
@@ -91,7 +91,7 @@ private fun SettingsList(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader("Tracking")
         ListItem(
-            headlineContent = { Text("Usage access") },
+            content = { Text("Usage access") },
             supportingContent = {
                 Text(
                     if (state.hasUsageAccess) {
@@ -112,13 +112,13 @@ private fun SettingsList(
             modifier = Modifier.clickable(onClick = onUsageAccessClick),
         )
         ListItem(
-            headlineContent = { Text("Hidden apps") },
+            content = { Text("Hidden apps") },
             supportingContent = { Text("Coming soon. For now, hide an app from its detail screen.") },
         )
         // TODO(SET-04): hidden apps list (launchers/System UI hidden by default; user can unhide).
         // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
         ListItem(
-            headlineContent = { Text("Weeks") },
+            content = { Text("Weeks") },
             supportingContent = {
                 Text(
                     when (state.preferences.weekStart) {
@@ -147,7 +147,7 @@ private fun SettingsList(
 
         HorizontalDivider()
         SectionHeader("Appearance")
-        ListItem(headlineContent = { Text("Theme") })
+        ListItem(content = { Text("Theme") })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             ThemeMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
@@ -166,7 +166,7 @@ private fun SettingsList(
             }
         }
         ListItem(
-            headlineContent = { Text("Dynamic color") },
+            content = { Text("Dynamic color") },
             supportingContent = { Text("Use colors from your wallpaper") },
             trailingContent = {
                 Switch(
@@ -182,7 +182,7 @@ private fun SettingsList(
         HorizontalDivider()
         SectionHeader("Privacy")
         ListItem(
-            headlineContent = { Text("Your data stays on this phone") },
+            content = { Text("Your data stays on this phone") },
             supportingContent = {
                 Text("No account, no server, no internet permission. Export comes later (DATA-01).")
             },
@@ -190,7 +190,7 @@ private fun SettingsList(
 
         HorizontalDivider()
         SectionHeader("About")
-        ListItem(headlineContent = { Text("Version") }, supportingContent = { Text(state.appVersion) })
+        ListItem(content = { Text("Version") }, supportingContent = { Text(state.appVersion) })
     }
 }
 

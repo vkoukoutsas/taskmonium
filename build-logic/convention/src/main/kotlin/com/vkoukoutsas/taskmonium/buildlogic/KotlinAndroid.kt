@@ -49,7 +49,7 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
     tasks.withType<KotlinJvmCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
-            allWarningsAsErrors.set(false) // TODO(INFRA-03b): flip to true after INFRA-02b
+            allWarningsAsErrors.set(true)
         }
     }
 
@@ -75,6 +75,7 @@ internal fun Project.configureKotlinJvm() {
     extensions.configure<KotlinJvmProjectExtension> {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
+            allWarningsAsErrors.set(true)
         }
     }
 }

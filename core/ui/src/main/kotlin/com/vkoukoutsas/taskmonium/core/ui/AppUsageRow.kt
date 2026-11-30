@@ -34,7 +34,7 @@ fun AppUsageRow(usage: AppUsage, fractionOfMax: Float, onClick: () -> Unit, modi
                     "${usage.app.label}, ${formatDurationForAccessibility(usage.foregroundMillis)}, $opens"
             },
         leadingContent = { AppIcon(usage.app.packageName) },
-        headlineContent = { Text(usage.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        content = { Text(usage.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Column {
                 Text(opens, style = MaterialTheme.typography.bodySmall)

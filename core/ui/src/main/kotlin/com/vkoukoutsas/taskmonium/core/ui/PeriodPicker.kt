@@ -143,7 +143,7 @@ private fun ListPicker(
                 items(options, key = { it.firstDay.toEpochDay() }) { option ->
                     val isSelected = option == selected
                     ListItem(
-                        headlineContent = { Text(option.shortTitle(today, locale)) },
+                        content = { Text(option.shortTitle(today, locale)) },
                         supportingContent = if (option is UsagePeriod.Week) {
                             { Text(dateSpan(option.firstDay, option.lastDay, locale)) }
                         } else if (option.isCurrent(today)) {

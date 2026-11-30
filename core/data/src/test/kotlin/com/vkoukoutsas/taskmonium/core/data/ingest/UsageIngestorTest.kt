@@ -21,6 +21,7 @@ import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,7 @@ class UsageIngestorTest {
         PreferenceDataStoreFactory.create(scope = dataStoreScope) { tmp.newFile("ingestion.preferences_pb") },
     )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun ingestor() = UsageIngestor(
         eventsDataSource = os,
         usageAccessChecker = os,
