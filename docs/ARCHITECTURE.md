@@ -123,6 +123,30 @@ flowchart LR
 - The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
   upload is done by that provider or sync app.
 
+## Planned (MF): fitness from Health Connect
+
+Spec: [features/fitness.md](features/fitness.md) · ADR-0015.
+
+```mermaid
+flowchart LR
+    HC[(Health Connect<br/>phone · watch · apps)] --> HCA[core:healthconnect<br/>HealthDataSource · permissions · availability]
+    HCA --> SYNC[HealthConnectSync<br/>core:data]
+    SYNC --> DB[(Room<br/>fitness_hours · exercise_sessions)]
+    SYNC --> DS[DataStore health_sync<br/>import cursor · changes token]
+    WM[core:work<br/>FitnessHistoryImportWorker one-time<br/>FitnessSyncWorker hourly] --> SYNC
+    DB --> FR[FitnessRepository] --> UC[GetFitnessSummary · EvaluateFitnessRules<br/>core:domain]
+    UC --> FF[feature:fitness] & FG[feature:goals]
+    UC --> RC[RuleCheckWorker]
+```
+
+- New modules: `core:healthconnect` (adapter, like `core:usagestats`) and `feature:fitness`. `core:data` gets
+  `FitnessRepository` and `HealthConnectSync` (`@Singleton` + `Mutex`, the only writer of the fitness tables).
+- Rule 4 applies the same way: Health Connect classes never leave `core:healthconnect`. Its permission request
+  contract is the UI-only exception, as opening Settings is for usage access.
+- Read only, aggregates for steps, distance and calories (never raw sums), hourly buckets by UTC instant, periods in
+  the viewing zone (RANGE-11).
+- The rule check refreshes per domain: usage ingestion for screen-time rules, a Health Connect sync for fitness rules.
+
 ## Threading
 
 - Coroutines everywhere. Room and DataStore are main-safe. `queryEvents` runs on the injected IO dispatcher and
@@ -156,6 +180,8 @@ flowchart LR
 - Android Auto Backup includes the database (encrypted by Google's backup). The user can disable it in system settings.
 - Planned exports (M4) leave the sandbox only to a location the user explicitly picks; optional password encryption (DATA-12).
 - Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).
+- Planned (MF): Health Connect read permissions for steps, distance, active calories and exercise, plus optional
+  history and background reads. Read only; the data stays on the phone (ADR-0015).
 
 ## Planned reliability contracts
 

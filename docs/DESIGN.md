@@ -25,6 +25,10 @@ flowchart LR
     end
 ```
 
+**Planned (MF, FIT-10): two areas.** The bottom bar becomes **Screen time · Fitness · Goals · Settings**. Screen
+time is today's Today tab with Categories inside it ("Apps · Categories"). Fitness is new. Goals gets top tabs
+"Screen time | Fitness". Settings gets a Health Connect section. See [features/fitness.md](features/fitness.md).
+
 - Bottom navigation bar on phones (Pixel 9), navigation rail on large screens (`NavigationSuiteScaffold`).
 - The bar is hidden on Onboarding and AppDetail.
 - Switching tabs saves and restores each tab's state, and Back from any tab returns to Today.
@@ -41,7 +45,9 @@ flowchart LR
 | **App detail** | Selected-period total, opens, chart and session or bucket rows; Hide switch | Loading, success, empty, uninstalled; range freshness follow-up RANGE-13 |
 | **Categories** | (M2) category list with time + color; breakdown chart; tap → apps | placeholder now |
 | **Goals** | (M3) rules with progress bars (green / amber 80 % / red 100 %), create/edit sheet | placeholder now |
-| **Settings** | Tracking (usage access status → system settings, hidden apps), Data & backup (M4), Appearance (theme, dynamic color), Privacy, About | Loading, Success |
+| **Fitness** (MF) | Range selector, metric chips (Steps · Distance · Calories · Exercise), total, average and change, chart, fitness goals, workouts → Workout detail, sync status | Not installed / needs update, not connected, partial permissions, importing history, no data, background off, ready. See [features/fitness.md](features/fitness.md) |
+| **Goals split** (MF) | Top tabs Screen time / Fitness, each with its own summary, sections, banners and editor | Fitness: Goals / Not active today / Paused, Health Connect banners |
+| **Settings** | Tracking (usage access status → system settings, hidden apps), Health Connect (MF), Data & backup (M4), Appearance (theme, dynamic color), Privacy, About | Loading, Success |
 | **Data & backup** (M4) | This device (label), backup folder (status, last written, change/stop), Export now, weekly backups, Import, devices + aliases | No folder / OK / Error ("Choose folder again"); export progress; import preview → report. See [features/portability.md](features/portability.md) |
 
 ## Theming

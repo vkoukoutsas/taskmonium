@@ -9,6 +9,7 @@ Deliver thin, tested slices. The backlog assigns owners' work by item ID. The [i
 | M2 · Categories and privacy controls | Category assignment journey; approved Do-not-track policy and migration; focused quality gates | A working category workflow and verified privacy behavior |
 | M3 · Goals and limits | Rule editor and progress, target integrity, daily snapshots, notifications | App, category and total rules work together with stable history |
 | M4 · Manual recovery, then automation | Export/import, source identity, same-phone recovery; optional mirror and device management after the manual gate | Repeatable restore and history preservation before automation |
+| MF · Fitness (Health Connect) | Read-only Health Connect import with full history, Fitness tab, Screen time / Fitness split, fitness goals and reminders | A week of steps and workouts matches the source apps; full history imported; fitness reminders arrive |
 | M5 · Polish and distribution | Privacy/licensing, localization, accessibility follow-ups, signed release and optional Play distribution | Signed build smoke test and verified history recovery |
 
 ## M0 · Foundation (done)
@@ -40,6 +41,22 @@ INFRA-01/02 established the application ID, Gradle wrapper and first green build
 - **Phase A:** DATA-04/05/06, DATA-01/08/09a/14/18. Include DATA-16 if category/rule data exists. Coordinate provenance and the first supported migration with INFRA-14. Test OS transfer again (DATA-03) after changing provenance. Keep the OS backup policy (DATA-17).
 - **Phase B:** mirror, weekly archives, optional aliases and device filters, provider guide and later retention (DATA-07/15/09/10/13/02). Only start after manual recovery works. DNT-09 must protect local privacy choices whenever DNT and portability are both available.
 - **Exit for Phase A:** export and restore to a reinstall, then import twice and refresh without duplication or history loss. Verify second-phone restore with the same evidence. Phase A can move earlier if recovery is needed before M2 or M3.
+
+## MF · Fitness from Health Connect (planned 2026-11-30)
+
+Spec: [features/fitness.md](features/fitness.md) · [ADR-0015](adr/0015-health-connect-fitness-source.md) · backlog FIT.
+
+- **Placement:** additive, so it can run next to M4. Fitness history is a copy of Health Connect and can be
+  re-imported, so it doesn't add to the history risk M4 protects. Its schema change follows whichever of GOAL-10 or
+  DATA-06 lands first; each stays a separate additive migration.
+- **Order:** data first (FIT-01–07: adapter, permissions, schema, hourly import, sessions, historic import,
+  incremental sync), then rules (FIT-12), then UI (FIT-10 navigation split, FIT-08 Fitness tab, FIT-13 Goals split),
+  then notifications (FIT-14), then FIT-09/11 and device verification (FIT-15).
+- **Gates:** JVM tests for every step; the v3 → v4 migration on the JVM before install; the device migration test
+  waits for the TRK-09 freeze to lift. Back up the phone's database before installing the first fitness build.
+- **Exit:** a week of daily steps, distance and workouts matches the Fit and watch apps within explained differences;
+  the full Health Connect history is imported and survives an interrupted import; fitness goals and reminders work
+  next to screen-time ones without either domain's failure silencing the other.
 
 ## M5 · Polish and distribution
 

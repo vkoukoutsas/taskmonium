@@ -15,6 +15,7 @@ ONB-01, ONB-02.
 | Screen | States | Notes |
 |--------|--------|-------|
 | Onboarding | access off / access granted (auto-continues) | Button opens our toggle directly (`ACTION_USAGE_ACCESS_SETTINGS` + `package:` URI) |
+| Health Connect (FIT-10, planned) | optional page after usage access: Connect / Not now | Opens the Health Connect permission dialog; "Not now" leaves the Fitness tab not connected. See [fitness.md](fitness.md#onboarding-fit-10) |
 
 ## Data
 Sets `UserPreferences.hasCompletedOnboarding` and leaves. It doesn't wait for ingestion (TRK-13): Today ingests on

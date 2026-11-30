@@ -11,6 +11,7 @@ See whether tracking works, and adjust appearance.
 | Section | Items | Status |
 |---------|-------|--------|
 | Tracking | Usage access status + last update time → system settings; **Hidden apps** (SET-04, implemented): row with the count → screen grouped Hidden by you / Hidden by default / Shown by you, Show and Hide again with snackbar Undo; history is kept, so showing restores it; **Not tracked apps** with "Track again" (DNT-06, [do-not-track.md](do-not-track.md)); week numbering ISO / locale (RANGE-09, done: "Weeks" segmented control) | ✅ / 🚧 |
+| Health Connect (FIT-11, planned) | Status; data read per type → "Manage in Health Connect"; past data and background toggles; history import progress and Re-import; last sync and Retry; Show fitness; Disconnect (keep or delete imported data). See [fitness.md](fitness.md#settings--health-connect-fit-11) | 🚧 MF |
 | Appearance | Theme (System/Light/Dark), Dynamic color | ✅ |
 | Privacy | "Usage is processed on this phone": no account, server or internet permission; Android may back up or transfer usage history and settings per the device's backup settings (SET-03a, matches `data_extraction_rules.xml`) | ✅ |
 | About | Version; licenses + privacy policy (SET-03) | ✅ / 🚧 |

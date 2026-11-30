@@ -10,6 +10,25 @@
 Decide how much time you want to spend, per app, per category or in total, and get told when you're close or over.
 Also support positive goals ("at least 15 min of Duolingo").
 
+## Two domains: screen time and fitness (planned, FIT-12/13/14)
+Goals are split into **Screen time** and **Fitness**, on screen and in the code
+([fitness.md](fitness.md), ADR-0015):
+
+| | Screen time | Fitness |
+|---|-------------|---------|
+| Goals tab | tab "Screen time": summary, Limits / Goals / Not active today / Paused | tab "Fitness": summary, Goals / Not active today / Paused |
+| Targets | app, category, all screen time | steps, exercise time, workouts, distance, active calories (any exercise or one kind) |
+| Types | At least, Limit, Stay under | At least (v1) |
+| Amount | minutes | the metric's unit (steps, minutes, workouts, metres, kcal) |
+| Data | usage sessions, refreshed from the usage log | `fitness_hours` and `exercise_sessions`, synced from Health Connect |
+| Evaluator | `EvaluateUsageRulesUseCase` | `EvaluateFitnessRulesUseCase` |
+| Notifications | limit 80 % / 100 %, goal reminder; channels "Limits", "Goal reminders" | goal reminder, optional "Goal reached"; channel "Fitness reminders" |
+
+Shared: the `usage_rules` table (new `metric` column, default `SCREEN_TIME`), periods, active days, on/off, uid,
+`RuleNotificationPlanner` and its sent log, the shared editor sections (period, days, on/off) and the progress row.
+`ObserveRuleProgressUseCase` merges both evaluators and tags each item with its domain. The background check
+refreshes only the domains that have enabled rules, and a failed refresh silences only that domain.
+
 ## Rule types
 | Type | Meaning | Statuses |
 |------|---------|----------|
@@ -113,6 +132,7 @@ ViewModel tests; worker test with work-testing (threshold crossing → exactly o
 
 ## Open questions
 - "5 more minutes" snooze semantics for GOAL-07 (once per day? per open?).
+- Fitness reminder window: shared 10:30–18:30 or its own setting (see [fitness.md](fitness.md#open-decisions)).
 
 ## Implementation (2026-11-30)
 | Piece | Where |
