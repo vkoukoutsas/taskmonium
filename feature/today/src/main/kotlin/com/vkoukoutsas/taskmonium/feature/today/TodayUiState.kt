@@ -2,6 +2,10 @@ package com.vkoukoutsas.taskmonium.feature.today
 
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
+import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import java.time.LocalDate
 
@@ -20,8 +24,27 @@ sealed interface TodayUiState {
         val usage: PeriodUsage,
         val isRefreshing: Boolean,
         val refreshStatus: RefreshStatus = RefreshStatus(),
+        /** Today's goals and limits (GOAL-04/05); shown only on the current Day, the period rules are about. */
+        val rules: List<RuleProgress> = emptyList(),
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
+
+        /** The rules describe today: the summary and badges appear on the current Day only. */
+        val showsRules: Boolean get() = period is UsagePeriod.Day && isCurrent && rules.isNotEmpty()
+
+        private val activeRules get() = rules.filter { it.status in ACTIVE }
+        val limits: List<RuleProgress> get() = activeRules.filter { it.rule.type.isCap }
+        val goals: List<RuleProgress> get() = activeRules.filter { it.rule.type == RuleType.MIN_GOAL }
+        val limitsRespected: Int get() = limits.count { it.status != RuleStatus.EXCEEDED }
+        val goalsReached: Int get() = goals.count { it.status == RuleStatus.REACHED }
+
+        /** GOAL-05: the worst state of the app's own limits today (EXCEEDED over WARNING), null when fine. */
+        fun limitBadge(packageName: String): RuleStatus? = if (!showsRules) {
+            null
+        } else {
+            limits.filter { it.rule.target == RuleTarget.App(packageName) && it.status.needsAttention }
+                .maxByOrNull { it.status.ordinal }?.status
+        }
     }
 }
 
@@ -57,3 +80,5 @@ sealed interface TodayEvent {
     /** Screen became visible: re-check access and pull fresh events. */
     data object Resumed : TodayEvent
 }
+
+private val ACTIVE = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING, RuleStatus.EXCEEDED, RuleStatus.REACHED)

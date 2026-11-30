@@ -157,8 +157,8 @@ Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-001
 | GOAL-10 | Create immutable daily rule results with stable rule identity and definition/membership effective for that day | Late ingestion and edits before evaluation cannot rewrite history. Distinguish unknown days from results; cover zone change and deleted rules | P1 | L | M3 | ☐ |
 | GOAL-11 | Enforce typed targets and category FK; allow a disabled category draft with no target after deletion | Enabled rule must resolve its target. Validate migrations, existing rules and atomic delete/disable via CAT-07. Implemented: schema v2 typed columns + FK, `UsageRule.problems()` enforced by the repository, drafts map to `NoTarget` and are never enabled; migration JVM-tested, device run pending the freeze | P1 | M | Before category rules | ◐ |
 | GOAL-03 | History: days a limit was respected / goal reached, streaks (reads GOAL-10 snapshots, not recomputed) | Needs GOAL-10 | P2 | M | M3 | ☐ |
-| GOAL-04 | Summary card on Today ("2 of 3 limits respected") | — | P2 | S | M3 | ☐ |
-| GOAL-05 | Badges on Today rows (near/over limit) | — | P2 | S | M3 | ☐ |
+| GOAL-04 | Summary card on Today ("2 of 3 limits respected") | Implemented: card under the total on the current Day ("1 of 2 limits respected · 1 of 1 goals reached"); hidden on other periods. JVM test | P2 | S | M3 | ◐ |
+| GOAL-05 | Badges on Today rows (near/over limit) | Implemented: "Near limit" (amber) / "Over limit" (red) next to opens for the app's own limits, current Day only, read by TalkBack. JVM test | P2 | S | M3 | ◐ |
 | GOAL-06 | Notifications at 80 % / 100 % via 15-min WorkManager check (POST_NOTIFICATIONS) | One notification per rule per threshold per day | P1 | M | M3 | ☐ |
 | GOAL-06b | Predicted-hit scheduling while a limited app is open (docs/USAGE_TRACKING.md §6) | Lag < 1 min in manual test | P2 | M | M3 | ☐ |
 | GOAL-07 | Optional enforcement: foreground watcher + "time's up" overlay (SYSTEM_ALERT_WINDOW), "5 more minutes" | Decision recorded in ADR-0009 first | P3 | L | — | ☐ |

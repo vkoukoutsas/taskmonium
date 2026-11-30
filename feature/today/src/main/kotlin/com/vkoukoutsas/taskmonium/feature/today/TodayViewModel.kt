@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.ClockSnapshot
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
@@ -36,6 +37,7 @@ class TodayViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     private val userDataRepository: UserDataRepository,
     private val getPeriodUsage: GetPeriodUsageUseCase,
+    private val evaluateRules: EvaluateUsageRulesUseCase,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
 ) : ViewModel() {
@@ -78,7 +80,8 @@ class TodayViewModel @Inject constructor(
         isRefreshing,
         lastAttemptFailed,
         usageRepository.lastRefreshedAt,
-    ) { usage, refreshing, failed, lastSuccess ->
+        evaluateRules(snapshot), // GOAL-04/05: today's goals and limits
+    ) { usage, refreshing, failed, lastSuccess, rules ->
         val today = snapshot.today
         TodayUiState.Success(
             period = period,
@@ -92,6 +95,7 @@ class TodayViewModel @Inject constructor(
                 lastAttemptFailed = failed,
                 isStale = lastSuccess == null || snapshot.nowMillis - lastSuccess > STALE_AFTER_MILLIS,
             ),
+            rules = rules,
         )
     }
 

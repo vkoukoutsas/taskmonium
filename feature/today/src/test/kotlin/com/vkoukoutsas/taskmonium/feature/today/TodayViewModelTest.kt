@@ -6,16 +6,22 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +43,7 @@ class TodayViewModelTest {
     private val zone = ZoneId.of("UTC")
     private val usage = TestUsageRepository()
     private val prefs = TestUserDataRepository()
+    private val rules = TestUsageRuleRepository()
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
 
@@ -51,6 +58,7 @@ class TodayViewModelTest {
         usage,
         prefs,
         GetPeriodUsageUseCase(usage, time),
+        EvaluateUsageRulesUseCase(usage, rules),
         ObserveClockUseCase(usage, time),
         time,
     )
@@ -71,6 +79,30 @@ class TodayViewModelTest {
             assertThat(state.usage.stats.isPartial).isTrue()
             assertThat(state.usage.buckets).hasSize(24)
             assertThat(state.canGoForward).isFalse()
+        }
+    }
+
+    // ---- GOAL-04 / GOAL-05 ----
+
+    @Test
+    fun `today shows the goals summary and limit badges, other periods don't`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        rules.saveRule(UsageRule(0, RuleTarget.App("com.chat"), RuleType.LIMIT, 25)) // 30 of 25: over
+        rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 120)) // respected
+        rules.saveRule(UsageRule(0, RuleTarget.App("com.chat"), RuleType.MIN_GOAL, 10)) // reached
+        val vm = viewModel()
+        vm.uiState.test {
+            val day = awaitItem() as TodayUiState.Success
+            assertThat(day.showsRules).isTrue()
+            assertThat(day.limitsRespected to day.limits.size).isEqualTo(1 to 2)
+            assertThat(day.goalsReached to day.goals.size).isEqualTo(1 to 1)
+            assertThat(day.limitBadge("com.chat")).isEqualTo(RuleStatus.EXCEEDED)
+            assertThat(day.limitBadge("com.other")).isNull()
+
+            vm.onEvent(TodayEvent.SelectKind(PeriodKind.WEEK))
+            val week = awaitItem() as TodayUiState.Success
+            assertThat(week.showsRules).isFalse()
+            assertThat(week.limitBadge("com.chat")).isNull()
         }
     }
 

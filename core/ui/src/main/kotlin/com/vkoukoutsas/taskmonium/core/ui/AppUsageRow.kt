@@ -1,7 +1,9 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,27 +19,61 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 
 /**
  * One app in a usage list: icon, name, time, opens, and a bar relative to the most-used app ([fractionOfMax]).
+ * [limitBadge] (GOAL-05) marks an app near (WARNING) or over (EXCEEDED) one of its own limits today.
  */
 @Composable
-fun AppUsageRow(usage: AppUsage, fractionOfMax: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AppUsageRow(
+    usage: AppUsage,
+    fractionOfMax: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    limitBadge: RuleStatus? = null,
+) {
     val opens = if (usage.sessionCount == 1) "1 open" else "${usage.sessionCount} opens"
+    val badge = when (limitBadge) {
+        RuleStatus.WARNING -> "Near limit"
+        RuleStatus.EXCEEDED -> "Over limit"
+        else -> null
+    }
     ListItem(
         modifier = modifier
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription =
-                    "${usage.app.label}, ${formatDurationForAccessibility(usage.foregroundMillis)}, $opens"
+                    listOfNotNull(
+                        usage.app.label,
+                        formatDurationForAccessibility(usage.foregroundMillis),
+                        opens,
+                        badge,
+                    ).joinToString(", ")
             },
         leadingContent = { AppIcon(usage.app.packageName) },
         content = { Text(usage.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Column {
-                Text(opens, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(opens, style = MaterialTheme.typography.bodySmall)
+                    badge?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (limitBadge ==
+                                RuleStatus.EXCEEDED
+                            ) {
+                                UsageColors.Exceeded
+                            } else {
+                                UsageColors.Warning
+                            },
+                        )
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 LinearProgressIndicator(
                     progress = { fractionOfMax.coerceIn(0f, 1f) },

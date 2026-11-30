@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
@@ -179,6 +180,7 @@ private fun UsageList(
             item { RefreshStatusRow(state.refreshStatus, onRetry = { onEvent(TodayEvent.Refresh) }) }
         }
         item { TotalCard(state) }
+        if (state.showsRules) item { RulesSummary(state) }
         if (apps.isEmpty()) {
             item { NoDataState(state) }
         }
@@ -188,9 +190,9 @@ private fun UsageList(
                 usage = usage,
                 fractionOfMax = usage.foregroundMillis.toFloat() / maxMillis,
                 onClick = { onAppClick(usage.app.packageName, state.period.kind, state.period.anchor(state.today)) },
+                limitBadge = state.limitBadge(usage.app.packageName),
             )
         }
-        // TODO(GOAL-05): goal/limit badges on rows once rules exist.
     }
 }
 
@@ -206,6 +208,26 @@ private fun TotalCard(state: TodayUiState.Success) {
                 detail = "${if (apps == 1) "1 app" else "$apps apps"} · ${stats.opens} opens",
             )
             PeriodChart(usage = state.usage, today = state.today)
+        }
+    }
+}
+
+/** GOAL-04: "2 of 3 limits respected · 1 of 2 goals reached" for today. Details are on the Goals tab. */
+@Composable
+private fun RulesSummary(state: TodayUiState.Success) {
+    val parts = listOfNotNull(
+        state.limits.takeIf { it.isNotEmpty() }?.let { "${state.limitsRespected} of ${it.size} limits respected" },
+        state.goals.takeIf { it.isNotEmpty() }?.let { "${state.goalsReached} of ${it.size} goals reached" },
+    )
+    if (parts.isEmpty()) return
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
+        ) {
+            Icon(Icons.Outlined.Flag, contentDescription = null)
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

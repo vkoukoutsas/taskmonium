@@ -22,6 +22,7 @@ picker (tap the title; replaces TODAY-04). Still open: long-press a row → Hide
 | Refresh status row (TRK-13) | Last refresh failed ("Couldn't update usage. Showing data from 14:05.") or stale (no success for > 2 h, or never) | Stored data stays visible; Retry; access revoked during a refresh switches to NoUsageAccess |
 | Period picker | Day: date picker (first recorded day → today); Week/Month/Year: list, newest first | Not shown for 24 h / 48 h / 7 d |
 | No data | "No data for this period. Tracking started on …" (+ "pull down to refresh" on the current period) | |
+| Goals summary + badges (GOAL-04/05) | Current Day only | "1 of 2 limits respected · 1 of 1 goals reached" under the total; "Near limit" / "Over limit" on rows for the app's own limits |
 
 ## Data
 - `GetPeriodUsageUseCase(period)` (core:domain): clipped per-app totals, chart buckets and stats for the period.
