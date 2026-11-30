@@ -53,6 +53,8 @@ Reports: `<module>/build/reports/tests/` (HTML). CI uploads them as artifacts.
 
 At `37ba291`: Spotless, Detekt, lint, debug and R8 release builds passed. JVM tests: 91 passed, 2 Settings stubs skipped. Connected Pixel 8 Pro, API 37: 7 database tests passed, navigation and migration stubs skipped. This evidence is separate from the Pixel 9 runbook and hosted CI. See [implementation review](IMPLEMENTATION_REVIEW.md).
 
+Bundled pass 2026-11-30 (SET-03a, TRK-13/14, RANGE-11/12/13, SET-02/04; no device connected): `spotlessApply detekt` clean, `testDebugUnitTest :core:model:test` **137 passed, 0 skipped**, `assembleDebug lintDebug` passed (3 pre-existing lint warnings: ObsoleteSdkInt, QueryPermissionsNeeded ×2), androidTest sources of `core:database`, `app` and `core:testing` compile. Not run (TRK-09 instrumentation freeze until 2026-12-07): `UsageSessionDaoTest` incl. the new `replaceFrom`, opens and empty-window cases. Release (R8) build not re-run.
+
 ## Accuracy runbook (TRK-09, before 1.0 and after sessionizer changes)
 
 1. Install on the reference Pixel 9, grant access and compare for seven days.
