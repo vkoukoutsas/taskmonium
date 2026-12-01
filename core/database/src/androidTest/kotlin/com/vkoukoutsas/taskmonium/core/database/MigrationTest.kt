@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_4_5
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +49,15 @@ class MigrationTest {
                 },
             )
         }
-        helper.runMigrationsAndValidate(DB, 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).use { db ->
+        helper.runMigrationsAndValidate(
+            DB,
+            5,
+            true,
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+        ).use { db ->
             db.query("SELECT COUNT(*) FROM usage_sessions").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0))
@@ -59,6 +68,15 @@ class MigrationTest {
                 assertEquals("SCREEN_TIME", it.getString(1)) // v4 (FIT-03): every older rule is screen time
             }
             db.query("SELECT COUNT(*) FROM fitness_hourly").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
+            db.query("SELECT custom_step, archived_at IS NULL FROM usage_rules").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0)) // v5 (CUS-02): custom columns default for older rules
+                assertEquals(1, it.getInt(1))
+            }
+            db.query("SELECT COUNT(*) FROM goal_entries").use {
                 it.moveToFirst()
                 assertEquals(0, it.getInt(0))
             }

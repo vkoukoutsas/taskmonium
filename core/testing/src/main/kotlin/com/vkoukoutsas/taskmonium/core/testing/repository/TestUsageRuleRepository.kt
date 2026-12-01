@@ -35,6 +35,10 @@ class TestUsageRuleRepository : UsageRuleRepository {
 
     override suspend fun deleteRule(id: Long) = rules.update { list -> list.filterNot { it.id == id } }
 
+    override suspend fun setArchived(id: Long, archivedAtMillis: Long?) = rules.update { list ->
+        list.map { if (it.id == id) it.copy(archivedAt = archivedAtMillis) else it }
+    }
+
     private val order = MutableStateFlow<List<String>>(emptyList())
 
     override fun observeRuleOrder(): Flow<List<String>> = order

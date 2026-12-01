@@ -4,9 +4,12 @@ import com.vkoukoutsas.taskmonium.core.model.Durations
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.quickLabel
 import com.vkoukoutsas.taskmonium.core.model.windowPhrase
 import java.time.Duration
 import java.time.LocalDate
@@ -37,6 +40,8 @@ data class RuleNotification(
     val keys: List<String>,
     /** Which area it belongs to: decides the channel and which Goals tab a tap opens. */
     val domain: TrackingDomain = TrackingDomain.SCREEN_TIME,
+    /** CUS-09: label of the "log it" action button ("Done", "+1 glass"); null = no button. */
+    val quickAction: String? = null,
 ) {
     /** One slot per rule and kind: a newer notification of the same kind replaces the older one. */
     val notificationId: Int get() = (ruleId * RuleNotificationKind.entries.size + kind.ordinal).toInt()
@@ -52,6 +57,9 @@ data class RuleNotification(
  *    The text differs for a goal not started in its window and one in progress. Fitness goals use the same window
  *    (decided 2026-11-30) with their own texts ([FitnessNotificationTexts]).
  *  - **Reached** fitness goals: one "Goal reached" per window when `celebrateFitness` is on.
+ *  - **Custom goals** (CUS-08) remind only when the user turned it on: once a day at the chosen time (sent until an
+ *    hour later) or at the shared random time. A one-off goal with a due day reminds the day before and on it, then
+ *    once "overdue". "Stay under" custom goals stay silent. Each carries a "log it" action (CUS-09).
  * Paused rules, other weekdays and dates outside a custom window send nothing.
  */
 object RuleNotificationPlanner {
@@ -70,6 +78,7 @@ object RuleNotificationPlanner {
         val progress = item.progress
         when {
             progress.window == null -> null
+            progress.rule.domain == TrackingDomain.CUSTOM -> customReminder(item, now, sent)
             progress.status == RuleStatus.REACHED -> if (celebrateFitness) celebration(item, sent) else null
             progress.status !in ACTIVE -> null
             progress.rule.type == RuleType.LIMIT -> limitNotification(item, sent)
@@ -171,6 +180,57 @@ object RuleNotificationPlanner {
                 "Only $left left, ${pace(progress)}. $motivation"
         }
     }
+
+    /** CUS-08: a custom goal's reminder, or its one "overdue" notice. */
+    @Suppress("ReturnCount") // each reason not to remind is an early return
+    private fun customReminder(item: RuleProgressItem, now: LocalDateTime, sent: Set<String>): RuleNotification? {
+        val rule = item.rule
+        val target = rule.target as? RuleTarget.Custom ?: return null
+        val minute = rule.reminderMinute ?: return null
+        val today = now.toLocalDate()
+        if (rule.type != RuleType.MIN_GOAL || !isReminderDue(rule.uid, minute, now)) return null
+        val due = (rule.period as? RulePeriod.Once)?.due
+        val (key, texts) = when (item.progress.status) {
+            RuleStatus.OVERDUE -> "${rule.uid}|overdue|$due" to CustomNotificationTexts.overdue(item)
+
+            // A one-off with a due day: only the day before and on the day.
+            RuleStatus.ON_TRACK -> if (due != null && today.isBefore(due.minusDays(1))) {
+                return null
+            } else {
+                "${rule.uid}|remind|$today" to CustomNotificationTexts.reminder(item, today)
+            }
+
+            else -> return null
+        }
+        if (key in sent) return null
+        return RuleNotification(
+            ruleId = rule.id,
+            kind = RuleNotificationKind.GOAL_REMINDER,
+            title = texts.first,
+            text = texts.second,
+            keys = listOf(key),
+            domain = TrackingDomain.CUSTOM,
+            quickAction = target.quickLabel(),
+        )
+    }
+
+    /** From the chosen minute until an hour later, or the shared random time until [LATEST_SEND]. */
+    private fun isReminderDue(uid: String, minute: Int, now: LocalDateTime): Boolean {
+        val from = if (minute == UsageRule.REMINDER_ANY_TIME) {
+            reminderTime(uid, now.toLocalDate())
+        } else {
+            LocalTime.of(minute / MINUTES_PER_HOUR, minute % MINUTES_PER_HOUR)
+        }
+        val until = if (minute == UsageRule.REMINDER_ANY_TIME) {
+            LATEST_SEND
+        } else {
+            from.plusHours(1).takeIf { it.isAfter(from) } ?: LocalTime.MAX
+        }
+        val time = now.toLocalTime()
+        return !time.isBefore(from) && time.isBefore(until)
+    }
+
+    private const val MINUTES_PER_HOUR = 60
 
     /** "about 1h 05m a day for 4 days" (or "about 9,000 steps a day…"), or "and today is the last day". */
     internal fun pace(progress: RuleProgress): String = if (progress.daysLeft > 1) {

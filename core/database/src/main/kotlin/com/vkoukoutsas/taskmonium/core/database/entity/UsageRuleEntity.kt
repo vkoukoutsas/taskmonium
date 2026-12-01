@@ -12,6 +12,8 @@ import androidx.room.PrimaryKey
  *  - target_type CATEGORY -> target_category_id (FK; NULL only for a disabled draft whose category was deleted, CAT-07)
  *  - target_type TOTAL    -> neither
  *  - target_type FITNESS  -> metric + optional target_activity (schema v4, FIT-12)
+ *  - target_type CUSTOM   -> custom_kind, custom_unit, custom_step, icon; name in target_label (schema v5, CUS-02);
+ *    period_type ONCE uses period_start and an optional period_end (the due day)
  * active_days_mask: bit 0 = Monday ... bit 6 = Sunday (java.time.DayOfWeek.ordinal).
  * The ON DELETE SET NULL is a safety net: CategoryDao.deleteWithRules disables or deletes the rules first, in the same
  * transaction, so no enabled rule is ever left without a target.
@@ -54,4 +56,14 @@ data class UsageRuleEntity(
     @ColumnInfo(defaultValue = "SCREEN_TIME") val metric: String = "SCREEN_TIME",
     /** FITNESS rules: ActivityGroup name (WALKING_HIKING, CYCLING) or NULL = any tracked activity. */
     @ColumnInfo(name = "target_activity") val targetActivity: String? = null,
+    /** Schema v5 (CUS-02), target_type CUSTOM: CHECK | AMOUNT. The goal's name is target_label. */
+    @ColumnInfo(name = "custom_kind") val customKind: String? = null,
+    @ColumnInfo(name = "custom_unit") val customUnit: String? = null,
+    @ColumnInfo(name = "custom_step", defaultValue = "1") val customStep: Int = 1,
+    /** An emoji for a custom goal. */
+    val icon: String? = null,
+    /** Minute of the day for the reminder; NULL = random in the shared window. */
+    @ColumnInfo(name = "reminder_minute") val reminderMinute: Int? = null,
+    /** Epoch millis when archived; NULL = active. */
+    @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
 )

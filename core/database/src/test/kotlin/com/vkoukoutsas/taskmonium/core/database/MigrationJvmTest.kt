@@ -155,7 +155,51 @@ class MigrationJvmTest {
     }
 
     @Test
-    fun `a v1 database migrates through every version to 4`() = runTest {
+    fun `4 to 5 keeps rules and fitness data and adds an empty entries table`() = runTest {
+        createVersion(4) { db ->
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "FITNESS")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 8000)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 1)
+                    put("period_type", "DAY")
+                    put("metric", "STEPS")
+                },
+            )
+            db.insertOrThrow(
+                "fitness_hourly",
+                null,
+                ContentValues().apply {
+                    put("metric", "steps")
+                    put("start_ms", 0)
+                    put("value", 1234.0)
+                    put("synced_at_ms", 1)
+                },
+            )
+            repeat(2) { i -> db.insertOrThrow("usage_sessions", null, session("duo", start = i * 1_000L)) }
+        }
+        withMigratedRoom { room ->
+            val rule = room.usageRuleDao().observeAll().first().single()
+            assertThat(rule.metric).isEqualTo("STEPS")
+            assertThat(rule.minutesPerDay).isEqualTo(8000)
+            assertThat(rule.customKind).isNull()
+            assertThat(rule.customStep).isEqualTo(1)
+            assertThat(rule.reminderMinute).isNull()
+            assertThat(rule.archivedAt).isNull()
+            assertThat(room.fitnessDao().hourCount()).isEqualTo(1)
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+            assertThat(room.goalEntryDao().count("u-1")).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `a v1 database migrates through every version to 5`() = runTest {
         createV1 { db ->
             db.insertOrThrow("usage_rules", null, rule(1, "TOTAL", null, "LIMIT", 180))
         }
@@ -163,6 +207,7 @@ class MigrationJvmTest {
             val rule = room.usageRuleDao().observeAll().first().single()
             assertThat(rule.metric).isEqualTo("SCREEN_TIME")
             assertThat(rule.periodType).isEqualTo("DAY")
+            assertThat(rule.customStep).isEqualTo(1)
         }
     }
 

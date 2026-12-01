@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // one composable per editor section
+
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import androidx.compose.foundation.clickable
@@ -37,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -64,6 +67,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
@@ -112,6 +116,7 @@ internal fun RuleEditorContent(
                         when {
                             editing?.isNew == false -> "Edit"
                             editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
+                            editing?.domain == TrackingDomain.CUSTOM -> "New personal goal"
                             else -> "New goal or limit"
                         },
                     )
@@ -145,19 +150,37 @@ internal fun RuleEditorContent(
         }
     }
     if (confirmDelete) {
+        val custom = editing?.takeIf { it.domain == TrackingDomain.CUSTOM }
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this rule?") },
-            text = { Text("Usage history is not affected.") },
+            title = { Text(if (custom != null) "Delete this goal?" else "Delete this rule?") },
+            text = { Text(custom?.let { deleteCustomText(it.entryCount) } ?: "Usage history is not affected.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     onEvent(RuleEditorEvent.Delete)
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = {
+                Row {
+                    if (custom?.isArchived == false) {
+                        TextButton(onClick = {
+                            confirmDelete = false
+                            onEvent(RuleEditorEvent.Archive)
+                        }) { Text("Archive") }
+                    }
+                    TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                }
+            },
         )
     }
+}
+
+/** D8: names what a delete removes and offers Archive, which keeps it. */
+internal fun deleteCustomText(entries: Int): String = when (entries) {
+    0 -> "Nothing has been logged for it yet."
+    1 -> "This also deletes the 1 entry you logged. Archive keeps it."
+    else -> "This also deletes the $entries entries you logged. Archive keeps them."
 }
 
 @Composable
@@ -179,20 +202,39 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
                 )
             }
         }
-        if (state.domain == TrackingDomain.FITNESS) {
-            FitnessTargetSection(state, onEvent)
-        } else {
-            TargetSection(state, onEvent)
-            TypeSection(form.type, onEvent)
+        val custom = state.domain == TrackingDomain.CUSTOM
+        when (state.domain) {
+            TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
+
+            TrackingDomain.CUSTOM -> CustomGoalSection(state, onEvent)
+
+            TrackingDomain.SCREEN_TIME -> {
+                TargetSection(state, onEvent)
+                TypeSection(form.type, onEvent)
+            }
         }
-        PeriodSection(form.period, state.showProblems && RuleProblem.INVALID_DATES in state.problems, onEvent)
+        PeriodSection(
+            form.period,
+            state.showProblems && RuleProblem.INVALID_DATES in state.problems,
+            onEvent,
+            allowOnce = custom,
+        )
         AmountSection(form, onEvent)
         if (form.period == RulePeriod.Daily) {
             DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
         }
+        if (custom) ReminderSection(form, onEvent)
         ListItem(
             content = { Text("On") },
-            supportingContent = { Text("Paused rules are kept but not evaluated") },
+            supportingContent = {
+                Text(
+                    if (custom) {
+                        "Paused goals are kept but not shown as due"
+                    } else {
+                        "Paused rules are kept but not evaluated"
+                    },
+                )
+            },
             trailingContent = { Switch(checked = form.enabled, onCheckedChange = null) },
             modifier = Modifier.selectable(
                 selected = form.enabled,
@@ -201,6 +243,12 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             ),
         )
         Button(onClick = { onEvent(RuleEditorEvent.Save) }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+        if (custom && !state.isNew && !state.isArchived) {
+            // CUS-10: hides the goal and keeps what was logged; restore it from Goals ⋮ Archived goals.
+            OutlinedButton(onClick = { onEvent(RuleEditorEvent.Archive) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Archive")
+            }
+        }
     }
 }
 
@@ -327,15 +375,24 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
     val step = AmountPresets.step(metric, amount)
     val max = metric.maxPerDay * period.maxDays
     val group = (form.target as? RuleTarget.Fitness)?.group
-    fun text(value: Int) = Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
+    val custom = form.custom
+    fun text(value: Int) = custom?.let { Amounts.custom(value.toLong(), it) }
+        ?: Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
     val per = when (period) {
         RulePeriod.Daily -> "per day"
         RulePeriod.Weekly -> "per week"
         RulePeriod.Monthly -> "per month"
         is RulePeriod.Custom -> "in total for these dates"
+        is RulePeriod.Once -> "in total"
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(if (form.type == RuleType.MIN_GOAL) "At least, $per" else "At most, $per")
+        SectionTitle(
+            when {
+                custom?.kind == CustomKind.CHECK -> "How often, $per"
+                form.type == RuleType.MIN_GOAL -> "At least, $per"
+                else -> "At most, $per"
+            },
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FilledTonalIconButton(
                 onClick = { onEvent(RuleEditorEvent.SetAmount(amount - step)) },

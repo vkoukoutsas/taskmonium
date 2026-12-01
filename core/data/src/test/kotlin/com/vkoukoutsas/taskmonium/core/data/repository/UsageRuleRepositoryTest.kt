@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -23,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** GOAL-02 / GOAL-11: validation on save, uid assignment and the typed-target mapping. */
 class UsageRuleRepositoryTest {
@@ -159,8 +161,65 @@ class UsageRuleRepositoryTest {
         assertThat(repository.observeRules().first()).isEmpty()
     }
 
+    @Test
+    fun `custom goals round-trip with kind, unit, step, icon, once period and reminder`() = runTest {
+        val water = rule(RuleTarget.Custom(CustomKind.AMOUNT, "glasses", 2, "💧"), RuleType.MIN_GOAL, 8)
+            .copy(targetLabel = "Water", reminderMinute = 9 * 60)
+        val rent = rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1)
+            .copy(targetLabel = "Pay the rent", period = RulePeriod.Once(DAY, DAY.plusDays(4)))
+        val books = rule(RuleTarget.Custom(CustomKind.AMOUNT, "books"), RuleType.MIN_GOAL, 100)
+            .copy(targetLabel = "Books", period = RulePeriod.Once(DAY))
+        val ids = listOf(water, rent, books).map { repository.saveRule(it) }
+
+        val stored = dao.rows.getValue(ids[0])
+        assertThat(stored.targetType).isEqualTo("CUSTOM")
+        assertThat(stored.metric).isEqualTo("CUSTOM_COUNT")
+        assertThat(stored.customKind).isEqualTo("AMOUNT")
+        assertThat(stored.customStep).isEqualTo(2)
+        assertThat(dao.rows.getValue(ids[1]).periodType).isEqualTo("ONCE")
+        assertThat(dao.rows.getValue(ids[2]).periodEnd).isNull()
+
+        val read = repository.observeRules().first()
+        assertThat(read.map { it.copy(id = 0, uid = "") })
+            .containsExactly(water, rent, books)
+            .inOrder()
+    }
+
+    @Test
+    fun `custom goals need a name, no hard limit, and a valid unit`() = runTest {
+        listOf(
+            rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1), // no name
+            rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1).copy(targetLabel = "x".repeat(61)),
+            rule(RuleTarget.Custom(), RuleType.LIMIT, 3).copy(targetLabel = "Coffee"),
+            rule(RuleTarget.Custom(CustomKind.AMOUNT, step = 0), RuleType.MIN_GOAL, 3).copy(targetLabel = "Water"),
+            rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1)
+                .copy(targetLabel = "Rent", period = RulePeriod.Once(DAY, DAY.minusDays(1))),
+            rule(RuleTarget.TotalScreenTime, RuleType.LIMIT, 60).copy(period = RulePeriod.Once(DAY)),
+        ).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { repository.saveRule(invalid) }
+            }
+        }
+        repository.saveRule(rule(RuleTarget.Custom(), RuleType.MAX_GOAL, 3).copy(targetLabel = "Coffee"))
+        assertThat(dao.rows).hasSize(1)
+    }
+
+    @Test
+    fun `delete removes the rule with its entries, archive keeps it`() = runTest {
+        val id = repository.saveRule(rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1).copy(targetLabel = "Vitamin"))
+        repository.setArchived(id, 42)
+        assertThat(repository.observeRule(id).first()?.archivedAt).isEqualTo(42)
+        repository.deleteRule(id)
+        assertThat(dao.deletedEntriesOf).containsExactly(id)
+        assertThat(dao.rows).isEmpty()
+    }
+
     private fun rule(target: RuleTarget, type: RuleType, minutes: Int) =
         UsageRule(id = 0, target = target, type = type, amount = minutes, activeDays = DayOfWeek.entries.toSet())
+
+    private companion object {
+        val DAY: LocalDate = LocalDate.of(2026, 12, 1)
+    }
 
     private class FakeUsageRuleDao : UsageRuleDao {
         val rows = linkedMapOf<Long, UsageRuleEntity>()
@@ -190,6 +249,17 @@ class UsageRuleRepositoryTest {
 
         override suspend fun deleteForApp(packageName: String) {
             rows.values.removeAll { it.targetPackage == packageName }
+            changes.value++
+        }
+
+        val deletedEntriesOf = mutableListOf<Long>()
+
+        override suspend fun deleteEntriesOf(id: Long) {
+            deletedEntriesOf += id
+        }
+
+        override suspend fun setArchivedAt(id: Long, archivedAt: Long?) {
+            rows[id] = rows.getValue(id).copy(archivedAt = archivedAt)
             changes.value++
         }
     }

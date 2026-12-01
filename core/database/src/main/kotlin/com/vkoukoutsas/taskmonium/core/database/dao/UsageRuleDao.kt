@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import kotlinx.coroutines.flow.Flow
@@ -27,4 +28,19 @@ interface UsageRuleDao {
     /** Deleting an app's rules (DNT-04 erases them with the app). */
     @Query("DELETE FROM usage_rules WHERE target_type = 'APP' AND target_package = :packageName")
     suspend fun deleteForApp(packageName: String)
+
+    /** CUS-03: entries logged for a rule (custom goals only have any). */
+    @Query("DELETE FROM goal_entries WHERE rule_uid = (SELECT uid FROM usage_rules WHERE id = :id)")
+    suspend fun deleteEntriesOf(id: Long)
+
+    /** CUS-03 (D8): a rule and everything logged for it, in one transaction. */
+    @Transaction
+    suspend fun deleteWithEntries(id: Long) {
+        deleteEntriesOf(id)
+        delete(id)
+    }
+
+    /** CUS-10: archive (epoch millis) or restore (null). */
+    @Query("UPDATE usage_rules SET archived_at = :archivedAt WHERE id = :id")
+    suspend fun setArchivedAt(id: Long, archivedAt: Long?)
 }

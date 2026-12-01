@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.goals
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
@@ -16,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -23,6 +25,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.ZoneId
 
 class RuleEditorViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
@@ -30,6 +33,8 @@ class RuleEditorViewModelTest {
     private val rules = TestUsageRuleRepository()
     private val apps = TestAppRepository()
     private val categories = TestCategoryRepository()
+    private val entries = TestGoalEntryRepository()
+    private val archivedAt = 1_796_000_000_000L
 
     @Before
     fun setUp() {
@@ -56,6 +61,11 @@ class RuleEditorViewModelTest {
         rules,
         apps,
         categories,
+        entries,
+        object : TimeSource {
+            override fun nowMillis() = archivedAt
+            override fun zone(): ZoneId = ZoneId.of("Europe/Berlin")
+        },
     )
 
     private suspend fun RuleEditorViewModel.editing(): RuleEditorUiState.Editing =

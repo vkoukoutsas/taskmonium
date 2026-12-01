@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
@@ -26,6 +28,7 @@ import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -48,6 +51,8 @@ class GoalsViewModelTest {
     private val categories = TestCategoryRepository()
     private val rules = TestUsageRuleRepository()
     private val fitness = TestFitnessRepository()
+    private val entries = TestGoalEntryRepository()
+    private val userData = TestUserDataRepository()
     private val time = object : TimeSource {
         override fun nowMillis() = at(15)
         override fun zone(): ZoneId = this@GoalsViewModelTest.zone
@@ -81,12 +86,15 @@ class GoalsViewModelTest {
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
             EvaluateFitnessRulesUseCase(fitness, rules, TestUserDataRepository()),
+            EvaluateCustomGoalsUseCase(entries, rules, TestUserDataRepository()),
             apps,
             categories,
         ),
         ObserveClockUseCase(usage, time),
         fitness,
         rules,
+        LogCustomGoalUseCase(entries, rules, userData, time),
+        entries,
         handle,
     )
 
@@ -253,11 +261,11 @@ class GoalsViewModelTest {
     }
 
     @Test
-    fun `with fitness off there is only screen time`() = runTest {
+    fun `with fitness off there are only the Screen time and Personal tabs`() = runTest {
         fitness.updateStatus { it.copy(enabled = false) }
         viewModel(SavedStateHandle(mapOf("domain" to "FITNESS"))).uiState.test {
             val state = awaitItem() as GoalsUiState.Success
-            assertThat(state.showsDomainTabs).isFalse()
+            assertThat(state.domains).containsExactly(TrackingDomain.SCREEN_TIME, TrackingDomain.CUSTOM).inOrder()
             assertThat(state.domain).isEqualTo(TrackingDomain.SCREEN_TIME)
         }
     }

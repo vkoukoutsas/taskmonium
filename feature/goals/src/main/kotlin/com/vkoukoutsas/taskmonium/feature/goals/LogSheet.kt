@@ -1,0 +1,188 @@
+package com.vkoukoutsas.taskmonium.feature.goals
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.quickAmount
+import com.vkoukoutsas.taskmonium.core.model.shortDate
+import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
+import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
+import com.vkoukoutsas.taskmonium.core.ui.isSingleCheck
+import com.vkoukoutsas.taskmonium.core.ui.progressText
+import com.vkoukoutsas.taskmonium.core.ui.statusText
+import java.time.LocalDate
+
+/**
+ * CUS-07: log a custom goal: −/+, set today's amount, log for yesterday, and the entries of the current window with
+ * delete. The editor is behind "Edit".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LogSheet(
+    item: RuleProgressItem,
+    entries: List<GoalEntry>,
+    today: LocalDate,
+    onEvent: (GoalsEvent) -> Unit,
+    onEdit: () -> Unit,
+) {
+    val rule = item.rule
+    val target = rule.target as? RuleTarget.Custom ?: return
+    val progress = item.progress
+    var setAmount by rememberSaveable { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = { onEvent(GoalsEvent.ShowLogSheet(null)) }) {
+        Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListItem(
+                leadingContent = { RuleTargetIcon(null, null, false, target) },
+                content = {
+                    Text(
+                        item.target.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics {
+                            heading()
+                        },
+                    )
+                },
+                supportingContent = { statusText(progress, today)?.let { Text(it) } },
+                trailingContent = {
+                    TextButton(onClick = onEdit) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null)
+                        Text("Edit", Modifier.padding(start = 8.dp))
+                    }
+                },
+            )
+            val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                FilledTonalIconButton(
+                    onClick = { onEvent(GoalsEvent.RemoveLatest(rule.id)) },
+                    enabled = canLog && progress.used > 0,
+                ) { Icon(Icons.Filled.Remove, contentDescription = "Remove the last entry") }
+                Text(
+                    when {
+                        rule.isSingleCheck -> if (progress.status == RuleStatus.REACHED) "Done" else "Not done yet"
+                        else -> progressText(progress)
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                FilledTonalIconButton(
+                    onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount)) },
+                    enabled = canLog,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Log ${rule.formatAmount(target.quickAmount.toLong())}")
+                }
+            }
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = { setAmount = true }, enabled = canLog) { Text("Set today's amount…") }
+                // Only when yesterday counts for the current window (not on its first day).
+                if (canLog && progress.window?.first?.isBefore(today) == true) {
+                    TextButton(onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount, daysAgo = 1)) }) {
+                        Text("Log for yesterday")
+                    }
+                }
+            }
+            Entries(entries, today, onEvent) { rule.formatAmount(it.toLong()) }
+        }
+    }
+    if (setAmount) {
+        SetAmountDialog(
+            initial = entries.filter { it.day == today }.sumOf { it.amount },
+            onSet = { total ->
+                onEvent(GoalsEvent.SetTodayTotal(rule.id, total))
+                setAmount = false
+            },
+            onDismiss = { setAmount = false },
+        )
+    }
+}
+
+@Composable
+private fun Entries(
+    entries: List<GoalEntry>,
+    today: LocalDate,
+    onEvent: (GoalsEvent) -> Unit,
+    format: (Int) -> String,
+) {
+    Text(
+        if (entries.isEmpty()) "Nothing logged in this period yet." else "Logged in this period",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { heading() },
+    )
+    entries.take(MAX_ENTRIES_SHOWN).forEach { entry ->
+        val time = formatTimeOfDay(entry.loggedAtMillis)
+        val whenText = if (entry.day == today) time else "${shortDate(entry.day)} (logged $time)"
+        ListItem(
+            content = { Text("+${format(entry.amount)}") },
+            supportingContent = { Text(whenText) },
+            trailingContent = {
+                IconButton(onClick = { onEvent(GoalsEvent.DeleteEntry(entry.uid)) }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Delete ${format(entry.amount)}, $whenText")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SetAmountDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial.toString()) }
+    val value = text.toIntOrNull()?.takeIf { it in 0..MAX_DAY_TOTAL }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Today's amount") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { new -> text = new.filter(Char::isDigit).take(MAX_DIGITS) },
+                singleLine = true,
+                isError = value == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                supportingText = { Text("Replaces what you logged today") },
+            )
+        },
+        confirmButton = { TextButton(onClick = { value?.let(onSet) }, enabled = value != null) { Text("Set") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private const val MAX_ENTRIES_SHOWN = 50
+private const val MAX_DAY_TOTAL = 10_000
+private const val MAX_DIGITS = 5

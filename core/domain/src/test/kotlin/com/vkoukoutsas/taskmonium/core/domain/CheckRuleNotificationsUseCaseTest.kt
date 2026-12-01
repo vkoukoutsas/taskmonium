@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestNotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
@@ -39,6 +40,7 @@ class CheckRuleNotificationsUseCaseTest {
     private val log = TestNotificationLogRepository()
     private val fitness = TestFitnessRepository()
     private val userData = TestUserDataRepository()
+    private val entries = TestGoalEntryRepository()
     private val time = object : TimeSource {
         var now = at(LocalTime.of(19, 0))
         override fun nowMillis() = now
@@ -53,6 +55,7 @@ class CheckRuleNotificationsUseCaseTest {
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, userData),
             EvaluateFitnessRulesUseCase(fitness, rules, userData),
+            EvaluateCustomGoalsUseCase(entries, rules, TestUserDataRepository()),
             apps,
             categories,
         ),

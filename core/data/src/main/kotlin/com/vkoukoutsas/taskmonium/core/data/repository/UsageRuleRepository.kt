@@ -25,7 +25,11 @@ interface UsageRuleRepository {
      */
     suspend fun saveRule(rule: UsageRule): Long
 
+    /** Deletes the rule and, for a custom goal, everything logged for it (D8), in one transaction. */
     suspend fun deleteRule(id: Long)
+
+    /** CUS-10: archive at [archivedAtMillis], or restore with null. Entries are kept either way. */
+    suspend fun setArchived(id: Long, archivedAtMillis: Long?)
 
     /** GOAL-15: the user's order as rule uids, first = top; empty until the user reorders. Unknown uids are ignored. */
     fun observeRuleOrder(): Flow<List<String>>
@@ -57,5 +61,7 @@ internal class DefaultUsageRuleRepository @Inject constructor(
         return if (rule.id == 0L) rowId else rule.id // @Upsert returns -1 for an update
     }
 
-    override suspend fun deleteRule(id: Long) = ruleDao.delete(id)
+    override suspend fun deleteRule(id: Long) = ruleDao.deleteWithEntries(id)
+
+    override suspend fun setArchived(id: Long, archivedAtMillis: Long?) = ruleDao.setArchivedAt(id, archivedAtMillis)
 }

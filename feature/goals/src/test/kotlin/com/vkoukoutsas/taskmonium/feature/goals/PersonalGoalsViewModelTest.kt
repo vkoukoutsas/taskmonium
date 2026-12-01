@@ -1,0 +1,229 @@
+package com.vkoukoutsas.taskmonium.feature.goals
+
+import androidx.lifecycle.SavedStateHandle
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleProblem
+import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** CUS-05 … CUS-10: the Personal tab, quick log with undo, completed and archived goals, the custom editor. */
+class PersonalGoalsViewModelTest {
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val zone = ZoneId.of("Europe/Berlin")
+    private val today = LocalDate.of(2026, 12, 2)
+    private val usage = TestUsageRepository()
+    private val rules = TestUsageRuleRepository()
+    private val entries = TestGoalEntryRepository()
+    private val userData = TestUserDataRepository()
+    private val fitness = TestFitnessRepository()
+    private val time = object : TimeSource {
+        override fun nowMillis() = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        override fun zone(): ZoneId = this@PersonalGoalsViewModelTest.zone
+    }
+    private val log = LogCustomGoalUseCase(entries, rules, userData, time)
+
+    private fun viewModel() = GoalsViewModel(
+        usage,
+        ObserveRuleProgressUseCase(
+            EvaluateUsageRulesUseCase(usage, rules, userData),
+            EvaluateFitnessRulesUseCase(fitness, rules, userData),
+            EvaluateCustomGoalsUseCase(entries, rules, userData),
+            TestAppRepository(),
+            TestCategoryRepository(),
+        ),
+        ObserveClockUseCase(usage, time),
+        fitness,
+        rules,
+        log,
+        entries,
+        SavedStateHandle(mapOf(GoalsViewModel.KEY_DOMAIN to TrackingDomain.CUSTOM.name)),
+    )
+
+    private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =
+        uiState.first { it is GoalsUiState.Success && check(it) } as GoalsUiState.Success
+
+    private val vitamin = UsageRule(0, RuleTarget.Custom(), RuleType.MIN_GOAL, 1, targetLabel = "Vitamin D")
+
+    @Test
+    fun `the Personal tab is always offered and splits recurring and one-off goals`() = runTest {
+        val daily = rules.saveRule(vitamin)
+        val rent = rules.saveRule(vitamin.copy(targetLabel = "Pay rent", period = RulePeriod.Once(today, today)))
+        val state = viewModel().success { it.items.size == 2 }
+        assertThat(state.domains).contains(TrackingDomain.CUSTOM)
+        assertThat(state.isPersonal).isTrue()
+        assertThat(state.measured).isTrue()
+        assertThat(state.recurring.map { it.rule.id }).containsExactly(daily)
+        assertThat(state.oneOff.map { it.rule.id }).containsExactly(rent)
+    }
+
+    @Test
+    fun `a quick log ticks the goal and its message can undo it`() = runTest {
+        val id = rules.saveRule(vitamin)
+        val vm = viewModel()
+        vm.success { it.items.isNotEmpty() }
+        vm.onEvent(GoalsEvent.QuickLog(id))
+        val message = vm.messages.first() as GoalsMessage.Logged
+        assertThat(message.text).isEqualTo("Done: Vitamin D")
+        assertThat(vm.success { s -> s.items.single().progress.status == RuleStatus.REACHED }).isNotNull()
+
+        vm.onEvent(GoalsEvent.Undo(message.result))
+        assertThat(vm.success { s -> s.items.single().progress.used == 0L }).isNotNull()
+    }
+
+    @Test
+    fun `a one-off goal done on an earlier day moves to Completed and can be done again`() = runTest {
+        val start = today.minusDays(7)
+        val id = rules.saveRule(vitamin.copy(period = RulePeriod.Once(start, start.plusDays(3))))
+        log.log(id, 1, today.minusDays(2))
+        val vm = viewModel()
+        val state = vm.success { it.completed.isNotEmpty() }
+        assertThat(state.items).isEmpty()
+        assertThat(state.completed.single().rule.id).isEqualTo(id)
+
+        vm.onEvent(GoalsEvent.DoAgain(id))
+        val copy = rules.observeRules().first { it.size == 2 }.last()
+        assertThat(copy.period).isEqualTo(RulePeriod.Once(today, today.plusDays(3)))
+        assertThat(copy.uid).isNotEqualTo(rules.current().first().uid)
+    }
+
+    @Test
+    fun `archived goals are listed apart and can be restored`() = runTest {
+        val id = rules.saveRule(vitamin)
+        rules.setArchived(id, 1L)
+        val vm = viewModel()
+        vm.onEvent(GoalsEvent.ShowArchived(true))
+        val state = vm.success { it.showsArchived }
+        assertThat(state.archived.map { it.id }).containsExactly(id)
+        assertThat(state.items).isEmpty()
+
+        vm.onEvent(GoalsEvent.Restore(id))
+        assertThat(vm.success { it.items.isNotEmpty() && it.archived.isEmpty() }).isNotNull()
+    }
+
+    @Test
+    fun `the log sheet shows the entries of the goal's window, newest first`() = runTest {
+        val id = rules.saveRule(
+            vitamin.copy(type = RuleType.MIN_GOAL, amount = 8, target = RuleTarget.Custom(CustomKind.AMOUNT)),
+        )
+        val vm = viewModel()
+        vm.success { it.items.isNotEmpty() }
+        vm.onEvent(GoalsEvent.ShowLogSheet(id))
+        vm.onEvent(GoalsEvent.Log(id, 2))
+        vm.onEvent(GoalsEvent.Log(id, 3, daysAgo = 1)) // yesterday: another daily window
+        assertThat(vm.success { it.logSheet?.progress?.used == 2L }.logSheet?.rule?.id).isEqualTo(id)
+        assertThat(vm.logEntries.first { it.isNotEmpty() }.map { it.amount }).containsExactly(2)
+    }
+
+    @Test
+    fun `an overdue goal is as urgent as a limit that is over`() {
+        fun item(id: Long, status: RuleStatus) = RuleProgressItem(
+            RuleProgress(vitamin.copy(id = id), 0, status),
+            RuleTargetInfo("x"),
+        )
+        val ordered = tileOrder(listOf(item(1, RuleStatus.ON_TRACK), item(2, RuleStatus.OVERDUE)))
+        assertThat(ordered.map { it.rule.id }).containsExactly(2L, 1L).inOrder()
+    }
+
+    @Test
+    fun `snackbar texts name what happened`() {
+        val water = vitamin.copy(target = RuleTarget.Custom(CustomKind.AMOUNT, unit = "glasses"), amount = 8)
+        val entry = com.vkoukoutsas.taskmonium.core.model.GoalEntry("e", "u", today, 0, 2)
+        assertThat(loggedText(water, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Added(entry)))
+            .isEqualTo("Logged 2 glasses")
+        assertThat(loggedText(vitamin, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Removed(entry)))
+            .isEqualTo("Unchecked Vitamin D")
+    }
+
+    // ---- Editor ----
+
+    private fun editor(ruleId: Long = 0) = RuleEditorViewModel(
+        SavedStateHandle(mapOf("ruleId" to ruleId, "domain" to TrackingDomain.CUSTOM.name)),
+        rules,
+        TestAppRepository(),
+        TestCategoryRepository(),
+        entries,
+        time,
+    )
+
+    private suspend fun RuleEditorViewModel.editing() =
+        uiState.first { it is RuleEditorUiState.Editing } as RuleEditorUiState.Editing
+
+    @Test
+    fun `a new personal goal needs a name and saves with its unit, step and reminder`() = runTest {
+        val vm = editor()
+        assertThat(vm.editing().domain).isEqualTo(TrackingDomain.CUSTOM)
+        vm.onEvent(RuleEditorEvent.Save)
+        assertThat(vm.editing().problems).contains(RuleProblem.NO_NAME)
+
+        vm.onEvent(RuleEditorEvent.SetName("  Water "))
+        vm.onEvent(RuleEditorEvent.SetCustomKind(CustomKind.AMOUNT))
+        vm.onEvent(RuleEditorEvent.SetUnit("glasses"))
+        vm.onEvent(RuleEditorEvent.SetStep(2))
+        vm.onEvent(RuleEditorEvent.SetReminder(8 * 60))
+        vm.onEvent(RuleEditorEvent.Save)
+        vm.closed.first()
+
+        val saved = rules.current().single()
+        assertThat(saved.targetLabel).isEqualTo("Water")
+        assertThat(saved.target).isEqualTo(RuleTarget.Custom(CustomKind.AMOUNT, "glasses", 2))
+        assertThat(saved.amount).isEqualTo(DEFAULT_CUSTOM_AMOUNT)
+        assertThat(saved.reminderMinute).isEqualTo(8 * 60)
+    }
+
+    @Test
+    fun `stay under turns the reminder off, and there is no hard limit`() = runTest {
+        val vm = editor()
+        vm.onEvent(RuleEditorEvent.SetReminder(UsageRule.REMINDER_ANY_TIME))
+        vm.onEvent(RuleEditorEvent.SetType(RuleType.LIMIT))
+        assertThat(vm.editing().form.type).isEqualTo(RuleType.MIN_GOAL)
+        vm.onEvent(RuleEditorEvent.SetType(RuleType.MAX_GOAL))
+        assertThat(vm.editing().form.type).isEqualTo(RuleType.MAX_GOAL)
+        assertThat(vm.editing().form.reminderMinute).isNull()
+    }
+
+    @Test
+    fun `editing shows how many entries a delete removes, and archive keeps them`() = runTest {
+        val id = rules.saveRule(vitamin)
+        log.log(id, 1)
+        log.log(id, 1, today.minusDays(1))
+        val vm = editor(id)
+        assertThat(vm.editing { it.entryCount == 2 }.form.name).isEqualTo("Vitamin D")
+        vm.onEvent(RuleEditorEvent.Archive)
+        vm.closed.first()
+        assertThat(rules.current().single().archivedAt).isNotNull()
+        assertThat(entries.current()).hasSize(2)
+    }
+
+    private suspend fun RuleEditorViewModel.editing(check: (RuleEditorUiState.Editing) -> Boolean) =
+        uiState.first { it is RuleEditorUiState.Editing && check(it) } as RuleEditorUiState.Editing
+}

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetFitnessSummaryUseCase
@@ -24,6 +25,7 @@ import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -60,6 +62,7 @@ class FitnessViewModelTest {
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, userData),
             EvaluateFitnessRulesUseCase(fitness, rules, userData),
+            EvaluateCustomGoalsUseCase(TestGoalEntryRepository(), rules, TestUserDataRepository()),
             TestAppRepository(),
             TestCategoryRepository(),
         ),

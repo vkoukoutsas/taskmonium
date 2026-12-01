@@ -114,5 +114,31 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/**
+ * 4 -> 5 (CUS-02): custom goals. Rule columns for the kind, unit, step and icon of a custom goal, a reminder time and
+ * the archive time (all NULL or 1 for existing rules), and the new table `goal_entries`. Only additions.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `custom_kind` TEXT")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `custom_unit` TEXT")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `custom_step` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `icon` TEXT")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `reminder_minute` INTEGER")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `archived_at` INTEGER")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `goal_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `uid` TEXT NOT NULL, `rule_uid` TEXT NOT NULL, `day` INTEGER NOT NULL, `logged_at` INTEGER NOT NULL,
+                `amount` INTEGER NOT NULL, `note` TEXT)
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_goal_entries_rule_uid_day` ON `goal_entries` (`rule_uid`, `day`)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_goal_entries_uid` ON `goal_entries` (`uid`)")
+    }
+}
+
 /** Every manual migration, oldest first. */
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

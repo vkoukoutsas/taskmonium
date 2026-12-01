@@ -19,9 +19,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 /**
- * Posts GOAL-06 / FIT-14 notifications on three channels the user can tune separately in Android settings:
- * "Limits" (80 % and 100 %), "Goal reminders" and "Fitness reminders". A plain phone notification: nothing is blocked
- * (ADR-0009). Tapping it opens the Goals tab on the notification's area.
+ * Posts GOAL-06 / FIT-14 / CUS-08 notifications on four channels the user can tune separately in Android settings:
+ * "Limits" (80 % and 100 %), "Goal reminders", "Fitness reminders" and "Personal reminders". A plain phone
+ * notification: nothing is blocked (ADR-0009). Tapping it opens the Goals tab on the notification's area; a personal
+ * reminder also has a "Done" / "+1" action (CUS-09).
  */
 class RuleNotifier @Inject constructor(@ApplicationContext private val context: Context) {
 
@@ -41,9 +42,34 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
                 },
                 NotificationChannel(CHANNEL_FITNESS, "Fitness reminders", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Step and activity goal reminders, and reached fitness goals" },
+                NotificationChannel(CHANNEL_PERSONAL, "Personal reminders", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Reminders for the personal goals you turned them on for" },
             ),
         )
     }
+
+    /** CUS-09: replaces a reminder after its action logged it ("Logged. 6 of 8 glasses."), without a button. */
+    fun showLogged(notificationId: Int, title: String, text: String) {
+        if (!canPost()) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_PERSONAL)
+            .setSmallIcon(R.drawable.ic_notification_goal)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openGoals(TrackingDomain.CUSTOM))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setTimeoutAfter(LOGGED_TIMEOUT_MS)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            cancel(notificationId)
+        }
+    }
+
+    fun cancel(notificationId: Int) = NotificationManagerCompat.from(context).cancel(notificationId)
 
     /** Returns the notifications actually posted (none without permission). */
     fun post(notifications: List<RuleNotification>): List<RuleNotification> {
@@ -62,10 +88,11 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         val reminder = notification.kind == RuleNotificationKind.GOAL_REMINDER
         val channel = when {
             notification.domain == TrackingDomain.FITNESS -> CHANNEL_FITNESS
+            notification.domain == TrackingDomain.CUSTOM -> CHANNEL_PERSONAL
             reminder -> CHANNEL_GOALS
             else -> CHANNEL_LIMITS
         }
-        return NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification_goal)
             .setContentTitle(notification.title)
             .setContentText(notification.text)
@@ -73,7 +100,23 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
             .setContentIntent(openGoals(notification.domain))
             .setAutoCancel(true)
             .setCategory(if (reminder) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_STATUS)
-            .build()
+        notification.quickAction?.let { label -> builder.addAction(0, label, logAction(notification)) }
+        return builder.build()
+    }
+
+    /** CUS-09 (D4): "Done" / "+1 glass" logs in the background ([GoalLogReceiver]) without opening the app. */
+    private fun logAction(notification: RuleNotification): PendingIntent {
+        val intent = Intent(context, GoalLogReceiver::class.java)
+            .setAction(GoalLogReceiver.ACTION_LOG)
+            .putExtra(GoalLogReceiver.EXTRA_RULE_ID, notification.ruleId)
+            .putExtra(GoalLogReceiver.EXTRA_NOTIFICATION_ID, notification.notificationId)
+            .putExtra(GoalLogReceiver.EXTRA_TOKEN, notification.keys.first())
+        return PendingIntent.getBroadcast(
+            context,
+            notification.notificationId,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     /** Opens the app on the Goals tab of the notification's area (FIT-13). */
@@ -92,6 +135,10 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL_LIMITS = "limits"
         const val CHANNEL_GOALS = "goal_reminders"
         const val CHANNEL_FITNESS = "fitness_reminders"
+        const val CHANNEL_PERSONAL = "personal_reminders"
+
+        /** The "Logged." confirmation goes away by itself after a minute. */
+        private const val LOGGED_TIMEOUT_MS = 60_000L
 
         /** Intent extra read by MainActivity: the TrackingDomain name whose Goals tab to open. */
         const val EXTRA_OPEN_GOALS = "com.vkoukoutsas.taskmonium.OPEN_GOALS"

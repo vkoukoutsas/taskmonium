@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -11,6 +13,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +30,7 @@ import java.time.ZoneOffset
 /** Amount presets in minutes, by period. */
 internal fun presetsFor(period: RulePeriod): List<Int> = when (period) {
     RulePeriod.Daily -> DAILY_PRESETS
-    RulePeriod.Weekly, is RulePeriod.Custom -> WEEKLY_PRESETS
+    RulePeriod.Weekly, is RulePeriod.Custom, is RulePeriod.Once -> WEEKLY_PRESETS
     RulePeriod.Monthly -> MONTHLY_PRESETS
 }
 
@@ -37,15 +40,36 @@ private val MONTHLY_PRESETS = listOf(300, 600, 1200, 1800, 2400, 3600)
 
 /**
  * Every day, each week, each month, or custom dates (GOAL periods). A daily goal can stay low while a weekly or
- * monthly one asks for more in total, so a busy day can be made up later.
+ * monthly one asks for more in total, so a busy day can be made up later. Custom goals ([allowOnce]) can also be
+ * done once, with an optional due day (CUS-05).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun PeriodSection(period: RulePeriod, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
+@Suppress("LongMethod", "CyclomaticComplexMethod")
+internal fun PeriodSection(
+    period: RulePeriod,
+    showError: Boolean,
+    onEvent: (RuleEditorEvent) -> Unit,
+    allowOnce: Boolean = false,
+) {
     var pickDates by rememberSaveable { mutableStateOf(false) }
+    var pickDue by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Period")
+        SectionTitle(if (allowOnce) "Schedule" else "Period")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (allowOnce) {
+                FilterChip(
+                    selected = period is RulePeriod.Once,
+                    onClick = {
+                        if (period !is RulePeriod.Once) {
+                            onEvent(
+                                RuleEditorEvent.SetPeriod(RulePeriod.Once(LocalDate.now())),
+                            )
+                        }
+                    },
+                    label = { Text("Once") },
+                )
+            }
             listOf(
                 RulePeriod.Daily to "Every day",
                 RulePeriod.Weekly to "Each week",
@@ -76,16 +100,46 @@ internal fun PeriodSection(period: RulePeriod, showError: Boolean, onEvent: (Rul
 
                 is RulePeriod.Custom -> "From ${shortDate(period.start)} to ${shortDate(period.end)}. " +
                     "Tap Dates to change them."
+
+                is RulePeriod.Once -> period.due?.let { "Done once, by ${shortDate(it)}. Overdue after that." }
+                    ?: "Done once, whenever you get to it."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (period is RulePeriod.Once) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { pickDue = true }) {
+                    Text(if (period.due == null) "Add a due date" else "Change due date")
+                }
+                if (period.due != null) {
+                    TextButton(onClick = { onEvent(RuleEditorEvent.SetPeriod(period.copy(due = null))) }) {
+                        Text("No due date")
+                    }
+                }
+            }
+        }
         if (showError) {
             Text(
-                "Choose an end date after the start, within a year",
+                if (period is RulePeriod.Once) {
+                    "Choose a due date on or after the start"
+                } else {
+                    "Choose an end date after the start, within a year"
+                },
                 color = MaterialTheme.colorScheme.error,
             )
         }
+    }
+    if (pickDue && period is RulePeriod.Once) {
+        DueDateDialog(
+            initial = period.due ?: LocalDate.now(),
+            onPick = { due ->
+                // A due date before the start moves the start, so the goal stays valid.
+                onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(minOf(period.start, due), due)))
+                pickDue = false
+            },
+            onDismiss = { pickDue = false },
+        )
     }
     if (pickDates) {
         DateRangeDialog(
@@ -130,6 +184,23 @@ private fun DateRangeDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         DateRangePicker(state = state, modifier = Modifier.weight(1f))
+    }
+}
+
+/** CUS-05: a one-off goal's due day. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DueDateDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial.utcMillis())
+    val picked = state.selectedDateMillis?.utcDate()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { picked?.let(onPick) }, enabled = picked != null) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

@@ -1,8 +1,10 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.amountSuffix
@@ -11,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.model.shortDate
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** "Limit", "Stay under", "At least": the rule types as the editor names them. */
@@ -28,12 +31,30 @@ val RuleType.label: String
 fun ruleAmountText(rule: UsageRule): String {
     val amount = rule.formatAmount(rule.targetAmount)
     val suffix = rule.period.amountSuffix()
-    return when (rule.type) {
-        RuleType.LIMIT -> "At most $amount $suffix"
-        RuleType.MAX_GOAL -> "Try to stay under $amount $suffix"
-        RuleType.MIN_GOAL -> "At least $amount $suffix"
+    val custom = rule.target as? RuleTarget.Custom
+    return when {
+        custom != null && rule.type == RuleType.MIN_GOAL -> customGoalText(rule, custom, amount, suffix)
+        rule.type == RuleType.LIMIT -> "At most $amount $suffix"
+        rule.type == RuleType.MAX_GOAL -> "Try to stay under $amount $suffix"
+        else -> "At least $amount $suffix"
     }
 }
+
+/** CUS-05: "Every day", "Once a week", "3 times a week", "By 5 Dec", "8 glasses a day", "100 books in total". */
+private fun customGoalText(rule: UsageRule, custom: RuleTarget.Custom, amount: String, suffix: String): String {
+    if (custom.kind != CustomKind.CHECK || rule.amount != 1) return "$amount $suffix"
+    return when (val period = rule.period) {
+        RulePeriod.Daily -> "Every day"
+        RulePeriod.Weekly -> "Once a week"
+        RulePeriod.Monthly -> "Once a month"
+        is RulePeriod.Custom -> "Once $suffix"
+        is RulePeriod.Once -> period.due?.let { "By ${shortDate(it)}" } ?: "Once"
+    }
+}
+
+/** CUS-01: a done / not-done goal asking for one time in its window: shown as a check box, not as "1 time". */
+val UsageRule.isSingleCheck: Boolean
+    get() = (target as? RuleTarget.Custom)?.kind == CustomKind.CHECK && amount == 1
 
 /** "Every day", "Mon–Fri", "Weekends", or a list such as "Mon, Wed, Fri" (week order Monday first). */
 fun activeDaysText(days: Set<DayOfWeek>, locale: Locale = Locale.getDefault()): String {
@@ -52,11 +73,13 @@ fun progressText(progress: RuleProgress): String =
     "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
 
 /** Short status for a progress row; null when the numbers say enough (on track). */
+@Suppress("CyclomaticComplexMethod") // one text per status and period
 fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): String? = when (progress.status) {
     RuleStatus.PAUSED -> "Paused"
 
     RuleStatus.NOT_ACTIVE_TODAY -> when (val period = progress.rule.period) {
         is RulePeriod.Custom -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
+        is RulePeriod.Once -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
         else -> "Not active today"
     }
 
@@ -64,7 +87,9 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
 
     RuleStatus.EXCEEDED -> "Over by ${progress.rule.formatAmount(progress.used - progress.targetAmount)}"
 
-    RuleStatus.REACHED -> "Reached"
+    RuleStatus.REACHED -> if (progress.rule.isSingleCheck) "Done" else "Reached"
+
+    RuleStatus.OVERDUE -> overdueText(progress.rule, today)
 
     RuleStatus.ON_TRACK -> when {
         progress.rule.type != RuleType.MIN_GOAL -> null
@@ -73,12 +98,28 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
         // Fitness: no step in Health Connect yet is "no data", not "0 steps".
         !progress.hasData -> "No data yet"
 
+        // CUS-01: a check box needs no numbers; a one-off names its due day instead of a daily pace.
+        progress.rule.isSingleCheck -> (progress.rule.period as? RulePeriod.Once)?.due
+            ?.let { "Due ${shortDate(it)}" } ?: "Not done yet"
+
+        progress.rule.period is RulePeriod.Once -> listOfNotNull(
+            "${progress.rule.formatAmount(progress.remaining)} to go",
+            (progress.rule.period as RulePeriod.Once).due?.let { "due ${shortDate(it)}" },
+        ).joinToString(" · ")
+
         progress.daysLeft > 1 ->
             "${progress.rule.formatAmount(progress.remaining)} to go · about " +
                 "${progress.rule.formatAmount(progress.perDayToGo)} a day for ${progress.daysLeft} days"
 
         else -> "${progress.rule.formatAmount(progress.remaining)} to go"
     }
+}
+
+/** "Overdue since yesterday", "Overdue by 3 days". */
+private fun overdueText(rule: UsageRule, today: LocalDate): String {
+    val due = (rule.period as? RulePeriod.Once)?.due ?: return "Overdue"
+    val days = ChronoUnit.DAYS.between(due, today)
+    return if (days <= 1) "Overdue since yesterday" else "Overdue by $days days"
 }
 
 private fun short(day: DayOfWeek, locale: Locale) = day.getDisplayName(TextStyle.SHORT, locale)

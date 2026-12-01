@@ -5,27 +5,43 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
+import com.vkoukoutsas.taskmonium.core.domain.QuickLogResult
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
+import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.customName
+import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 sealed interface GoalsUiState {
@@ -47,18 +63,46 @@ sealed interface GoalsUiState {
         val order: List<String> = emptyList(),
         /** GOAL-15: the reorder list is shown instead of tiles and sections. */
         val reordering: Boolean = false,
+        /** CUS-10: archived custom goals, newest first; shown from ⋮ on the Personal tab. */
+        val archived: List<UsageRule> = emptyList(),
+        val showsArchived: Boolean = false,
+        /** CUS-07: the custom goal whose log sheet is open. */
+        val logSheet: RuleProgressItem? = null,
     ) : GoalsUiState {
-        /** The rules of the shown tab. */
-        val items: List<RuleProgressItem> get() = allItems.filter { it.domain == domain }
+        /** Every rule of the shown tab, including completed one-off goals. */
+        private val tabItems: List<RuleProgressItem> get() = allItems.filter { it.domain == domain }
 
-        /** Fitness turned on: the Screen time | Fitness tabs are shown. */
-        val showsDomainTabs: Boolean get() = fitness?.enabled == true
+        /** CUS-10: one-off goals done before today: in the collapsed "Completed" section, newest first. */
+        val completed: List<RuleProgressItem>
+            get() = tabItems.filter { it.isCompletedBefore(today) }.sortedByDescending { it.progress.lastEntryDay }
 
-        /** Screen time is measured with usage access; fitness when Health Connect is connected or data exists. */
+        /** The rules of the shown tab, without completed one-off goals. */
+        val items: List<RuleProgressItem> get() = tabItems.filterNot { it.isCompletedBefore(today) }
+
+        /** CUS-01 (D1): Screen time | Fitness (when turned on) | Personal. */
+        val domains: List<TrackingDomain>
+            get() = TrackingDomain.entries.filter { it != TrackingDomain.FITNESS || fitness?.enabled == true }
+
+        val showsDomainTabs: Boolean get() = domains.size > 1
+
+        val isPersonal: Boolean get() = domain == TrackingDomain.CUSTOM
+
+        /**
+         * Screen time is measured with usage access; fitness when Health Connect is connected or data exists; custom
+         * goals are logged in the app, so always.
+         */
         val measured: Boolean
-            get() = if (domain == TrackingDomain.SCREEN_TIME) hasUsageAccess else fitness?.connected != false
+            get() = when (domain) {
+                TrackingDomain.SCREEN_TIME -> hasUsageAccess
+                TrackingDomain.FITNESS -> fitness?.connected != false
+                TrackingDomain.CUSTOM -> true
+            }
 
         private val active get() = items.filter { it.progress.status !in INACTIVE }
+
+        /** CUS-06: Personal tab: recurring goals (today's, this week's…) and one-off goals, each with its section. */
+        val recurring: List<RuleProgressItem> get() = active.filter { it.rule.period !is RulePeriod.Once }
+        val oneOff: List<RuleProgressItem> get() = active.filter { it.rule.period is RulePeriod.Once }
         val limits: List<RuleProgressItem> get() = active.filter { it.rule.type.isCap }
         val goals: List<RuleProgressItem> get() = active.filter { it.rule.type == RuleType.MIN_GOAL }
         val notToday: List<RuleProgressItem> get() = items.filter { it.progress.status == RuleStatus.NOT_ACTIVE_TODAY }
@@ -95,13 +139,18 @@ internal fun applyUserOrder(items: List<RuleProgressItem>, order: List<String>):
 
 private val INACTIVE = setOf(RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY)
 
+/** CUS-10 (D5): a one-off goal reached on an earlier day; reached today it stays in the list until tomorrow. */
+private fun RuleProgressItem.isCompletedBefore(today: LocalDate): Boolean = rule.period is RulePeriod.Once &&
+    progress.status == RuleStatus.REACHED &&
+    progress.lastEntryDay?.isBefore(today) != false
+
 /**
- * GOAL-16: over a limit, near a limit, goals in progress, limits on track, reached goals, then not active today and
- * paused. Stable, so rules with the same urgency keep creation order.
+ * GOAL-16: over a limit or overdue, near a limit, goals in progress, limits on track, reached goals, then not active
+ * today and paused. Stable, so rules with the same urgency keep creation order.
  */
 internal fun tileOrder(items: List<RuleProgressItem>): List<RuleProgressItem> = items.sortedBy { item ->
     when (item.progress.status) {
-        RuleStatus.EXCEEDED -> Urgency.OVER
+        RuleStatus.EXCEEDED, RuleStatus.OVERDUE -> Urgency.OVER
         RuleStatus.WARNING -> Urgency.NEAR
         RuleStatus.ON_TRACK -> if (item.rule.type == RuleType.MIN_GOAL) Urgency.GOAL_TO_DO else Urgency.LIMIT_FINE
         RuleStatus.REACHED -> Urgency.REACHED
@@ -123,31 +172,79 @@ sealed interface GoalsEvent {
 
     /** GOAL-15: the shown tab's rules in their new order, top first. Saved right away. */
     data class SaveOrder(val ruleIds: List<Long>) : GoalsEvent
+
+    /** CUS-06 (D2): the ✓ / + button of a custom goal. */
+    data class QuickLog(val ruleId: Long) : GoalsEvent
+
+    /** The snackbar's "Undo" after a quick log. */
+    data class Undo(val result: QuickLogResult) : GoalsEvent
+
+    /** CUS-07: open (a rule id) or close (null) the log sheet. */
+    data class ShowLogSheet(val ruleId: Long?) : GoalsEvent
+
+    /** Log sheet: "+", and "Log for yesterday" with [daysAgo] = 1. */
+    data class Log(val ruleId: Long, val amount: Int, val daysAgo: Long = 0) : GoalsEvent
+
+    /** Log sheet "−": removes the newest entry of the current window. */
+    data class RemoveLatest(val ruleId: Long) : GoalsEvent
+
+    /** Log sheet "Set amount": today's entries become [total]. */
+    data class SetTodayTotal(val ruleId: Long, val total: Int) : GoalsEvent
+
+    data class DeleteEntry(val entryUid: String) : GoalsEvent
+
+    /** CUS-10: show or leave the archived goals. */
+    data class ShowArchived(val show: Boolean) : GoalsEvent
+
+    data class Restore(val ruleId: Long) : GoalsEvent
+
+    /** CUS-10: "Do again" on a completed one-off goal: a copy starting today. */
+    data class DoAgain(val ruleId: Long) : GoalsEvent
+}
+
+/** One-shot messages for the snackbar. */
+sealed interface GoalsMessage {
+    /** After a quick log: "Logged 1 glass" with Undo. */
+    data class Logged(val text: String, val result: QuickLogResult) : GoalsMessage
 }
 
 /**
- * GOAL-01 / FIT-13: today's progress for every goal and limit, split into Screen time and Fitness. The tab shown is
- * kept in SavedStateHandle; [KEY_DOMAIN] from the route (a notification tap) picks the first one.
+ * GOAL-01 / FIT-13 / CUS-06: today's progress for every goal and limit, split into Screen time, Fitness and Personal.
+ * The tab shown is kept in SavedStateHandle; [KEY_DOMAIN] from the route (a notification tap) picks the first one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
+@Suppress("TooManyFunctions")
 class GoalsViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     observeRuleProgress: ObserveRuleProgressUseCase,
     observeClock: ObserveClockUseCase,
     private val fitnessRepository: FitnessRepository,
     private val ruleRepository: UsageRuleRepository,
+    private val logCustomGoal: LogCustomGoalUseCase,
+    private val entryRepository: GoalEntryRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
     private val reordering = MutableStateFlow(false)
+    private val showsArchived = MutableStateFlow(false)
+    private val logSheetRuleId = MutableStateFlow<Long?>(null)
+    private val messageChannel = Channel<GoalsMessage>(Channel.BUFFERED)
     private var refreshing = false
+
+    val messages: Flow<GoalsMessage> = messageChannel.receiveAsFlow()
 
     private val domain = savedStateHandle.getStateFlow<String?>(KEY_DOMAIN, null).map { name ->
         TrackingDomain.entries.firstOrNull { it.name == name } ?: TrackingDomain.SCREEN_TIME
     }
+
+    private val archived = ruleRepository.observeRules().map { rules ->
+        rules.filter { it.domain == TrackingDomain.CUSTOM && it.isArchived }.sortedByDescending { it.archivedAt }
+    }
+
+    private val custom = combine(archived, showsArchived, logSheetRuleId, ::Triple)
 
     val uiState: StateFlow<GoalsUiState> = observeClock(ticks).flatMapLatest { snapshot ->
         combine(
@@ -155,21 +252,37 @@ class GoalsViewModel @Inject constructor(
             combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
             fitnessRepository.status,
             combine(domain, ruleRepository.observeRuleOrder(), reordering, ::Triple),
-        ) { items, (access, lastRefreshed), fitness, (shown, order, reorder) ->
+            custom,
+        ) { items, (access, lastRefreshed), fitness, (shown, order, reorder), (archivedRules, showArchived, sheetId) ->
             GoalsUiState.Success(
                 allItems = applyUserOrder(items, order),
                 order = order,
                 reordering = reorder,
                 today = snapshot.today,
-                domain = if (fitness.enabled) shown else TrackingDomain.SCREEN_TIME,
+                domain = if (shown == TrackingDomain.FITNESS && !fitness.enabled) TrackingDomain.SCREEN_TIME else shown,
                 hasUsageAccess = access,
                 lastRefreshedAt = lastRefreshed,
                 isStale = lastRefreshed == null || snapshot.nowMillis - lastRefreshed > STALE_AFTER_MILLIS,
                 fitness = fitness,
+                archived = archivedRules,
+                showsArchived = showArchived,
+                logSheet = sheetId?.let { id -> items.firstOrNull { it.rule.id == id } },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
 
+    /** CUS-07: the entries of the open log sheet's current window, newest first. */
+    val logEntries: StateFlow<List<GoalEntry>> = uiState
+        .map { state -> (state as? GoalsUiState.Success)?.logSheet?.let { it.rule.uid to it.progress.window } }
+        .distinctUntilChanged()
+        .flatMapLatest { sheet ->
+            val (uid, window) = sheet ?: return@flatMapLatest flowOf(emptyList())
+            if (window == null) flowOf(emptyList()) else entryRepository.observeEntries(uid, window)
+        }
+        .map { entries -> entries.sortedByDescending { it.loggedAtMillis } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    @Suppress("CyclomaticComplexMethod")
     fun onEvent(event: GoalsEvent) {
         when (event) {
             GoalsEvent.Resumed -> {
@@ -181,12 +294,62 @@ class GoalsViewModel @Inject constructor(
 
             is GoalsEvent.SelectDomain -> {
                 reordering.value = false
+                showsArchived.value = false
                 savedStateHandle[KEY_DOMAIN] = event.domain.name
             }
 
             is GoalsEvent.SetReordering -> reordering.value = event.reordering
 
             is GoalsEvent.SaveOrder -> saveOrder(event.ruleIds)
+
+            is GoalsEvent.QuickLog -> quickLog(event.ruleId)
+
+            is GoalsEvent.Undo -> write { logCustomGoal.undo(event.result) }
+
+            is GoalsEvent.ShowLogSheet -> logSheetRuleId.value = event.ruleId
+
+            is GoalsEvent.Log -> write { logCustomGoal.log(event.ruleId, event.amount, daysAgo(event.daysAgo)) }
+
+            is GoalsEvent.RemoveLatest -> write { logCustomGoal.removeLatest(event.ruleId) }
+
+            is GoalsEvent.SetTodayTotal -> write { logCustomGoal.setDayTotal(event.ruleId, event.total) }
+
+            is GoalsEvent.DeleteEntry -> write { logCustomGoal.deleteEntry(event.entryUid) }
+
+            is GoalsEvent.ShowArchived -> showsArchived.value = event.show
+
+            is GoalsEvent.Restore -> write { ruleRepository.setArchived(event.ruleId, null) }
+
+            is GoalsEvent.DoAgain -> doAgain(event.ruleId)
+        }
+    }
+
+    private fun quickLog(ruleId: Long) {
+        val name = (uiState.value as? GoalsUiState.Success)?.allItems?.firstOrNull { it.rule.id == ruleId }?.rule
+        viewModelScope.launch {
+            val result = logCustomGoal.quickLog(ruleId) ?: return@launch
+            ticks.tryEmit(Unit)
+            name?.let { messageChannel.send(GoalsMessage.Logged(loggedText(it, result), result)) }
+        }
+    }
+
+    /** A completed one-off goal again from today, with a due day as far away as before. */
+    @Suppress("ReturnCount")
+    private fun doAgain(ruleId: Long) {
+        val state = uiState.value as? GoalsUiState.Success ?: return
+        val rule = state.allItems.firstOrNull { it.rule.id == ruleId }?.rule ?: return
+        val period = rule.period as? RulePeriod.Once ?: return
+        val due = period.due?.let { state.today.plusDays(ChronoUnit.DAYS.between(period.start, it)) }
+        write { ruleRepository.saveRule(rule.copy(id = 0, uid = "", period = RulePeriod.Once(state.today, due))) }
+    }
+
+    private fun daysAgo(days: Long): LocalDate? =
+        (uiState.value as? GoalsUiState.Success)?.today?.minusDays(days)?.takeIf { days > 0 }
+
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            block()
+            ticks.tryEmit(Unit)
         }
     }
 
@@ -219,7 +382,25 @@ class GoalsViewModel @Inject constructor(
         /** Same as the usage screen: two missed hourly runs. */
         const val STALE_AFTER_MILLIS = 2 * 60 * 60 * 1000L
 
-        /** Route argument and saved tab: SCREEN_TIME or FITNESS. */
+        /** Route argument and saved tab: SCREEN_TIME, FITNESS or CUSTOM. */
         const val KEY_DOMAIN = "domain"
+    }
+}
+
+/** Snackbar text of a quick log: "Done: Vitamin D", "Logged 2 glasses", "Unchecked Vitamin D". */
+internal fun loggedText(rule: UsageRule, result: QuickLogResult): String {
+    val check = (rule.target as? RuleTarget.Custom)?.kind == CustomKind.CHECK
+    return when (result) {
+        is QuickLogResult.Added -> if (check) {
+            "Done: ${rule.customName}"
+        } else {
+            "Logged ${rule.formatAmount(result.entry.amount.toLong())}"
+        }
+
+        is QuickLogResult.Removed -> if (check) {
+            "Unchecked ${rule.customName}"
+        } else {
+            "Removed ${rule.formatAmount(result.entry.amount.toLong())}"
+        }
     }
 }

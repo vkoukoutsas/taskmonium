@@ -35,7 +35,18 @@ object Amounts {
             RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> Durations.format(value)
             RuleMetric.STEPS -> steps(value, locale)
             RuleMetric.ACTIVITY_SESSIONS -> sessions(value, group, locale)
+            RuleMetric.CUSTOM_COUNT -> number(value, locale)
         }
+
+    /** CUS-01: "1 time", "3 times" (done / not done), "8 glasses", "12" (an amount without a unit). */
+    fun custom(value: Long, target: RuleTarget.Custom, locale: Locale = Locale.getDefault()): String {
+        val unit = if (target.kind == CustomKind.CHECK) {
+            if (value == 1L) "time" else "times"
+        } else {
+            target.unit?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        return listOfNotNull(number(value, locale), unit).joinToString(" ")
+    }
 
     fun steps(value: Long, locale: Locale = Locale.getDefault()): String =
         "${number(value, locale)} ${if (value == 1L) "step" else "steps"}"
@@ -56,8 +67,10 @@ object Amounts {
 }
 
 /** [value] in this rule's unit: "45m", "8,412 steps", "2 rides". */
-fun UsageRule.formatAmount(value: Long, locale: Locale = Locale.getDefault()): String =
-    Amounts.format(metric, value, (target as? RuleTarget.Fitness)?.group, locale)
+fun UsageRule.formatAmount(value: Long, locale: Locale = Locale.getDefault()): String = when (val t = target) {
+    is RuleTarget.Custom -> Amounts.custom(value, t, locale)
+    else -> Amounts.format(metric, value, (t as? RuleTarget.Fitness)?.group, locale)
+}
 
 /** "Steps", "Walking & hiking", "Cycling", "Any activity": how a fitness target is named. */
 val RuleTarget.Fitness.displayName: String
@@ -73,14 +86,16 @@ fun RulePeriod.amountSuffix(locale: Locale = Locale.getDefault()): String = when
     RulePeriod.Weekly -> "a week"
     RulePeriod.Monthly -> "a month"
     is RulePeriod.Custom -> "from ${shortDate(start, locale)} to ${shortDate(end, locale)}"
+    is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "in total"
 }
 
-/** "today", "this week", "this month", "by 14 Dec": the window a progress line talks about. */
+/** "today", "this week", "this month", "by 14 Dec", "so far": the window a progress line talks about. */
 fun RulePeriod.windowPhrase(locale: Locale = Locale.getDefault()): String = when (this) {
     RulePeriod.Daily -> "today"
     RulePeriod.Weekly -> "this week"
     RulePeriod.Monthly -> "this month"
     is RulePeriod.Custom -> "by ${shortDate(end, locale)}"
+    is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "so far"
 }
 
 /** "1 Dec": day and short month in [locale]. */

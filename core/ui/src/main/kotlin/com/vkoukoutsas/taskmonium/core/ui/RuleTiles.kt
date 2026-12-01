@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Amounts
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.Durations
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
@@ -65,7 +70,14 @@ data class RuleTileTarget(
  * with no fill, so they never look like zero.
  */
 @Composable
-fun RuleTile(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RuleTile(
+    progress: RuleProgress,
+    target: RuleTileTarget,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** CUS-06: custom goals get a ✓ / + button that logs without opening anything. */
+    onQuickLog: (() -> Unit)? = null,
+) {
     val look = tileLook(progress)
     val description = tileDescription(progress, target.name)
     val content: @Composable () -> Unit = {
@@ -73,6 +85,7 @@ fun RuleTile(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit
             progress,
             target,
             look,
+            onQuickLog,
             Modifier.semantics(mergeDescendants = true) {
                 contentDescription = description
             },
@@ -113,7 +126,13 @@ fun RuleTile(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit
 }
 
 @Composable
-private fun TileContent(progress: RuleProgress, target: RuleTileTarget, look: TileLook, modifier: Modifier) {
+private fun TileContent(
+    progress: RuleProgress,
+    target: RuleTileTarget,
+    look: TileLook,
+    onQuickLog: (() -> Unit)?,
+    modifier: Modifier,
+) {
     val dimmed = !look.filled
     val textColor = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,11 +156,14 @@ private fun TileContent(progress: RuleProgress, target: RuleTileTarget, look: Ti
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (progress.status == RuleStatus.REACHED) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
+            when {
+                onQuickLog != null -> QuickLogButton(progress, target.name, onQuickLog)
+
+                progress.status == RuleStatus.REACHED ->
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
             }
         }
-        if (look.showsNumbers) {
+        if (look.showsNumbers && !progress.rule.isSingleCheck) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     bigNumber(progress, progress.used),
@@ -174,7 +196,13 @@ private fun TileContent(progress: RuleProgress, target: RuleTileTarget, look: Ti
  * the same colors as the tiles.
  */
 @Composable
-fun RuleHeroRing(progress: RuleProgress, target: RuleTileTarget, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RuleHeroRing(
+    progress: RuleProgress,
+    target: RuleTileTarget,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onQuickLog: (() -> Unit)? = null,
+) {
     val look = tileLook(progress)
     val description = tileDescription(progress, target.name)
     Card(
@@ -212,27 +240,38 @@ fun RuleHeroRing(progress: RuleProgress, target: RuleTileTarget, onClick: () -> 
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val single = progress.rule.isSingleCheck
                     Text(
-                        if (look.showsNumbers) bigNumber(progress, progress.used) else "–",
+                        when {
+                            !look.showsNumbers -> "–"
+                            single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
+                            else -> bigNumber(progress, progress.used)
+                        },
                         style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
-                    Text(
-                        "of ${bigNumber(progress, progress.targetAmount)}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                    if (!single) {
+                        Text(
+                            "of ${bigNumber(progress, progress.targetAmount)}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
-            Text(
-                target.name,
-                style = MaterialTheme.typography.titleSmall,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    target.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                onQuickLog?.let { QuickLogButton(progress, target.name, it) }
+            }
             Text(
                 "${periodTitle(progress.rule.period)} · ${tileStatusText(progress)}",
                 style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
@@ -261,7 +300,7 @@ private fun tileLook(progress: RuleProgress): TileLook {
     val accent = when (progress.status) {
         RuleStatus.REACHED -> UsageColors.OnTrack
         RuleStatus.WARNING -> UsageColors.Warning
-        RuleStatus.EXCEEDED -> UsageColors.Exceeded
+        RuleStatus.EXCEEDED, RuleStatus.OVERDUE -> UsageColors.Exceeded
         RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY -> MaterialTheme.colorScheme.outline
         RuleStatus.ON_TRACK -> targetAccent(progress.rule.target)
     }
@@ -269,8 +308,39 @@ private fun tileLook(progress: RuleProgress): TileLook {
         accent = accent,
         filled = !inactive && progress.hasData,
         showsNumbers = !inactive && progress.hasData,
-        statusColored = progress.status in setOf(RuleStatus.REACHED, RuleStatus.WARNING, RuleStatus.EXCEEDED),
+        statusColored = progress.status in COLORED_STATUSES,
     )
+}
+
+private val COLORED_STATUSES = setOf(RuleStatus.REACHED, RuleStatus.WARNING, RuleStatus.EXCEEDED, RuleStatus.OVERDUE)
+
+/**
+ * CUS-06: the quick log button of a custom goal: a check box for done / not done (tap again to undo), "+" for an
+ * amount. Its own 48 dp target and TalkBack label; disabled while the goal isn't running.
+ */
+@Composable
+fun QuickLogButton(progress: RuleProgress, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val target = progress.rule.target as? RuleTarget.Custom ?: return
+    val enabled = progress.status != RuleStatus.PAUSED && progress.status != RuleStatus.NOT_ACTIVE_TODAY
+    if (target.kind == CustomKind.CHECK) {
+        val done = progress.status == RuleStatus.REACHED
+        FilledIconToggleButton(
+            checked = done,
+            onCheckedChange = { onClick() },
+            enabled = enabled,
+            modifier = modifier.semantics {
+                contentDescription = if (done) "Mark $name as not done" else "Mark $name as done"
+            },
+        ) { Icon(Icons.Filled.Check, contentDescription = null) }
+    } else {
+        FilledTonalIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.semantics {
+                contentDescription = "Add ${Amounts.custom(target.step.toLong(), target)} to $name"
+            },
+        ) { Icon(Icons.Filled.Add, contentDescription = null) }
+    }
 }
 
 /** The tile's own color while on track: per fitness group, the category's color, primary otherwise. */
@@ -282,12 +352,18 @@ private fun targetAccent(target: RuleTarget): Color = when (target) {
         else -> MaterialTheme.colorScheme.primary
     }
 
+    is RuleTarget.Custom -> MaterialTheme.colorScheme.secondary
+
     else -> MaterialTheme.colorScheme.primary
 }
 
 /** Line under the number: the status, or what's left before a limit while it's fine. */
 fun tileStatusText(progress: RuleProgress): String = when {
     progress.status == RuleStatus.ON_TRACK && !progress.hasData -> "No data yet"
+
+    // Custom goals: "Not done yet", "3 glasses to go · due 5 Dec" (CUS-01).
+    progress.status == RuleStatus.ON_TRACK && progress.rule.target is RuleTarget.Custom &&
+        !progress.rule.type.isCap -> statusText(progress) ?: ""
 
     progress.status == RuleStatus.ON_TRACK && progress.rule.type.isCap ->
         "${progress.rule.formatAmount(progress.remaining)} left"
@@ -323,6 +399,7 @@ private fun periodTitle(period: RulePeriod): String = when (period) {
     RulePeriod.Weekly -> "This week"
     RulePeriod.Monthly -> "This month"
     is RulePeriod.Custom -> "Until ${shortDate(period.end)}"
+    is RulePeriod.Once -> period.due?.let { "Due ${shortDate(it)}" } ?: "In total"
 }
 
 private fun Color.compositeOn(background: Color): Color {

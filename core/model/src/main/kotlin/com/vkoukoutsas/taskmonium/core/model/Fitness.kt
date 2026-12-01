@@ -3,8 +3,10 @@ package com.vkoukoutsas.taskmonium.core.model
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** The app's two areas (FIT-10): app usage and fitness from Health Connect. */
-enum class TrackingDomain { SCREEN_TIME, FITNESS }
+/**
+ * The app's areas (FIT-10): app usage, fitness from Health Connect, and (CUS-01) the user's own goals, logged by hand.
+ */
+enum class TrackingDomain { SCREEN_TIME, FITNESS, CUSTOM }
 
 /**
  * Values Health Connect aggregates over time, stored per hour under [key] (`fitness_hourly.metric`). Only steps are

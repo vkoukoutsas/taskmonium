@@ -22,16 +22,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.ui.RuleHeroRing
 import com.vkoukoutsas.taskmonium.core.ui.RuleTile
 import com.vkoukoutsas.taskmonium.core.ui.RuleTileTarget
 
+/** What a tile does: open the rule (editor, or a custom goal's log sheet) and the quick log of a custom goal. */
+internal data class TileClicks(val onOpen: (RuleProgressItem) -> Unit, val onQuickLog: (Long) -> Unit)
+
 /**
  * GOAL-13 / GOAL-14: the ring for the main rule with the two most urgent tiles beside it, then the other tiles in two
- * columns, in pages of [TILES_PER_PAGE] with dots.
+ * columns, in pages of [TILES_PER_PAGE] with dots. Custom goals carry a quick ✓ / + button (CUS-06).
  */
 @Composable
-internal fun GoalTiles(state: GoalsUiState.Success, onEditRule: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun GoalTiles(state: GoalsUiState.Success, clicks: TileClicks, modifier: Modifier = Modifier) {
     val hero = state.hero
     val tiles = state.tiles
     val besideHero = if (hero != null) tiles.take(TILES_BESIDE_HERO) else emptyList()
@@ -42,23 +46,24 @@ internal fun GoalTiles(state: GoalsUiState.Success, onEditRule: (Long) -> Unit, 
                 RuleHeroRing(
                     hero.progress,
                     hero.tileTarget(),
-                    onClick = { onEditRule(hero.rule.id) },
+                    onClick = { clicks.onOpen(hero) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onQuickLog = hero.quickLog(clicks),
                 )
                 if (besideHero.isNotEmpty()) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
-                        besideHero.forEach { Tile(it, onEditRule, Modifier.weight(1f).fillMaxWidth()) }
+                        besideHero.forEach { Tile(it, clicks, Modifier.weight(1f).fillMaxWidth()) }
                     }
                 }
             }
         }
         if (rest.size <= TILES_PER_PAGE) {
-            TileGrid(rest, onEditRule)
+            TileGrid(rest, clicks)
         } else {
             val pages = rest.chunked(TILES_PER_PAGE)
             val pagerState = rememberPagerState { pages.size }
             HorizontalPager(pagerState, pageSpacing = GAP.dp, verticalAlignment = Alignment.Top) { page ->
-                TileGrid(pages[page], onEditRule)
+                TileGrid(pages[page], clicks)
             }
             PageDots(pages.size, pagerState.currentPage)
         }
@@ -66,11 +71,11 @@ internal fun GoalTiles(state: GoalsUiState.Success, onEditRule: (Long) -> Unit, 
 }
 
 @Composable
-private fun TileGrid(tiles: List<RuleProgressItem>, onEditRule: (Long) -> Unit) {
+private fun TileGrid(tiles: List<RuleProgressItem>, clicks: TileClicks) {
     Column(verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
         tiles.chunked(COLUMNS).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
-                row.forEach { Tile(it, onEditRule, Modifier.weight(1f).fillMaxHeight()) }
+                row.forEach { Tile(it, clicks, Modifier.weight(1f).fillMaxHeight()) }
                 if (row.size < COLUMNS) Spacer(Modifier.weight(1f))
             }
         }
@@ -78,9 +83,19 @@ private fun TileGrid(tiles: List<RuleProgressItem>, onEditRule: (Long) -> Unit) 
 }
 
 @Composable
-private fun Tile(item: RuleProgressItem, onEditRule: (Long) -> Unit, modifier: Modifier) {
-    RuleTile(item.progress, item.tileTarget(), onClick = { onEditRule(item.rule.id) }, modifier = modifier)
+private fun Tile(item: RuleProgressItem, clicks: TileClicks, modifier: Modifier) {
+    RuleTile(
+        item.progress,
+        item.tileTarget(),
+        onClick = { clicks.onOpen(item) },
+        modifier = modifier,
+        onQuickLog = item.quickLog(clicks),
+    )
 }
+
+/** Only custom goals are logged by hand. */
+private fun RuleProgressItem.quickLog(clicks: TileClicks): (() -> Unit)? =
+    if (domain == TrackingDomain.CUSTOM) ({ clicks.onQuickLog(rule.id) }) else null
 
 /** Which page is shown; swiping is the action, so the dots are hidden from TalkBack. */
 @Composable

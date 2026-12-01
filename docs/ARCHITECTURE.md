@@ -150,6 +150,22 @@ flowchart LR
   data (never later than yesterday) to now. Upsert only; imported data is never deleted.
 - The rule check refreshes per domain: usage ingestion for screen-time rules, a Health Connect sync for fitness rules.
 
+## Custom goals (MC, implemented 2026-12-01)
+
+Spec: [features/custom-goals.md](features/custom-goals.md) · ADR-0016.
+
+```mermaid
+flowchart LR
+    UI[feature:goals<br/>Personal tab · log sheet · editor] --> LOG[LogCustomGoalUseCase<br/>core:domain]
+    NA[GoalLogReceiver<br/>core:work, not exported] --> LFN[LogFromNotificationUseCase] --> LOG
+    LOG --> GER[GoalEntryRepository<br/>core:data] --> DB[(Room v5<br/>goal_entries · usage_rules)]
+    DB --> EC[EvaluateCustomGoalsUseCase] --> OBS[ObserveRuleProgressUseCase]
+    OBS --> UI & RC[RuleCheckWorker → RuleNotificationPlanner<br/>channel personal_reminders]
+```
+
+- Custom goals are `UsageRule`s in `TrackingDomain.CUSTOM`; progress is the sum of `goal_entries` per local day.
+- `GoalLogReceiver` handles the notification's "Done"/"+1" action: one log per reminder (token), never unchecks.
+
 ## Threading
 
 - Coroutines everywhere. Room and DataStore are main-safe. `queryEvents` runs on the injected IO dispatcher and

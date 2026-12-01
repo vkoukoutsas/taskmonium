@@ -1,12 +1,17 @@
+@file:Suppress("TooManyFunctions") // every entity ↔ model mapping in one place
+
 package com.vkoukoutsas.taskmonium.core.data.mapping
 
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.GoalEntry
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -65,6 +70,8 @@ internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
         enabled = enabled && target != RuleTarget.NoTarget,
         uid = uid,
         targetLabel = targetLabel,
+        reminderMinute = reminderMinute,
+        archivedAt = archivedAt,
     )
 }
 
@@ -87,6 +94,10 @@ private fun UsageRuleEntity.toRulePeriod(): RulePeriod? = when (periodType) {
         }
     }
 
+    PERIOD_ONCE -> periodStart?.let { start ->
+        RulePeriod.Once(LocalDate.ofEpochDay(start), periodEnd?.let(LocalDate::ofEpochDay))
+    }
+
     else -> null
 }
 
@@ -95,8 +106,15 @@ private fun UsageRuleEntity.toRuleTarget(): RuleTarget? = when (targetType) {
     TARGET_CATEGORY -> targetCategoryId?.let(RuleTarget::CategoryTarget) ?: RuleTarget.NoTarget
     TARGET_TOTAL -> RuleTarget.TotalScreenTime
     TARGET_FITNESS -> toFitnessTarget()
+    TARGET_CUSTOM -> toCustomTarget()
     else -> null
 }
+
+/** CUS-02: an unknown kind (a newer app version's goal) is skipped, not guessed. */
+private fun UsageRuleEntity.toCustomTarget(): RuleTarget.Custom? =
+    CustomKind.entries.firstOrNull { it.name == customKind }?.let { kind ->
+        RuleTarget.Custom(kind = kind, unit = customUnit, step = customStep, icon = icon)
+    }
 
 /** FIT-12: an unknown metric or activity group (a newer app version's rule) is skipped, not guessed. */
 private fun UsageRuleEntity.toFitnessTarget(): RuleTarget.Fitness? {
@@ -107,6 +125,7 @@ private fun UsageRuleEntity.toFitnessTarget(): RuleTarget.Fitness? {
 }
 
 /** [RuleTarget.NoTarget] is stored as a CATEGORY row without a category: the only way a draft loses its target. */
+@Suppress("CyclomaticComplexMethod") // one column per target kind
 internal fun UsageRule.toEntity(): UsageRuleEntity {
     val (targetType, pkg, categoryId) = when (val t = target) {
         is RuleTarget.App -> Triple(TARGET_APP, t.packageName, null)
@@ -114,8 +133,10 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         RuleTarget.TotalScreenTime -> Triple(TARGET_TOTAL, null, null)
         RuleTarget.NoTarget -> Triple(TARGET_CATEGORY, null, null)
         is RuleTarget.Fitness -> Triple(TARGET_FITNESS, null, null)
+        is RuleTarget.Custom -> Triple(TARGET_CUSTOM, null, null)
     }
     val fitness = target as? RuleTarget.Fitness
+    val custom = target as? RuleTarget.Custom
     return UsageRuleEntity(
         id = id,
         uid = uid,
@@ -130,15 +151,48 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
             RulePeriod.Weekly -> PERIOD_WEEK
             RulePeriod.Monthly -> PERIOD_MONTH
             is RulePeriod.Custom -> PERIOD_CUSTOM
+            is RulePeriod.Once -> PERIOD_ONCE
         },
-        periodStart = (period as? RulePeriod.Custom)?.start?.toEpochDay(),
-        periodEnd = (period as? RulePeriod.Custom)?.end?.toEpochDay(),
+        periodStart = when (val p = period) {
+            is RulePeriod.Custom -> p.start.toEpochDay()
+            is RulePeriod.Once -> p.start.toEpochDay()
+            else -> null
+        },
+        periodEnd = when (val p = period) {
+            is RulePeriod.Custom -> p.end.toEpochDay()
+            is RulePeriod.Once -> p.due?.toEpochDay()
+            else -> null
+        },
         activeDaysMask = activeDays.fold(0) { mask, day -> mask or (1 shl day.ordinal) },
         enabled = enabled,
         metric = target.metric.name,
         targetActivity = fitness?.group?.takeIf { fitness.metric != RuleMetric.STEPS }?.name,
+        customKind = custom?.kind?.name,
+        customUnit = custom?.unit?.trim()?.takeIf { it.isNotEmpty() },
+        customStep = custom?.step ?: 1,
+        icon = custom?.icon?.takeIf { it.isNotBlank() },
+        reminderMinute = reminderMinute,
+        archivedAt = archivedAt,
     )
 }
+
+internal fun GoalEntryEntity.toGoalEntry() = GoalEntry(
+    uid = uid,
+    ruleUid = ruleUid,
+    day = LocalDate.ofEpochDay(day),
+    loggedAtMillis = loggedAtMs,
+    amount = amount,
+    note = note,
+)
+
+internal fun GoalEntry.toEntity() = GoalEntryEntity(
+    uid = uid,
+    ruleUid = ruleUid,
+    day = day.toEpochDay(),
+    loggedAtMs = loggedAtMillis,
+    amount = amount,
+    note = note,
+)
 
 private fun String?.toSystemCategory(): SystemAppCategory =
     SystemAppCategory.entries.firstOrNull { it.name == this } ?: SystemAppCategory.UNDEFINED
@@ -147,6 +201,8 @@ private const val TARGET_APP = "APP"
 private const val TARGET_CATEGORY = "CATEGORY"
 private const val TARGET_TOTAL = "TOTAL"
 private const val TARGET_FITNESS = "FITNESS"
+private const val TARGET_CUSTOM = "CUSTOM"
+private const val PERIOD_ONCE = "ONCE"
 private const val PERIOD_DAY = "DAY"
 private const val PERIOD_WEEK = "WEEK"
 private const val PERIOD_MONTH = "MONTH"

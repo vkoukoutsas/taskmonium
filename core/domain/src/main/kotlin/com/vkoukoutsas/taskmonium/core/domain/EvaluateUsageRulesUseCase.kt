@@ -96,10 +96,13 @@ class EvaluateUsageRulesUseCase @Inject constructor(
 
             RuleTarget.TotalScreenTime -> apps.sumOf { it.foregroundMillis }
 
-            RuleTarget.NoTarget, is RuleTarget.Fitness -> 0
+            RuleTarget.NoTarget, is RuleTarget.Fitness, is RuleTarget.Custom -> 0
         }
 
-        /** Thresholds are inclusive: exactly 80 % warns, exactly 100 % is exceeded or reached. */
+        /**
+         * Thresholds are inclusive: exactly 80 % warns, exactly 100 % is exceeded or reached. A one-off goal (CUS-01)
+         * not reached by its due day is [RuleStatus.OVERDUE]; a one-off cap simply ends then.
+         */
         fun status(
             rule: UsageRule,
             used: Long,
@@ -108,12 +111,17 @@ class EvaluateUsageRulesUseCase @Inject constructor(
         ): RuleStatus {
             val limit = rule.targetAmount
             val dailyOff = rule.period == RulePeriod.Daily && today.dayOfWeek !in rule.activeDays
+            val overdue = rule.isOverdue(today)
             return when {
                 !rule.enabled -> RuleStatus.PAUSED
 
-                window == null || dailyOff -> RuleStatus.NOT_ACTIVE_TODAY
+                window == null || dailyOff || (overdue && rule.type.isCap) -> RuleStatus.NOT_ACTIVE_TODAY
 
-                rule.type == RuleType.MIN_GOAL -> if (used >= limit) RuleStatus.REACHED else RuleStatus.ON_TRACK
+                rule.type == RuleType.MIN_GOAL -> when {
+                    used >= limit -> RuleStatus.REACHED
+                    overdue -> RuleStatus.OVERDUE
+                    else -> RuleStatus.ON_TRACK
+                }
 
                 // LIMIT and MAX_GOAL from here on
                 used >= limit -> RuleStatus.EXCEEDED

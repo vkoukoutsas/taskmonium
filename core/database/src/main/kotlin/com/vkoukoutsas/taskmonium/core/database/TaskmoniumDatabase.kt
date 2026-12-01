@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
+import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
@@ -12,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntit
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 
@@ -23,6 +25,8 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
  *   3 - usage_rules: period_type (DAY | WEEK | MONTH | CUSTOM), period_start, period_end. [MIGRATION_2_3].
  *   4 - fitness from Health Connect (FIT-03): fitness_hourly, activity_sessions, activity_session_values; usage_rules
  *       metric (default SCREEN_TIME) and target_activity. Additive: [MIGRATION_3_4].
+ *   5 - custom goals (CUS-02): goal_entries; usage_rules custom_kind, custom_unit, custom_step, icon,
+ *       reminder_minute, archived_at. Additive: [MIGRATION_4_5].
  * Next changes -> bump version + migration + MigrationTest (INFRA-14). Register manual migrations in DatabaseModule.
  */
 @Database(
@@ -34,8 +38,9 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
         FitnessHourEntity::class,
         ActivitySessionEntity::class,
         ActivitySessionValueEntity::class,
+        GoalEntryEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [],
 )
@@ -45,4 +50,5 @@ abstract class TaskmoniumDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun usageRuleDao(): UsageRuleDao
     abstract fun fitnessDao(): FitnessDao
+    abstract fun goalEntryDao(): GoalEntryDao
 }

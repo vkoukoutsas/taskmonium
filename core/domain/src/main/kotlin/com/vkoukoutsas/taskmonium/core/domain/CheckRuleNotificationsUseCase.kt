@@ -40,6 +40,8 @@ class CheckRuleNotificationsUseCase @Inject constructor(
             if (TrackingDomain.FITNESS in domains && preferences.fitnessEnabled && fitnessIsFresh()) {
                 add(TrackingDomain.FITNESS)
             }
+            // CUS-08: custom goals are logged in the app, so their numbers are always current.
+            if (TrackingDomain.CUSTOM in domains) add(TrackingDomain.CUSTOM)
         }
         return if (fresh.isEmpty()) emptyList() else plan(fresh, preferences.celebrateFitnessGoals)
     }

@@ -13,6 +13,7 @@ import java.time.temporal.WeekFields
  *   - MIN_GOAL  German learning at least 2 h a day       -> "reached" at 100 %; reminders until then
  *   - MIN_GOAL  German learning at least 10 h a week     -> flexible: a low daily goal plus a higher weekly one
  *   - MIN_GOAL  Steps           at least 8,000 a day     -> a fitness goal (FIT-12), read from Health Connect
+ *   - MIN_GOAL  Vitamin D       done every day           -> a custom goal (CUS-01), logged by hand
  * App, category and total rules are evaluated independently (GOAL-09): the same minutes count for every rule.
  */
 data class UsageRule(
@@ -32,18 +33,41 @@ data class UsageRule(
     /** The target's name when saved (app label, category name): shown when the target can't be resolved. */
     val targetLabel: String? = null,
     val period: RulePeriod = RulePeriod.Daily,
+    /**
+     * CUS-08, custom goals only: minute of the day for the reminder, [REMINDER_ANY_TIME] for a random time in the
+     * shared window, null for no reminder. Other goals always use the shared window and ignore it.
+     */
+    val reminderMinute: Int? = null,
+    /** CUS-10: when the user archived it (epoch millis); archived rules leave tiles, summary and reminders. */
+    val archivedAt: Long? = null,
 ) {
     val metric: RuleMetric get() = target.metric
     val domain: TrackingDomain get() = metric.domain
+    val isArchived: Boolean get() = archivedAt != null
 
-    /** What keeps this rule from being saved as it is (GOAL-02 / GOAL-11 / FIT-12); empty = valid. */
+    /** What keeps this rule from being saved as it is (GOAL-02 / GOAL-11 / FIT-12 / CUS-01); empty = valid. */
+    @Suppress("CyclomaticComplexMethod") // one flat check per rule of the editor
     fun problems(): Set<RuleProblem> = buildSet {
         if (amount !in minAmount()..maxAmount()) add(RuleProblem.AMOUNT_OUT_OF_RANGE)
         if (period == RulePeriod.Daily && activeDays.isEmpty()) add(RuleProblem.NO_ACTIVE_DAYS)
         if (enabled && target == RuleTarget.NoTarget) add(RuleProblem.NO_TARGET)
         if (period is RulePeriod.Custom && !period.isValid) add(RuleProblem.INVALID_DATES)
+        if (period is RulePeriod.Once && !period.isValid) add(RuleProblem.INVALID_DATES)
         if (domain == TrackingDomain.FITNESS && type != RuleType.MIN_GOAL) add(RuleProblem.UNSUPPORTED_TYPE)
+        if (domain == TrackingDomain.CUSTOM && type == RuleType.LIMIT) add(RuleProblem.UNSUPPORTED_TYPE)
+        if (period is RulePeriod.Once && domain != TrackingDomain.CUSTOM) add(RuleProblem.UNSUPPORTED_TYPE)
+        if (reminderMinute != null && reminderMinute !in REMINDER_ANY_TIME until MAX_MINUTES) {
+            add(RuleProblem.INVALID_REMINDER)
+        }
+        (target as? RuleTarget.Custom)?.let { custom ->
+            val name = targetLabel?.trim().orEmpty()
+            if (name.isEmpty() || name.length > MAX_NAME_LENGTH) add(RuleProblem.NO_NAME)
+            if (!custom.isValid) add(RuleProblem.INVALID_UNIT)
+        }
     }
+
+    /** CUS-01: a one-off goal whose due day has passed. */
+    fun isOverdue(today: LocalDate): Boolean = (period as? RulePeriod.Once)?.due?.let { today.isAfter(it) } == true
 
     fun minAmount(): Int = metric.minPerDay
 
@@ -58,10 +82,31 @@ data class UsageRule(
 
         /** A whole day; longer periods allow this per day of the period. */
         const val MAX_MINUTES = 24 * 60
+
+        /** CUS-01: the longest name of a custom goal. */
+        const val MAX_NAME_LENGTH = 60
+
+        /** CUS-08: [reminderMinute] for "any time in the shared reminder window". */
+        const val REMINDER_ANY_TIME = -1
     }
 }
 
-enum class RuleProblem { AMOUNT_OUT_OF_RANGE, NO_ACTIVE_DAYS, NO_TARGET, INVALID_DATES, UNSUPPORTED_TYPE }
+enum class RuleProblem {
+    AMOUNT_OUT_OF_RANGE,
+    NO_ACTIVE_DAYS,
+    NO_TARGET,
+    INVALID_DATES,
+    UNSUPPORTED_TYPE,
+
+    /** CUS-01: a custom goal needs a name (1–60 characters). */
+    NO_NAME,
+
+    /** CUS-01: a custom goal's unit is too long or its step is out of range. */
+    INVALID_UNIT,
+
+    /** CUS-08: the reminder time is not a minute of the day. */
+    INVALID_REMINDER,
+}
 
 /**
  * What a rule measures (FIT-12). Stored by name, so new metrics need no migration. [baseUnitsPerAmount] converts the
@@ -84,6 +129,9 @@ enum class RuleMetric(
 
     /** Number of walks, hikes or rides. */
     ACTIVITY_SESSIONS(TrackingDomain.FITNESS, 1, 1, MAX_SESSIONS_PER_DAY),
+
+    /** CUS-01: what the user logged by hand for a custom goal: times done, or an amount in the goal's unit. */
+    CUSTOM_COUNT(TrackingDomain.CUSTOM, 1, 1, MAX_CUSTOM_PER_DAY),
     ;
 
     /** Progress is a duration in milliseconds (screen time, activity minutes). */
@@ -94,6 +142,7 @@ private const val MINUTE_MS = 60_000L
 private const val MIN_STEPS = 100
 private const val MAX_STEPS_PER_DAY = 100_000
 private const val MAX_SESSIONS_PER_DAY = 10
+private const val MAX_CUSTOM_PER_DAY = 10_000
 
 /** The stretch of time a rule's amount is for. */
 sealed interface RulePeriod {
@@ -112,6 +161,14 @@ sealed interface RulePeriod {
             get() = !end.isBefore(start) && ChronoUnit.DAYS.between(start, end) < MAX_CUSTOM_DAYS
     }
 
+    /**
+     * CUS-01: a one-off goal from [start] until it is reached; [due] is the optional last day. Unlike [Custom] it has
+     * no one-year cap, and it keeps running after [due] (then it is overdue) until reached or archived.
+     */
+    data class Once(val start: LocalDate, val due: LocalDate? = null) : RulePeriod {
+        val isValid: Boolean get() = due == null || !due.isBefore(start)
+    }
+
     /** Days in the longest instance of the period: limits the amount (7 × 24 h for a week). */
     val maxDays: Int
         get() = when (this) {
@@ -119,6 +176,7 @@ sealed interface RulePeriod {
             Weekly -> DAYS_IN_WEEK
             Monthly -> MAX_DAYS_IN_MONTH
             is Custom -> if (isValid) (ChronoUnit.DAYS.between(start, end) + 1).toInt() else 1
+            is Once -> MAX_CUSTOM_DAYS
         }
 
     /** The instance of the period that contains [today]; null when custom dates haven't started or have ended. */
@@ -133,6 +191,9 @@ sealed interface RulePeriod {
         Monthly -> YearMonth.from(today).let { DateWindow(it.atDay(1), it.atEndOfMonth()) }
 
         is Custom -> DateWindow(start, end).takeIf { isValid && today in it }
+
+        // From the start until the due day, or until today once overdue or without a due day.
+        is Once -> if (today.isBefore(start)) null else DateWindow(start, maxOf(due ?: today, today))
     }
 
     companion object {
@@ -190,13 +251,46 @@ sealed interface RuleTarget {
         }
     }
 
+    /**
+     * CUS-01: a goal the user logs by hand. Its name is the rule's `targetLabel`. [unit] (AMOUNT only, e.g.
+     * "glasses") is shown after numbers; [step] is what one tap on "+" adds; [icon] is an emoji (D9) or null.
+     */
+    data class Custom(
+        val kind: CustomKind = CustomKind.CHECK,
+        val unit: String? = null,
+        val step: Int = 1,
+        val icon: String? = null,
+    ) : RuleTarget {
+        override val metric: RuleMetric get() = RuleMetric.CUSTOM_COUNT
+
+        val isValid: Boolean
+            get() = step in 1..MAX_STEP && (unit?.length ?: 0) <= MAX_UNIT_LENGTH && (icon?.length ?: 0) <= MAX_ICON
+
+        companion object {
+            const val MAX_STEP = 1_000
+            const val MAX_UNIT_LENGTH = 20
+
+            /** An emoji can be several code units (flags, skin tones, joined sequences). */
+            const val MAX_ICON = 16
+        }
+    }
+
     /** Whether [app]'s minutes count toward this target (DET-05): its own rules, its category's, the total. */
     fun appliesTo(app: TrackedApp): Boolean = when (this) {
         is App -> packageName == app.packageName
         is CategoryTarget -> app.categoryId == categoryId
         TotalScreenTime -> !app.isExcluded
-        NoTarget, is Fitness -> false
+        NoTarget, is Fitness, is Custom -> false
     }
+}
+
+/** CUS-01: how a custom goal is logged. */
+enum class CustomKind {
+    /** Done / not done; a weekly goal may ask for several times ("gym 3 times a week"). */
+    CHECK,
+
+    /** An amount in the goal's unit ("8 glasses", "20 pages"). */
+    AMOUNT,
 }
 
 /**
@@ -213,6 +307,8 @@ data class RuleProgress(
     /** Days left in [window] including today; 1 for a daily rule. */
     val daysLeft: Int = 1,
     val hasData: Boolean = true,
+    /** CUS-10: custom goals: the last day with an entry in [window]; null for other rules or nothing logged. */
+    val lastEntryDay: LocalDate? = null,
 ) {
     val targetAmount: Long get() = rule.targetAmount
     val fraction: Float get() = if (targetAmount == 0L) 0f else used.toFloat() / targetAmount
@@ -234,8 +330,11 @@ enum class RuleStatus {
     WARNING,
     EXCEEDED,
     REACHED,
+
+    /** CUS-01: a one-off goal not reached by its due day; it keeps running until done or archived. */
+    OVERDUE,
     ;
 
-    /** Shown as a problem: a cap at 80 % or more. */
-    val needsAttention: Boolean get() = this == WARNING || this == EXCEEDED
+    /** Shown as a problem: a cap at 80 % or more, or an overdue one-off goal. */
+    val needsAttention: Boolean get() = this == WARNING || this == EXCEEDED || this == OVERDUE
 }

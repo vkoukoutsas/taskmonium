@@ -2,4 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- GOAL-06: limit warnings and goal reminders. Runtime permission on Android 13+, asked from the Goals tab. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- CUS-09: "Done" / "+1" on a personal reminder. Only the app's own PendingIntent reaches it. -->
+        <receiver
+            android:name="com.vkoukoutsas.taskmonium.core.work.notifications.GoalLogReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

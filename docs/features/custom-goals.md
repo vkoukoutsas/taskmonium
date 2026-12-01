@@ -1,6 +1,9 @@
-# Design and plan: custom goals (CUS epic, proposal, not implemented)
+# Design and plan: custom goals (CUS epic)
 
-- **Status:** proposed 2026-12-01. Decisions D1–D10 below are open; the plan uses the recommended answers.
+- **Status:** decided 2026-12-01 (the owner took the recommended answers to D1–D10); CUS-01–10 implemented the same
+  day and JVM-tested. Pending: instrumented `MigrationTest` 4→5 and the device week (CUS-13), after the TRK-09 freeze.
+  Deviations from the plan: the Personal tab is always shown (otherwise the first goal can't be added); amount
+  texts read "5 of 8 glasses". Decision record: [ADR-0016](../adr/0016-custom-goals-as-rules.md).
 - **Backlog:** CUS-01 … CUS-15 in [BACKLOG.md](../BACKLOG.md) (section CUS), milestone MC in [PLAN.md](../PLAN.md).
 - **Related:** goal tiles ([goals-tiles-design.md](goals-tiles-design.md)), fitness goals ([fitness.md](fitness.md)),
   notifications (GOAL-06, FIT-14), history semantics ([ADR-0013](../adr/0013-history-semantics-categories-rules.md)).
@@ -131,7 +134,7 @@ CREATE UNIQUE INDEX index_goal_entries_uid ON goal_entries(uid);
 ```
 ┌────────────────────────────────────────────┐
 │ Goals                               ↕   ⋮  │
-│  Screen time │ Fitness │ Personal          │  tabs always shown once a custom goal exists
+│  Screen time │ Fitness │ Personal          │  Personal tab always shown
 ├────────────────────────────────────────────┤
 │  3 of 5 done today                          │  summary
 │ ┌─────────────┐ ┌────────────────────────┐ │

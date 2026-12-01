@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Hiking
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -22,9 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
@@ -43,7 +46,7 @@ fun ruleStatusColor(progress: RuleProgress): Color = when (progress.status) {
 
     RuleStatus.WARNING -> UsageColors.Warning
 
-    RuleStatus.EXCEEDED -> UsageColors.Exceeded
+    RuleStatus.EXCEEDED, RuleStatus.OVERDUE -> UsageColors.Exceeded
 
     RuleStatus.ON_TRACK -> if (progress.rule.type == RuleType.MIN_GOAL) {
         MaterialTheme.colorScheme.primary
@@ -70,6 +73,8 @@ fun RuleProgressRow(
     modifier: Modifier = Modifier,
     measured: Boolean = true,
     note: String? = null,
+    /** CUS-06: e.g. the quick log button of a custom goal. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val status = if (measured) statusText(progress) else "Not measured"
     ListItem(
@@ -87,16 +92,21 @@ fun RuleProgressRow(
         leadingContent = { RuleTargetIcon(packageName, categoryColorArgb, isMissing, progress.rule.target) },
         content = { Text(targetName) },
         supportingContent = { RuleProgressDetails(progress, measured, status, note) },
+        trailingContent = trailing,
     )
 }
 
 /**
- * App icon, category dot, a phone for all screen time, a walker, bike or runner for a fitness goal, or a broken link
- * for a missing target.
+ * App icon, category dot, a phone for all screen time, a walker, bike or runner for a fitness goal, a custom goal's
+ * emoji (or a check mark), or a broken link for a missing target.
  */
 @Composable
 fun RuleTargetIcon(packageName: String?, categoryColorArgb: Long?, isMissing: Boolean, target: RuleTarget? = null) {
     when {
+        target is RuleTarget.Custom -> target.icon?.takeIf { it.isNotBlank() }?.let { emoji ->
+            Text(emoji, fontSize = EMOJI_SIZE.sp, modifier = Modifier.clearAndSetSemantics { })
+        } ?: Icon(Icons.Outlined.TaskAlt, contentDescription = null, modifier = Modifier.size(24.dp))
+
         target is RuleTarget.Fitness -> Icon(
             fitnessIcon(target),
             contentDescription = null,
@@ -121,6 +131,8 @@ fun fitnessIcon(target: RuleTarget.Fitness): ImageVector = when {
     else -> Icons.AutoMirrored.Outlined.DirectionsRun
 }
 
+private const val EMOJI_SIZE = 20
+
 private fun spokenAmount(progress: RuleProgress): String = if (progress.rule.metric.isTime) {
     formatDurationForAccessibility(progress.used)
 } else {
@@ -136,10 +148,12 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
         .orEmpty()
     val dimmed = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
     val showProgress = measured && !dimmed
+    // A done / not-done goal shows only its status ("Done", "Not done yet"), no bar or "0 times of 1 time".
+    val showNumbers = showProgress && !rule.isSingleCheck
     val color = ruleStatusColor(progress)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(ruleAmountText(rule) + days)
-        if (showProgress) {
+        if (showNumbers) {
             LinearProgressIndicator(
                 progress = { progress.fraction.coerceIn(0f, 1f) },
                 color = color,
@@ -147,7 +161,7 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (showProgress && progress.hasData) {
+        if (showNumbers && progress.hasData) {
             // DES-02: tabular figures for the numbers.
             Text(progressText(progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
         }
