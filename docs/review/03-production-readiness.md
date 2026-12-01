@@ -112,6 +112,8 @@
 - **Decision needed from the owner:** yes — accept A for v1?
 
 ### PROD-06: Usage access (`PACKAGE_USAGE_STATS`): no declaration form, but disclosure and review risk
+- **Status:** doc statement fixed 2026-12-01 (CICD.md, correction note in ADR-0010); the privacy-policy link and
+  listing text remain with PROD-04/09.
 - **Class:** strongly recommended · **Effort:** S
 - **Evidence:** Play Help "Permissions and APIs that access sensitive information" (read 2026-12-01,
   [answer/9888170](https://support.google.com/googleplay/android-developer/answer/9888170)) lists the permissions

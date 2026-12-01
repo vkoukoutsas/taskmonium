@@ -33,8 +33,10 @@ GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the new
 1. **Sideload (M1–M3, simplest):** enable Developer options → USB debugging (or Wireless debugging), then
    `./gradlew installDebug` (or `installRelease` with a signing config). Updates overwrite in place, and data is kept.
 2. **Play internal track (M5, REL-01..05):** up to 100 testers, available within minutes, auto-updates.
-   Play requires a **Permissions declaration** for `PACKAGE_USAGE_STATS` (core purpose: usage tracking), a
-   **Data safety** form and a **privacy policy URL**. Verify the effective merged manifest, backup/transfer configuration and signed recovery path for REL-05/07/08.
+   `PACKAGE_USAGE_STATS` needs **no** Permissions declaration form (not in Play's sensitive-permissions list, checked
+   2026-12-01), but the listing and the onboarding disclosure must show usage tracking as the core purpose. Play does
+   require the **Health apps declaration** for the Health Connect permissions, a **Data safety** form and a
+   **privacy policy URL** (review PROD-03/04/06/07). Verify the effective merged manifest, backup/transfer configuration and signed recovery path for REL-05/07/08.
 
 ## Dependabot
 Weekly Gradle PRs (grouped: Kotlin toolchain, Compose, AndroidX), monthly Actions and Bundler.
