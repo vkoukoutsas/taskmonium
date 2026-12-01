@@ -21,4 +21,10 @@ class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : Use
     override suspend fun setFitnessEnabled(enabled: Boolean) = prefs.update { it.copy(fitnessEnabled = enabled) }
     override suspend fun setCelebrateFitnessGoals(enabled: Boolean) =
         prefs.update { it.copy(celebrateFitnessGoals = enabled) }
+
+    private val asked = MutableStateFlow(false)
+    override val notificationPermissionAsked: StateFlow<Boolean> = asked
+    override suspend fun setNotificationPermissionAsked() {
+        asked.value = true
+    }
 }

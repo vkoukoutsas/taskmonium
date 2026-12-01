@@ -368,6 +368,10 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Decision needed from the owner:** yes — should "Not now" turn fitness off?
 
 ### UX-22: Notification permission is asked late, in one place, and the second "Allow" can silently do nothing
+- **Status:** the "silently does nothing" part is fixed 2026-12-01: "asked" is stored in DataStore and combined
+  with `shouldShowRequestPermissionRationale`, so after a permanent denial (or notifications blocked in Settings)
+  "Allow" opens the app's notification settings. JVM test for the stored flag; prompt flow to check on the device.
+  Still open: asking in context after saving the first limit or reminder (option A).
 - **Severity / value:** medium · **Effort:** S
 - **Evidence:** `feature/goals/.../NotificationPermission.kt:28-52` (`asked` is `rememberSaveable` — lost when the
   app restarts, so after a permanent denial the next "Allow" launches a request Android ignores; no

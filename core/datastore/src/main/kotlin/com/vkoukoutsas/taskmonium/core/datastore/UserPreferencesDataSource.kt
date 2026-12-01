@@ -58,6 +58,16 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
 
     suspend fun setRuleOrder(uids: List<String>) = set { it[Keys.RULE_ORDER] = uids.joinToString(ORDER_SEPARATOR) }
 
+    /**
+     * UX-22: the app asked for the notification permission at least once. Survives restarts, so a later "Allow"
+     * after a permanent denial opens the notification settings instead of a prompt Android no longer shows.
+     */
+    val notificationPermissionAsked: Flow<Boolean> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[Keys.NOTIFICATIONS_ASKED] ?: false }
+
+    suspend fun setNotificationPermissionAsked() = set { it[Keys.NOTIFICATIONS_ASKED] = true }
+
     suspend fun setThemeMode(mode: ThemeMode) = set { it[Keys.THEME_MODE] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = set { it[Keys.DYNAMIC_COLOR] = enabled }
     suspend fun setOnboardingCompleted() = set { it[Keys.ONBOARDING_DONE] = true }
@@ -80,6 +90,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val FITNESS_ENABLED = booleanPreferencesKey("fitness_enabled")
         val CELEBRATE_FITNESS = booleanPreferencesKey("celebrate_fitness_goals")
         val RULE_ORDER = stringPreferencesKey("rule_order")
+        val NOTIFICATIONS_ASKED = booleanPreferencesKey("notification_permission_asked")
     }
 }
 

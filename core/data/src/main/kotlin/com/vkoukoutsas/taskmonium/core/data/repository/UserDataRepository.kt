@@ -17,6 +17,10 @@ interface UserDataRepository {
     suspend fun setDefaultPeriodKind(kind: PeriodKind)
     suspend fun setFitnessEnabled(enabled: Boolean)
     suspend fun setCelebrateFitnessGoals(enabled: Boolean)
+
+    /** UX-22: the notification permission was requested at least once (survives restarts). */
+    val notificationPermissionAsked: Flow<Boolean>
+    suspend fun setNotificationPermissionAsked()
 }
 
 internal class DefaultUserDataRepository @Inject constructor(private val dataSource: UserPreferencesDataSource) :
@@ -29,4 +33,6 @@ internal class DefaultUserDataRepository @Inject constructor(private val dataSou
     override suspend fun setDefaultPeriodKind(kind: PeriodKind) = dataSource.setDefaultPeriodKind(kind)
     override suspend fun setFitnessEnabled(enabled: Boolean) = dataSource.setFitnessEnabled(enabled)
     override suspend fun setCelebrateFitnessGoals(enabled: Boolean) = dataSource.setCelebrateFitnessGoals(enabled)
+    override val notificationPermissionAsked: Flow<Boolean> = dataSource.notificationPermissionAsked
+    override suspend fun setNotificationPermissionAsked() = dataSource.setNotificationPermissionAsked()
 }

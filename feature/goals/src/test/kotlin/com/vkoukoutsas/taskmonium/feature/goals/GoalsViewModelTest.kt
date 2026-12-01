@@ -95,6 +95,7 @@ class GoalsViewModelTest {
         rules,
         LogCustomGoalUseCase(entries, rules, userData, time),
         entries,
+        userData,
         handle,
     )
 

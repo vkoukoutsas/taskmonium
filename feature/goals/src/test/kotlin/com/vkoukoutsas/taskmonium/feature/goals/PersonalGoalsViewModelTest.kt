@@ -66,6 +66,7 @@ class PersonalGoalsViewModelTest {
         rules,
         log,
         entries,
+        userData,
         SavedStateHandle(mapOf(GoalsViewModel.KEY_DOMAIN to TrackingDomain.CUSTOM.name)),
     )
 
@@ -161,6 +162,13 @@ class PersonalGoalsViewModelTest {
         val restored = entries.current().single()
         assertThat(restored.day).isEqualTo(entry.day)
         assertThat(restored.loggedAtMillis).isEqualTo(entry.loggedAtMillis)
+    }
+
+    @Test
+    fun `that the notification prompt was shown is remembered for the next start`() = runTest {
+        assertThat(viewModel().notificationPermissionAsked.value).isFalse()
+        viewModel().onEvent(GoalsEvent.NotificationPermissionAsked)
+        assertThat(viewModel().notificationPermissionAsked.first { it }).isTrue()
     }
 
     @Test

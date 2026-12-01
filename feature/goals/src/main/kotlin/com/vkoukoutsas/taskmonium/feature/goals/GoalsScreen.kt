@@ -97,6 +97,7 @@ internal fun GoalsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val logEntries by viewModel.logEntries.collectAsStateWithLifecycle()
+    val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(GoalsEvent.Resumed)
@@ -118,7 +119,9 @@ internal fun GoalsScreen(
         uiState,
         viewModel::onEvent,
         GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness),
-        notifications = rememberNotificationPermission(),
+        notifications = rememberNotificationPermission(notificationsAskedBefore) {
+            viewModel.onEvent(GoalsEvent.NotificationPermissionAsked)
+        },
         snackbar = snackbar,
         logEntries = logEntries,
     )

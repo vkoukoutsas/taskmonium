@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
@@ -196,6 +197,9 @@ sealed interface GoalsEvent {
     /** UX-16: "Undo" after deleting an entry in the log sheet puts it back (same day and amount). */
     data class RestoreEntry(val entry: GoalEntry) : GoalsEvent
 
+    /** UX-22: the system prompt for notifications was shown; remembered across restarts. */
+    data object NotificationPermissionAsked : GoalsEvent
+
     /** CUS-10: show or leave the archived goals. */
     data class ShowArchived(val show: Boolean) : GoalsEvent
 
@@ -226,8 +230,13 @@ class GoalsViewModel @Inject constructor(
     private val ruleRepository: UsageRuleRepository,
     private val logCustomGoal: LogCustomGoalUseCase,
     private val entryRepository: GoalEntryRepository,
+    private val userDataRepository: UserDataRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
+    val notificationPermissionAsked: StateFlow<Boolean> = userDataRepository.notificationPermissionAsked
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
@@ -320,6 +329,9 @@ class GoalsViewModel @Inject constructor(
             is GoalsEvent.DeleteEntry -> write { logCustomGoal.deleteEntry(event.entryUid) }
 
             is GoalsEvent.RestoreEntry -> write { logCustomGoal.undo(QuickLogResult.Removed(event.entry)) }
+
+            GoalsEvent.NotificationPermissionAsked ->
+                viewModelScope.launch { userDataRepository.setNotificationPermissionAsked() }
 
             is GoalsEvent.ShowArchived -> showsArchived.value = event.show
 

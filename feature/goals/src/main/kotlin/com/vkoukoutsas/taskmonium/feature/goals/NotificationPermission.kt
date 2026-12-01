@@ -1,7 +1,9 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -11,9 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -22,24 +24,31 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 data class NotificationPermission(val allowed: Boolean, val request: () -> Unit)
 
 /**
- * Asks for POST_NOTIFICATIONS (Android 13+) the first time; if the user already declined, opens the app's
- * notification settings instead (Android won't show the prompt again). Re-checked on every resume.
+ * Asks for POST_NOTIFICATIONS (Android 13+). UX-22: [askedBefore] is stored, so it survives restarts:
+ *  - never asked, or declined once (Android still shows the prompt: its rationale flag is set) → the system prompt;
+ *  - declined for good, or turned off in Settings → the app's notification settings, because Android no longer
+ *    shows the prompt and the button would otherwise do nothing.
+ * [onAsked] stores that the prompt was shown. Re-checked on every resume.
  */
 @Composable
-internal fun rememberNotificationPermission(): NotificationPermission {
+internal fun rememberNotificationPermission(askedBefore: Boolean, onAsked: () -> Unit): NotificationPermission {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(context.notificationsAllowed()) }
-    var asked by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         allowed = context.notificationsAllowed()
         onPauseOrDispose { }
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = granted && context.notificationsAllowed()
-        asked = true
+        onAsked()
     }
     return NotificationPermission(allowed) {
-        if (asked) {
+        val promptPossible = !askedBefore || context.findActivity()?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS)
+        } == true
+        // Granted but notifications blocked for the app: only Settings can fix it.
+        val blockedInSettings = context.hasPostPermission() && !allowed
+        if (!promptPossible || blockedInSettings) {
             context.startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -51,6 +60,15 @@ internal fun rememberNotificationPermission(): NotificationPermission {
     }
 }
 
-private fun Context.notificationsAllowed(): Boolean =
+private fun Context.hasPostPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED && NotificationManagerCompat.from(this).areNotificationsEnabled()
+        PackageManager.PERMISSION_GRANTED
+
+private fun Context.notificationsAllowed(): Boolean =
+    hasPostPermission() && NotificationManagerCompat.from(this).areNotificationsEnabled()
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
