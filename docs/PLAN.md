@@ -10,6 +10,7 @@ Deliver thin, tested slices. The backlog assigns owners' work by item ID. The [i
 | M3 · Goals and limits | Rule editor and progress, target integrity, daily snapshots, notifications | App, category and total rules work together with stable history |
 | M4 · Manual recovery, then automation | Export/import, source identity, same-phone recovery; optional mirror and device management after the manual gate | Repeatable restore and history preservation before automation |
 | MF · Fitness (Health Connect) | Read-only Health Connect import of steps, walks, hikes and rides with full history, Fitness tab, Screen time / Fitness split, fitness goals and reminders | A week of steps and walks/rides matches the source apps; full history imported; fitness reminders arrive |
+| MC · Custom goals | Goals the user defines and logs by hand (done or an amount, once or recurring), Personal tab, reminders with a notification action | A week of daily logging on the phone with reminders on time and no lost entries |
 | M5 · Polish and distribution | Privacy/licensing, localization, accessibility follow-ups, signed release and optional Play distribution | Signed build smoke test and verified history recovery |
 
 ## M0 · Foundation (done)
@@ -57,6 +58,20 @@ Spec: [features/fitness.md](features/fitness.md) · [ADR-0015](adr/0015-health-c
 - **Exit:** a week of daily steps and walks/rides matches the Fit and watch apps within explained differences;
   the full Health Connect history is imported and survives an interrupted import; fitness goals and reminders work
   next to screen-time ones without either domain's failure silencing the other.
+
+## MC · Custom goals (proposed 2026-12-01; decisions D1–D10 open)
+
+Design and plan: [features/custom-goals.md](features/custom-goals.md) · backlog CUS.
+
+- **Placement:** additive, after the goal tiles (GOAL-13–16). Custom goals are rules in a third area with entries
+  logged by hand, so they reuse tiles, order, statuses and reminders.
+- **Order:** model and schema v5 (CUS-01/02), repository and evaluation (CUS-03/04), editor and Personal tab
+  (CUS-05–07), reminders and the notification action (CUS-08/09), one-off life cycle (CUS-10), device week (CUS-13).
+- **Gates:** JVM tests for every step and the v4 → v5 migration on the JVM; the device migration test waits for the
+  TRK-09 freeze. Unlike fitness data, entries can't be re-imported from anywhere, so they need backup (Android
+  backup now, CUS-12 export with M4).
+- **Exit:** a week of daily use on the Pixel 8 Pro: vitamins, water and a one-off goal logged from the app and the
+  notification, with reminders on time and no lost entries after an update.
 
 ## M5 · Polish and distribution
 
