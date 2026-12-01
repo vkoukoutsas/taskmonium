@@ -240,7 +240,11 @@ deprecation suppressions; concentrated in goals/rules code.
 - **Recommendation:** A and B now (they are allowed under the freeze), C after.
 - **Decision needed from the owner:** no.
 - **Status:** A done 2026-12-01: `UsageSessionDaoJvmTest` (Robolectric, 9 tests: `replaceFrom` trimming and
-  idempotence, range clipping, opens, exclusions, month totals); the instrumented twin stays.
+  idempotence, range clipping, opens, exclusions, month totals); the instrumented twin stays. B mostly done
+  2026-12-01: `WorkerResultTest` (ingestion and fitness-sync results: success, retry, give up after 3, fitness
+  off) and `RuleNotifierTest` (permission, channel per area, log action, cancel). Still without tests:
+  `RuleCheckWorker`, `FitnessHistoryImportWorker` (concrete use case / sync class; needs a fake or Hilt test),
+  `GoalLogReceiver` (Hilt entry point) and `WorkInitializer`. C (Kover gate) open.
 
 ### ARCH-13: User-facing text lives in Kotlin across model, domain and UI layers
 - **Severity / value:** medium (blocks localisation; Play listing in more than one language) · **Effort:** M–L

@@ -94,8 +94,8 @@ custom goals.
   context still open).
 - ~~Stale "Categories tab" text in the editor (UX-12)~~ done 2026-12-01; ~~dark window theme to avoid the white
   flash (PROD-19)~~ done 2026-12-01.
-- JVM (Robolectric) tests for `UsageSessionDao.replaceFrom`, range queries and `core:work` (ARCH-12): allowed under
-  the TRK-09 freeze.
+- ~~JVM (Robolectric) tests for `UsageSessionDao.replaceFrom`, range queries and `core:work` (ARCH-12)~~ done
+  2026-12-01 (rule-check worker, history import worker and log receiver still untested).
 - ~~CI guard that fails if the merged manifest gains INTERNET (SEC-09)~~ done 2026-12-01; ~~pin Actions by SHA
   (SEC-06)~~ done 2026-12-01.
 - ~~Accessibility baseline: status colors with contrast in both themes (UX-04), switch state for TalkBack
