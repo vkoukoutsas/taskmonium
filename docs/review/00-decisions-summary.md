@@ -95,7 +95,8 @@ custom goals.
 - Stale "Categories tab" text in the editor (UX-13); dark window theme to avoid the white flash (PROD-19, done 2026-12-01).
 - JVM (Robolectric) tests for `UsageSessionDao.replaceFrom`, range queries and `core:work` (ARCH-12): allowed under
   the TRK-09 freeze.
-- CI guard that fails if the merged manifest gains INTERNET (SEC-09); pin Actions by SHA (SEC-06).
+- ~~CI guard that fails if the merged manifest gains INTERNET (SEC-09)~~ done 2026-12-01; pin Actions by SHA
+  (SEC-06).
 - Accessibility baseline: status colors with contrast in both themes, switch state for TalkBack (UX-04/20).
 - The rest of UX's six quick wins are listed at the end of file 04.
 

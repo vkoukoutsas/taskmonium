@@ -91,6 +91,55 @@ android {
     }
 }
 
+// ---- SEC-09: permission guard -------------------------------------------------------------
+// Fails when the merged release manifest asks for a permission that isn't in permissions-allowlist.txt, so no
+// dependency can add INTERNET (or anything else) silently. Run by CI and the release workflow.
+abstract class VerifyPermissionsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val allowlist: RegularFileProperty
+
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val allowed = allowlist.get().asFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { it.replace("\${applicationId}", applicationId.get()) }
+            .toSet()
+        val requested = Regex("""<uses-permission(?:-sdk-23)?\s[^>]*android:name="([^"]+)"""")
+            .findAll(mergedManifest.get().asFile.readText())
+            .map { it.groupValues[1] }
+            .toSet()
+        val unexpected = requested - allowed
+        if (unexpected.isNotEmpty()) {
+            throw GradleException(
+                "Permissions not in app/permissions-allowlist.txt: ${unexpected.sorted()}. " +
+                    "Find the dependency that adds them, or add them to the allowlist after a product decision.",
+            )
+        }
+        logger.lifecycle("Permissions OK: ${requested.size} requested, all allowed.")
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        tasks.register<VerifyPermissionsTask>("verify${variant.name.replaceFirstChar(Char::uppercase)}Permissions") {
+            group = "verification"
+            description = "Fails if the merged ${variant.name} manifest has a permission outside the allowlist."
+            mergedManifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            allowlist.set(layout.projectDirectory.file("permissions-allowlist.txt"))
+            applicationId.set(variant.applicationId)
+        }
+    }
+}
+
 dependencies {
     // Features (app is the only module allowed to see all of them, to wire navigation)
     implementation(projects.feature.onboarding)

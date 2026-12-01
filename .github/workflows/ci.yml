@@ -56,6 +56,9 @@ jobs:
         run: ./gradlew :app:assembleRelease
         # Unsigned on PRs (no secrets on forks) - that's fine, we only verify it builds.
 
+      - name: Permission guard (no INTERNET, nothing outside app/permissions-allowlist.txt)
+        run: ./gradlew :app:verifyReleasePermissions
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

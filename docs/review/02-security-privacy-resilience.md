@@ -337,6 +337,10 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   export format is done?
 
 ### SEC-09: "No INTERNET" is a promise without a guard; library-merged permissions are unreviewed
+- **Status:** guard done 2026-12-01: `:app:verifyReleasePermissions` compares the merged release manifest with
+  `app/permissions-allowlist.txt` (11 permissions, reviewed) and fails on anything else; run in `ci.yml` and before
+  the bundle in `release.yml`. Checked both ways locally. Removing the unused `FOREGROUND_SERVICE` merge is left
+  open (needs a device check of WorkManager).
 - **Severity / value:** medium (privacy promise, Data safety) · **Effort:** S
 - **Evidence:** declared by the project: `PACKAGE_USAGE_STATS` (core/usagestats), `POST_NOTIFICATIONS` (core/work),
   `health.READ_STEPS`, `READ_EXERCISE`, `READ_HEALTH_DATA_HISTORY`, `READ_HEALTH_DATA_IN_BACKGROUND`

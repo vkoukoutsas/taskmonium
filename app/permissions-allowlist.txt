@@ -1,0 +1,18 @@
+# SEC-09: every permission allowed in the merged RELEASE manifest. `:app:verifyReleasePermissions` fails on any other
+# (CI and release run it). Adding a line is a product decision: INTERNET in particular breaks the no-network promise
+# (ADR-0004) and the Play Data safety answer. ${applicationId} is replaced with the app's id.
+
+# Declared by the app's modules
+android.permission.PACKAGE_USAGE_STATS
+android.permission.POST_NOTIFICATIONS
+android.permission.health.READ_STEPS
+android.permission.health.READ_EXERCISE
+android.permission.health.READ_HEALTH_DATA_HISTORY
+android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND
+
+# Merged from WorkManager / AndroidX (reviewed 2026-12-01)
+android.permission.WAKE_LOCK
+android.permission.ACCESS_NETWORK_STATE
+android.permission.RECEIVE_BOOT_COMPLETED
+android.permission.FOREGROUND_SERVICE
+${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

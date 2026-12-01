@@ -50,7 +50,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew testReleaseUnitTest :app:bundleRelease
+        run: ./gradlew testReleaseUnitTest :app:verifyReleasePermissions :app:bundleRelease
 
       # Keep the signed AAB and mapping even if the Play upload fails. The very first upload must be done by hand
       # in Play Console (the API can't upload to an app without a build), using THIS artifact so its versionCode
