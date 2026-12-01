@@ -137,6 +137,9 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   by default?
 
 ### SEC-06: CI supply chain — actions pinned by tag, no Gradle dependency verification, secrets exposed to the whole build
+- **Status:** option B done 2026-12-01: every `uses:` in the four workflows is pinned to a commit SHA (tag kept as a
+  comment for Dependabot; resolved with `git ls-remote`). Option A (dependency verification, split release job) and
+  the `production` reviewer setting remain for later / the owner.
 - **Severity / value:** medium · **Effort:** S
 - **Evidence:** `.github/workflows/*.yml` use mutable tags (`actions/checkout@v4`, `gradle/actions/setup-gradle@v4`,
   `ruby/setup-ruby@v1`, `softprops/action-gh-release@v2`, `github/codeql-action/upload-sarif@v3`);
