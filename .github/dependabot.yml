@@ -14,6 +14,10 @@ updates:
       androidx:
         patterns: ["androidx.*"]
     open-pull-requests-limit: 10
+    ignore:
+      # ARCH-17: detekt 2.x is still alpha and gates CI; a new alpha can change rules or the config format.
+      # Bump it by hand after checking `detekt` locally; remove this entry once 2.0.0 final is out.
+      - dependency-name: "dev.detekt*"
 
   - package-ecosystem: github-actions
     directory: "/"

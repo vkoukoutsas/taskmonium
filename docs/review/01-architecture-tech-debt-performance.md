@@ -343,6 +343,10 @@ deprecation suppressions; concentrated in goals/rules code.
   stale comments/config while touching the files.
 - **Recommendation:** B + C.
 - **Decision needed from the owner:** no.
+- **Status:** B + C done 2026-12-01: detekt stays at 2.0.0-alpha.7 and Dependabot ignores `dev.detekt*` until 2.0.0
+  final; the stale `buildIntervals` complexity exemption is removed (detekt passes without it); the CI comment no
+  longer names a Gradle version. Actions were already SHA-pinned (SEC-06). Robolectric stays at `sdk = 36` until it
+  supports 37.
 
 ### ARCH-18: Status of the 2026-11-30 implementation review (IMPLEMENTATION_REVIEW.md)
 - **Severity / value:** info · **Effort:** —

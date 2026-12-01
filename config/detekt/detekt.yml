@@ -8,9 +8,6 @@ complexity:
     ignoreAnnotated: ['Composable']
   LongMethod:
     ignoreAnnotated: ['Composable', 'Preview']
-  CyclomaticComplexMethod:
-    # The sessionizer's event `when` is intentionally one flat state machine (see UsageSessionizer KDoc)
-    ignoreFunction: ['buildIntervals']
 
 naming:
   FunctionNaming:
