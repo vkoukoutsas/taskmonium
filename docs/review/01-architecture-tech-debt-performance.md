@@ -100,6 +100,8 @@ deprecation suppressions; concentrated in goals/rules code.
 - **Options:** A) Delete them now. B) Keep for DNT/export, mark `@Deprecated` with the reason.
 - **Recommendation:** A; re-add a recorded-day query if export needs it, with a test that names the semantics.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: the five repository methods, their DAO queries, row classes, mappers and the
+  `DayTotal`/`MonthTotal` models are gone; DAO tests use the range queries; ARCHITECTURE.md updated.
 
 ### ARCH-05: The 15-minute rule check wakes the app 96×/day and runs a full ingestion each time
 - **Severity / value:** high (battery / Play "excessive wake-ups" vitals) · **Effort:** S–M

@@ -59,13 +59,14 @@ class UsageSessionDaoJvmTest {
             ),
         )
 
-        val rows = db.usageSessionDao().observeAppUsageForDay(100).first()
+        val rows = db.usageSessionDao().observeAppUsageInRange(0, 10_000, 99, 101).first()
         assertEquals(listOf("com.launcher", "com.example.a"), rows.map { it.packageName })
+        assertEquals(listOf(true, false), rows.map { it.isExcluded }) // listed, flagged for Settings
         assertEquals(3_000L, rows.first { it.packageName == "com.example.a" }.foregroundMs)
         assertEquals(2, rows.first { it.packageName == "com.example.a" }.sessionCount)
 
-        val totals = db.usageSessionDao().observeDayTotals(100, 100).first()
-        assertEquals(3_000L, totals.single().foregroundMs) // launcher excluded
+        val total = db.usageSessionDao().observeTotalInRange(0, 10_000, 99, 101, packageName = null).first()
+        assertEquals(3_000L, total.foregroundMs) // launcher excluded
     }
 
     @Test
@@ -73,7 +74,7 @@ class UsageSessionDaoJvmTest {
         val sessions = listOf(UsageSessionEntity(packageName = "p", startMillis = 0, endMillis = 10, dayEpoch = 5))
         db.usageSessionDao().replaceFrom(cutoffMillis = 0, minDayEpoch = 3, sessions = sessions)
         db.usageSessionDao().replaceFrom(cutoffMillis = 0, minDayEpoch = 3, sessions = sessions)
-        assertEquals(10L, db.usageSessionDao().observeAppDayTotals("p", 0, 10).first().single().foregroundMs)
+        assertEquals(10L, db.usageSessionDao().observeTotalInRange(0, DAY, 4, 6, "p").first().foregroundMs)
     }
 
     /** TRK-14: time before the cutoff is never deleted; a session spanning it is trimmed. */
@@ -90,7 +91,7 @@ class UsageSessionDaoJvmTest {
 
         dao.replaceFrom(cutoffMillis = 5_000, minDayEpoch = 3, sessions = listOf(session("new", 5_000, 9_000, 5)))
 
-        val rows = dao.observeAppUsageForDay(5).first().associate { it.packageName to it.foregroundMs }
+        val rows = dao.observeAppUsageInRange(0, DAY, 4, 6).first().associate { it.packageName to it.foregroundMs }
         assertEquals(mapOf("old" to 1_000L, "span" to 1_000L, "new" to 4_000L), rows)
         assertEquals(9_000L, dao.latestSessionEnd())
     }
@@ -172,7 +173,7 @@ class UsageSessionDaoJvmTest {
         val day101 = dao.observeTotalInRange(midnight, 102 * DAY, 100, 102, packageName = null).first()
         assertEquals(11 * MIN, day101.foregroundMs)
         assertEquals(1, day101.sessionCount)
-        assertEquals(1, dao.observeAppUsageForDay(101).first().single().sessionCount)
+        assertEquals(1, dao.observeAppUsageInRange(midnight, 102 * DAY, 100, 102).first().single().sessionCount)
 
         val empty = dao.observeTotalInRange(
             midnight + 5 * MIN,
@@ -192,24 +193,6 @@ class UsageSessionDaoJvmTest {
         assertEquals(0L, total.foregroundMs)
         assertEquals(0, total.sessionCount)
         assertEquals(0L, total.longestMs)
-    }
-
-    @Test
-    fun monthTotalsGroupByLocalCalendarMonth() = runTest {
-        val jan31 = java.time.LocalDate.of(2026, 1, 31).toEpochDay()
-        val feb1 = jan31 + 1
-        db.usageSessionDao().insertAll(
-            listOf(
-                session("a", jan31 * DAY, jan31 * DAY + 1_000, jan31),
-                session("a", feb1 * DAY, feb1 * DAY + 3_000, feb1),
-                session("b", feb1 * DAY + 5_000, feb1 * DAY + 6_000, feb1),
-            ),
-        )
-        val all = db.usageSessionDao().observeMonthTotals(jan31 - 30, feb1 + 27, packageName = null).first()
-        assertEquals(listOf(2026 to 1, 2026 to 2), all.map { it.year to it.month })
-        assertEquals(listOf(1_000L, 4_000L), all.map { it.foregroundMs })
-        val onlyB = db.usageSessionDao().observeMonthTotals(jan31 - 30, feb1 + 27, packageName = "b").first()
-        assertEquals(listOf(1_000L), onlyB.map { it.foregroundMs })
     }
 
     private fun session(pkg: String, start: Long, end: Long, day: Long) =

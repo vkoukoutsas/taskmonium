@@ -9,8 +9,6 @@ import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
-import com.vkoukoutsas.taskmonium.core.database.model.DayTotalRow
-import com.vkoukoutsas.taskmonium.core.database.model.MonthTotalRow
 import com.vkoukoutsas.taskmonium.core.database.model.RangeTotalRow
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
@@ -415,14 +413,6 @@ class UsageIngestorTest {
         }
         override suspend fun latestSessionEnd(): Long? = rows.maxOfOrNull { it.endMillis }
 
-        override fun observeAppUsageForDay(dayEpoch: Long): Flow<List<AppDayUsageRow>> = emptyFlow()
-        override fun observeDayTotals(fromDayEpoch: Long, toDayEpoch: Long): Flow<List<DayTotalRow>> = emptyFlow()
-        override fun observeAppDayTotals(
-            packageName: String,
-            fromDayEpoch: Long,
-            toDayEpoch: Long,
-        ): Flow<List<DayTotalRow>> = emptyFlow()
-        override fun observeSessions(packageName: String, dayEpoch: Long): Flow<List<UsageSessionEntity>> = emptyFlow()
         override fun observeFirstDay(): Flow<Long?> = flowOf(rows.minOfOrNull { it.dayEpoch })
 
         // Range queries (RANGE-02) aren't used by ingestion.
@@ -446,8 +436,6 @@ class UsageIngestorTest {
             toDay: Long,
             packageName: String?,
         ): Flow<List<UsageSessionEntity>> = emptyFlow()
-        override fun observeMonthTotals(fromDay: Long, toDay: Long, packageName: String?): Flow<List<MonthTotalRow>> =
-            emptyFlow()
     }
 
     /** Mirrors AppDao's SQL semantics: insert-or-ignore, metadata update never touches user columns. */

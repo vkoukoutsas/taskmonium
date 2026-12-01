@@ -3,9 +3,6 @@ package com.vkoukoutsas.taskmonium.core.testing.repository
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
-import com.vkoukoutsas.taskmonium.core.model.DailyUsage
-import com.vkoukoutsas.taskmonium.core.model.DayTotal
-import com.vkoukoutsas.taskmonium.core.model.MonthTotal
 import com.vkoukoutsas.taskmonium.core.model.RangeTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
@@ -16,16 +13,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
-import java.time.YearMonth
 
 /**
- * In-memory fake. Tests push data with [setDailyUsage] etc. and assert on emitted UI state.
- * Day queries read [setDailyUsage]; range queries (RANGE-02) are computed from [setSessions] + [setApps], clipped
- * like the real DAO.
+ * In-memory fake. Tests push data with [setSessions] and [setApps] and assert on emitted UI state. Range queries
+ * (RANGE-02) are computed from them, clipped like the real DAO.
  */
 @Suppress("TooManyFunctions") // fakes the whole UsageRepository API
 class TestUsageRepository : UsageRepository {
-    private val daily = MutableStateFlow<Map<LocalDate, DailyUsage>>(emptyMap())
     private val sessions = MutableStateFlow<List<UsageSession>>(emptyList())
     private val apps = MutableStateFlow<Map<String, TrackedApp>>(emptyMap())
     private val firstDay = MutableStateFlow<LocalDate?>(null)
@@ -46,10 +40,6 @@ class TestUsageRepository : UsageRepository {
         lastRefreshed.value = millis
     }
 
-    fun setDailyUsage(usage: DailyUsage) {
-        daily.value = daily.value + (usage.date to usage)
-    }
-
     fun setSessions(list: List<UsageSession>) {
         sessions.value = list
     }
@@ -62,39 +52,6 @@ class TestUsageRepository : UsageRepository {
     fun setFirstDay(day: LocalDate?) {
         firstDay.value = day
     }
-
-    override fun observeDailyUsage(date: LocalDate): Flow<DailyUsage> =
-        daily.map { it[date] ?: DailyUsage(date, emptyList()) }
-
-    // Day totals = what setDailyUsage gave for that day + the sessions recorded on it (tests normally use one of them).
-    override fun observeDayTotals(from: LocalDate, to: LocalDate): Flow<List<DayTotal>> =
-        combine(daily, sessions, apps) { map, list, meta ->
-            (from.toEpochDay()..to.toEpochDay()).map(LocalDate::ofEpochDay).map { d ->
-                val u = map[d]
-                val s = list.filter { it.day == d && it.matches(null, meta) }
-                DayTotal(
-                    d,
-                    (u?.totalForegroundMillis ?: 0) + s.sumOf { it.durationMillis },
-                    (u?.totalSessions ?: 0) + s.size,
-                )
-            }
-        }
-
-    override fun observeAppDayTotals(packageName: String, from: LocalDate, to: LocalDate): Flow<List<DayTotal>> =
-        combine(daily, sessions) { map, list ->
-            (from.toEpochDay()..to.toEpochDay()).map(LocalDate::ofEpochDay).map { d ->
-                val app = map[d]?.apps?.firstOrNull { it.app.packageName == packageName }
-                val s = list.filter { it.day == d && it.packageName == packageName }
-                DayTotal(
-                    d,
-                    (app?.foregroundMillis ?: 0) + s.sumOf { it.durationMillis },
-                    (app?.sessionCount ?: 0) + s.size,
-                )
-            }
-        }
-
-    override fun observeSessions(packageName: String, date: LocalDate): Flow<List<UsageSession>> =
-        sessions.map { list -> list.filter { it.packageName == packageName && it.day == date } }
 
     override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean): Flow<List<AppUsage>> =
         combine(sessions, apps) { list, meta ->
@@ -134,15 +91,6 @@ class TestUsageRepository : UsageRepository {
                 (it.packageName to it.startMillis) !in ends
         }
     }
-
-    override fun observeMonthTotals(from: YearMonth, to: YearMonth, packageName: String?): Flow<List<MonthTotal>> =
-        combine(sessions, apps) { list, meta ->
-            val relevant = list.filter { it.matches(packageName, meta) }
-            generateSequence(from) { it.plusMonths(1) }.takeWhile { !it.isAfter(to) }.map { month ->
-                val inMonth = relevant.filter { YearMonth.from(it.day) == month }
-                MonthTotal(month, inMonth.sumOf { it.durationMillis }, inMonth.size)
-            }.toList()
-        }
 
     override fun observeFirstDay(): Flow<LocalDate?> = firstDay
 

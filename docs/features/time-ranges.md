@@ -95,7 +95,7 @@ stats tests (averages over partial periods and missing days), ViewModel tests fo
 | Piece | Where |
 |-------|-------|
 | `UsagePeriod`, `PeriodKind`, `TimeRange`, `TimeBucket`, `WeekStart` | `core:model` `UsagePeriod.kt`; titles in `PeriodLabels.kt` |
-| Clipped range queries (`observeAppUsageInRange`, `observeTotalInRange`, `observeSessionsInRange`, `observeMonthTotals`) | `UsageSessionDao` → `UsageRepository` |
+| Clipped range queries (`observeAppUsageInRange`, `observeTotalInRange`, `observeSessionsInRange`) | `UsageSessionDao` → `UsageRepository` |
 | Buckets + stats (`PeriodUsage`, `PeriodStats`) | `core:domain` `GetPeriodUsageUseCase` |
 | Selection state + navigation bounds (`PeriodSelection`, `PeriodNavigation`) | `core:domain` `PeriodSelection.kt` |
 | Selector, navigator, stats summary, chart, picker | `core:ui` `PeriodUi.kt`, `PeriodPicker.kt` |

@@ -89,8 +89,8 @@ sequenceDiagram
     participant OS as UsageStatsManager
     participant DB as Room
     UI->>VM: Resumed
-    VM->>R: observeDailyUsage(today)
-    R->>DB: SUM/COUNT GROUP BY package (Flow)
+    VM->>R: observeAppUsageInRange(today)
+    R->>DB: clipped SUM/COUNT GROUP BY package (Flow)
     DB-->>VM: rows from the last ingestion (instant)
     VM->>R: refresh()
     R->>I: ingest()
