@@ -181,6 +181,7 @@ class RuleEditorViewModel @Inject constructor(
     private val presetDomain: TrackingDomain = savedStateHandle.get<String>(KEY_DOMAIN)
         ?.let { name -> TrackingDomain.entries.firstOrNull { it.name == name } }
         ?: TrackingDomain.SCREEN_TIME
+    private val template: GoalTemplate? = GoalTemplate.named(savedStateHandle.get<String>(KEY_TEMPLATE))
 
     private var original: UsageRule? = null
     private val form = MutableStateFlow<RuleForm?>(null)
@@ -218,6 +219,10 @@ class RuleEditorViewModel @Inject constructor(
                 )
                 kind.value = rule.target.kind()
                 if (rule.target is RuleTarget.Custom) entryCount.value = entryRepository.countEntries(rule.uid)
+            } else if (template != null) {
+                // UX-32: an example from the empty Goals screen, saved only on Save.
+                form.value = template.form
+                kind.value = template.form.target?.kind()
             } else if (presetDomain == TrackingDomain.FITNESS) {
                 form.value = RuleForm.NEW_FITNESS
             } else if (presetDomain == TrackingDomain.CUSTOM) {
@@ -411,6 +416,7 @@ class RuleEditorViewModel @Inject constructor(
         const val KEY_PACKAGE = "packageName"
         const val KEY_CATEGORY = "categoryId"
         const val KEY_DOMAIN = "domain"
+        const val KEY_TEMPLATE = "template"
     }
 }
 

@@ -54,9 +54,16 @@ class RuleEditorViewModelTest {
         packageName: String? = null,
         categoryId: Long = 0,
         domain: String? = null,
+        template: String? = null,
     ) = RuleEditorViewModel(
         SavedStateHandle(
-            mapOf("ruleId" to ruleId, "packageName" to packageName, "categoryId" to categoryId, "domain" to domain),
+            mapOf(
+                "ruleId" to ruleId,
+                "packageName" to packageName,
+                "categoryId" to categoryId,
+                "domain" to domain,
+                "template" to template,
+            ),
         ),
         rules,
         apps,
@@ -278,5 +285,30 @@ class RuleEditorViewModelTest {
     fun `a rule deleted meanwhile shows not found`() = runTest {
         assertThat(viewModel(ruleId = 42).uiState.first { it != RuleEditorUiState.Loading })
             .isEqualTo(RuleEditorUiState.NotFound)
+    }
+
+    @Test
+    fun `an example from the empty Goals screen opens prefilled and is saved only on Save`() = runTest {
+        val vm = viewModel(template = GoalTemplate.WATER.name)
+        val state = vm.editing()
+        assertThat(state.isNew).isTrue()
+        assertThat(state.domain).isEqualTo(TrackingDomain.CUSTOM)
+        assertThat(state.form.name).isEqualTo("Drink water")
+        assertThat(state.form.custom?.unit).isEqualTo("glasses")
+        assertThat(state.form.amount).isEqualTo(8)
+        assertThat(state.isDirty).isFalse()
+        assertThat(rules.current()).isEmpty()
+
+        vm.onEvent(RuleEditorEvent.Save)
+        assertThat(vm.closed.first()).isEqualTo("Goal saved")
+        assertThat(rules.current().single().targetLabel).isEqualTo("Drink water")
+    }
+
+    @Test
+    fun `the screen time example is a limit on all screen time`() = runTest {
+        val form = viewModel(template = GoalTemplate.SCREEN_TIME_CAP.name).editing()
+        assertThat(form.kind).isEqualTo(TargetKind.TOTAL)
+        assertThat(form.form.type).isEqualTo(RuleType.LIMIT)
+        assertThat(form.form.amount).isEqualTo(180)
     }
 }

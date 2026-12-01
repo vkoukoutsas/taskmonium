@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,7 +17,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Centered icon + title + body + optional action. Used for empty lists, "coming soon" and error states. */
+/**
+ * Centered icon + title + body + optional action. Used for empty lists, "coming soon" and error states. [content]
+ * goes under the body, e.g. example chips (UX-32).
+ */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -25,6 +29,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(32.dp),
@@ -42,5 +47,6 @@ fun EmptyState(
         if (actionLabel != null && onAction != null) {
             Button(onClick = onAction) { Text(actionLabel) }
         }
+        content?.invoke(this)
     }
 }

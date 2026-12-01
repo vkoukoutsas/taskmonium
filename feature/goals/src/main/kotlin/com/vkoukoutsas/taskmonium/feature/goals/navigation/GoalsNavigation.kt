@@ -5,6 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.feature.goals.GoalTemplate
 import com.vkoukoutsas.taskmonium.feature.goals.GoalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.RuleEditorScreen
 import kotlinx.serialization.Serializable
@@ -19,7 +20,7 @@ data class GoalsRoute(val domain: String? = null)
 /**
  * GOAL-02 / FIT-13 editor. Property names are read by RuleEditorViewModel from SavedStateHandle: rename both together.
  * [ruleId] 0 = new rule; a new rule can be prefilled with an app ([packageName], DET-04), a category ([categoryId]) or
- * be a fitness goal ([domain] = FITNESS).
+ * be a fitness goal ([domain] = FITNESS), or start from a [GoalTemplate] name ([template], UX-32).
  */
 @Serializable
 data class RuleEditorRoute(
@@ -27,6 +28,7 @@ data class RuleEditorRoute(
     val packageName: String? = null,
     val categoryId: Long = 0,
     val domain: String? = null,
+    val template: String? = null,
 )
 
 fun NavController.navigateToGoals(domain: TrackingDomain? = null, navOptions: NavOptions? = null) =
@@ -37,13 +39,15 @@ fun NavController.navigateToRuleEditor(
     packageName: String? = null,
     categoryId: Long = 0,
     domain: TrackingDomain? = null,
-) = navigate(RuleEditorRoute(ruleId, packageName, categoryId, domain?.name))
+    template: GoalTemplate? = null,
+) = navigate(RuleEditorRoute(ruleId, packageName, categoryId, domain?.name, template?.name))
 
 fun NavGraphBuilder.goalsScreen(
     onAddRule: (TrackingDomain) -> Unit,
     onEditRule: (Long) -> Unit,
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
+    onUseTemplate: (GoalTemplate) -> Unit,
 ) {
     composable<GoalsRoute> { entry ->
         GoalsScreen(
@@ -52,6 +56,7 @@ fun NavGraphBuilder.goalsScreen(
             onEditRule = onEditRule,
             onGrantAccessClick = onGrantAccessClick,
             onOpenFitness = onOpenFitness,
+            onUseTemplate = onUseTemplate,
         )
     }
 }

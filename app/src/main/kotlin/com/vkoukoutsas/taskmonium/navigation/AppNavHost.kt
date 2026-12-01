@@ -94,6 +94,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onAddRule = { domain -> navController.navigateToRuleEditor(domain = domain) },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
             onGrantAccessClick = { navController.navigateToOnboarding() },
+            onUseTemplate = { template -> navController.navigateToRuleEditor(template = template) },
             onOpenFitness = {
                 navController.navigate(FitnessRoute) {
                     popUpTo(TodayRoute) { saveState = true }

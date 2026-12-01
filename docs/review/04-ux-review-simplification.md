@@ -572,6 +572,11 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   visible. B) Keep per-domain states, keep FAB visible.
 - **Recommendation:** A (pairs with UX-10's template sheet).
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01 (A, keeping each tab's short explanation). The "Add" FAB is always shown on Goals
+  (except while reordering or in Archived). An empty tab shows its text plus "Or start from an example": six
+  `GoalTemplate`s across the areas shown, this tab's first (screen time under 3 h, 8,000 steps, 3 rides a week, take
+  vitamins, 8 glasses of water, read 20 pages). Each opens the editor prefilled (`RuleEditorRoute.template`); nothing
+  is saved until Save. The Fitness screen's own empty text is unchanged. Pending: a look on the device.
 
 ### UX-33: Material 3 conformance — mostly good; a few deviations
 - **Severity / value:** low · **Effort:** S

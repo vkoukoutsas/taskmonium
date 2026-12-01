@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +50,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,6 +102,7 @@ internal fun GoalsScreen(
     onEditRule: (ruleId: Long) -> Unit,
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
+    onUseTemplate: (GoalTemplate) -> Unit = {},
     editorMessages: SavedStateHandle? = null,
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
@@ -121,7 +126,7 @@ internal fun GoalsScreen(
     GoalsContent(
         uiState,
         viewModel::onEvent,
-        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness),
+        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness, onUseTemplate),
         notifications = rememberNotificationPermission(notificationsAskedBefore) {
             viewModel.onEvent(GoalsEvent.NotificationPermissionAsked)
         },
@@ -136,6 +141,8 @@ internal data class GoalsActions(
     val onEditRule: (Long) -> Unit,
     val onGrantAccessClick: () -> Unit,
     val onOpenFitness: () -> Unit,
+    /** UX-32: an example from the empty state opens the editor prefilled. */
+    val onUseTemplate: (GoalTemplate) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,8 +193,8 @@ internal fun GoalsContent(
             }
         },
         floatingActionButton = {
-            val hasContent = success != null && (success.items.isNotEmpty() || success.completed.isNotEmpty())
-            if (hasContent && !reordering && !archivedShown) {
+            // UX-32: always here, also on an empty tab, so the main action never moves.
+            if (success != null && !reordering && !archivedShown) {
                 ExtendedFloatingActionButton(
                     onClick = { actions.onAddRule(success.domain) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -205,7 +212,7 @@ internal fun GoalsContent(
                 uiState.showsArchived -> ArchivedList(uiState.archived, onEvent, actions, Modifier.padding(padding))
 
                 uiState.items.isEmpty() && uiState.completed.isEmpty() ->
-                    EmptyGoals(uiState.domain, actions, Modifier.padding(padding))
+                    EmptyGoals(uiState, actions, Modifier.padding(padding))
 
                 uiState.reordering ->
                     ReorderList(uiState.items, { onEvent(GoalsEvent.SaveOrder(it)) }, Modifier.padding(padding))
@@ -287,15 +294,19 @@ private fun DomainTabs(state: GoalsUiState.Success, onEvent: (GoalsEvent) -> Uni
 }
 
 @Composable
-private fun EmptyGoals(domain: TrackingDomain, actions: GoalsActions, modifier: Modifier) {
+private fun EmptyGoals(state: GoalsUiState.Success, actions: GoalsActions, modifier: Modifier) {
+    val domain = state.domain
+    // UX-32: the FAB adds; the examples below show every area that can be tracked, this tab's first.
+    val examples: @Composable ColumnScope.() -> Unit = {
+        TemplateChips(GoalTemplate.shownFor(domain, state.domains), actions.onUseTemplate)
+    }
     if (domain == TrackingDomain.CUSTOM) {
         EmptyState(
             icon = Icons.Outlined.TaskAlt,
             title = "No personal goals yet",
             body = "Track anything you want to do: “Take vitamin D every day”, “Call mum once a week”, " +
                 "“8 glasses of water a day” or “Read 20 books”. Tick it off or log an amount with one tap.",
-            actionLabel = "Add a personal goal",
-            onAction = { actions.onAddRule(TrackingDomain.CUSTOM) },
+            content = examples,
             modifier = modifier,
         )
     } else if (domain == TrackingDomain.FITNESS) {
@@ -304,8 +315,7 @@ private fun EmptyGoals(domain: TrackingDomain, actions: GoalsActions, modifier: 
             title = "No fitness goals yet",
             body = "Set a goal for steps, like “8,000 steps a day”, or for walks, hikes and rides, like " +
                 "“3 rides a week”. Weekly and monthly goals let a lazy day be made up later.",
-            actionLabel = "Add a fitness goal",
-            onAction = { actions.onAddRule(TrackingDomain.FITNESS) },
+            content = examples,
             modifier = modifier,
         )
     } else {
@@ -315,10 +325,29 @@ private fun EmptyGoals(domain: TrackingDomain, actions: GoalsActions, modifier: 
             body = "Set a minimum for what you want more of, like “German learning: at least 2 hours”, " +
                 "or a limit for what you want less of, like “Entertainment: at most 1 hour”. " +
                 "Per app or per category.",
-            actionLabel = "Add a goal or limit",
-            onAction = { actions.onAddRule(TrackingDomain.SCREEN_TIME) },
+            content = examples,
             modifier = modifier,
         )
+    }
+}
+
+/** UX-32: "Or start from an example" with one chip per template. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TemplateChips(templates: List<GoalTemplate>, onUse: (GoalTemplate) -> Unit) {
+    if (templates.isEmpty()) return
+    Text(
+        "Or start from an example",
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        templates.forEach { template ->
+            SuggestionChip(onClick = { onUse(template) }, label = { Text(template.label) })
+        }
     }
 }
 
