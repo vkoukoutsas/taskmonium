@@ -320,7 +320,10 @@ private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditor
 @Composable
 private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onEvent: (RuleEditorEvent) -> Unit) {
     if (categories.isEmpty()) {
-        Text("No categories yet. Create them in the Categories tab.", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "No categories yet. Create one under Screen time → Categories.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
         return
     }
     Column {

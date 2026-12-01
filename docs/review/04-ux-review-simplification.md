@@ -215,6 +215,8 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Decision needed from the owner:** yes — merge Limit and Stay under into "At most" + an alert switch?
 
 ### UX-12: Stale copy points to a "Categories tab" that no longer exists
+- **Status:** option A done 2026-12-01 (text now says "Create one under Screen time → Categories"); option B
+  (inline creation) remains a choice.
 - **Severity / value:** medium · **Effort:** S
 - **Evidence:** `RuleEditorScreen.kt:323` "No categories yet. Create them in the Categories tab." — since FIT-10
   Categories is a view inside the Screen time tab (`TopLevelDestination.kt:22-41`).
