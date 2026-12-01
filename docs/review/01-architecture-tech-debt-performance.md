@@ -239,6 +239,8 @@ deprecation suppressions; concentrated in goals/rules code.
   `core:domain` only.
 - **Recommendation:** A and B now (they are allowed under the freeze), C after.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: `UsageSessionDaoJvmTest` (Robolectric, 9 tests: `replaceFrom` trimming and
+  idempotence, range clipping, opens, exclusions, month totals); the instrumented twin stays.
 
 ### ARCH-13: User-facing text lives in Kotlin across model, domain and UI layers
 - **Severity / value:** medium (blocks localisation; Play listing in more than one language) · **Effort:** M–L
