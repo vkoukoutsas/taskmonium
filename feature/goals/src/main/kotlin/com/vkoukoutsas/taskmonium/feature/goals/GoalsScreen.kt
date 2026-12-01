@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
@@ -81,6 +82,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.customName
+import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.QuickLogButton
 import com.vkoukoutsas.taskmonium.core.ui.RuleProgressRow
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
@@ -94,26 +96,24 @@ internal fun GoalsScreen(
     onEditRule: (ruleId: Long) -> Unit,
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
+    editorMessages: SavedStateHandle? = null,
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val logEntries by viewModel.logEntries.collectAsStateWithLifecycle()
     val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    EditorMessageEffect(editorMessages, snackbar)
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(GoalsEvent.Resumed)
         onPauseOrDispose { }
     }
-    // CUS-06: "Done: Vitamin D · Undo" after a quick log.
+    // CUS-06 / UX-31: "Done: Vitamin D · Undo" after a quick log, "Restored …" and "Added … again" likewise.
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            when (message) {
-                is GoalsMessage.Logged -> {
-                    snackbar.currentSnackbarData?.dismiss()
-                    val result = snackbar.showSnackbar(message.text, "Undo", duration = SnackbarDuration.Short)
-                    if (result == SnackbarResult.ActionPerformed) viewModel.onEvent(GoalsEvent.Undo(message.result))
-                }
-            }
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message.text, "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.onEvent(message.undo)
         }
     }
     GoalsContent(

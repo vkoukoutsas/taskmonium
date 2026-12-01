@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
@@ -63,6 +64,7 @@ import com.vkoukoutsas.taskmonium.core.model.title
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
+import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import com.vkoukoutsas.taskmonium.core.ui.label
@@ -75,10 +77,12 @@ internal fun CategoryDetailScreen(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onAddRule: (categoryId: Long) -> Unit = {},
     onEditRule: (ruleId: Long) -> Unit = {},
+    editorMessages: SavedStateHandle? = null,
     viewModel: CategoryDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    EditorMessageEffect(editorMessages, snackbar)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             val result = snackbar.showSnackbar(message.text, actionLabel = "Undo", withDismissAction = true)

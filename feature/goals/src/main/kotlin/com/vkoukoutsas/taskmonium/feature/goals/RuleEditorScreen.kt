@@ -95,10 +95,11 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 
 @Composable
-internal fun RuleEditorScreen(onClose: () -> Unit, viewModel: RuleEditorViewModel = hiltViewModel()) {
+internal fun RuleEditorScreen(onClose: (message: String?) -> Unit, viewModel: RuleEditorViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.closed.collect { onClose() } }
-    RuleEditorContent(uiState, viewModel::onEvent, onClose)
+    // UX-31: saved, archived or deleted closes with a confirmation on the previous screen; ✕ closes quietly.
+    LaunchedEffect(viewModel) { viewModel.closed.collect { message -> onClose(message) } }
+    RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

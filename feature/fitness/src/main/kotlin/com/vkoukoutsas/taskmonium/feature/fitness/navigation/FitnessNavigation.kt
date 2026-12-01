@@ -25,8 +25,8 @@ fun NavGraphBuilder.fitnessScreen(
     onEditRule: (ruleId: Long) -> Unit,
     onAddGoal: () -> Unit,
 ) {
-    composable<FitnessRoute> {
-        FitnessScreen(onActivityClick = onActivityClick, onEditRule = onEditRule, onAddGoal = onAddGoal)
+    composable<FitnessRoute> { entry ->
+        FitnessScreen(onActivityClick, onEditRule, onAddGoal, editorMessages = entry.savedStateHandle)
     }
 }
 

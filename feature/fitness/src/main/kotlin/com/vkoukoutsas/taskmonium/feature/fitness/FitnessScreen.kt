@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,11 +42,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
@@ -56,9 +61,12 @@ internal fun FitnessScreen(
     onActivityClick: (id: String) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
     onAddGoal: () -> Unit,
+    editorMessages: SavedStateHandle? = null,
     viewModel: FitnessViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    EditorMessageEffect(editorMessages, snackbar)
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(FitnessEvent.Resumed)
         onPauseOrDispose { }
@@ -72,6 +80,7 @@ internal fun FitnessScreen(
         onActivityClick = onActivityClick,
         onEditRule = onEditRule,
         onAddGoal = onAddGoal,
+        snackbar = snackbar,
     )
 }
 
@@ -85,10 +94,12 @@ internal fun FitnessContent(
     onEditRule: (Long) -> Unit,
     onAddGoal: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Fitness") },

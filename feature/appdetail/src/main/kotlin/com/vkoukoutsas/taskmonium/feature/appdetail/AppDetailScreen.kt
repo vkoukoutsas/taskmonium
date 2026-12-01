@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
@@ -60,6 +61,7 @@ import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.CategoryPickerSheet
+import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
@@ -81,9 +83,12 @@ internal fun AppDetailScreen(
     onBack: () -> Unit,
     onAddRule: (packageName: String) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
+    editorMessages: SavedStateHandle? = null,
     viewModel: AppDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    EditorMessageEffect(editorMessages, snackbarHostState)
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(AppDetailEvent.Resumed)
         onPauseOrDispose { }
@@ -94,6 +99,7 @@ internal fun AppDetailScreen(
         onBack = onBack,
         onAddRule = onAddRule,
         onEditRule = onEditRule,
+        snackbarHostState = snackbarHostState,
     )
 }
 
@@ -106,10 +112,10 @@ internal fun AppDetailContent(
     modifier: Modifier = Modifier,
     onAddRule: (String) -> Unit = {},
     onEditRule: (Long) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val success = uiState as? AppDetailUiState.Success
     // UX-06: hiding changes totals everywhere, so it can be undone right away.

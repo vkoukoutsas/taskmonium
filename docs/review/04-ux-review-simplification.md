@@ -553,6 +553,11 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   for bulk/irreversible deletes. Save shows "Limit saved" on the previous screen. B) Leave.
 - **Recommendation:** A; add to DESIGN.md as a principle.
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01 (A). Restore and Do again show Undo (re-archive at the old time / remove the copy);
+  hide app (UX-06), log entry delete (UX-16), quick log and category removal already had it. The editor closes with
+  "Limit saved" / "Goal saved" / "Goal archived" / "… deleted", shown via the previous back stack entry's
+  `SavedStateHandle` (`EditorMessageEffect`, core:ui) on Goals, Fitness, App detail and Category detail. Rule delete
+  keeps its confirm dialog (irreversible). DESIGN.md principle 5.
 
 ### UX-32: Empty states are good individually but don't teach the app as a whole
 - **Severity / value:** low · **Effort:** S

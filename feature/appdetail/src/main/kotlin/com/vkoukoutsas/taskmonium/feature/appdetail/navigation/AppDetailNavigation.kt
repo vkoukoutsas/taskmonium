@@ -24,7 +24,7 @@ fun NavGraphBuilder.appDetailScreen(
     onAddRule: (packageName: String) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
 ) {
-    composable<AppDetailRoute> {
-        AppDetailScreen(onBack = onBack, onAddRule = onAddRule, onEditRule = onEditRule)
+    composable<AppDetailRoute> { entry ->
+        AppDetailScreen(onBack, onAddRule, onEditRule, editorMessages = entry.savedStateHandle)
     }
 }

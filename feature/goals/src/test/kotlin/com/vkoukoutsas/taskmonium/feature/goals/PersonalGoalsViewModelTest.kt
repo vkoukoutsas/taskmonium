@@ -115,6 +115,12 @@ class PersonalGoalsViewModelTest {
         val copy = rules.observeRules().first { it.size == 2 }.last()
         assertThat(copy.period).isEqualTo(RulePeriod.Once(today, today.plusDays(3)))
         assertThat(copy.uid).isNotEqualTo(rules.current().first().uid)
+
+        // UX-31: Undo removes the copy again.
+        val message = vm.messages.first()
+        assertThat(message.text).isEqualTo("Added Vitamin D again")
+        vm.onEvent(message.undo)
+        assertThat(rules.observeRules().first { it.size == 1 }.single().id).isEqualTo(id)
     }
 
     @Test
@@ -129,6 +135,12 @@ class PersonalGoalsViewModelTest {
 
         vm.onEvent(GoalsEvent.Restore(id))
         assertThat(vm.success { it.items.isNotEmpty() && it.archived.isEmpty() }).isNotNull()
+
+        // UX-31: Undo archives it again, at the old time.
+        val message = vm.messages.first()
+        assertThat(message.text).isEqualTo("Restored Vitamin D")
+        vm.onEvent(message.undo)
+        assertThat(rules.observeRules().first { it.single().isArchived }.single().archivedAt).isEqualTo(1L)
     }
 
     @Test

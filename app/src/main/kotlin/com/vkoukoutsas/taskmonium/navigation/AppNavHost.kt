@@ -6,6 +6,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navOptions
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.ui.EDITOR_MESSAGE_KEY
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.appDetailScreen
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.navigateToAppDetail
 import com.vkoukoutsas.taskmonium.feature.categories.navigation.categoriesScreen
@@ -101,7 +102,13 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
                 }
             },
         )
-        ruleEditorScreen(onClose = navController::popBackStack)
+        ruleEditorScreen(
+            onClose = { message ->
+                // UX-31: the screen underneath shows it (EditorMessageEffect).
+                message?.let { navController.previousBackStackEntry?.savedStateHandle?.set(EDITOR_MESSAGE_KEY, it) }
+                navController.popBackStack()
+            },
+        )
         settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)
         hiddenAppsScreen(onBack = navController::popBackStack)
     }

@@ -87,7 +87,7 @@ class RuleEditorViewModelTest {
         }
         assertThat(vm.editing().target?.name).isEqualTo("German learning")
         vm.onEvent(RuleEditorEvent.Save)
-        vm.closed.first()
+        assertThat(vm.closed.first()).isEqualTo("Goal saved") // UX-31: shown on the screen underneath
         val saved = rules.current().single()
         assertThat(saved.target).isEqualTo(RuleTarget.CategoryTarget(2))
         assertThat(saved.type).isEqualTo(RuleType.MIN_GOAL)

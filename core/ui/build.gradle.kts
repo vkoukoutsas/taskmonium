@@ -16,4 +16,6 @@ dependencies {
     // FIT-02: the Health Connect permission dialog and settings intents (UI only; data goes through core:healthconnect)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.health.connect.client)
+    // UX-31: the rule editor's closing message travels in the previous back stack entry's SavedStateHandle.
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 }

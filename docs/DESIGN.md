@@ -6,6 +6,10 @@
 3. **Honest numbers.** Never show a number we can't explain: "opens" = sessions after the 2 s merge, and days without
    data say why ("Android only keeps detailed usage for about a week").
 4. **Private by default** is stated where the permission is requested.
+5. **Nothing one tap does is final (UX-31).** A one-tap change that removes or hides something (quick log, hide an
+   app, remove an app from a category, delete a log entry, restore, do again) shows a snackbar with **Undo**. Dialogs
+   are only for deletes that can't be undone (a rule with its log). Saving, archiving or deleting in the rule editor
+   closes it with a confirmation ("Limit saved") on the screen underneath.
 
 ## Navigation
 

@@ -192,9 +192,9 @@ class RuleEditorViewModel @Inject constructor(
     private val notFound = MutableStateFlow(false)
     private val entryCount = MutableStateFlow(0)
 
-    private val _closed = Channel<Unit>(Channel.CONFLATED)
+    private val _closed = Channel<String>(Channel.CONFLATED)
 
-    /** Emits once the rule was saved or deleted: the screen closes. */
+    /** Emits once the rule was saved, archived or deleted: the screen closes and shows this (UX-31). */
     val closed = _closed.receiveAsFlow()
 
     init {
@@ -337,14 +337,14 @@ class RuleEditorViewModel @Inject constructor(
     private fun delete() {
         viewModelScope.launch {
             if (ruleId > 0) ruleRepository.deleteRule(ruleId)
-            _closed.send(Unit)
+            _closed.send(if (original?.type?.isCap == true) "Limit deleted" else "Goal deleted")
         }
     }
 
     private fun archive() {
         viewModelScope.launch {
             if (ruleId > 0) ruleRepository.setArchived(ruleId, timeSource.nowMillis())
-            _closed.send(Unit)
+            _closed.send("Goal archived")
         }
     }
 
@@ -365,7 +365,7 @@ class RuleEditorViewModel @Inject constructor(
                 describeTarget(current, apps, categories)?.name ?: original?.targetLabel
             }
             ruleRepository.saveRule(rule(current, current.target ?: RuleTarget.NoTarget).copy(targetLabel = label))
-            _closed.send(Unit)
+            _closed.send(if (current.type.isCap) "Limit saved" else "Goal saved")
         }
     }
 

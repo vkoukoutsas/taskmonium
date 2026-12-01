@@ -207,12 +207,26 @@ sealed interface GoalsEvent {
 
     /** CUS-10: "Do again" on a completed one-off goal: a copy starting today. */
     data class DoAgain(val ruleId: Long) : GoalsEvent
+
+    /** UX-31: "Undo" after Restore archives the goal again, at its old time. */
+    data class Rearchive(val ruleId: Long, val archivedAtMillis: Long) : GoalsEvent
+
+    /** UX-31: "Undo" after Do again removes the new copy. */
+    data class DeleteCopy(val ruleId: Long) : GoalsEvent
 }
 
-/** One-shot messages for the snackbar. */
+/** One-shot messages for the snackbar, each with an Undo (UX-31). */
 sealed interface GoalsMessage {
+    val text: String
+    val undo: GoalsEvent
+
     /** After a quick log: "Logged 1 glass" with Undo. */
-    data class Logged(val text: String, val result: QuickLogResult) : GoalsMessage
+    data class Logged(override val text: String, val result: QuickLogResult) : GoalsMessage {
+        override val undo: GoalsEvent get() = GoalsEvent.Undo(result)
+    }
+
+    /** After Restore or Do again: "Restored Vitamin D". */
+    data class Changed(override val text: String, override val undo: GoalsEvent) : GoalsMessage
 }
 
 /**
@@ -335,9 +349,13 @@ class GoalsViewModel @Inject constructor(
 
             is GoalsEvent.ShowArchived -> showsArchived.value = event.show
 
-            is GoalsEvent.Restore -> write { ruleRepository.setArchived(event.ruleId, null) }
+            is GoalsEvent.Restore -> restore(event.ruleId)
 
             is GoalsEvent.DoAgain -> doAgain(event.ruleId)
+
+            is GoalsEvent.Rearchive -> write { ruleRepository.setArchived(event.ruleId, event.archivedAtMillis) }
+
+            is GoalsEvent.DeleteCopy -> write { ruleRepository.deleteRule(event.ruleId) }
         }
     }
 
@@ -357,7 +375,24 @@ class GoalsViewModel @Inject constructor(
         val rule = state.allItems.firstOrNull { it.rule.id == ruleId }?.rule ?: return
         val period = rule.period as? RulePeriod.Once ?: return
         val due = period.due?.let { state.today.plusDays(ChronoUnit.DAYS.between(period.start, it)) }
-        write { ruleRepository.saveRule(rule.copy(id = 0, uid = "", period = RulePeriod.Once(state.today, due))) }
+        viewModelScope.launch {
+            val copy = rule.copy(id = 0, uid = "", period = RulePeriod.Once(state.today, due))
+            val copyId = ruleRepository.saveRule(copy)
+            ticks.tryEmit(Unit)
+            val undo = GoalsEvent.DeleteCopy(copyId)
+            messageChannel.send(GoalsMessage.Changed("Added ${rule.customName} again", undo))
+        }
+    }
+
+    private fun restore(ruleId: Long) {
+        val rule = (uiState.value as? GoalsUiState.Success)?.archived?.firstOrNull { it.id == ruleId }
+        viewModelScope.launch {
+            ruleRepository.setArchived(ruleId, null)
+            ticks.tryEmit(Unit)
+            val archivedAt = rule?.archivedAt ?: return@launch
+            val undo = GoalsEvent.Rearchive(ruleId, archivedAt)
+            messageChannel.send(GoalsMessage.Changed("Restored ${rule.customName}", undo))
+        }
     }
 
     private fun daysAgo(days: Long): LocalDate? =

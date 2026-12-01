@@ -39,7 +39,13 @@ fun NavGraphBuilder.categoryDetailScreen(
     onAddRule: (categoryId: Long) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
 ) {
-    composable<CategoryDetailRoute> {
-        CategoryDetailScreen(onBack = onBack, onAppClick = onAppClick, onAddRule = onAddRule, onEditRule = onEditRule)
+    composable<CategoryDetailRoute> { entry ->
+        CategoryDetailScreen(
+            onBack = onBack,
+            onAppClick = onAppClick,
+            onAddRule = onAddRule,
+            onEditRule = onEditRule,
+            editorMessages = entry.savedStateHandle,
+        )
     }
 }

@@ -45,8 +45,9 @@ fun NavGraphBuilder.goalsScreen(
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
 ) {
-    composable<GoalsRoute> {
+    composable<GoalsRoute> { entry ->
         GoalsScreen(
+            editorMessages = entry.savedStateHandle,
             onAddRule = onAddRule,
             onEditRule = onEditRule,
             onGrantAccessClick = onGrantAccessClick,
@@ -55,6 +56,7 @@ fun NavGraphBuilder.goalsScreen(
     }
 }
 
-fun NavGraphBuilder.ruleEditorScreen(onClose: () -> Unit) {
+/** [onClose] gets a confirmation ("Limit saved") for the previous screen, or null when closed without a change. */
+fun NavGraphBuilder.ruleEditorScreen(onClose: (message: String?) -> Unit) {
     composable<RuleEditorRoute> { RuleEditorScreen(onClose = onClose) }
 }
