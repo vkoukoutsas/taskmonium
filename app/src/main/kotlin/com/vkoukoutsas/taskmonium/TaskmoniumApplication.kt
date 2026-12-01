@@ -1,6 +1,8 @@
 package com.vkoukoutsas.taskmonium
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
+import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.vkoukoutsas.taskmonium.core.work.WorkInitializer
@@ -25,9 +27,22 @@ class TaskmoniumApplication :
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     override fun onCreate() {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) enableStrictMode()
         super.onCreate()
-        workInitializer.initialize() // hourly ingestion, survives reboots
-        // TODO(INFRA-10): StrictMode in debug builds to catch disk access on the main thread.
+        workInitializer.initialize() // periodic work and channels, off the main thread and once per version
         // TODO(INFRA-11): logging (Timber) - debug vs release trees.
+    }
+
+    /** INFRA-10 / ARCH-10: debug builds log main-thread disk or network access and leaked closeables (no crash). */
+    private fun enableStrictMode() {
+        StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectLeakedSqlLiteObjects()
+                .detectActivityLeaks()
+                .penaltyLog()
+                .build(),
+        )
     }
 }

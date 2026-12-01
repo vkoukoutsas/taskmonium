@@ -210,6 +210,10 @@ deprecation suppressions; concentrated in goals/rules code.
   phone. C) Enable StrictMode in debug (INFRA-10) to catch main-thread I/O.
 - **Recommendation:** A and C now (S); B before the first public release.
 - **Decision needed from the owner:** no (B needs an emulator slot after 2026-12-07).
+- **Status:** A + C done 2026-12-01: `WorkInitializer` runs on the application scope (IO) and enqueues only when
+  its stamp (`SCHEDULE_VERSION` + app version code) changed (`WorkInitializerTest`, 2 tests); debug builds enable
+  StrictMode with log penalties. B (Baseline Profile) is open: it needs an emulator after the TRK-09 freeze.
+  Pending on a device: read the StrictMode log of a debug cold start.
 
 ### ARCH-11: App icons are decoded on every bind with no cache
 - **Severity / value:** low–medium · **Effort:** S
