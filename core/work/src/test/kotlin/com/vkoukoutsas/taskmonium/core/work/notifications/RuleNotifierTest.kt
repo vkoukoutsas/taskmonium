@@ -75,6 +75,19 @@ class RuleNotifierTest {
     }
 
     @Test
+    fun `a personal reminder hides its text on the lock screen, a limit does not`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val personal = reminder(8, TrackingDomain.CUSTOM)
+        notifier.post(listOf(personal, limit(9)))
+
+        val hidden = shadowOf(manager).getNotification(personal.notificationId)
+        assertThat(hidden.visibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
+        assertThat(hidden.publicVersion.extras.getString(NotificationCompat.EXTRA_TITLE))
+            .isEqualTo(RuleNotifier.PUBLIC_TITLE)
+        assertThat(shadowOf(manager).getNotification(limit(9).notificationId).publicVersion).isNull()
+    }
+
+    @Test
     fun `cancel removes a posted notification`() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val sent = limit(7)

@@ -187,6 +187,8 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   "hide sensitive content" globally.
 - **Recommendation:** A (cheap, no UX cost); skip FLAG_SECURE (it would block the owner's own screenshots).
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: personal reminders and their "Logged." follow-up are `VISIBILITY_PRIVATE` with a
+  public version "Personal reminder" (`RuleNotifierTest`). Lock-screen check on a device pending (TRK-09 freeze).
 
 ### RES-01: A corrupted SQLite file is silently deleted by the default open-helper callback
 - **Severity / value:** high · **Effort:** S/M
