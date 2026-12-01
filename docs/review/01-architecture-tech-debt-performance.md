@@ -333,6 +333,12 @@ deprecation suppressions; concentrated in goals/rules code.
   icons-extended with the handful of vector assets actually used.
 - **Recommendation:** A and C now; B only if build/test times become a pain.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01 (INFRA-05): `AndroidFeatureConventionPlugin` fails configuration when a feature's
+  production dependencies include another feature or `core:database|datastore|usagestats|healthconnect|work`;
+  checked with a temporary `implementation(projects.core.database)` in `feature:settings` (failed with the
+  message) and removed again. C is open: about 30 non-core icons are used (Directions*, Hiking, Insights, TaskAlt,
+  …), and copying their vector paths needs the Material Symbols source files; release builds already strip unused
+  icons via R8, so only debug dexing is affected. B stays as described.
 
 ### ARCH-17: Toolchain on the bleeding edge with one alpha in the quality gate; minor config drift
 - **Severity / value:** low–medium · **Effort:** S

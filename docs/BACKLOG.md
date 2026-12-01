@@ -24,7 +24,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | INFRA-03b | Enable Kotlin `allWarningsAsErrors = true` in the Android and JVM conventions. Migrate deprecated APIs and add scoped coroutine test opt-ins. Verified with local builds, JVM tests, and connected database tests on the Pixel 8 Pro. | P2 | S | M1 | ☑ |
 | INFRA-03c | Upgrade Detekt to 2.0.0 stable when released | P2 | S | — | ☐ |
 | INFRA-04 | GitHub primary repo: main tracks origin and push is configured. Confirm private visibility, a green hosted CI run, protected main and required PR check. Record hosted evidence | P1 | S | M1 | ◐ |
-| INFRA-05 | Add a Gradle CI check for forbidden feature dependencies. Include a negative fixture and verify before adding cross-feature category and rule flows | P2 | M | M2 | ☐ |
+| INFRA-05 | Add a Gradle CI check for forbidden feature dependencies. Include a negative fixture and verify before adding cross-feature category and rule flows | P2 | M | M2 | ☑ |
 | INFRA-06 | Managed Pixel workflow exists. Implement the app navigation journey with controlled permission state and verify the workflow executes active app AND database suites. Use a disposable install for instrumentation and report skipped tests | P1 | L | M1 | ◐ |
 | INFRA-07 | Compose compiler metrics/reports behind a flag | P3 | S | — | ☐ |
 | INFRA-08 | Establish Kover baseline for ingestion and domain, then enforce ≥ 80 % once fixtures cover critical branches. Publish coverage and test skips in CI | P2 | M | M2 | ☐ |

@@ -1,6 +1,7 @@
 import com.vkoukoutsas.taskmonium.buildlogic.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.kotlin.dsl.dependencies
 
 /**
@@ -35,5 +36,36 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
             add("androidTestImplementation", libs.findLibrary("androidx-compose-ui-test-junit4").get())
             add("debugImplementation", libs.findLibrary("androidx-compose-ui-test-manifest").get())
         }
+        enforceFeatureBoundaries()
+    }
+
+    /**
+     * ARCH-16 (INFRA-05): the rules above fail the build instead of living only in docs. Production configurations
+     * only; tests may use core:testing and whatever it brings.
+     */
+    private fun Project.enforceFeatureBoundaries() {
+        val feature = path
+        configurations.configureEach {
+            if (name.contains("test", ignoreCase = true)) return@configureEach
+            val configuration = name
+            dependencies.withType(ProjectDependency::class.java).configureEach {
+                val dependency = path
+                check(dependency !in DATA_SOURCES && !dependency.startsWith(":feature:")) {
+                    "$feature must not depend on $dependency ($configuration). Features use core:domain " +
+                        "(repositories, use cases) and core:ui, never data sources or other features. " +
+                        "See docs/ARCHITECTURE.md."
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val DATA_SOURCES = setOf(
+            ":core:database",
+            ":core:datastore",
+            ":core:usagestats",
+            ":core:healthconnect",
+            ":core:work",
+        )
     }
 }

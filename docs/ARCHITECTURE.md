@@ -78,6 +78,10 @@ Rules:
    (`core:ui/AppIcon`).
 5. Only `app` sees everything; it is the composition root (DI graph + navigation graph).
 
+Rules 1 and 2 are enforced at configuration time by `AndroidFeatureConventionPlugin` (INFRA-05 / ARCH-16): a
+`feature:*` production dependency on another feature or on `core:database`, `core:datastore`, `core:usagestats`,
+`core:healthconnect` or `core:work` fails the build with a message. Test configurations are not checked.
+
 ## Data flow: "Open the app in the evening"
 
 ```mermaid
