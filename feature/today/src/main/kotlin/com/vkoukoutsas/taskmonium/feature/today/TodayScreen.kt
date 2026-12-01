@@ -201,6 +201,7 @@ private fun UsageList(
         items(apps, key = { it.app.packageName }) { usage ->
             AppUsageRow(
                 usage = usage,
+                modifier = Modifier.animateItem(),
                 fractionOfMax = usage.foregroundMillis.toFloat() / maxMillis,
                 onClick = { onAppClick(usage.app.packageName, state.period.kind, state.period.anchor(state.today)) },
                 limitBadge = state.limitBadge(usage.app.packageName),

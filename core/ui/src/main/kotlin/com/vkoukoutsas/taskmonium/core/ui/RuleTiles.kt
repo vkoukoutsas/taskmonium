@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -94,7 +96,8 @@ fun RuleTile(
     val shape = RoundedCornerShape(TILE_CORNER.dp)
     if (look.filled) {
         val accent = look.accent
-        val fraction = progress.fraction.coerceIn(0f, 1f)
+        // UX-27: the fill slides to its new value; read in the draw phase, so no recomposition per frame.
+        val fraction by animateFloatAsState(progress.fraction.coerceIn(0f, 1f), label = "tileFill")
         Card(
             onClick = onClick,
             shape = shape,
@@ -221,7 +224,8 @@ fun RuleHeroRing(
         ) {
             Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
                 val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
-                val sweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
+                val fullSweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
+                val sweep by animateFloatAsState(fullSweep, label = "ringSweep")
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = RING_STROKE.dp.toPx()
                     val inset = stroke / 2

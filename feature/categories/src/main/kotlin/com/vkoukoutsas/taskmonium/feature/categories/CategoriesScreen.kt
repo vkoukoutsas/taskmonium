@@ -184,7 +184,8 @@ private fun CategoryList(
             )
         }
         items(state.groups, key = { it.category?.id ?: UNCATEGORIZED_ID }) { group ->
-            CategoryRow(group, total, onClick = { onCategoryClick(group.category?.id ?: UNCATEGORIZED_ID) })
+            val id = group.category?.id ?: UNCATEGORIZED_ID
+            CategoryRow(group, total, Modifier.animateItem(), onClick = { onCategoryClick(id) })
         }
         item {
             // CAT-06 / ADR-0013: regrouping an app changes past totals too.
@@ -199,14 +200,14 @@ private fun CategoryList(
 }
 
 @Composable
-private fun CategoryRow(group: CategoryUsage, total: Long, onClick: () -> Unit) {
+private fun CategoryRow(group: CategoryUsage, total: Long, modifier: Modifier, onClick: () -> Unit) {
     val name = group.category?.name ?: "Uncategorized"
     val fraction = if (total > 0) group.foregroundMillis.toFloat() / total else 0f
     val percent = (fraction * 100).roundToInt()
     val apps = if (group.apps.size == 1) "1 app" else "${group.apps.size} apps"
     val color = group.category?.colorArgb
     ListItem(
-        modifier = Modifier
+        modifier = modifier
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = "$name, ${formatDurationForAccessibility(group.foregroundMillis)}, " +

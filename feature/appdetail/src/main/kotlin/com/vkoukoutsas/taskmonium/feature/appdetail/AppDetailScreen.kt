@@ -306,6 +306,7 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
     val nearest = state.nearestLimit
     items(state.rules, key = { "rule-${it.rule.id}" }) { item ->
         RuleProgressRow(
+            modifier = Modifier.animateItem(),
             progress = item.progress,
             targetName = item.target.name,
             packageName = item.target.packageName,

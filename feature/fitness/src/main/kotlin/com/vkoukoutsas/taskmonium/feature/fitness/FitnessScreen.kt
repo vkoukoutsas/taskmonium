@@ -225,6 +225,7 @@ private fun LazyListScope.goalsSection(goals: List<RuleProgressItem>, onEditRule
     }
     items(goals, key = { "goal-${it.rule.id}" }) { item ->
         RuleProgressRow(
+            modifier = Modifier.animateItem(),
             progress = item.progress,
             targetName = item.target.name,
             packageName = null,
@@ -255,6 +256,6 @@ private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onAct
         }
     }
     items(activities, key = { "activity-${it.primary.id}" }) { cluster ->
-        ActivityRow(cluster, state.today, Modifier.clickable { onActivityClick(cluster.primary.id) })
+        ActivityRow(cluster, state.today, Modifier.animateItem().clickable { onActivityClick(cluster.primary.id) })
     }
 }

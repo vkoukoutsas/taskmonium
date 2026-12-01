@@ -125,7 +125,7 @@ private fun LazyListScope.section(title: String, apps: List<TrackedApp>, row: @C
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
         )
     }
-    items(apps, key = { "$title-${it.packageName}" }) { row(it) }
+    items(apps, key = { "$title-${it.packageName}" }) { Box(Modifier.animateItem()) { row(it) } }
 }
 
 @Composable

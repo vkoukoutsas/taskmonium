@@ -421,6 +421,7 @@ private fun LazyListScope.completedSection(
     if (!expanded) return
     items(completed, key = { "completed-${it.rule.id}" }) { item ->
         RuleProgressRow(
+            modifier = Modifier.animateItem(),
             progress = item.progress,
             targetName = item.target.name,
             packageName = null,
@@ -460,7 +461,7 @@ private fun ArchivedList(
                 trailingContent = {
                     TextButton(onClick = { onEvent(GoalsEvent.Restore(rule.id)) }) { Text("Restore") }
                 },
-                modifier = Modifier.clickable { actions.onEditRule(rule.id) },
+                modifier = Modifier.animateItem().clickable { actions.onEditRule(rule.id) },
             )
         }
     }
@@ -533,6 +534,7 @@ private fun LazyListScope.section(
     }
     items(items, key = { "$title-${it.rule.id}" }) { item ->
         RuleProgressRow(
+            modifier = Modifier.animateItem(),
             progress = item.progress,
             targetName = item.target.name,
             packageName = item.target.packageName,

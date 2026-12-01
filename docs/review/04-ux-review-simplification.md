@@ -487,6 +487,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   "Remove animations" via the default motion scheme). B) Leave.
 - **Recommendation:** A (S, high perceived quality).
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01 (A). The tile fill, hero ring sweep and rule-row bars animate with
+  `animateFloatAsState`; the default spring follows the system animation scale. Keyed rows on Today, Goals, App
+  detail, Categories, Category detail, Fitness and Hidden apps use `Modifier.animateItem()`. Pending: a look on a device.
 
 ### UX-28: Large screens and landscape: rail only; content is a stretched phone column
 - **Severity / value:** low (now) · **Effort:** M

@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -154,8 +156,9 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(ruleAmountText(rule) + days)
         if (showNumbers) {
+            val fraction by animateFloatAsState(progress.fraction.coerceIn(0f, 1f), label = "ruleBar")
             LinearProgressIndicator(
-                progress = { progress.fraction.coerceIn(0f, 1f) },
+                progress = { fraction },
                 color = color,
                 drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth(),

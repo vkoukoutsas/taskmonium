@@ -233,7 +233,7 @@ private fun MemberList(
                     supportingContent = {
                         Text(listOfNotNull(rule.type.label, "Paused".takeUnless { rule.enabled }).joinToString(" · "))
                     },
-                    modifier = Modifier.clickable { onEditRule(rule.id) },
+                    modifier = Modifier.animateItem().clickable { onEditRule(rule.id) },
                 )
             }
             item {
@@ -262,6 +262,7 @@ private fun MemberList(
         items(state.members, key = { it.app.packageName }) { usage ->
             MemberRow(
                 usage = usage,
+                modifier = Modifier.animateItem(),
                 canRemove = state.category != null,
                 onClick = { onAppClick(usage.app.packageName, state.period.kind, anchor) },
                 onRemove = { onEvent(CategoryDetailEvent.Remove(usage.app)) },
@@ -282,9 +283,15 @@ private fun MemberList(
 }
 
 @Composable
-private fun MemberRow(usage: AppUsage, canRemove: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun MemberRow(
+    usage: AppUsage,
+    canRemove: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+) {
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = onClick),
         leadingContent = { AppIcon(usage.app.packageName) },
         content = { Text(usage.app.label) },
         supportingContent = { Text(formatDurationText(usage.foregroundMillis)) },
