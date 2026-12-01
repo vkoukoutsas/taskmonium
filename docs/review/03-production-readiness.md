@@ -326,6 +326,9 @@
 - **Decision needed from the owner:** no.
 
 ### PROD-19: Dark theme flash at start
+- **Status:** done 2026-12-01 with a `values-night` override (dark window, `#141218`); lint passes. Follows the
+  system setting: if the in-app theme is forced against the system, the first frame still uses the system's color.
+  Look on the device with the next sideload.
 - **Class:** nice to have · **Effort:** S
 - **Evidence:** `app/src/main/res/values/themes.xml`: `Theme.Taskmonium` (post-splash window theme and the Health
   rationale activity theme) has parent `android:Theme.Material.Light.NoActionBar` and there is no `values-night`.

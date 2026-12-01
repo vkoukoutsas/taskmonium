@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PROD-19: in dark mode the window before the first Compose frame is dark too (no white flash). The background is
+  Material 3's dark background, which Compose draws next. Follows the system setting; an in-app theme that differs
+  from the system still shows the system's window color for that first frame.
+-->
+<resources>
+    <style name="Theme.Taskmonium" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background_dark</item>
+    </style>
+</resources>

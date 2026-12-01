@@ -6,6 +6,9 @@
 <resources>
     <style name="Theme.Taskmonium" parent="android:Theme.Material.Light.NoActionBar" />
 
+    <!-- Material 3's dark background: the dark window before Compose draws (values-night, PROD-19). -->
+    <color name="window_background_dark">#141218</color>
+
     <style name="Theme.Taskmonium.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
