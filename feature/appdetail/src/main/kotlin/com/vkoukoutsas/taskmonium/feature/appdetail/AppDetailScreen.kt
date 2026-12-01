@@ -14,8 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,11 +26,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +48,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
-import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
@@ -62,6 +70,7 @@ import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -100,20 +109,44 @@ internal fun AppDetailContent(
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val success = uiState as? AppDetailUiState.Success
+    // UX-06: hiding changes totals everywhere, so it can be undone right away.
+    val setHidden: (Boolean) -> Unit = { hidden ->
+        onEvent(AppDetailEvent.SetHidden(hidden))
+        if (hidden && success != null) {
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    "${success.app.label} hidden from screen time",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) onEvent(AppDetailEvent.SetHidden(false))
+            }
+        }
+    }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        (uiState as? AppDetailUiState.Success)?.app?.label.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(success?.app?.label.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (success != null) {
+                        AppMenu(
+                            hidden = success.app.isExcluded,
+                            onChangeCategory = { categoryDialog = CategoryDialog.PICK },
+                            onSetHidden = setHidden,
+                        )
                     }
                 },
             )
@@ -132,7 +165,6 @@ internal fun AppDetailContent(
                     state = uiState,
                     onEvent = onEvent,
                     onPickPeriod = { showPicker = true },
-                    onPickCategory = { categoryDialog = CategoryDialog.PICK },
                     onAddRule = { onAddRule(uiState.app.packageName) },
                     onEditRule = onEditRule,
                     modifier = Modifier.padding(padding),
@@ -156,6 +188,31 @@ internal fun AppDetailContent(
 }
 
 private enum class CategoryDialog { NONE, PICK, CREATE }
+
+/** UX-06: the settings of this app sit in the overflow, so the screen itself shows data. */
+@Composable
+private fun AppMenu(hidden: Boolean, onChangeCategory: () -> Unit, onSetHidden: (Boolean) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Change category") },
+                onClick = {
+                    open = false
+                    onChangeCategory()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (hidden) "Show in screen time" else "Hide from screen time") },
+                onClick = {
+                    open = false
+                    onSetHidden(!hidden)
+                },
+            )
+        }
+    }
+}
 
 /** DET-03: pick a category for this app, or create one and put the app in it. */
 @Composable
@@ -196,7 +253,6 @@ private fun DetailList(
     state: AppDetailUiState.Success,
     onEvent: (AppDetailEvent) -> Unit,
     onPickPeriod: () -> Unit,
-    onPickCategory: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -222,23 +278,6 @@ private fun DetailList(
             )
         }
         item { Header(state) }
-        item {
-            val category = state.category
-            ListItem(
-                content = { Text("Category") },
-                supportingContent = { Text(category?.name ?: "Uncategorized") },
-                leadingContent = { CategoryDot(category?.colorArgb, size = 16.dp) },
-                trailingContent = { Text("Change", color = MaterialTheme.colorScheme.primary) },
-                modifier = Modifier.clickable(onClickLabel = "Change category", onClick = onPickCategory),
-            )
-            SwitchListItem(
-                title = "Hide from screen time",
-                supportingText = "Leave this app out of totals and lists",
-                checked = state.app.isExcluded,
-                onCheckedChange = { onEvent(AppDetailEvent.SetHidden(it)) },
-            )
-            HorizontalDivider()
-        }
         ruleRows(state, onAddRule, onEditRule)
         if (state.showsSessions) {
             sessionRows(state)
@@ -356,8 +395,18 @@ private fun Header(state: AppDetailUiState.Success) {
                     detail = "${stats.opens} opens · longest ${formatDuration(stats.longestSessionMillis)}",
                 )
             }
-            if (!state.app.isInstalled) {
-                Text("No longer installed", style = MaterialTheme.typography.labelMedium)
+            // UX-06: category and "hidden" stay visible as data; they are changed from ⋮.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                CategoryDot(state.category?.colorArgb, size = 12.dp)
+                Text(
+                    listOfNotNull(
+                        state.category?.name ?: "Uncategorized",
+                        "Hidden from screen time".takeIf { state.app.isExcluded },
+                        "No longer installed".takeIf { !state.app.isInstalled },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             PeriodChart(usage = state.usage, today = state.today)
         }

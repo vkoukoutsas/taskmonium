@@ -127,6 +127,10 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   row + snackbar "Chat hidden · Undo".
 - **Recommendation:** A + B's snackbar. Data first, settings in the overflow.
 - **Decision needed from the owner:** no.
+- **Status:** A + snackbar done 2026-12-01: ⋮ in the App detail top bar holds "Change category" and "Hide from
+  screen time" / "Show in screen time"; the header shows category · "Hidden from screen time" · "No longer
+  installed" as text; hiding shows "<app> hidden from screen time · Undo". Sessions now follow the header directly.
+  No Compose UI test (none exists for this screen); pending on a device: a visual check and TalkBack on the menu.
 
 ### UX-07: Section-header style differs per screen
 - **Severity / value:** low · **Effort:** S

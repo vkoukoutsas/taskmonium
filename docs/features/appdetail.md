@@ -18,8 +18,10 @@ rules, M3).
 
 ## Planned additions
 - **Don't track this app** (DNT-03): destructive action with a confirm dialog listing what gets erased
-  ([do-not-track.md](do-not-track.md)). Distinct from the existing "Hide from screen time" switch.
-- **Category row** (DET-03): shows the current category (or Uncategorized); tap → picker sheet with "New category".
+  ([do-not-track.md](do-not-track.md)). Distinct from the existing "Hide from screen time" action.
+- **Category** (DET-03, UX-06): the header shows the current category (or Uncategorized) and "Hidden from screen
+  time"; ⋮ → "Change category" opens the picker sheet with "New category", ⋮ → "Hide from screen time" / "Show in
+  screen time" toggles hiding. Hiding shows a snackbar with Undo.
 - **Rules section** (DET-05): every rule that covers this app, i.e. its own, its category's and total screen
   time, each with a progress bar, with the nearest threshold first. Example: Instagram shows "Instagram 15/20 min" and
   "Social 45/60 min". "Add limit" opens the rule editor prefilled with this app (DET-04).
@@ -32,7 +34,7 @@ rules, M3).
 ## Data
 `AppRepository.observeApp`, `GetPeriodUsageUseCase(period, packageName)`, and
 `UsageRepository.observeSessionsInRange(range, packageName)` for hourly periods.
-Hide toggle → `AppRepository.setExcluded` (user override; null = default).
+Hide (⋮ menu) → `AppRepository.setExcluded` (user override; null = default).
 
 ## Navigation
 Route `AppDetailRoute(packageName, period)`, `period` = `PeriodSelection.encode()` ("WEEK@20415"). The ViewModel
