@@ -23,18 +23,29 @@
 ## Implementation progress
 
 After the review, the findings marked "Decision needed: no" are being done one commit each (title `<ID>: …`); each
-done finding has a **Status:** line under it. As of 2026-12-01 (JVM suite: 317 tests, 0 failed, 0 skipped):
+done finding has a **Status:** line under it. As of 2026-12-01 (JVM suite: 326 tests, 0 failed, 0 skipped):
 
 | Area | Done |
 |---|---|
-| 01 Architecture | ARCH-04, ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration) |
-| 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-03, RES-06 (ordering; failure record waits for RES-04 / D-4) |
+| 01 Architecture | ARCH-04, ARCH-08, ARCH-10 (A; B needs an emulator), ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration), ARCH-16 (A+B; C needs icon sources), ARCH-17 |
+| 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-03, RES-06 (ordering; failure record waits for RES-04 / D-4), RES-07 (tests) |
 | 03 Production | PROD-06, PROD-13, PROD-19 |
-| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-12, UX-13, UX-16, UX-20, UX-22, UX-24 |
+| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-12, UX-13, UX-16, UX-20, UX-22, UX-24, UX-27, UX-31, UX-32, UX-33 |
 
-Next without a decision: UX-31, UX-33, UX-27, UX-32, UX-17, ARCH-06/07/08/10/16/17, RES-07 (tests). Device checks
-for the UI items are pending until the TRK-09 freeze ends (not before 2026-12-07).
+All findings marked "Decision needed: no" are done, apart from these, which wait for something:
 
+| Finding | Waits for |
+|---|---|
+| UX-17 | UX-14 / D-5 (how Today and Goals divide the work) |
+| ARCH-06, ARCH-07 | D-6 (grouped with the module and data-layer decision) |
+| RES-01, RES-02 | D-2 |
+| RES-04 | D-4 (failure record and retry policy) |
+| ARCH-15 B | ARCH-14's migration (batched, needs a Room schema change) |
+| ARCH-10 B | an emulator run (startup measurement) |
+| ARCH-16 C | replacement icon sources for `icons-extended` |
+
+Device checks for the UI items (UX-06, UX-13, UX-27, UX-31, UX-32, UX-33 and earlier) are pending until the TRK-09
+freeze ends (not before 2026-12-07).
 ## Finding format
 
 ```
