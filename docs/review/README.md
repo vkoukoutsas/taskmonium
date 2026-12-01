@@ -20,6 +20,21 @@
 | [05-long-term-monetization.md](05-long-term-monetization.md) | Long-term view and monetization options | done (LT-01..10, MON-00..12) |
 | [00-decisions-summary.md](00-decisions-summary.md) | One page of decisions for the owner, written last | done (D-1..D-9) |
 
+## Implementation progress
+
+After the review, the findings marked "Decision needed: no" are being done one commit each (title `<ID>: …`); each
+done finding has a **Status:** line under it. As of 2026-12-01 (JVM suite: 317 tests, 0 failed, 0 skipped):
+
+| Area | Done |
+|---|---|
+| 01 Architecture | ARCH-04, ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration) |
+| 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-03, RES-06 (ordering; failure record waits for RES-04 / D-4) |
+| 03 Production | PROD-06, PROD-13, PROD-19 |
+| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-12, UX-13, UX-16, UX-20, UX-22, UX-24 |
+
+Next without a decision: UX-31, UX-33, UX-27, UX-32, UX-17, ARCH-06/07/08/10/16/17, RES-07 (tests). Device checks
+for the UI items are pending until the TRK-09 freeze ends (not before 2026-12-07).
+
 ## Finding format
 
 ```
