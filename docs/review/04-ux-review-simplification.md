@@ -405,6 +405,8 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Decision needed from the owner:** yes — per-goal reminder switch for screen-time and fitness goals too?
 
 ### UX-24: No string resources: ~530 hard-coded UI strings, including notification texts in the domain layer
+- **Status:** clock part done 2026-12-01: the reminder picker and reminder times follow the phone's 12/24-hour
+  setting. Moving strings to resources waits for the localization decision (D-8).
 - **Severity / value:** medium (high if localization is planned) · **Effort:** L
 - **Evidence:** `app/src/main/res/values/strings.xml` has 5 strings (app name, tab labels); zero `stringResource(`
   calls in `feature/` and `core/` (searched); ~530 lines with UI literals (`Text("…")`, `contentDescription = "…"`,

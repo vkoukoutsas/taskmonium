@@ -172,6 +172,12 @@ class PersonalGoalsViewModelTest {
     }
 
     @Test
+    fun `reminder times follow the phone's 12 or 24 hour clock`() {
+        assertThat(clockText(8 * 60, is24Hour = true, java.util.Locale.US)).isEqualTo("08:00")
+        assertThat(clockText(18 * 60 + 30, is24Hour = false, java.util.Locale.US)).isEqualTo("6:30 PM")
+    }
+
+    @Test
     fun `an overdue goal is as urgent as a limit that is over`() {
         fun item(id: Long, status: RuleStatus) = RuleProgressItem(
             RuleProgress(vitamin.copy(id = id), 0, status),

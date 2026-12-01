@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,8 @@ import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.ui.label
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** CUS-05: name and emoji (D9), "Done / not done" or "An amount" with its unit and "+" step, and the goal type (D6). */
@@ -153,6 +157,7 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
     var pickTime by rememberSaveable { mutableStateOf(false) }
     val minute = form.reminderMinute
     val canRemind = form.type == RuleType.MIN_GOAL
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Reminder")
         ListItem(
@@ -175,12 +180,14 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
                 FilterChip(
                     selected = minute == UsageRule.REMINDER_ANY_TIME,
                     onClick = { onEvent(RuleEditorEvent.SetReminder(UsageRule.REMINDER_ANY_TIME)) },
-                    label = { Text("Any time 10:30–18:30") },
+                    label = {
+                        Text("Any time ${clockText(ANY_TIME_FROM, is24Hour)}–${clockText(ANY_TIME_UNTIL, is24Hour)}")
+                    },
                 )
                 FilterChip(
                     selected = minute >= 0,
                     onClick = { pickTime = true },
-                    label = { Text(if (minute >= 0) "At ${clockText(minute)}" else "At a time…") },
+                    label = { Text(if (minute >= 0) "At ${clockText(minute, is24Hour)}" else "At a time…") },
                 )
             }
             Hint("Reminders can arrive up to 15 minutes late.")
@@ -189,6 +196,7 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
     if (pickTime) {
         ReminderTimeDialog(
             initialMinute = minute?.takeIf { it >= 0 } ?: DEFAULT_REMINDER_MINUTE,
+            is24Hour = is24Hour,
             onPick = {
                 onEvent(RuleEditorEvent.SetReminder(it))
                 pickTime = false
@@ -200,11 +208,11 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimeDialog(initialMinute: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun ReminderTimeDialog(initialMinute: Int, is24Hour: Boolean, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(
         initialHour = initialMinute / MINUTES_PER_HOUR,
         initialMinute = initialMinute % MINUTES_PER_HOUR,
-        is24Hour = true,
+        is24Hour = is24Hour,
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -222,11 +230,17 @@ private fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** "08:00". */
-internal fun clockText(minuteOfDay: Int): String =
-    String.format(Locale.ROOT, "%02d:%02d", minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR)
+/** UX-24: "08:00" or "8:00 AM", following the phone's 12/24-hour setting. */
+internal fun clockText(minuteOfDay: Int, is24Hour: Boolean, locale: Locale = Locale.getDefault()): String {
+    val time = LocalTime.of(minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR)
+    return time.format(DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale))
+}
 
 private const val MINUTES_PER_HOUR = 60
+
+/** The shared "any time" reminder window (RuleNotificationPlanner REMINDER_FROM / REMINDER_UNTIL). */
+private const val ANY_TIME_FROM = 10 * MINUTES_PER_HOUR + 30
+private const val ANY_TIME_UNTIL = 18 * MINUTES_PER_HOUR + 30
 private const val DEFAULT_REMINDER_MINUTE = 8 * MINUTES_PER_HOUR
 
 private val ICONS = listOf("💊", "💧", "📖", "🏃", "🧘", "🦷", "🥗", "😴", "📞", "💰", "🧹", "🌱", "✍️", "☕")
