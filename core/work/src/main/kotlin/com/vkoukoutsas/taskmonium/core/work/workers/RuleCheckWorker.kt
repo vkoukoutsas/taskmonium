@@ -7,6 +7,8 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerParameters
 import com.vkoukoutsas.taskmonium.core.domain.CheckRuleNotificationsUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RuleNotification
+import com.vkoukoutsas.taskmonium.core.domain.RuleNotificationKind
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -27,8 +29,7 @@ internal class RuleCheckWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         if (!notifier.canPost()) return Result.success() // nothing to show; the next run checks again
-        val posted = notifier.post(checkRules.due())
-        checkRules.markPosted(posted)
+        deliver(checkRules.due(), notifier::post, checkRules::markPosted)
         return Result.success()
     }
 
@@ -41,3 +42,22 @@ internal class RuleCheckWorker @AssistedInject constructor(
         private val INTERVAL: Duration = Duration.ofMinutes(15)
     }
 }
+
+/**
+ * RES-06: the order of posting and recording, for a process that dies in between. Reminders and "goal reached" are
+ * recorded first: a missed reminder is better than the same one again 15 minutes later. Limit warnings are recorded
+ * after posting: a repeated 100 % warning is better than a missed one.
+ */
+internal suspend fun deliver(
+    due: List<RuleNotification>,
+    post: (List<RuleNotification>) -> List<RuleNotification>,
+    markPosted: suspend (List<RuleNotification>) -> Unit,
+) {
+    if (due.isEmpty()) return
+    val (limits, once) = due.partition { it.kind in LIMIT_KINDS }
+    if (once.isNotEmpty()) markPosted(once)
+    val posted = post(once + limits)
+    markPosted(posted.filter { it.kind in LIMIT_KINDS })
+}
+
+private val LIMIT_KINDS = setOf(RuleNotificationKind.LIMIT_WARNING, RuleNotificationKind.LIMIT_REACHED)

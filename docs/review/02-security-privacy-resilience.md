@@ -306,6 +306,9 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   `runCatching` and record the failure. B) Leave as is.
 - **Recommendation:** A, together with RES-04's failure recording.
 - **Decision needed from the owner:** no.
+- **Status:** A (ordering) done 2026-12-01: `deliver()` in `RuleCheckWorker.kt` records goal reminders and "goal
+  reached" before posting and limit warnings only after they were posted (`DeliverTest`, 3 tests). The
+  `runCatching` + failure record waits for RES-04 (decision D-4).
 
 ### RES-07: Clock and time-zone changes — mostly handled, a few edges untested
 - **Severity / value:** low · **Effort:** S (tests)
