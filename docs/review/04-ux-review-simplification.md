@@ -250,6 +250,11 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   bottom Archive button.
 - **Recommendation:** A + a discard-changes confirmation when the form is dirty.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: app bar ✕ · title · **Save** · ⋮ (Archive for personal goals, Delete); the bottom
+  Save and Archive buttons are gone; the Delete dialog is Cancel / Delete and its text points to Archive; ✕ or back
+  with unsaved edits asks "Discard changes?" (`RuleEditorUiState.Editing.isDirty`, tested in
+  `RuleEditorViewModelTest`). The Archive "text link" inside the dialog was not added: Archive is one tap away in ⋮.
+  Pending on a device: a visual check of the app bar on a narrow screen.
 
 ### UX-14: Goals tab shows every goal twice (tiles grid, then the same items as rows) plus a summary card
 - **Severity / value:** high · **Effort:** S–M

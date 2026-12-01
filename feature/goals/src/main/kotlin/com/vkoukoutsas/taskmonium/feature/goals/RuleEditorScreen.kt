@@ -2,6 +2,7 @@
 
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,16 +22,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -39,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -108,28 +111,28 @@ internal fun RuleEditorContent(
 ) {
     val editing = uiState as? RuleEditorUiState.Editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // UX-13: closing (✕ or back) with unsaved edits asks first.
+    val close: () -> Unit = {
+        if (editing?.isDirty == true) {
+            confirmDiscard = true
+        } else {
+            onClose()
+        }
+    }
+    BackHandler(enabled = editing?.isDirty == true) { confirmDiscard = true }
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        when {
-                            editing?.isNew == false -> "Edit"
-                            editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
-                            editing?.domain == TrackingDomain.CUSTOM -> "New personal goal"
-                            else -> "New goal or limit"
-                        },
-                    )
-                },
+                title = { Text(editorTitle(editing)) },
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                 },
                 actions = {
-                    if (editing?.isNew == false) {
-                        IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Delete")
-                        }
+                    if (editing != null) {
+                        TextButton(onClick = { onEvent(RuleEditorEvent.Save) }) { Text("Save") }
+                        if (!editing.isNew) EditorMenu(editing, onEvent, onDelete = { confirmDelete = true })
                     }
                 },
             )
@@ -151,37 +154,91 @@ internal fun RuleEditorContent(
         }
     }
     if (confirmDelete) {
-        val custom = editing?.takeIf { it.domain == TrackingDomain.CUSTOM }
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(if (custom != null) "Delete this goal?" else "Delete this rule?") },
-            text = { Text(custom?.let { deleteCustomText(it.entryCount) } ?: "Usage history is not affected.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onEvent(RuleEditorEvent.Delete)
-                }) { Text("Delete") }
+        DeleteDialog(
+            custom = editing?.takeIf { it.domain == TrackingDomain.CUSTOM },
+            onDelete = {
+                confirmDelete = false
+                onEvent(RuleEditorEvent.Delete)
             },
-            dismissButton = {
-                Row {
-                    if (custom?.isArchived == false) {
-                        TextButton(onClick = {
-                            confirmDelete = false
-                            onEvent(RuleEditorEvent.Archive)
-                        }) { Text("Archive") }
-                    }
-                    TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
-                }
+            onDismiss = { confirmDelete = false },
+        )
+    }
+    if (confirmDiscard) {
+        DiscardDialog(
+            onDiscard = {
+                confirmDiscard = false
+                onClose()
             },
+            onDismiss = { confirmDiscard = false },
         )
     }
 }
 
-/** D8: names what a delete removes and offers Archive, which keeps it. */
+private fun editorTitle(editing: RuleEditorUiState.Editing?): String = when {
+    editing?.isNew == false -> "Edit"
+    editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
+    editing?.domain == TrackingDomain.CUSTOM -> "New personal goal"
+    else -> "New goal or limit"
+}
+
+@Composable
+private fun DeleteDialog(custom: RuleEditorUiState.Editing?, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (custom != null) "Delete this goal?" else "Delete this rule?") },
+        text = { Text(custom?.let { deleteCustomText(it.entryCount) } ?: "Usage history is not affected.") },
+        confirmButton = { TextButton(onClick = onDelete) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** UX-13: closing with unsaved edits. */
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Discard changes?") },
+        text = { Text("Your edits will be lost.") },
+        confirmButton = { TextButton(onClick = onDiscard) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep editing") } },
+    )
+}
+
+/** UX-13: Archive (personal goals) and Delete live in the overflow menu, once each. */
+@Composable
+private fun EditorMenu(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit, onDelete: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (state.domain == TrackingDomain.CUSTOM && !state.isArchived) {
+                // CUS-10: hides the goal and keeps what was logged; restore it from Goals ⋮ Archived goals.
+                DropdownMenuItem(
+                    text = { Text("Archive") },
+                    leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        onEvent(RuleEditorEvent.Archive)
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Delete") },
+                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+/** D8: names what a delete removes and points to Archive (⋮), which keeps it. */
 internal fun deleteCustomText(entries: Int): String = when (entries) {
     0 -> "Nothing has been logged for it yet."
-    1 -> "This also deletes the 1 entry you logged. Archive keeps it."
-    else -> "This also deletes the $entries entries you logged. Archive keeps them."
+    1 -> "This also deletes the 1 entry you logged. Archive instead keeps it."
+    else -> "This also deletes the $entries entries you logged. Archive instead keeps them."
 }
 
 @Composable
@@ -235,13 +292,6 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             checked = form.enabled,
             onCheckedChange = { onEvent(RuleEditorEvent.SetEnabled(it)) },
         )
-        Button(onClick = { onEvent(RuleEditorEvent.Save) }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
-        if (custom && !state.isNew && !state.isArchived) {
-            // CUS-10: hides the goal and keeps what was logged; restore it from Goals ⋮ Archived goals.
-            OutlinedButton(onClick = { onEvent(RuleEditorEvent.Archive) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Archive")
-            }
-        }
     }
 }
 

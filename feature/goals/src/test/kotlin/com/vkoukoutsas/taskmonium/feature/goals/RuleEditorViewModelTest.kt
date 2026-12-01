@@ -135,6 +135,23 @@ class RuleEditorViewModelTest {
         assertThat(state.form.amount).isEqualTo(10_000)
     }
 
+    /** UX-13: closing asks only when something was changed. */
+    @Test
+    fun `the form is dirty only after a change and clean again when undone`() = runTest {
+        val id = rules.saveRule(UsageRule(0, RuleTarget.App("com.duolingo"), RuleType.LIMIT, 30))
+        val vm = viewModel(ruleId = id)
+        assertThat(vm.editing().isDirty).isFalse()
+        vm.onEvent(RuleEditorEvent.SetAmount(45))
+        assertThat(vm.editing().isDirty).isTrue()
+        vm.onEvent(RuleEditorEvent.SetAmount(30))
+        assertThat(vm.editing().isDirty).isFalse()
+
+        val fresh = viewModel(domain = "FITNESS")
+        assertThat(fresh.editing().isDirty).isFalse()
+        fresh.onEvent(RuleEditorEvent.SetAmount(9000))
+        assertThat(fresh.editing().isDirty).isTrue()
+    }
+
     @Test
     fun `saving without a target shows the problem and saves nothing`() = runTest {
         val vm = viewModel()

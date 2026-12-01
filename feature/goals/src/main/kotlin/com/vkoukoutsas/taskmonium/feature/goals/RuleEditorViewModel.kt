@@ -108,6 +108,8 @@ sealed interface RuleEditorUiState {
         /** CUS-05 (D8): entries a delete would remove, named in the confirmation. */
         val entryCount: Int = 0,
         val isArchived: Boolean = false,
+        /** UX-13: the form differs from what was opened, so closing asks before discarding. */
+        val isDirty: Boolean = false,
     ) : RuleEditorUiState {
         val fitnessChoice: FitnessChoice?
             get() = (form.target as? RuleTarget.Fitness)?.let { target ->
@@ -182,6 +184,9 @@ class RuleEditorViewModel @Inject constructor(
 
     private var original: UsageRule? = null
     private val form = MutableStateFlow<RuleForm?>(null)
+
+    /** The form as opened, to tell whether there is anything to lose (UX-13). */
+    private var openedForm: RuleForm? = null
     private val kind = MutableStateFlow<TargetKind?>(null)
     private val showProblems = MutableStateFlow(false)
     private val notFound = MutableStateFlow(false)
@@ -223,6 +228,7 @@ class RuleEditorViewModel @Inject constructor(
                 form.value = RuleForm(target)
                 kind.value = target?.kind()
             }
+            openedForm = form.value
         }
     }
 
@@ -256,6 +262,7 @@ class RuleEditorViewModel @Inject constructor(
                 problems = problems(current),
                 showProblems = show,
                 kind = currentKind,
+                isDirty = openedForm != null && current != openedForm,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RuleEditorUiState.Loading)
