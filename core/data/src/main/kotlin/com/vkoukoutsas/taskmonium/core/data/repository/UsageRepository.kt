@@ -56,8 +56,13 @@ internal class OfflineFirstUsageRepository @Inject constructor(
 ) : UsageRepository {
 
     override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean): Flow<List<AppUsage>> =
-        sessionDao.observeAppUsageInRange(range.fromMillis, range.toMillis, range.scanFromDay(), range.scanToDay())
-            .map { rows -> rows.filter { includeExcluded || !it.isExcluded }.map { it.toAppUsage() } }
+        sessionDao.observeAppUsageInRange(
+            range.fromMillis,
+            range.toMillis,
+            range.scanFromDay(),
+            range.scanToDay(),
+            includeExcluded,
+        ).map { rows -> rows.map { it.toAppUsage() } }
 
     override fun observeTotalInRange(range: TimeRange, packageName: String?): Flow<RangeTotal> =
         sessionDao.observeTotalInRange(

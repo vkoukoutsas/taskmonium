@@ -59,6 +59,30 @@ class FitnessDaoTest {
         assertThat(dao.observeSession("walk").first()?.steps).isEqualTo(4980.0) // values are kept on update
     }
 
+    /** ARCH-15: the index-walking "latest" queries still see every metric and the recent sessions. */
+    @Test
+    fun `latest hour covers every metric and latest end the recent sessions`() = runTest {
+        assertThat(dao.latestHourStart()).isNull()
+        assertThat(dao.latestSessionEnd()).isNull()
+        dao.upsertHours(
+            listOf(
+                hour(5, 10.0),
+                FitnessHourEntity("distance", 9 * HOUR, 1.0, 1),
+                FitnessHourEntity("active", 7 * HOUR, 1.0, 1),
+            ),
+        )
+        assertThat(dao.latestHourStart()).isEqualTo(9 * HOUR)
+
+        dao.upsertSessionsWithValues(
+            listOf(
+                session("hike", start = 0, end = 30 * HOUR), // started earlier, ended last
+                session("walk", start = 20 * HOUR, end = 21 * HOUR),
+            ),
+            emptyList(),
+        )
+        assertThat(dao.latestSessionEnd()).isEqualTo(30 * HOUR)
+    }
+
     private fun hour(index: Long, steps: Double, synced: Long = 1) =
         FitnessHourEntity("steps", index * HOUR, steps, synced)
 

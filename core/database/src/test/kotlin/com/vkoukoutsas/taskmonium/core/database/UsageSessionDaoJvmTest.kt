@@ -59,7 +59,7 @@ class UsageSessionDaoJvmTest {
             ),
         )
 
-        val rows = db.usageSessionDao().observeAppUsageInRange(0, 10_000, 99, 101).first()
+        val rows = db.usageSessionDao().observeAppUsageInRange(0, 10_000, 99, 101, includeExcluded = true).first()
         assertEquals(listOf("com.launcher", "com.example.a"), rows.map { it.packageName })
         assertEquals(listOf(true, false), rows.map { it.isExcluded }) // listed, flagged for Settings
         assertEquals(3_000L, rows.first { it.packageName == "com.example.a" }.foregroundMs)
@@ -67,6 +67,25 @@ class UsageSessionDaoJvmTest {
 
         val total = db.usageSessionDao().observeTotalInRange(0, 10_000, 99, 101, packageName = null).first()
         assertEquals(3_000L, total.foregroundMs) // launcher excluded
+
+        // ARCH-15: the per-app list filters excluded apps in SQL unless asked for them.
+        val visible = db.usageSessionDao().observeAppUsageInRange(0, 10_000, 99, 101, includeExcluded = false).first()
+        assertEquals(listOf("com.example.a"), visible.map { it.packageName })
+    }
+
+    /** ARCH-15: the latest end is found within the newest days, even when a later session carries an earlier day. */
+    @Test
+    fun latestSessionEndToleratesAZoneChangeBackwards() = runTest {
+        val dao = db.usageSessionDao()
+        assertEquals(null, dao.latestSessionEnd())
+        dao.insertAll(
+            listOf(
+                session("old", 1_000, 2_000, 1),
+                session("east", 3_000, 4_000, 11), // recorded at UTC+14
+                session("west", 5_000, 6_000, 10), // later, recorded at UTC-12: one day earlier
+            ),
+        )
+        assertEquals(6_000L, dao.latestSessionEnd())
     }
 
     @Test
@@ -91,7 +110,8 @@ class UsageSessionDaoJvmTest {
 
         dao.replaceFrom(cutoffMillis = 5_000, minDayEpoch = 3, sessions = listOf(session("new", 5_000, 9_000, 5)))
 
-        val rows = dao.observeAppUsageInRange(0, DAY, 4, 6).first().associate { it.packageName to it.foregroundMs }
+        val rows = dao.observeAppUsageInRange(0, DAY, 4, 6, includeExcluded = true).first()
+            .associate { it.packageName to it.foregroundMs }
         assertEquals(mapOf("old" to 1_000L, "span" to 1_000L, "new" to 4_000L), rows)
         assertEquals(9_000L, dao.latestSessionEnd())
     }
@@ -129,7 +149,7 @@ class UsageSessionDaoJvmTest {
         val to = day100 + DAY + 15 * HOUR
         val dao = db.usageSessionDao()
 
-        val apps = dao.observeAppUsageInRange(from, to, 99, 102).first()
+        val apps = dao.observeAppUsageInRange(from, to, 99, 102, includeExcluded = true).first()
         assertEquals(2 * HOUR + 30 * MIN, apps.single().foregroundMs)
         assertEquals(2, apps.single().sessionCount) // RANGE-12: the 14:00 session started before the range
         assertEquals(to, apps.single().lastUsedMs)
@@ -173,7 +193,8 @@ class UsageSessionDaoJvmTest {
         val day101 = dao.observeTotalInRange(midnight, 102 * DAY, 100, 102, packageName = null).first()
         assertEquals(11 * MIN, day101.foregroundMs)
         assertEquals(1, day101.sessionCount)
-        assertEquals(1, dao.observeAppUsageInRange(midnight, 102 * DAY, 100, 102).first().single().sessionCount)
+        val opens = dao.observeAppUsageInRange(midnight, 102 * DAY, 100, 102, includeExcluded = true).first()
+        assertEquals(1, opens.single().sessionCount)
 
         val empty = dao.observeTotalInRange(
             midnight + 5 * MIN,

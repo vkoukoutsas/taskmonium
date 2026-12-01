@@ -21,10 +21,21 @@ interface GoalEntryDao {
     @Insert
     suspend fun insert(entry: GoalEntryEntity): Long
 
-    /** Totals per goal of the entries in `[fromDay, toDay]`. */
+    /**
+     * Totals per goal of the entries in `[fromDay, toDay]`. ARCH-15: the index is (rule_uid, day), so the goals are
+     * walked one by one on it and each reads only its days, instead of scanning every entry.
+     */
     @Query(
-        "SELECT rule_uid, SUM(amount) AS total, MAX(day) AS last_day FROM goal_entries " +
-            "WHERE day >= :fromDay AND day <= :toDay GROUP BY rule_uid",
+        """
+        WITH RECURSIVE g(uid) AS (
+            SELECT MIN(rule_uid) FROM goal_entries
+            UNION ALL
+            SELECT (SELECT MIN(e.rule_uid) FROM goal_entries e WHERE e.rule_uid > g.uid) FROM g WHERE g.uid IS NOT NULL
+        )
+        SELECT e.rule_uid, SUM(e.amount) AS total, MAX(e.day) AS last_day
+        FROM g JOIN goal_entries e ON e.rule_uid = g.uid AND e.day >= :fromDay AND e.day <= :toDay
+        GROUP BY e.rule_uid
+        """,
     )
     fun observeTotals(fromDay: Long, toDay: Long): Flow<List<GoalTotalRow>>
 

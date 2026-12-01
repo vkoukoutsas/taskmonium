@@ -30,7 +30,22 @@ interface FitnessDao {
     )
     fun observeHours(metric: String, fromMs: Long, toMs: Long): Flow<List<FitnessHourEntity>>
 
-    @Query("SELECT MAX(start_ms) FROM fitness_hourly")
+    /**
+     * Start of the newest hour of any metric. ARCH-15: the key is (metric, start_ms), so the metrics are walked one by
+     * one on it (a few index lookups) instead of scanning every hour.
+     */
+    @Query(
+        """
+        WITH RECURSIVE m(metric) AS (
+            SELECT MIN(metric) FROM fitness_hourly
+            UNION ALL
+            SELECT (SELECT MIN(h.metric) FROM fitness_hourly h WHERE h.metric > m.metric) FROM m
+            WHERE m.metric IS NOT NULL
+        )
+        SELECT MAX((SELECT MAX(h.start_ms) FROM fitness_hourly h WHERE h.metric = m.metric)) FROM m
+        WHERE m.metric IS NOT NULL
+        """,
+    )
     suspend fun latestHourStart(): Long?
 
     @Query("SELECT MIN(start_ms) FROM fitness_hourly")
@@ -73,7 +88,16 @@ interface FitnessDao {
     )
     fun observeSession(hcId: String): Flow<ActivitySessionRow?>
 
-    @Query("SELECT MAX(end_ms) FROM activity_sessions")
+    /**
+     * End of the latest session. ARCH-15: looks only at sessions that started in the last two days of the data (the
+     * start_ms index). A session longer than that is missed, which only makes the caller start a catch-up earlier.
+     */
+    @Query(
+        """
+        SELECT MAX(end_ms) FROM activity_sessions
+        WHERE start_ms >= (SELECT MAX(start_ms) FROM activity_sessions) - 172800000
+        """,
+    )
     suspend fun latestSessionEnd(): Long?
 
     @Query("SELECT MIN(start_ms) FROM activity_sessions")

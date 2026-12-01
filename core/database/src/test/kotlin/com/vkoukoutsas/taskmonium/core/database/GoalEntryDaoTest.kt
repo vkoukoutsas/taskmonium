@@ -33,8 +33,11 @@ class GoalEntryDaoTest {
         dao.insert(entry("a2", "water", day = 11, at = 2, amount = 3))
         dao.insert(entry("a3", "water", day = 12, at = 3, amount = 5)) // outside
         dao.insert(entry("b1", "vitamin", day = 10, at = 4, amount = 1))
+        dao.insert(entry("c1", "pages", day = 3, at = 5, amount = 9)) // a goal with nothing in the window
+        dao.insert(entry("d1", "yoga", day = 11, at = 6, amount = 1)) // walked past "pages" (ARCH-15)
 
         val totals = dao.observeTotals(10, 11).first().associateBy { it.ruleUid }
+        assertThat(totals.keys).containsExactly("water", "vitamin", "yoga")
         assertThat(totals.getValue("water").total).isEqualTo(5)
         assertThat(totals.getValue("water").lastDay).isEqualTo(11)
         assertThat(totals.getValue("vitamin").total).isEqualTo(1)

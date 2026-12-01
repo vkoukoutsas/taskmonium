@@ -300,6 +300,12 @@ deprecation suppressions; concentrated in goals/rules code.
   change). B) Add indices in the next migration.
 - **Recommendation:** A where possible now; B batched with ARCH-14.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01 (no schema change): `UsageSessionDao.latestSessionEnd` reads only the newest days on
+  the `day_epoch` index (2 days of margin for zone changes); `FitnessDao.latestHourStart` and
+  `GoalEntryDao.observeTotals` walk the leading key column (metric / rule_uid) with a recursive CTE, so each lookup
+  uses the existing composite index; `FitnessDao.latestSessionEnd` looks at sessions started within 2 days of the
+  newest start (a longer session can only make the catch-up start earlier); `observeAppUsageInRange` filters
+  excluded apps in SQL (`includeExcluded` parameter). JVM DAO tests cover each. B (real indices) stays with ARCH-14.
 
 ### ARCH-16: Module boundaries are documented but not enforced, and core layers are heavier than needed
 - **Severity / value:** low–medium · **Effort:** S

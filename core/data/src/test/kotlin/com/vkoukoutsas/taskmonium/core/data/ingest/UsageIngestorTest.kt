@@ -421,6 +421,7 @@ class UsageIngestorTest {
             toMs: Long,
             fromDay: Long,
             toDay: Long,
+            includeExcluded: Boolean,
         ): Flow<List<AppDayUsageRow>> = emptyFlow()
         override fun observeTotalInRange(
             fromMs: Long,

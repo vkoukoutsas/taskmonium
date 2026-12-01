@@ -56,8 +56,17 @@ interface UsageSessionDao {
     @Insert
     suspend fun insertAll(sessions: List<UsageSessionEntity>)
 
-    /** End of the latest stored session, null when empty. Bounds a refresh whose data provenance is unknown. */
-    @Query("SELECT MAX(end_ms) FROM usage_sessions")
+    /**
+     * End of the latest stored session, null when empty. Bounds a refresh whose data provenance is unknown.
+     * ARCH-15: scans only the newest days on the day_epoch index. Two days of margin: a later session recorded in a
+     * zone up to 26 h behind can carry an earlier day.
+     */
+    @Query(
+        """
+        SELECT MAX(end_ms) FROM usage_sessions
+        WHERE day_epoch >= (SELECT MAX(day_epoch) FROM usage_sessions) - 2
+        """,
+    )
     suspend fun latestSessionEnd(): Long?
 
     // --- Ranges (RANGE-02/11) ---------------------------------------------------------------------------------------
@@ -67,7 +76,7 @@ interface UsageSessionDao {
     // session's day was recorded in the zone current at the time.
     // `packageName = NULL` means "all non-excluded apps"; a package name means "that app only, even if hidden".
 
-    /** Per-app clipped totals for a range, with metadata. Excluded apps are included (flagged) for Settings. */
+    /** Per-app clipped totals for a range, with metadata. Excluded apps only with [includeExcluded] (flagged). */
     @Query(
         """
         SELECT s.package_name AS packageName,
@@ -83,11 +92,18 @@ interface UsageSessionDao {
         LEFT JOIN apps a ON a.package_name = s.package_name
         WHERE s.day_epoch BETWEEN :fromDay AND :toDay
           AND s.end_ms > :fromMs AND s.start_ms < :toMs AND :fromMs < :toMs
+          AND (:includeExcluded OR COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0)
         GROUP BY s.package_name
         ORDER BY foregroundMs DESC
         """,
     )
-    fun observeAppUsageInRange(fromMs: Long, toMs: Long, fromDay: Long, toDay: Long): Flow<List<AppDayUsageRow>>
+    fun observeAppUsageInRange(
+        fromMs: Long,
+        toMs: Long,
+        fromDay: Long,
+        toDay: Long,
+        includeExcluded: Boolean,
+    ): Flow<List<AppDayUsageRow>>
 
     /** Clipped total, opens and longest session for a range. */
     @Query(
