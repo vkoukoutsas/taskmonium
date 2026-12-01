@@ -52,6 +52,19 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: ./gradlew testReleaseUnitTest :app:bundleRelease
 
+      # Keep the signed AAB and mapping even if the Play upload fails. The very first upload must be done by hand
+      # in Play Console (the API can't upload to an app without a build), using THIS artifact so its versionCode
+      # matches the tag (docs/CICD.md, review PROD-13).
+      - name: Save bundle as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskmonium-${{ env.VERSION_NAME }}
+          path: |
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"

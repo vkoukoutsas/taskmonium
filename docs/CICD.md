@@ -6,7 +6,7 @@ Same pipeline design as tastymonium, minus Firebase. All workflows live in `.git
 |----------|---------|------|---------|
 | `ci.yml` | every PR + push to main | install SDK 37 → lint → unit tests → debug APK → **R8 release build** → upload reports, APK, lint SARIF | none |
 | `instrumented-tests.yml` | nightly, manual, push to main | `pixel9Api37DebugAndroidTest`: Gradle Managed Device, **Pixel 9 on Android 17**, ATD image, KVM | none |
-| `release.yml` | tag `vX.Y.Z` | versionCode from tag → signed AAB → Fastlane → Play **internal** track → GitHub Release (AAB + mapping) | `production` environment |
+| `release.yml` | tag `vX.Y.Z` | versionCode from tag → signed AAB → workflow artifact (AAB + mapping, 90 days) → Fastlane → Play **internal** track → GitHub Release (AAB + mapping) | `production` environment |
 | `promote.yml` | manual | move the same binary internal → alpha/beta/production (staged rollout) | `production` environment |
 
 ## Why SDK 37 is installed in CI
@@ -19,6 +19,18 @@ GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the new
 - Local builds: the current version with `-dev`, now `0.1.0-dev` / `1000` (raised 2026-12-01 for the usage,
   time-range, fitness and goal-tile features). Bump the fallback in `app/build.gradle.kts` with each minor or
   major step. Debug builds add `-debug` and the `.debug` applicationId suffix.
+- **Never upload a locally built AAB to Play.** The local fallback `versionCode` equals the code of the matching tag
+  (`1000` = `v0.1.0`), so a local upload would use up that code and CI's upload of the tag would be rejected. The
+  fallback is not lowered, because sideloaded builds on the phone would then be downgrades.
+
+## First Play upload (REL-03)
+The Play Publishing API can't upload to an app that has never had a build, so the first tag's Fastlane step fails.
+That is expected: `release.yml` saves the signed AAB and `mapping.txt` as a workflow artifact **before** the upload.
+1. Create the app in Play Console (applicationId `com.vkoukoutsas.taskmonium`, never changes).
+2. Push the first tag (owner only). When the run fails at "Upload to Play", download the artifact
+   `taskmonium-<version>` from the run page.
+3. Upload that AAB by hand to the internal track in Play Console (Play App Signing on, upload key as above).
+4. From the next tag on, CI uploads by itself.
 
 ## Signing
 - **Play App Signing**: Google holds the app-signing key, and we keep only an **upload key** (resettable if lost).

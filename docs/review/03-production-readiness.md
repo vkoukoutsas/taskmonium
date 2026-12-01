@@ -228,6 +228,9 @@
   production?
 
 ### PROD-13: Play account, app creation, upload key and the first upload
+- **Status:** gaps 1–2 handled 2026-12-01 with option A: `release.yml` saves the AAB + mapping as a workflow artifact
+  before Fastlane; CICD.md documents the first manual upload and "never upload a local AAB" (the fallback `1000` is
+  kept so sideloaded builds aren't downgrades). Gap 3 (account, upload key and its backup) is still open.
 - **Class:** Play blocker · **Effort:** S (plus account verification time)
 - **Evidence:** REL-01..04 all ☐. `docs/CICD.md` documents Play App Signing with an upload key, the `keytool`
   command and the GitHub `production` environment secrets. `release.yml` decodes the keystore, builds
