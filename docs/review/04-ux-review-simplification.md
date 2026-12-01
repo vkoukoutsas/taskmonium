@@ -162,6 +162,8 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   icon/emoji per category in addition to colour (also helps colour-blind users in charts).
 - **Recommendation:** A now; B is a nice-to-have.
 - **Decision needed from the owner:** no.
+- **Status:** option A done 2026-12-01: swatches are announced by name ("Teal", "Amber"…); the check mark is black
+  or white, whichever has the higher contrast on the swatch (`CategoryUiTest`). B open.
 
 ### UX-10: The rule editor is one long form with 6–8 sections; the personal-goal variant has ~45 controls
 - **Severity / value:** high · **Effort:** M

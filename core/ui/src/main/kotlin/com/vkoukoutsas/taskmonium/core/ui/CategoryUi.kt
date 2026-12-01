@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -105,7 +106,7 @@ fun CategoryEditDialog(
 @Composable
 private fun ColorChoices(selected: Long, onSelect: (Long) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryColors.palette.forEachIndexed { index, argb ->
+        CategoryColors.palette.forEach { argb ->
             val isSelected = argb == selected
             Box(
                 contentAlignment = Alignment.Center,
@@ -113,13 +114,43 @@ private fun ColorChoices(selected: Long, onSelect: (Long) -> Unit) {
                     .size(40.dp)
                     .background(Color(argb.toInt()), CircleShape)
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(argb) })
-                    .semantics { contentDescription = "Color ${index + 1}" },
+                    .semantics { contentDescription = categoryColorName(argb) },
             ) {
-                if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+                if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = checkTintOn(argb))
             }
         }
     }
 }
+
+/** Spoken names for [CategoryColors.palette], in the same order (UX-09). */
+private val PaletteNames = listOf(
+    "Teal",
+    "Blue",
+    "Deep purple",
+    "Pink",
+    "Red",
+    "Deep orange",
+    "Amber",
+    "Light green",
+    "Green",
+    "Brown",
+    "Blue grey",
+    "Purple",
+)
+
+/** The name TalkBack reads for a category color; a color outside the palette falls back to "Custom color". */
+internal fun categoryColorName(argb: Long): String =
+    PaletteNames.getOrNull(CategoryColors.palette.indexOf(argb)) ?: "Custom color"
+
+/**
+ * Black or white, whichever has the higher WCAG contrast on [argb], so the check mark stays visible on light
+ * palette entries such as amber (UX-09).
+ */
+internal fun checkTintOn(argb: Long): Color =
+    if (Color(argb.toInt()).luminance() > CHECK_LUMINANCE_THRESHOLD) Color.Black else Color.White
+
+/** Relative luminance where black and white have equal contrast: sqrt(1.05 × 0.05) − 0.05. */
+private const val CHECK_LUMINANCE_THRESHOLD = 0.179f
 
 /**
  * Pick the category of one app (DET-03): every category, "Uncategorized", and "New category".

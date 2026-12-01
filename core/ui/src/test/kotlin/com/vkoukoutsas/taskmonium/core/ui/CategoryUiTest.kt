@@ -1,0 +1,31 @@
+package com.vkoukoutsas.taskmonium.core.ui
+
+import androidx.compose.ui.graphics.Color
+import com.vkoukoutsas.taskmonium.core.model.CategoryColors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class CategoryUiTest {
+
+    @Test
+    fun everyPaletteColorHasItsOwnName() {
+        val names = CategoryColors.palette.map(::categoryColorName)
+        assertEquals(CategoryColors.palette.size, names.toSet().size)
+        assert(names.none { it == "Custom color" })
+        assertEquals("Teal", categoryColorName(0xFF00897B))
+        assertEquals("Amber", categoryColorName(0xFFFFB300))
+    }
+
+    @Test
+    fun colorOutsideThePaletteIsCustom() {
+        assertEquals("Custom color", categoryColorName(0xFF123456))
+    }
+
+    @Test
+    fun checkMarkIsDarkOnAmberAndLightOnDeepPurple() {
+        assertEquals(Color.Black, checkTintOn(0xFFFFB300))
+        assertEquals(Color.White, checkTintOn(0xFF5E35B1))
+        assertNotEquals(checkTintOn(0xFFFFB300), checkTintOn(0xFF5E35B1))
+    }
+}
