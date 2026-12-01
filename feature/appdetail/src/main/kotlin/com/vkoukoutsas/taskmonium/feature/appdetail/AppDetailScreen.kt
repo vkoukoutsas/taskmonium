@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
@@ -252,7 +253,7 @@ private fun DetailList(
  * They always describe today, whatever period the chart shows.
  */
 private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: () -> Unit, onEditRule: (Long) -> Unit) {
-    item { SectionTitle("Goals & limits today") }
+    item { SectionHeader("Goals & limits today") }
     if (state.app.isExcluded) {
         item {
             Text(
@@ -286,7 +287,7 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
 }
 
 private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
-    item { SectionTitle("Sessions") }
+    item { SectionHeader("Sessions") }
     if (state.sessions.isEmpty()) {
         item { ListItem(content = { Text("Not used in this period") }) }
     }
@@ -315,7 +316,7 @@ private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
 /** Week / Month / 7 d: one row per day; Year: one row per month. Newest first, only buckets with usage. */
 private fun LazyListScope.bucketRows(state: AppDetailUiState.Success) {
     val used = state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
-    item { SectionTitle(if (state.period.bucketSize == BucketSize.MONTH) "By month" else "By day") }
+    item { SectionHeader(if (state.period.bucketSize == BucketSize.MONTH) "By month" else "By day") }
     if (used.isEmpty()) {
         item { ListItem(content = { Text("Not used in this period") }) }
     }
@@ -339,16 +340,6 @@ private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
                 style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             )
         },
-    )
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
     )
 }
 

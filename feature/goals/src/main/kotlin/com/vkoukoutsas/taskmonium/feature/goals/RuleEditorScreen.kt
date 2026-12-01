@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Amounts
@@ -244,23 +245,13 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
     }
 }
 
-@Composable
-internal fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { heading() },
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
     var pickApp by rememberSaveable { mutableStateOf(false) }
     val missingTarget = state.showProblems && RuleProblem.NO_TARGET in state.problems
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("For")
+        SectionHeader("For", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 TargetKind.APP to "An app",
@@ -339,7 +330,7 @@ private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onE
 @Composable
 private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Type")
+        SectionHeader("Type", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(RuleType.MIN_GOAL, RuleType.LIMIT, RuleType.MAX_GOAL).forEach { option ->
                 FilterChip(
@@ -381,12 +372,13 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
         is RulePeriod.Once -> "in total"
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(
+        SectionHeader(
             when {
                 custom?.kind == CustomKind.CHECK -> "How often, $per"
                 form.type == RuleType.MIN_GOAL -> "At least, $per"
                 else -> "At most, $per"
             },
+            inset = false,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FilledTonalIconButton(
@@ -422,7 +414,7 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
 private fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
     val locale = currentLocale()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Days")
+        SectionHeader("Days", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DayOfWeek.entries.forEach { day ->
                 FilterChip(

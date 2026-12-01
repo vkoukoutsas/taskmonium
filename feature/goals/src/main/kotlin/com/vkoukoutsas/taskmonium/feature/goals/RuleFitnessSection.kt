@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 
 /** FIT-13: steps or an activity group, and for activities minutes or sessions. Fitness goals are "at least". */
@@ -17,7 +18,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 internal fun FitnessTargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
     val choice = state.fitnessChoice
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("What")
+        SectionHeader("What", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FitnessChoice.entries.forEach { option ->
                 FilterChip(
@@ -28,7 +29,7 @@ internal fun FitnessTargetSection(state: RuleEditorUiState.Editing, onEvent: (Ru
             }
         }
         if (choice != null && choice != FitnessChoice.STEPS) {
-            SectionTitle("Count")
+            SectionHeader("Count", inset = false)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(RuleMetric.ACTIVITY_MINUTES to "Minutes", RuleMetric.ACTIVITY_SESSIONS to "Sessions")
                     .forEach { (metric, label) ->

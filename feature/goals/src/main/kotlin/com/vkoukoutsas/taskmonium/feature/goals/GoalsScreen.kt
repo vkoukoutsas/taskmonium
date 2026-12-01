@@ -69,6 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
@@ -528,14 +529,7 @@ private fun LazyListScope.section(
 ) {
     if (items.isEmpty()) return
     item(key = "header-$title") {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-                .semantics { heading() },
-        )
+        SectionHeader(title)
     }
     items(items, key = { "$title-${it.rule.id}" }) { item ->
         RuleProgressRow(

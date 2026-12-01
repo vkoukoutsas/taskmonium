@@ -139,6 +139,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** A, together with the other shared components (Banner, Summary card) that are duplicated
   across Today/Goals/Fitness.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: `SectionHeader` in `core:designsystem` (`labelLarge`, primary, `heading()`) replaces
+  the four local versions in App detail, Settings, Fitness, Goals and the rule editor. Shared Banner / Summary card
+  still open.
 
 ### UX-08: "Apps | Categories" looks like a segmented control but behaves like navigation, and loses the range
 - **Severity / value:** medium · **Effort:** S–M

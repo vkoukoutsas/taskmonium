@@ -42,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
@@ -208,7 +209,7 @@ private fun LazyListScope.goalsSection(goals: List<RuleProgressItem>, onEditRule
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
         ) {
-            SectionHeader("Goals today", Modifier.weight(1f))
+            SectionHeader("Goals today", Modifier.weight(1f), inset = false)
             TextButton(onClick = onAdd) { Text("Add goal") }
         }
     }
@@ -240,7 +241,6 @@ private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onAct
     item(key = "activities-header") {
         SectionHeader(
             if (group == null) "Walks, hikes and rides" else group.label,
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
         )
     }
     if (activities.isEmpty()) {
@@ -257,14 +257,4 @@ private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onAct
     items(activities, key = { "activity-${it.primary.id}" }) { cluster ->
         ActivityRow(cluster, state.today, Modifier.clickable { onActivityClick(cluster.primary.id) })
     }
-}
-
-@Composable
-internal fun SectionHeader(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.semantics { heading() },
-    )
 }

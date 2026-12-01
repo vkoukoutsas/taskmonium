@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
@@ -50,7 +51,7 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
     val custom = form.custom ?: return
     val missingName = state.showProblems && RuleProblem.NO_NAME in state.problems
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Goal")
+        SectionHeader("Goal", inset = false)
         OutlinedTextField(
             value = form.name,
             onValueChange = { onEvent(RuleEditorEvent.SetName(it)) },
@@ -78,7 +79,7 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Track it as")
+        SectionHeader("Track it as", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(CustomKind.CHECK to "Done / not done", CustomKind.AMOUNT to "An amount").forEach { (kind, label) ->
                 FilterChip(
@@ -95,7 +96,7 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Type")
+        SectionHeader("Type", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).forEach { option ->
                 FilterChip(
@@ -156,7 +157,7 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
     val canRemind = form.type == RuleType.MIN_GOAL
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Reminder")
+        SectionHeader("Reminder", inset = false)
         SwitchListItem(
             title = "Remind me",
             supportingText = if (canRemind) {

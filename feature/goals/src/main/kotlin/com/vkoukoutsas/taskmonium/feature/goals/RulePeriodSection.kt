@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.shortDate
 import java.time.Instant
@@ -55,7 +56,7 @@ internal fun PeriodSection(
     var pickDates by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(if (allowOnce) "Schedule" else "Period")
+        SectionHeader(if (allowOnce) "Schedule" else "Period", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (allowOnce) {
                 FilterChip(
