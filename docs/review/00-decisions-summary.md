@@ -1,7 +1,7 @@
 # Decisions summary: product review 2026-12
 
 For the product owner. One page of the decisions the review needs, in priority order. Each links to the findings
-with evidence and full options. Nothing has been implemented. Review baseline: commit `3b77a8c`, version 0.1.0 plus
+with evidence and full options. **All nine were decided on 2026-12-01 as recommended**; each section says what was done. Review baseline: commit `3b77a8c`, version 0.1.0 plus
 custom goals.
 
 | Area file | Findings |
@@ -30,12 +30,17 @@ custom goals.
   for now (you and a few people). **C)** Sideload / GitHub releases only.
 - **Recommendation:** B now, A after export/import (D-2) and the data-safety work (D-3). Your own history only moves
   to the Play build once export/import exists.
+- **Decided 2026-12-01: B now, A later** as recommended. No code change; the gate for A is D-2 (done) and D-3.
 
 ### D-2 Data safety before features (RES-08, RES-01, RES-02, RES-03, SEC-05)
 - **A)** Quick database copy ("Back up now" to a folder you choose, same-app restore) + rename-not-delete on
   corruption + copy before each migration, then the open export format. **B)** Only the full export format (M4).
   **C)** Rely on Android backup.
 - **Recommendation:** A, before any new feature. Needs: do export/import ship before production? (recommended yes).
+- **Decided 2026-12-01: A, export/import before production.** Done: Settings › Data & backup ("Back up now" to a
+  folder you choose, same-app restore with a check of the copy), a damaged database is renamed and kept instead of
+  deleted (RES-01), a copy before every migration (RES-02). Open: the open export format (M4), a larger piece of work;
+  see RES-08.
 
 ### D-3 Health data and backup (SEC-01, SEC-03, ARCH-09, PROD-03)
 - Should health and personal-goal data go to Google cloud backup? **A)** Keep (simple, verify policy). **B)** Move
@@ -44,11 +49,17 @@ custom goals.
   Health Connect, or keep imported data forever? Add "Delete my data" in-app?
 - **Recommendation:** B; keep both permissions with written reasons; mirror deletions within the sync window; add
   in-app delete.
+- **Decided 2026-12-01 as recommended.** Not in code yet: the separate fitness database file, deletion mirroring and
+  in-app "Delete my data" are each a larger change (a new database and its migration path) and wait for their own
+  work item. The written reasons for both Health Connect permissions go into the Play declaration (PROD-03).
 
 ### D-4 Failure visibility (RES-04)
 - **A)** On-device diagnostics (exit reasons, crash file, last worker results) with a "Share report" button.
   **B)** ACRA with an e-mail sender. **C)** Play vitals only.
 - **Recommendation:** A + Play vitals. No network needed.
+- **Decided 2026-12-01: A + Play vitals.** Done: Settings › Diagnostics (exit reasons, crashes kept on the phone,
+  last result of every background job, standby bucket, database size, safety copies) with "Share report"; workers
+  record failures (RES-06). See [ADR-0004](../adr/0004-local-only-room.md#diagnostics-d-4).
 
 ### D-5 Simplification direction (UX directions A/B/C, UX-11, ARCH-01)
 - **C)** Simple editor with "More options" (S–M). **B)** One goals list without domain tabs, "Add" offers goal types
@@ -56,12 +67,20 @@ custom goals.
 - One vocabulary: "At least" / "At most" + an "Alert me" switch, instead of Limit / Stay under.
 - **Recommendation:** C → B → A in that order, with the vocabulary change first. Pairs well with the per-domain
   rule refactor (ARCH-01/02) before any new domain.
+- **Decided 2026-12-01: vocabulary, then C, then B; A decided later.** Done: one vocabulary ("At least" / "At most"
+  + "Alert me when I get close"; "Paused"; never "rule" or "cap", see DESIGN.md "Words we use"); the editor shows a
+  summary line and folds days, pause, reminders and the "+" step into "More options" (UX-10 A); "Add" opens a sheet
+  of blank goals and examples per area; the Goals tab is one list of tiles for every area, without domain tabs,
+  summary card, pages or duplicate rows (UX-14 A, UX-17). ARCH-01/02 not started.
 
 ### D-6 Battery and performance budget (ARCH-05, ARCH-03/06/07)
 - Is a limit warning up to ~60 min late acceptable when far from the limit? How many years of history must stay
   fast; do you want a retention setting?
 - **Recommendation:** schedule the 15-min check only when notifying rules exist; measure with 300k sessions on the
   JVM before optimizing queries; no retention limit by default.
+- **Decided 2026-12-01 as recommended.** Done: the 15-minute check is scheduled only while a goal can notify; an
+  ingestion run that finds nothing new writes nothing (ARCH-06); screens refresh from Room instead of extra ticks
+  (ARCH-07). Pending: the 300k-session JVM measurement. No retention setting.
 
 ### D-7 Monetization (MON-00..12, LT-09)
 - **Path A)** Free app + one-time "Pro" ($4.99, launch $2.99) + supporter tiers, all via Play Billing.
@@ -73,17 +92,20 @@ custom goals.
 - Billing library adds network permissions to the manifest (undocumented; test removal on a spare phone).
 - **Recommendation:** decide after 1.0 is stable; plan Path A or A′ now so free features are never moved behind a
   paywall later (LT-09 public promises).
+- **Decided 2026-12-01: decide after 1.0; plan A or A′ now.** No code. The free list above is the promise.
 
 ### D-8 Localization (ARCH-13, UX-24, PROD-17)
 - About 117 `Text("…")` literals in screens and ~530 user-visible strings overall, including texts built in model
   and domain code. **A)** English only at launch, move strings to resources gradually. **B)** Externalize all before
   launch and add one or two languages.
 - **Recommendation:** A, but externalize before launch so plurals and the 12/24-hour clock are correct.
+- **Decided 2026-12-01: A, externalize before launch.** Not started; new copy follows DESIGN.md "Words we use".
 
 ### D-9 Roadmap shape (LT-01..08, ARCH-01)
 - Year 1: finish 1.0, widgets / Quick Settings tile, weekly report. Year 2: insights, Wear OS, local web viewer.
   Year 3: file-based multi-device merge, encrypted backup, family. Are more tracking domains coming?
 - Risk: Android developer verification (from 2026-09-30 in four countries, global 2027) affects F-Droid / sideload.
+- **Decided 2026-12-01: the roadmap above.** New tracking domains wait for the per-domain rule split (ARCH-01).
 
 ## Do without a decision (quick wins and hygiene)
 
@@ -107,4 +129,5 @@ custom goals.
 Play's health-data policy on Android backup; whether the GitHub repo is public (mapping file on releases); database
 growth per year; Room's corruption behavior (from docs, not reproduced); billing without the INTERNET permission;
 screen measurements and contrast ratios (from code, not a device). Device checks wait for the TRK-09 freeze to end
-(not before 2026-12-07).
+(not before 2026-12-07). The 2026-12-01 decision work (backup and restore, diagnostics, the new Goals tab and editor)
+is compiled and JVM-tested in part, not yet checked on a device or with instrumented tests.

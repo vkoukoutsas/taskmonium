@@ -130,8 +130,10 @@ practice, but it's not part of any public API contract and can vary by device. A
 are coarse. Consequences:
 
 - **History older than a few days exists only in our database.** Hence: no destructive migrations (ADR-0004), Auto
-  Backup includes the DB; export, a continuously updated mirror folder and import come in M4
+  Backup includes the DB; since D-2 (2026-12-01) Settings › Data & backup also writes a full copy to a file the
+  user picks and restores it. The open export format, a mirror folder and import with merge come in M4
   (DATA epic, [features/portability.md](features/portability.md)).
+- Nothing is deleted by age (D-6: no retention limit). An ingestion run that finds nothing new writes nothing (ARCH-06).
 - If the app wasn't run for longer than `SAFE_RECOMPUTE_DAYS` (3), the ingester only rewrites from the first event
   the OS still returns, because the start of the last-run day may already be gone from the OS.
 - First run backfills whatever the OS still has (up to 9 days). TRK-07 adds approximate older days from buckets.

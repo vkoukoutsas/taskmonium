@@ -27,25 +27,29 @@ done finding has a **Status:** line under it. As of 2026-12-01 (JVM suite: 326 t
 
 | Area | Done |
 |---|---|
-| 01 Architecture | ARCH-04, ARCH-08, ARCH-10 (A; B needs an emulator), ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration), ARCH-16 (A+B; C needs icon sources), ARCH-17 |
-| 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-03, RES-06 (ordering; failure record waits for RES-04 / D-4), RES-07 (tests) |
+| 01 Architecture | ARCH-04, ARCH-05 (A: the rule check only while a goal can notify; the hourly ingestion stays), ARCH-06, ARCH-07, ARCH-08, ARCH-10 (A; B needs an emulator), ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration), ARCH-16 (A+B; C needs icon sources), ARCH-17 |
+| 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-01, RES-02, RES-03, RES-04 (A), RES-06, RES-07 (tests; clock-ahead rule A), RES-08 (quick copy; the open export format is open) |
 | 03 Production | PROD-06, PROD-13, PROD-19 |
-| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-12, UX-13, UX-16, UX-20, UX-22, UX-24, UX-27, UX-31, UX-32, UX-33 |
+| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-10 (A), UX-11 (A+C), UX-12, UX-13, UX-14 (A), UX-16, UX-17, UX-20, UX-22, UX-24, UX-27, UX-31, UX-32, UX-33 |
 
-All findings marked "Decision needed: no" are done, apart from these, which wait for something:
+On 2026-12-01 the owner decided D-1..D-9 as recommended ([00-decisions-summary.md](00-decisions-summary.md)). The
+decided code work (D-2 A, D-4 A, D-5 vocabulary + C + B, D-6) is in one commit, compiled with targeted JVM tests;
+the full JVM suite, instrumented tests and device checks for it are pending.
+
+Still waiting for something:
 
 | Finding | Waits for |
 |---|---|
-| UX-17 | UX-14 / D-5 (how Today and Goals divide the work) |
-| ARCH-06, ARCH-07 | D-6 (grouped with the module and data-layer decision) |
-| RES-01, RES-02 | D-2 |
-| RES-04 | D-4 (failure record and retry policy) |
+| RES-08 open format | its own work item (M4); the quick copy is done |
+| D-3 code (separate fitness file, deletion mirroring, "Delete my data") | its own work item (new database file and migration path) |
+| D-6 measurement | the 300k-session JVM measurement (a test, deferred) |
+| D-5 Direction A, ARCH-01/02 | a later decision |
 | ARCH-15 B | ARCH-14's migration (batched, needs a Room schema change) |
 | ARCH-10 B | an emulator run (startup measurement) |
 | ARCH-16 C | replacement icon sources for `icons-extended` |
 
-Device checks for the UI items (UX-06, UX-13, UX-27, UX-31, UX-32, UX-33 and earlier) are pending until the TRK-09
-freeze ends (not before 2026-12-07).
+Device checks for the UI items (UX-06, UX-10, UX-11, UX-13, UX-14, UX-27, UX-31, UX-32, UX-33 and earlier, Data &
+backup, Diagnostics) are pending until the TRK-09 freeze ends (not before 2026-12-07).
 ## Finding format
 
 ```

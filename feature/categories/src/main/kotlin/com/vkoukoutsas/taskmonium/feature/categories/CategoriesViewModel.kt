@@ -125,10 +125,9 @@ class CategoriesViewModel @Inject constructor(
 
             CategoriesEvent.Resumed -> {
                 ticks.tryEmit(Unit)
-                viewModelScope.launch {
-                    usageRepository.refresh() // failures are shown on Today (TRK-13); stored data stays
-                    ticks.tryEmit(Unit)
-                }
+                // Failures are shown on Today (TRK-13); stored data stays. A run that stored data moves
+                // lastRefreshedAt, which the clock follows (ARCH-07), so no second tick.
+                viewModelScope.launch { usageRepository.refresh() }
             }
         }
     }

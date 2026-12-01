@@ -1,6 +1,5 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
@@ -48,86 +47,75 @@ import javax.inject.Inject
 sealed interface GoalsUiState {
     data object Loading : GoalsUiState
 
+    /**
+     * Direction B (D-5): one list for every area. Screen time, fitness and personal goals are tiles in one grid; the
+     * area is a property of a goal (its icon), not a tab.
+     */
     data class Success(
-        /** Every rule of both areas with today's progress, in the user's order (GOAL-15), new ones last. */
+        /** Every goal of every area with today's progress, in the user's order (GOAL-15), new ones last. */
         val allItems: List<RuleProgressItem>,
         val today: LocalDate,
-        /** The tab shown: Screen time or Fitness (FIT-13). */
-        val domain: TrackingDomain,
         /** Without usage access nothing can be measured: progress is hidden, never shown as zero (GOAL-01). */
         val hasUsageAccess: Boolean,
         val lastRefreshedAt: Long?,
         /** No successful refresh for a while: today's numbers may be behind. */
         val isStale: Boolean,
         val fitness: FitnessSyncStatus? = null,
-        /** GOAL-15: rule uids in the user's order; empty until the user reorders. */
+        /** GOAL-15: goal uids in the user's order, one order for all areas; empty until the user reorders. */
         val order: List<String> = emptyList(),
-        /** GOAL-15: the reorder list is shown instead of tiles and sections. */
+        /** GOAL-15: the reorder list is shown instead of the tiles. */
         val reordering: Boolean = false,
-        /** CUS-10: archived custom goals, newest first; shown from ⋮ on the Personal tab. */
+        /** CUS-10: archived personal goals, newest first; shown from ⋮. */
         val archived: List<UsageRule> = emptyList(),
         val showsArchived: Boolean = false,
-        /** CUS-07: the custom goal whose log sheet is open. */
+        /** CUS-07: the personal goal whose log sheet is open. */
         val logSheet: RuleProgressItem? = null,
     ) : GoalsUiState {
-        /** Every rule of the shown tab, including completed one-off goals. */
-        private val tabItems: List<RuleProgressItem> get() = allItems.filter { it.domain == domain }
-
-        /** CUS-10: one-off goals done before today: in the collapsed "Completed" section, newest first. */
-        val completed: List<RuleProgressItem>
-            get() = tabItems.filter { it.isCompletedBefore(today) }.sortedByDescending { it.progress.lastEntryDay }
-
-        /** The rules of the shown tab, without completed one-off goals. */
-        val items: List<RuleProgressItem> get() = tabItems.filterNot { it.isCompletedBefore(today) }
-
-        /** CUS-01 (D1): Screen time | Fitness (when turned on) | Personal. */
+        /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). */
         val domains: List<TrackingDomain>
             get() = TrackingDomain.entries.filter { it != TrackingDomain.FITNESS || fitness?.enabled == true }
 
-        val showsDomainTabs: Boolean get() = domains.size > 1
+        private val shown: List<RuleProgressItem> get() = allItems.filter { it.domain in domains }
 
-        val isPersonal: Boolean get() = domain == TrackingDomain.CUSTOM
+        /** CUS-10: one-off goals done before today: in the collapsed "Completed" group, newest first. */
+        val completed: List<RuleProgressItem>
+            get() = shown.filter { it.isCompletedBefore(today) }.sortedByDescending { it.progress.lastEntryDay }
+
+        /** Every goal shown, without completed one-off goals, in the user's order. */
+        val items: List<RuleProgressItem> get() = shown.filterNot { it.isCompletedBefore(today) }
+
+        /** Goals that don't run today and paused goals: one collapsed "Not today & paused" group (UX-14 A). */
+        val inactive: List<RuleProgressItem> get() = items.filter { it.progress.status in INACTIVE }
+
+        /** At least one goal of [domain] is shown: its banners (usage access, Health Connect) are relevant. */
+        fun has(domain: TrackingDomain): Boolean = items.any { it.domain == domain }
 
         /**
-         * Screen time is measured with usage access; fitness when Health Connect is connected or data exists; custom
-         * goals are logged in the app, so always.
+         * Screen time is measured with usage access; fitness when Health Connect is connected or data exists;
+         * personal goals are logged in the app, so always.
          */
-        val measured: Boolean
-            get() = when (domain) {
-                TrackingDomain.SCREEN_TIME -> hasUsageAccess
-                TrackingDomain.FITNESS -> fitness?.connected != false
-                TrackingDomain.CUSTOM -> true
-            }
+        fun measured(domain: TrackingDomain): Boolean = when (domain) {
+            TrackingDomain.SCREEN_TIME -> hasUsageAccess
+            TrackingDomain.FITNESS -> fitness?.connected != false
+            TrackingDomain.CUSTOM -> true
+        }
 
-        private val active get() = items.filter { it.progress.status !in INACTIVE }
-
-        /** CUS-06: Personal tab: recurring goals (today's, this week's…) and one-off goals, each with its section. */
-        val recurring: List<RuleProgressItem> get() = active.filter { it.rule.period !is RulePeriod.Once }
-        val oneOff: List<RuleProgressItem> get() = active.filter { it.rule.period is RulePeriod.Once }
-        val limits: List<RuleProgressItem> get() = active.filter { it.rule.type.isCap }
-        val goals: List<RuleProgressItem> get() = active.filter { it.rule.type == RuleType.MIN_GOAL }
-        val notToday: List<RuleProgressItem> get() = items.filter { it.progress.status == RuleStatus.NOT_ACTIVE_TODAY }
-        val paused: List<RuleProgressItem> get() = items.filter { it.progress.status == RuleStatus.PAUSED }
-
-        /** "2 of 3 limits respected" (GOAL-04 wording). */
-        val limitsRespected: Int get() = limits.count { it.progress.status != RuleStatus.EXCEEDED }
-        val goalsReached: Int get() = goals.count { it.progress.status == RuleStatus.REACHED }
-
-        /** GOAL-15: the user has put this tab's rules in an order of their own. */
+        /** GOAL-15: the user has put the goals in an order of their own. */
         val hasUserOrder: Boolean get() = items.any { it.rule.uid in order }
 
         /**
-         * GOAL-14: the ring at the top: the first running rule in the user's order (creation order until the user
+         * GOAL-14: the ring at the top: the first running goal in the user's order (creation order until the user
          * reorders). Null when nothing runs today.
          */
         val hero: RuleProgressItem? get() = items.firstOrNull { it.progress.status !in INACTIVE }
 
         /**
-         * GOAL-13 / GOAL-16: every other rule of the tab as a tile, goals and limits mixed: in the user's order when
-         * set (GOAL-15), otherwise most urgent first.
+         * GOAL-13 / GOAL-16: every other running goal as a tile, all areas mixed: in the user's order when set
+         * (GOAL-15), otherwise most urgent first. UX-14 A: all of them in one grid, no pages.
          */
         val tiles: List<RuleProgressItem>
-            get() = items.filter { it != hero }.let { if (hasUserOrder) it else tileOrder(it) }
+            get() = items.filter { it != hero && it.progress.status !in INACTIVE }
+                .let { if (hasUserOrder) it else tileOrder(it) }
     }
 }
 
@@ -166,12 +154,11 @@ private enum class Urgency { OVER, NEAR, GOAL_TO_DO, LIMIT_FINE, REACHED, NOT_TO
 sealed interface GoalsEvent {
     data object Resumed : GoalsEvent
     data object Refresh : GoalsEvent
-    data class SelectDomain(val domain: TrackingDomain) : GoalsEvent
 
-    /** GOAL-15: show or leave the reorder list of the shown tab. */
+    /** GOAL-15: show or leave the reorder list. */
     data class SetReordering(val reordering: Boolean) : GoalsEvent
 
-    /** GOAL-15: the shown tab's rules in their new order, top first. Saved right away. */
+    /** GOAL-15: the goals in their new order, top first. Saved right away. */
     data class SaveOrder(val ruleIds: List<Long>) : GoalsEvent
 
     /** CUS-06 (D2): the ✓ / + button of a custom goal. */
@@ -230,8 +217,7 @@ sealed interface GoalsMessage {
 }
 
 /**
- * GOAL-01 / FIT-13 / CUS-06: today's progress for every goal and limit, split into Screen time, Fitness and Personal.
- * The tab shown is kept in SavedStateHandle; [KEY_DOMAIN] from the route (a notification tap) picks the first one.
+ * GOAL-01 / FIT-13 / CUS-06: today's progress for every goal of every area, in one list (Direction B, D-5).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -245,7 +231,6 @@ class GoalsViewModel @Inject constructor(
     private val logCustomGoal: LogCustomGoalUseCase,
     private val entryRepository: GoalEntryRepository,
     private val userDataRepository: UserDataRepository,
-    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
@@ -262,10 +247,6 @@ class GoalsViewModel @Inject constructor(
 
     val messages: Flow<GoalsMessage> = messageChannel.receiveAsFlow()
 
-    private val domain = savedStateHandle.getStateFlow<String?>(KEY_DOMAIN, null).map { name ->
-        TrackingDomain.entries.firstOrNull { it.name == name } ?: TrackingDomain.SCREEN_TIME
-    }
-
     private val archived = ruleRepository.observeRules().map { rules ->
         rules.filter { it.domain == TrackingDomain.CUSTOM && it.isArchived }.sortedByDescending { it.archivedAt }
     }
@@ -277,15 +258,14 @@ class GoalsViewModel @Inject constructor(
             observeRuleProgress(snapshot),
             combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
             fitnessRepository.status,
-            combine(domain, ruleRepository.observeRuleOrder(), reordering, ::Triple),
+            combine(ruleRepository.observeRuleOrder(), reordering, ::Pair),
             custom,
-        ) { items, (access, lastRefreshed), fitness, (shown, order, reorder), (archivedRules, showArchived, sheetId) ->
+        ) { items, (access, lastRefreshed), fitness, (order, reorder), (archivedRules, showArchived, sheetId) ->
             GoalsUiState.Success(
                 allItems = applyUserOrder(items, order),
                 order = order,
                 reordering = reorder,
                 today = snapshot.today,
-                domain = if (shown == TrackingDomain.FITNESS && !fitness.enabled) TrackingDomain.SCREEN_TIME else shown,
                 hasUsageAccess = access,
                 lastRefreshedAt = lastRefreshed,
                 isStale = lastRefreshed == null || snapshot.nowMillis - lastRefreshed > STALE_AFTER_MILLIS,
@@ -317,12 +297,6 @@ class GoalsViewModel @Inject constructor(
             }
 
             GoalsEvent.Refresh -> refresh()
-
-            is GoalsEvent.SelectDomain -> {
-                reordering.value = false
-                showsArchived.value = false
-                savedStateHandle[KEY_DOMAIN] = event.domain.name
-            }
 
             is GoalsEvent.SetReordering -> reordering.value = event.reordering
 
@@ -363,7 +337,6 @@ class GoalsViewModel @Inject constructor(
         val name = (uiState.value as? GoalsUiState.Success)?.allItems?.firstOrNull { it.rule.id == ruleId }?.rule
         viewModelScope.launch {
             val result = logCustomGoal.quickLog(ruleId) ?: return@launch
-            ticks.tryEmit(Unit)
             name?.let { messageChannel.send(GoalsMessage.Logged(loggedText(it, result), result)) }
         }
     }
@@ -378,7 +351,6 @@ class GoalsViewModel @Inject constructor(
         viewModelScope.launch {
             val copy = rule.copy(id = 0, uid = "", period = RulePeriod.Once(state.today, due))
             val copyId = ruleRepository.saveRule(copy)
-            ticks.tryEmit(Unit)
             val undo = GoalsEvent.DeleteCopy(copyId)
             messageChannel.send(GoalsMessage.Changed("Added ${rule.customName} again", undo))
         }
@@ -388,7 +360,6 @@ class GoalsViewModel @Inject constructor(
         val rule = (uiState.value as? GoalsUiState.Success)?.archived?.firstOrNull { it.id == ruleId }
         viewModelScope.launch {
             ruleRepository.setArchived(ruleId, null)
-            ticks.tryEmit(Unit)
             val archivedAt = rule?.archivedAt ?: return@launch
             val undo = GoalsEvent.Rearchive(ruleId, archivedAt)
             messageChannel.send(GoalsMessage.Changed("Restored ${rule.customName}", undo))
@@ -398,14 +369,12 @@ class GoalsViewModel @Inject constructor(
     private fun daysAgo(days: Long): LocalDate? =
         (uiState.value as? GoalsUiState.Success)?.today?.minusDays(days)?.takeIf { days > 0 }
 
+    /** ARCH-07: no tick after a write; Room re-emits the changed tables to the open queries on its own. */
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch {
-            block()
-            ticks.tryEmit(Unit)
-        }
+        viewModelScope.launch { block() }
     }
 
-    /** The tab's new order first, then the other tab's rules in their current order, so both tabs keep theirs. */
+    /** The new order first, then goals not in the list (completed one-offs) in their current order. */
     private fun saveOrder(ruleIds: List<Long>) {
         val state = uiState.value as? GoalsUiState.Success ?: return
         val byId = state.allItems.associateBy { it.rule.id }
@@ -424,8 +393,8 @@ class GoalsViewModel @Inject constructor(
                 fitnessRepository.refreshConnection()
                 fitnessRepository.sync()
             } finally {
+                // ARCH-07: a run that stored data moves lastRefreshedAt, which the clock follows.
                 refreshing = false
-                ticks.tryEmit(Unit)
             }
         }
     }
@@ -433,9 +402,6 @@ class GoalsViewModel @Inject constructor(
     companion object {
         /** Same as the usage screen: two missed hourly runs. */
         const val STALE_AFTER_MILLIS = 2 * 60 * 60 * 1000L
-
-        /** Route argument and saved tab: SCREEN_TIME, FITNESS or CUSTOM. */
-        const val KEY_DOMAIN = "domain"
     }
 }
 

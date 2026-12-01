@@ -33,7 +33,7 @@ internal fun RuleForm.withCustomKind(kind: CustomKind): RuleForm {
     }
 }
 
-/** Custom goals have no hard limit (D6), and "Stay under" sends no reminder. */
+/** Custom goals never alert (D6), and "At most" sends no reminder. */
 internal fun RuleForm.withType(type: RuleType): RuleForm = when {
     custom == null -> copy(type = type)
     type == RuleType.LIMIT -> this

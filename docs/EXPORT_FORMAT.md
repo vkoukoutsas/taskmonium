@@ -1,5 +1,8 @@
 # Taskmonium export format, version 1 (DRAFT)
 
+> **Status 2026-12-01 (D-2):** not implemented yet. Until it is, Settings › Data & backup offers an exact copy of the
+> database (`VACUUM INTO`) with a restore into the same app; that copy is not this open format.
+
 > **Status:** draft for review (DATA-04). Nothing writes or reads this format yet. Once DATA-05 ships, this document
 > is a **public contract**: the Android importer, the mirror folder, and the planned web platform (WEB epic) all
 > depend on it. Change it only following [§7 Versioning](#7-versioning).

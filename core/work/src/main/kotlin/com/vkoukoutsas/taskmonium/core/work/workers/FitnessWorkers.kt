@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthConnectSync
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessImportScheduler
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
@@ -20,7 +21,6 @@ import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.time.Duration
 import javax.inject.Inject
@@ -35,23 +35,27 @@ internal class FitnessSyncWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val fitness: FitnessRepository,
     private val userData: UserDataRepository,
+    private val diagnostics: DiagnosticsRepository,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
         if (!userData.userPreferences.first().fitnessEnabled) return Result.success()
-        return when (fitness.sync()) {
-            is FitnessSyncResult.Failed -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+        return diagnostics.recordRun(NAME, runAttemptCount, MAX_ATTEMPTS) {
+            when (val result = fitness.sync()) {
+                is FitnessSyncResult.Failed -> RunResult.Failed(result.cause)
 
-            // Not connected, no background permission, or Health Connect asked to wait: the next run tries again.
-            else -> {
-                fitness.importIfNeeded()
-                Result.success()
+                // Not connected, no background permission, or Health Connect asked to wait: the next run tries again.
+                else -> {
+                    fitness.importIfNeeded()
+                    RunResult.Done
+                }
             }
         }
     }
 
     companion object {
         const val UNIQUE_PERIODIC = "fitness-sync-periodic"
+        const val NAME = "Fitness sync"
         private const val MAX_ATTEMPTS = 3
         private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
 
@@ -72,30 +76,27 @@ internal class FitnessHistoryImportWorker @AssistedInject constructor(
     @Assisted appContext: Context,
     @Assisted params: WorkerParameters,
     private val sync: HealthConnectSync,
+    private val diagnostics: DiagnosticsRepository,
 ) : CoroutineWorker(appContext, params) {
 
     // A crash would lose the retry schedule; the cursor is already saved, so a retry is all that's needed.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    override suspend fun doWork(): Result = try {
-        when (sync.importHistory()) {
-            is FitnessSyncResult.Success -> Result.success()
+    override suspend fun doWork(): Result = diagnostics.recordRun(NAME, runAttemptCount, MAX_ATTEMPTS) {
+        when (val result = sync.importHistory()) {
+            is FitnessSyncResult.Success -> RunResult.Done
 
-            FitnessSyncResult.RateLimited -> Result.retry()
+            FitnessSyncResult.RateLimited -> RunResult.Retry
 
-            is FitnessSyncResult.Failed -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+            is FitnessSyncResult.Failed -> RunResult.Failed(result.cause)
 
             // No permission (also: no background permission while the app is closed) or no Health Connect:
             // the next sync or app start schedules the import again.
-            FitnessSyncResult.NotConnected, FitnessSyncResult.Unavailable -> Result.success()
+            FitnessSyncResult.NotConnected, FitnessSyncResult.Unavailable -> RunResult.Done
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
     }
 
     companion object {
         const val UNIQUE_NAME = "fitness-history-import"
+        const val NAME = "Fitness history import"
         private const val MAX_ATTEMPTS = 8
 
         fun request(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<FitnessHistoryImportWorker>()

@@ -9,7 +9,7 @@
 5. **Nothing one tap does is final (UX-31).** A one-tap change that removes or hides something (quick log, hide an
    app, remove an app from a category, delete a log entry, restore, do again) shows a snackbar with **Undo**. Dialogs
    are only for deletes that can't be undone (a rule with its log). Saving, archiving or deleting in the rule editor
-   closes it with a confirmation ("Limit saved") on the screen underneath.
+   closes it with a confirmation ("Goal saved") on the screen underneath.
 
 ## Navigation
 
@@ -20,7 +20,8 @@ flowchart LR
     Onboarding -->|access granted| Today
     Today -->|tap app| AppDetail
     Today -->|"Allow usage access"| Onboarding
-    Settings -->|M4| DataBackup[Data & backup]
+    Settings --> DataBackup[Data & backup]
+    Settings --> Diagnostics
     subgraph Tabs
         Today
         Categories
@@ -30,8 +31,9 @@ flowchart LR
 ```
 
 **Two areas (FIT-10, implemented 2026-11-30, option A):** the bottom bar becomes **Screen time · Fitness · Goals ·
-Settings**. Screen time is today's Today tab with Categories inside it ("Apps · Categories"). Fitness is new. Goals gets top tabs
-"Screen time | Fitness". Settings gets a Health Connect section. See [features/fitness.md](features/fitness.md).
+Settings**. Screen time is today's Today tab with Categories inside it ("Apps · Categories"). Fitness is new.
+Settings gets a Health Connect section. See [features/fitness.md](features/fitness.md). Goals had top tabs
+"Screen time | Fitness | Personal" until D-5 Direction B (2026-12-01): it is now one list for every area.
 
 - Bottom navigation bar on phones (Pixel 9), navigation rail on large screens (`NavigationSuiteScaffold`).
 - The bar is hidden on Onboarding and AppDetail.
@@ -48,11 +50,30 @@ Settings**. Screen time is today's Today tab with Categories inside it ("Apps ·
 | **Other (M2)** | Last row of the usage list ("Other · 4 apps not tracked · 1h 12m"); tap → per-app daily totals for the range; tap an app → its daily bars. No sessions or hourly view | Included in total screen time |
 | **App detail** | Selected-period total, opens, chart and session or bucket rows; Hide switch | Loading, success, empty, uninstalled; range freshness follow-up RANGE-13 |
 | **Categories** | (M2) category list with time + color; breakdown chart; tap → apps | placeholder now |
-| **Goals** | (M3) rules with progress bars (green / amber 80 % / red 100 %), create/edit sheet | placeholder now |
+| **Goals** (D-5 Direction B) | One list for every area, no domain tabs: the ring for the first running goal and tiles for every other running goal in one grid (user order, else most urgent first; no pages); then "Not today & paused (n)" and "Completed (n)", both collapsed. Banners only for areas that have goals. ⋮ → Archived goals; ⇅ → order. "Add" opens a sheet per area: "Your own … goal" plus examples | Loading; empty ("No goals yet" with examples from every area); no usage access or Health Connect: that area's tiles say "No data yet" |
+| **Goal editor** (D-5 Direction C) | A summary line naming every setting ("At most 1h 00m a day · alerts at 80 % and 100 %"); what it is for; At least / At most + "Alert me when I get close"; how often; amount; "More options" (days, Paused, a personal goal's aim and "+" step, reminder), open when one of them is set | New, editing, missing target (paused draft), validation errors |
 | **Fitness** (MF) | Range selector, chips (Steps · Walking & hiking · Cycling), total, average and change, chart, fitness goals, activities → Activity detail, sync status | Not installed / needs update, not connected, partial permissions, importing history, no data, background off, disconnected, ready. See [features/fitness.md](features/fitness.md) |
-| **Goals split** (MF) | Top tabs Screen time / Fitness, each with its own summary, sections, banners and editor | Fitness: Goals / Not active today / Paused, Health Connect banners |
+
 | **Settings** | Tracking (usage access status → system settings, hidden apps), Health Connect (MF), Data & backup (M4), Appearance (theme, dynamic color), Privacy, About | Loading, Success |
-| **Data & backup** (M4) | This device (label), backup folder (status, last written, change/stop), Export now, weekly backups, Import, devices + aliases | No folder / OK / Error ("Choose folder again"); export progress; import preview → report. See [features/portability.md](features/portability.md) |
+| **Data & backup** (D-2) | "Back up now" (system file picker, a copy of the whole database), "Restore from a backup" (checks the file and shows schema, days, sessions and goals before asking), copies kept on this phone (before an upgrade, before a restore, damaged) with Save / Restore, database size | Damaged-database notice; working; restore check failed; restart after restore. The planned M4 version (open export format, backup folder, weekly backups, import with merge) is in [features/portability.md](features/portability.md) |
+| **Diagnostics** (D-4) | Exit reasons, crashes kept on this phone (class names and code lines only), last run of each background job, standby bucket, database size, safety copies; "Share report" (share sheet, plain text); "Clear" | Loading, ready |
+
+## Words we use (UX-11, D-5)
+
+Check new copy against this list.
+
+| Say | For | Not |
+|---|---|---|
+| goal | anything the user sets on the Goals tab, of any area | rule, target, cap |
+| At least / At most | the two aims; "At least 8,000 steps a day", "At most 1h 00m a day" | Minimum, Stay under, Limit (as a type) |
+| Alert me when I get close | the switch on an "At most" goal that sends notifications at 80 % and 100 % | Hard limit |
+| limit | only an "At most" goal with alerts on, in running text and notifications | for goals without alerts |
+| Paused | a goal switched off; it keeps its log | Disabled, Off, Inactive |
+| Done / Reached | a goal met for its period | Evaluated, Satisfied |
+| Not today | a goal whose days don't include today | Not active today |
+
+Confirmations name the object: "Goal saved", "Goal deleted". The code keeps its own names (`UsageRule`, `LIMIT`,
+`MAX_GOAL`, `MIN_GOAL`); only user-visible text follows this list.
 
 ## Theming
 - Material 3. **Dynamic color on by default** (wallpaper colors; minSdk 31 guarantees support).

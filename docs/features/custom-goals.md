@@ -1,5 +1,8 @@
 # Design and plan: custom goals (CUS epic)
 
+> **Since 2026-12-01 (D-5):** the Goals tab is one list for every area (no domain tabs, no summary card, no pages)
+> and the editor says "At least" / "At most" with an "Alert me when I get close" switch instead of Limit / Stay under.
+> See [DESIGN.md](../DESIGN.md) "Goals", "Goal editor" and "Words we use". The text below is the earlier design.
 - **Status:** decided 2026-12-01 (the owner took the recommended answers to D1–D10); CUS-01–10 implemented the same
   day and JVM-tested. Pending: instrumented `MigrationTest` 4→5 and the device week (CUS-13), after the TRK-09 freeze.
   Deviations from the plan: the Personal tab is always shown (otherwise the first goal can't be added); amount

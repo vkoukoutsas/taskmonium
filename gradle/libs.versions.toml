@@ -26,6 +26,7 @@ composeBom = "2026.11.01"
 androidxCoreSplashscreen = "1.2.0"
 # Data
 room = "2.8.5"
+androidxSqlite = "2.6.2"             # RES-01: same as Room's; the open-helper factory is wrapped
 datastore = "1.3.0"
 androidxWork = "2.12.0"
 healthConnect = "1.1.0"            # FIT-01: Health Connect client (stable). connect-testing pins an alpha client, so it isn't used
@@ -74,6 +75,7 @@ androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
+androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "androidxSqlite" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidxWork" }

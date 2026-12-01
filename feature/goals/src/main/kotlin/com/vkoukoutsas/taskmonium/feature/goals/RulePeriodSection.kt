@@ -56,7 +56,7 @@ internal fun PeriodSection(
     var pickDates by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(if (allowOnce) "Schedule" else "Period", inset = false)
+        SectionHeader("How often", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (allowOnce) {
                 FilterChip(

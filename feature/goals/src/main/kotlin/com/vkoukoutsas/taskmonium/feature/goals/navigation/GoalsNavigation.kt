@@ -11,8 +11,8 @@ import com.vkoukoutsas.taskmonium.feature.goals.RuleEditorScreen
 import kotlinx.serialization.Serializable
 
 /**
- * The Goals tab. [domain] (a TrackingDomain name) opens the Screen time or Fitness tab, e.g. from a notification;
- * null keeps the last one. Read by GoalsViewModel from SavedStateHandle: rename both together.
+ * The Goals tab. Since Direction B (D-5) all areas are one list, so [domain] (a TrackingDomain name, from notification
+ * and widget links) is accepted but no longer changes what is shown. Kept so existing links still open the tab.
  */
 @Serializable
 data class GoalsRoute(val domain: String? = null)
@@ -61,7 +61,7 @@ fun NavGraphBuilder.goalsScreen(
     }
 }
 
-/** [onClose] gets a confirmation ("Limit saved") for the previous screen, or null when closed without a change. */
+/** [onClose] gets a confirmation ("Goal saved") for the previous screen, or null when closed without a change. */
 fun NavGraphBuilder.ruleEditorScreen(onClose: (message: String?) -> Unit) {
     composable<RuleEditorRoute> { RuleEditorScreen(onClose = onClose) }
 }

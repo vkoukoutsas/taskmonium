@@ -183,19 +183,29 @@ flowchart LR
 - No access → explicit UI state (`TodayUiState.NoUsageAccess`), never an exception.
 - An empty OS log never deletes stored data (`IngestResult.NothingNew`).
 - Worker failures → `Result.retry()` with exponential backoff (max 3 attempts). The next hourly run tries again anyway.
-
+- Diagnostics (D-4, `core:data` `DiagnosticsRepository`): every worker records how its run ended (`recordRun`);
+  uncaught exceptions are kept on the phone as class names and code lines; `ApplicationExitInfo` is read for the
+  report. Settings › Diagnostics shows it and shares it only on request. See ADR-0004.
+- The 15-minute rule check runs only while an enabled goal can notify (`core:work` `RuleCheckScheduler`, followed by
+  `WorkInitializer`); the hourly ingestion always runs (ARCH-05 A).
 ## Persistence & migrations
 
 - Room schema JSON is exported to `core/database/schemas` and committed.
 - Every schema change = version bump + migration (prefer `AutoMigration`) + `MigrationTest`.
 - `fallbackToDestructiveMigration` is **forbidden**: history older than the OS log exists only here.
-
+- Data safety (D-2, `core:database` `safety/`): `DatabaseFiles.copyBeforeUpgrade` copies the file before Room
+  opens an older schema (RES-02); `KeepDamagedOpenHelperFactory` moves a damaged file aside instead of deleting it
+  (RES-01). Copies live in `noBackupFilesDir/db-copies`. `DatabaseBackupRepository` (`core:data`) writes a
+  `VACUUM INTO` backup to a user-picked file and restores a checked one, then the app restarts.
+- Writes rely on Room's table invalidation to update screens; an ingestion run that finds nothing new writes no row
+  (ARCH-06), so open queries are not re-run. Screens tick the clock only on resume (ARCH-07).
 ## Time
 
 - Days are `LocalDate` in the **current** zone (`TimeSource.zone()`), never UTC. A session is assigned to the day it
   happened in, and sessions are split at local midnight.
 - `TimeSource` is injected so tests control "now" and the zone.
-
+- Clock-ahead rule (RES-07): sessions dated after today, recorded while the clock was ahead, are kept but every range
+  query of `UsageRepository` ends at the end of today, so they appear only when their day arrives.
 ## Security & privacy
 
 - **On-device processing.** The app has no INTERNET permission or backend; Android-managed cloud backup and device transfer are configured separately under DATA-17.

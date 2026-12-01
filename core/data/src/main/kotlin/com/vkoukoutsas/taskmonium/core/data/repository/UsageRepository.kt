@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.data.repository
 
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.data.mapping.toAppUsage
@@ -21,7 +22,8 @@ import javax.inject.Inject
 /** Usage history. All reads come from Room (fast, works offline, survives the OS purging its log). */
 interface UsageRepository {
     // Ranges (RANGE-02): any [from, to); sessions crossing an edge count only their part inside. The recorded-day
-    // queries were removed (ARCH-04): every reader works in the viewing zone's instants.
+    // queries were removed (ARCH-04): every reader works in the viewing zone's instants. Nothing after the end of
+    // today is returned (clock-ahead rule, RES-07).
 
     /** Apps used in [range] with clipped totals, most used first. Hidden apps are left out unless [includeExcluded]. */
     fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean = false): Flow<List<AppUsage>>
@@ -53,12 +55,13 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     private val ingestor: UsageIngestor,
     private val checkpoint: IngestionCheckpointDataSource,
     private val usageAccessChecker: UsageAccessChecker,
+    private val timeSource: TimeSource,
 ) : UsageRepository {
 
     override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean): Flow<List<AppUsage>> =
         sessionDao.observeAppUsageInRange(
             range.fromMillis,
-            range.toMillis,
+            range.visibleToMillis(),
             range.scanFromDay(),
             range.scanToDay(),
             includeExcluded,
@@ -67,7 +70,7 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     override fun observeTotalInRange(range: TimeRange, packageName: String?): Flow<RangeTotal> =
         sessionDao.observeTotalInRange(
             range.fromMillis,
-            range.toMillis,
+            range.visibleToMillis(),
             range.scanFromDay(),
             range.scanToDay(),
             packageName,
@@ -76,7 +79,7 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     override fun observeSessionsInRange(range: TimeRange, packageName: String?): Flow<List<UsageSession>> =
         sessionDao.observeSessionsInRange(
             range.fromMillis,
-            range.toMillis,
+            range.visibleToMillis(),
             range.scanFromDay(),
             range.scanToDay(),
             packageName,
@@ -98,6 +101,17 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     }
 
     override fun hasUsageAccess(): Boolean = usageAccessChecker.hasUsageAccess()
+
+    /**
+     * Clock-ahead rule (RES-07, decided 2026-12-01): sessions recorded while the phone's clock ran ahead keep their
+     * timestamps but stay hidden until their day arrives. Every read stops at the end of today; a query built after
+     * midnight (the clock re-emits then) shows the next day.
+     */
+    private fun TimeRange.visibleToMillis(): Long {
+        val zone = timeSource.zone()
+        val endOfToday = timeSource.today().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return minOf(toMillis, endOfToday).coerceAtLeast(fromMillis)
+    }
 
     // One day of margin on both sides: a session's day_epoch was recorded in the zone current at the time, which may
     // differ from the zone the range was resolved in. The ms condition does the exact filtering.

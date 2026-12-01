@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppInfo
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
@@ -66,6 +67,9 @@ class UsageIngestor @Inject constructor(
     @Dispatcher(AppDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
     private val mutex = Mutex()
+
+    /** ARCH-06: package → (info, read at). One PackageManager call per app per [APP_INFO_TTL_MILLIS]; mutex-guarded. */
+    private val appInfoCache = HashMap<String, Pair<InstalledAppInfo?, Long>>()
 
     suspend fun ingest(): IngestResult = mutex.withLock {
         if (!usageAccessChecker.hasUsageAccess()) return IngestResult.NoUsageAccess
@@ -142,7 +146,7 @@ class UsageIngestor @Inject constructor(
         if (packages.isEmpty()) return
         val defaults = installedApps.excludedByDefault()
         val entities = packages.map { pkg ->
-            val info = installedApps.appInfo(pkg)
+            val info = cachedAppInfo(pkg, now)
             AppEntity(
                 packageName = pkg,
                 label = info?.label ?: pkg,
@@ -154,6 +158,15 @@ class UsageIngestor @Inject constructor(
             )
         }
         appDao.upsertMetadata(entities)
+    }
+
+    /**
+     * Labels and install state change rarely (an update, an uninstall); within [APP_INFO_TTL_MILLIS] the cached
+     * answer is used. The process rarely lives that long in the background, so stale values are short-lived.
+     */
+    private suspend fun cachedAppInfo(pkg: String, now: Long): InstalledAppInfo? {
+        appInfoCache[pkg]?.let { (info, at) -> if (now - at in 0 until APP_INFO_TTL_MILLIS) return info }
+        return installedApps.appInfo(pkg).also { appInfoCache[pkg] = it to now }
     }
 
     /**
@@ -170,6 +183,9 @@ class UsageIngestor @Inject constructor(
 
         /** Days we trust the OS still has the complete raw event log for. */
         const val SAFE_RECOMPUTE_DAYS = 3L
+
+        /** How long a PackageManager answer is reused (ARCH-06). */
+        private const val APP_INFO_TTL_MILLIS = 6L * 60 * 60 * 1000
 
         /** Day-index margin below the cutoff day; covers sessions recorded in a zone up to 2 days apart. */
         private const val DAY_INDEX_MARGIN = 2L

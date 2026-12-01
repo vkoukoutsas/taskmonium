@@ -125,6 +125,10 @@ deprecation suppressions; concentrated in goals/rules code.
   / Battery Historian on the reference device after the TRK-09 freeze.
 - **Decision needed from the owner:** yes — is "a limit warning may arrive up to ~60 min late when you are far
   from the limit" acceptable in exchange for fewer wake-ups?
+- **Status:** A done 2026-12-01 (D-6): `RuleCheckScheduler` enqueues the 15-minute rule check only while an enabled
+  goal can notify (an alerting "At most" goal, or a personal goal with a reminder) and cancels it otherwise;
+  `WorkInitializer` follows that from the rule list. The hourly ingestion worker stays (dropping it was the other
+  option).
 
 ### ARCH-06: Each ingestion rewrites today and touches the `apps` table, invalidating every open query
 - **Severity / value:** medium · **Effort:** S
@@ -143,6 +147,10 @@ deprecation suppressions; concentrated in goals/rules code.
   C) Leave it.
 - **Recommendation:** A (cheap, no schema change), then B.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01 (D-6): `UsageSessionDao.replaceFrom` compares the stored sessions from the cutoff with
+  the new ones and writes nothing when they match; `AppDao.updateMetadata` only updates rows whose metadata changed;
+  `UsageIngestor` caches app info for 6 hours. A run that finds nothing new invalidates no query
+  (`UsageIngestorTest`).
 
 ### ARCH-07: The clock "tick" is used as a cache-buster, so every tap rebuilds the whole rule-progress tree
 - **Severity / value:** medium · **Effort:** S
@@ -161,6 +169,9 @@ deprecation suppressions; concentrated in goals/rules code.
   re-subscribing. C) Keep.
 - **Recommendation:** A (half a day, covered by existing ViewModel tests). B only if profiling shows a need.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01 (D-6): screens tick the clock only on resume; writes rely on Room's table invalidation
+  (Goals, Today, Fitness, Categories, App detail). Not done: a `distinctUntilChanged` on date-only consumers. The
+  300k-session measurement is pending.
 
 ### ARCH-08: Logging from a notification evaluates every rule of every domain
 - **Severity / value:** low–medium · **Effort:** S

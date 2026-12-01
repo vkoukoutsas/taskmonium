@@ -202,6 +202,10 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** A + the template sheet of B as the entry point (it also replaces the domain tabs' need to
   know the domain before pressing Add). See Direction C.
 - **Decision needed from the owner:** yes — accept a "More options" fold (some settings one tap further)?
+- **Status:** A done 2026-12-01 (D-5 Direction C): the editor opens with a one-line summary of every setting, then
+  what the goal is for, "At least / At most" (+ "Alert me when I get close"), how often and the amount; days, pause,
+  reminders, a personal goal's aim and the "+" step are folded into "More options", which starts open when one of them
+  is set. "Add" opens a sheet of blank goals and examples per area.
 
 ### UX-11: Three goal types with overlapping names: "Limit", "Stay under", "At least" — plus "goal", "rule", "cap"
 - **Severity / value:** high · **Effort:** S (copy) / M (model)
@@ -227,6 +231,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** A + C. Add a copy checklist to DESIGN.md ("goal", "at least", "at most", "paused", "done",
   never "rule"/"cap"/"evaluated").
 - **Decision needed from the owner:** yes — merge Limit and Stay under into "At most" + an alert switch?
+- **Status:** A + C done 2026-12-01 (D-5): the UI says "At least" and "At most"; an alerting "At most" goal has "Alert
+  me when I get close" on; "limit" only names alerting goals; "rule" and "cap" are gone from user-visible copy;
+  "Paused". The model keeps its three types. See DESIGN.md "Words we use".
 
 ### UX-12: Stale copy points to a "Categories tab" that no longer exists
 - **Status:** option A done 2026-12-01 (text now says "Create one under Screen time → Categories"); option B
@@ -280,6 +287,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** A for phones (it is the design the owner chose for glanceability), drop the summary card
   (the ring + tile colours already say it) and the pager. Revisit D4 in goals-tiles-design.md.
 - **Decision needed from the owner:** yes — tiles *or* list, not both?
+- **Status:** A done 2026-12-01 (D-5 Direction B): the Goals tab is one list for every area (no domain tabs): the ring
+  and tiles of every running goal in one grid (no pages), then "Not today & paused (n)" and "Completed (n)" collapsed.
+  The summary card and the duplicate rows are gone. Unmeasured goals show "No data yet".
 
 ### UX-15: Tapping a goal does different things per domain
 - **Severity / value:** medium · **Effort:** S
@@ -321,6 +331,8 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Options:** A) Quick button on tiles only (and notification); sheet keeps −/+, set and yesterday. B) Keep.
 - **Recommendation:** A (falls out of UX-14).
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01 with UX-14 A: the row list and its ✓ / + button are gone, so a personal goal is logged
+  from its tile's ✓ / +, from its log sheet (tap the tile) or from its reminder notification.
 
 ### UX-18: Fitness goals live in two places; Fitness tab has two chip rows stacked
 - **Severity / value:** medium · **Effort:** S–M

@@ -31,10 +31,13 @@ data class ClockSnapshot(val nowMillis: Long, val zone: ZoneId) {
  *
  * Emits a new [ClockSnapshot]:
  *  - when collection starts,
- *  - on every [ticks] emission (the screen resumed, a refresh finished),
+ *  - on every [ticks] emission (the screen resumed),
  *  - when a successful ingestion moves `lastRefreshedAt` (UI or worker),
  *  - at local midnight while collected, so a current Day becomes the new day without user action.
  * Never ticks per second. Explicit historical selections are unaffected: they don't depend on "now".
+ *
+ * ARCH-07: each emission re-subscribes every query below it, so it is not a cache-buster. After a write, Room
+ * re-emits the changed tables on its own; screens tick only on resume.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ObserveClockUseCase @Inject constructor(

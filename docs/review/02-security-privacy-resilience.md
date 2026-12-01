@@ -207,6 +207,10 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   does not change corruption semantics by itself.
 - **Recommendation:** A now (small, testable on JVM with a garbage file), B together with the export work.
 - **Decision needed from the owner:** no — this aligns with the existing "preserve usage history" rule.
+- **Status:** A done 2026-12-01 (D-2): `KeepDamagedOpenHelperFactory` wraps Room's callback; on corruption the file
+  and its side files are moved into `noBackupFilesDir/db-copies` (`DatabaseFiles.moveAside`, the newest 3 kept)
+  instead of deleted. Settings › Data & backup then says "Your database was damaged", lists the file to save, and
+  offers a restore from a backup. Not reproduced on a device.
 
 ### RES-02: A failing migration means a crash loop with no rollback copy
 - **Severity / value:** medium · **Effort:** S
@@ -224,6 +228,10 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
 - **Recommendation:** A (a few lines, cheap insurance) + run `MigrationTest` on the managed device in CI (not on the
   owner's phone) for every schema bump; the device run on the Pixel 8 Pro stays pending until after 2026-12-07.
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01 (D-2): before Room opens the database, `DatabaseFiles.copyBeforeUpgrade` copies it when
+  its `user_version` is older than this build's (`before-upgrade-v<n>-<time>.db` in `noBackupFilesDir/db-copies`,
+  write-ahead log folded in, the newest 2 kept). Settings › Data & backup lists the copies with Save and Restore, so
+  a failed migration can be redone from the copy. Not yet run against a real migration on a device.
 
 ### RES-03: DataStore files have no corruption handler
 - **Severity / value:** medium · **Effort:** S
@@ -267,6 +275,10 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
 - **Recommendation:** A (with C as a complement once on Play). Make sure stack traces never include usage data
   (exception messages must not interpolate package names, goal names or HC values).
 - **Decision needed from the owner:** yes — A (own diagnostics screen) or B (ACRA)?
+- **Status:** A done 2026-12-01 (D-4): Settings › Diagnostics shows the last exit reasons (`ApplicationExitInfo`),
+  crashes kept on the phone by an uncaught-exception handler, the last result of every background job, the standby
+  bucket, database size and safety copies, with "Share report" (plain text, user-initiated). No network. Play vitals
+  is the second source. See ADR-0004.
 
 ### RES-05: Gaps in history are silent when ingestion does not run for longer than the OS keeps its log
 - **Severity / value:** medium · **Effort:** M
@@ -308,7 +320,8 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
 - **Decision needed from the owner:** no.
 - **Status:** A (ordering) done 2026-12-01: `deliver()` in `RuleCheckWorker.kt` records goal reminders and "goal
   reached" before posting and limit warnings only after they were posted (`DeliverTest`, 3 tests). The
-  `runCatching` + failure record waits for RES-04 (decision D-4).
+  `runCatching` + failure record done 2026-12-01 with RES-04: each worker records its outcome and error class in
+  Diagnostics (`recordRun`).
 
 ### RES-07: Clock and time-zone changes — mostly handled, a few edges untested
 - **Severity / value:** low · **Effort:** S (tests)
@@ -330,6 +343,8 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   UTC-12 change (the query never starts after the last run); `GoalEntryDayTest` covers entries on the 23 h / 25 h
   DST days and after a zone change. Left as is: sessions recorded while the clock was ahead keep their future
   timestamps and days (they show up on those future days); removing them would need a product rule.
+- **Status (clock-ahead rule):** A decided and done 2026-12-01: sessions dated after today are kept but hidden; every
+  range query of `UsageRepository` ends at the end of today, so they appear when their day arrives.
 
 ### RES-08: The only recovery path is Android backup — unverified, size-capped and at most daily
 - **Severity / value:** high · **Effort:** M (manual export, already planned as DATA-01/04/08/14)
@@ -351,6 +366,11 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   size in Diagnostics (RES-04) and warn when it approaches 20 MB if cloud backup remains the safety net.
 - **Decision needed from the owner:** yes — accept a quick raw-DB copy (B) as the interim backup before the open
   export format is done?
+- **Status:** quick copy done 2026-12-01 (D-2 A): Settings › Data & backup › "Back up now" writes a `VACUUM INTO`
+  copy of the whole database to a file the user picks (Storage Access Framework). "Restore from a backup" checks the
+  file first (schema version, sessions, goals, first and last day), keeps the current data as a copy, replaces the
+  file and restarts the app. App settings in DataStore are not included. Open: the open export format
+  (EXPORT_FORMAT.md, M4), a larger work item not started.
 
 ### SEC-09: "No INTERNET" is a promise without a guard; library-merged permissions are unreviewed
 - **Status:** guard done 2026-12-01: `:app:verifyReleasePermissions` compares the merged release manifest with

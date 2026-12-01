@@ -9,7 +9,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 
 /**
- * UX-32: examples on the empty Goals screen, across all areas, so a new user sees what can be tracked. Each opens the
+ * UX-32 / UX-10 A: examples on the empty Goals screen and in the "Add" sheet, across all areas. Each opens the
  * editor prefilled; nothing is saved until Save. The names travel in the editor route: rename with care.
  */
 @Suppress("MagicNumber") // the example amounts themselves
@@ -58,9 +58,8 @@ enum class GoalTemplate(val label: String, val domain: TrackingDomain, val form:
     ;
 
     companion object {
-        /** The examples for the areas shown, the current one first. */
-        fun shownFor(current: TrackingDomain, domains: List<TrackingDomain>): List<GoalTemplate> =
-            entries.filter { it.domain in domains }.sortedBy { if (it.domain == current) 0 else 1 }
+        /** The examples for the areas shown (Fitness only when turned on), in area order. */
+        fun shownFor(domains: List<TrackingDomain>): List<GoalTemplate> = entries.filter { it.domain in domains }
 
         fun named(name: String?): GoalTemplate? = entries.firstOrNull { it.name == name }
     }

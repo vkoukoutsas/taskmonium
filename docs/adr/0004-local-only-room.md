@@ -21,3 +21,19 @@ app must keep its own history.
 ## Consequences
 + Strongest privacy story (Play Data safety: "no data collected"); simple; offline by definition.
 − No multi-device view; losing the phone without a backup loses history. − Crash reports only via Play Console vitals.
+
+## Data safety (D-2, 2026-12-01)
+- A damaged database is moved into `noBackupFilesDir/db-copies` instead of deleted (RES-01), and the database is
+  copied there before every schema upgrade (RES-02). The copies are excluded from Android backup.
+- "Back up now" writes a `VACUUM INTO` copy to a file the user picks (Storage Access Framework); "Restore" checks a
+  copy, keeps the current data as a copy, replaces the file and restarts. Still no INTERNET permission. The open
+  export format (ADR-0012) follows as its own work item.
+
+## Diagnostics (D-4)
+Decided 2026-12-01: on-device diagnostics plus Play Console vitals, no crash SDK (RES-04 A).
+- An uncaught-exception handler keeps the last 5 crashes in `noBackupFilesDir/diagnostics`; each background job
+  records how its last run ended; Android's `ApplicationExitInfo` gives exit reasons (crashes, ANRs, kills).
+- Only exception class names and code lines are stored, never messages, because a message could contain an app
+  name, a goal name or a health value.
+- Settings › Diagnostics shows the report; "Share report" sends it as plain text through the system share sheet,
+  only when the user taps it. This updates the consequence "Crash reports only via Play Console vitals".

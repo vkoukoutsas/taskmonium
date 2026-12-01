@@ -65,9 +65,9 @@ import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
+import com.vkoukoutsas.taskmonium.core.ui.alerts
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
-import com.vkoukoutsas.taskmonium.core.ui.label
 import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
 import java.time.LocalDate
 
@@ -235,7 +235,14 @@ private fun MemberList(
                     leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
                     content = { Text(ruleAmountText(rule)) },
                     supportingContent = {
-                        Text(listOfNotNull(rule.type.label, "Paused".takeUnless { rule.enabled }).joinToString(" · "))
+                        Text(
+                            listOfNotNull(
+                                if (rule.type.alerts) "Alerts" else null,
+                                "Paused".takeUnless {
+                                    rule.enabled
+                                },
+                            ).joinToString(" · "),
+                        )
                     },
                     modifier = Modifier.animateItem().clickable { onEditRule(rule.id) },
                 )
@@ -243,7 +250,7 @@ private fun MemberList(
             item {
                 ListItem(
                     leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
-                    content = { Text("Add a goal or limit for this category") },
+                    content = { Text("Add a goal for this category") },
                     modifier = Modifier.clickable(onClick = onAddRule),
                 )
                 HorizontalDivider()
@@ -257,7 +264,7 @@ private fun MemberList(
                     body = if (state.category == null) {
                         "Apps without a category that were used in this period appear here."
                     } else {
-                        "Add apps to see their time together and to set goals or limits for the whole group."
+                        "Add apps to see their time together and to set goals for the whole group."
                     },
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
@@ -328,14 +335,14 @@ private fun DeleteDialog(
                     // CAT-07: the user sees which goals and limits are affected and chooses what happens to them.
                     Text(
                         if (rules.size == 1) {
-                            "1 goal or limit uses this category:"
+                            "1 goal uses this category:"
                         } else {
-                            "${rules.size} goals or limits use this category:"
+                            "${rules.size} goals use this category:"
                         },
                     )
-                    rules.forEach { rule -> Text("• ${rule.type.label}: ${ruleAmountText(rule)}") }
+                    rules.forEach { rule -> Text("• ${ruleAmountText(rule)}") }
                     Text(
-                        "Disable keeps them paused so you can pick another target. Delete removes them.",
+                        "Pause keeps them so you can choose another category later. Delete removes them.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -346,8 +353,8 @@ private fun DeleteDialog(
                 TextButton(onClick = { onConfirm(false) }) { Text("Delete") }
             } else {
                 Row {
-                    TextButton(onClick = { onConfirm(true) }) { Text("Delete rules") }
-                    TextButton(onClick = { onConfirm(false) }) { Text("Disable rules") }
+                    TextButton(onClick = { onConfirm(true) }) { Text("Delete goals") }
+                    TextButton(onClick = { onConfirm(false) }) { Text("Pause goals") }
                 }
             }
         },

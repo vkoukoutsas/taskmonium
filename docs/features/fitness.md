@@ -1,5 +1,8 @@
 # Feature: Fitness (steps and activities from Health Connect)
 
+> **Since 2026-12-01 (D-5):** the Goals tab is one list for every area (no domain tabs, no summary card, no pages)
+> and the editor says "At least" / "At most" with an "Alert me when I get close" switch instead of Limit / Stay under.
+> See [DESIGN.md](../DESIGN.md) "Goals", "Goal editor" and "Words we use". The text below is the earlier design.
 - **Modules:** `core:healthconnect` (new, the only code that sees Health Connect), `feature:fitness` (new),
   `core:database`, `core:data`, `core:domain`, `core:work`, `feature:goals`, `feature:settings`, `feature:onboarding`
 - **Backlog epic:** FIT

@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
 
 /**
  * Schema version history:
@@ -27,7 +28,8 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
  *       metric (default SCREEN_TIME) and target_activity. Additive: [MIGRATION_3_4].
  *   5 - custom goals (CUS-02): goal_entries; usage_rules custom_kind, custom_unit, custom_step, icon,
  *       reminder_minute, archived_at. Additive: [MIGRATION_4_5].
- * Next changes -> bump version + migration + MigrationTest (INFRA-14). Register manual migrations in DatabaseModule.
+ * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
+ * migrations in DatabaseModule.
  */
 @Database(
     entities = [
@@ -40,7 +42,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
         ActivitySessionValueEntity::class,
         GoalEntryEntity::class,
     ],
-    version = 5,
+    version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,
     autoMigrations = [],
 )

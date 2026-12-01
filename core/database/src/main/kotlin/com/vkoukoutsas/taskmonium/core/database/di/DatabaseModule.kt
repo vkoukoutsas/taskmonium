@@ -10,6 +10,8 @@ import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
+import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
+import com.vkoukoutsas.taskmonium.core.database.safety.KeepDamagedOpenHelperFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,11 +25,16 @@ internal object DatabaseModule {
 
     @Provides
     @Singleton
-    fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase =
-        Room.databaseBuilder(context, TaskmoniumDatabase::class.java, "taskmonium.db")
+    fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase {
+        // RES-02: an older file is copied before Room migrates it, so a failed migration can be redone.
+        DatabaseFiles.copyBeforeUpgrade(context)
+        return Room.databaseBuilder(context, TaskmoniumDatabase::class.java, DatabaseFiles.NAME)
             .addMigrations(*ALL_MIGRATIONS)
+            // RES-01: a damaged file is moved aside, never deleted.
+            .openHelperFactory(KeepDamagedOpenHelperFactory(context))
             // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
             .build()
+    }
 
     @Provides fun providesUsageSessionDao(db: TaskmoniumDatabase): UsageSessionDao = db.usageSessionDao()
 

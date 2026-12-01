@@ -10,6 +10,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -27,6 +28,7 @@ class WorkerResultTest {
     private val usage = TestUsageRepository()
     private val fitness = TestFitnessRepository()
     private val userData = TestUserDataRepository()
+    private val diagnostics = TestDiagnosticsRepository()
 
     private val factory = object : WorkerFactory() {
         override fun createWorker(
@@ -34,8 +36,21 @@ class WorkerResultTest {
             workerClassName: String,
             workerParameters: WorkerParameters,
         ): ListenableWorker? = when (workerClassName) {
-            UsageIngestionWorker::class.java.name -> UsageIngestionWorker(appContext, workerParameters, usage)
-            FitnessSyncWorker::class.java.name -> FitnessSyncWorker(appContext, workerParameters, fitness, userData)
+            UsageIngestionWorker::class.java.name -> UsageIngestionWorker(
+                appContext,
+                workerParameters,
+                usage,
+                diagnostics,
+            )
+
+            FitnessSyncWorker::class.java.name -> FitnessSyncWorker(
+                appContext,
+                workerParameters,
+                fitness,
+                userData,
+                diagnostics,
+            )
+
             else -> null
         }
     }

@@ -51,7 +51,12 @@ import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SettingsScreen(onHiddenAppsClick: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(
+    onHiddenAppsClick: () -> Unit,
+    onDataBackupClick: () -> Unit = {},
+    onDiagnosticsClick: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
@@ -66,6 +71,8 @@ internal fun SettingsScreen(onHiddenAppsClick: () -> Unit, viewModel: SettingsVi
         onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
         onHiddenAppsClick = onHiddenAppsClick,
         onConnectHealth = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
+        onDataBackupClick = onDataBackupClick,
+        onDiagnosticsClick = onDiagnosticsClick,
     )
 }
 
@@ -78,6 +85,8 @@ internal fun SettingsContent(
     onHiddenAppsClick: () -> Unit,
     modifier: Modifier = Modifier,
     onConnectHealth: () -> Unit = {},
+    onDataBackupClick: () -> Unit = {},
+    onDiagnosticsClick: () -> Unit = {},
 ) {
     // UX-33: the app bar scrolls away with the content and comes back on the first scroll up.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -100,6 +109,8 @@ internal fun SettingsContent(
                 onHiddenAppsClick,
                 onConnectHealth,
                 Modifier.padding(padding),
+                onDataBackupClick = onDataBackupClick,
+                onDiagnosticsClick = onDiagnosticsClick,
             )
         }
     }
@@ -113,6 +124,8 @@ private fun SettingsList(
     onHiddenAppsClick: () -> Unit,
     onConnectHealth: () -> Unit,
     modifier: Modifier = Modifier,
+    onDataBackupClick: () -> Unit = {},
+    onDiagnosticsClick: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SectionHeader("Tracking")
@@ -174,6 +187,19 @@ private fun SettingsList(
         }
 
         HorizontalDivider()
+        SectionHeader("Data")
+        NavigationRow(
+            title = "Data & backup",
+            supporting = "Back up your history and goals to a file, or restore one",
+            onClick = onDataBackupClick,
+        )
+        NavigationRow(
+            title = "Diagnostics",
+            supporting = "Crashes and background jobs on this phone, to share if something goes wrong",
+            onClick = onDiagnosticsClick,
+        )
+
+        HorizontalDivider()
         SectionHeader("Appearance")
         ListItem(content = { Text("Theme") })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -209,7 +235,8 @@ private fun SettingsList(
                     "Taskmonium has no account, no server and no internet permission. Steps and activities are " +
                         "only read from Health Connect, never changed there. Android may back up your usage and " +
                         "fitness history and settings to your Google account, or transfer them to a new phone, " +
-                        "depending on your device's backup settings.",
+                        "depending on your device's backup settings. Backups you make under Data & backup go " +
+                        "only where you save them.",
                 )
             },
         )
@@ -218,6 +245,16 @@ private fun SettingsList(
         SectionHeader("About")
         ListItem(content = { Text("Version") }, supportingContent = { Text(state.appVersion) })
     }
+}
+
+@Composable
+private fun NavigationRow(title: String, supporting: String, onClick: () -> Unit) {
+    ListItem(
+        content = { Text(title) },
+        supportingContent = { Text(supporting) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 /** SET-04 entry point: how many apps are left out of totals, tap to review. */

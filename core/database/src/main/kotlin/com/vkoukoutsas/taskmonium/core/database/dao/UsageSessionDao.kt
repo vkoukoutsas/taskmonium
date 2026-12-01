@@ -22,6 +22,9 @@ private const val IS_START =
 /** Opens in a range: genuine starts that lie inside `[fromMs, toMs)` (sessions running into it don't count). */
 private const val OPENS_IN_RANGE = "SUM(CASE WHEN s.start_ms >= :fromMs AND $IS_START THEN 1 ELSE 0 END)"
 
+/** A session's content without its row id, for the ARCH-06 "anything changed?" comparison. */
+private fun UsageSessionEntity.key(): String = "$packageName|$startMillis|$endMillis|$dayEpoch"
+
 // One DAO per table: the session queries (range, ingestion) belong together.
 @Dao
 interface UsageSessionDao {
@@ -34,13 +37,32 @@ interface UsageSessionDao {
      *
      * [minDayEpoch] only bounds the scan on the day_epoch index; pass a margin below the cutoff's local day, because
      * a session's day was recorded in the zone current at the time.
+     *
+     * ARCH-06: when the stored rows from the cutoff already equal [sessions] and none spans the cutoff, nothing is
+     * written, so Room invalidates no query and the autoincrement id and WAL stay put. Returns whether it wrote.
      */
     @Transaction
-    suspend fun replaceFrom(cutoffMillis: Long, minDayEpoch: Long, sessions: List<UsageSessionEntity>) {
+    suspend fun replaceFrom(cutoffMillis: Long, minDayEpoch: Long, sessions: List<UsageSessionEntity>): Boolean {
+        val unchanged = countSpanning(cutoffMillis, minDayEpoch) == 0 &&
+            sessionsStartingFrom(cutoffMillis, minDayEpoch).map { it.key() }.sorted() ==
+            sessions.map { it.key() }.sorted()
+        if (unchanged) return false
         deleteStartingFrom(cutoffMillis, minDayEpoch)
         trimSpanning(cutoffMillis, minDayEpoch)
         insertAll(sessions)
+        return true
     }
+
+    @Query("SELECT * FROM usage_sessions WHERE day_epoch >= :minDayEpoch AND start_ms >= :cutoffMillis")
+    suspend fun sessionsStartingFrom(cutoffMillis: Long, minDayEpoch: Long): List<UsageSessionEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM usage_sessions
+        WHERE day_epoch >= :minDayEpoch AND start_ms < :cutoffMillis AND end_ms > :cutoffMillis
+        """,
+    )
+    suspend fun countSpanning(cutoffMillis: Long, minDayEpoch: Long): Int
 
     @Query("DELETE FROM usage_sessions WHERE day_epoch >= :minDayEpoch AND start_ms >= :cutoffMillis")
     suspend fun deleteStartingFrom(cutoffMillis: Long, minDayEpoch: Long)

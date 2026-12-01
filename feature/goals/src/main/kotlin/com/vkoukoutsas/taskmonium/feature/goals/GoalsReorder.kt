@@ -50,7 +50,7 @@ internal fun ReorderList(items: List<RuleProgressItem>, onSave: (List<Long>) -> 
     LazyColumn(modifier.fillMaxSize(), state = listState) {
         item(key = "hint") {
             Text(
-                "Drag to put your goals and limits in order. The first one that's running today gets the ring, " +
+                "Drag to put your goals in order. The first one that's running today gets the ring, " +
                     "and the tiles follow this order.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

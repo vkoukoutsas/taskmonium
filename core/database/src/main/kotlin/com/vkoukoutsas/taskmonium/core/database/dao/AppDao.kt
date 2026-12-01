@@ -23,6 +23,7 @@ interface AppDao {
     /**
      * Inserts unknown apps and refreshes SYSTEM-derived columns of known ones,
      * without touching the user's columns (category_id, user_excluded).
+     * ARCH-06: the update matches only rows whose values differ, so an unchanged app fires no invalidation trigger.
      */
     @Transaction
     suspend fun upsertMetadata(apps: List<AppEntity>) {
@@ -40,6 +41,8 @@ interface AppDao {
         UPDATE apps SET label = :label, system_category = :systemCategory, is_installed = :isInstalled,
                         excluded_by_default = :excludedByDefault
         WHERE package_name = :packageName
+          AND (label IS NOT :label OR system_category IS NOT :systemCategory OR is_installed IS NOT :isInstalled
+               OR excluded_by_default IS NOT :excludedByDefault)
         """,
     )
     suspend fun updateMetadata(

@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Archive
@@ -58,8 +60,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -84,10 +88,10 @@ import com.vkoukoutsas.taskmonium.core.model.amountSuffix
 import com.vkoukoutsas.taskmonium.core.model.shortDate
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
+import com.vkoukoutsas.taskmonium.core.ui.alerts
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
-import com.vkoukoutsas.taskmonium.core.ui.label
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -146,7 +150,7 @@ internal fun RuleEditorContent(
 
             RuleEditorUiState.NotFound -> EmptyState(
                 icon = Icons.Outlined.Delete,
-                title = "This rule no longer exists",
+                title = "This goal no longer exists",
                 body = "It was deleted.",
                 modifier = Modifier.padding(padding),
             )
@@ -176,17 +180,17 @@ internal fun RuleEditorContent(
 }
 
 private fun editorTitle(editing: RuleEditorUiState.Editing?): String = when {
-    editing?.isNew == false -> "Edit"
+    editing?.isNew == false -> "Edit goal"
     editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
     editing?.domain == TrackingDomain.CUSTOM -> "New personal goal"
-    else -> "New goal or limit"
+    else -> "New screen time goal"
 }
 
 @Composable
 private fun DeleteDialog(custom: RuleEditorUiState.Editing?, onDelete: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (custom != null) "Delete this goal?" else "Delete this rule?") },
+        title = { Text("Delete this goal?") },
         text = { Text(custom?.let { deleteCustomText(it.entryCount) } ?: "Usage history is not affected.") },
         confirmButton = { TextButton(onClick = onDelete) { Text("Delete") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
@@ -256,12 +260,19 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
         state.draftLabel?.let { name ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Text(
-                    "Its category \"$name\" was deleted, so this rule is paused. Pick a new target to use it again.",
+                    "Its category \"$name\" was deleted, so this goal is paused. " +
+                        "Choose what it is for to use it again.",
                     modifier = Modifier.padding(16.dp),
                 )
             }
         }
         val custom = state.domain == TrackingDomain.CUSTOM
+        // Direction C: one line naming every setting, also the folded ones.
+        Text(
+            editorSummary(form),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
         when (state.domain) {
             TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
 
@@ -269,7 +280,7 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
 
             TrackingDomain.SCREEN_TIME -> {
                 TargetSection(state, onEvent)
-                TypeSection(form.type, onEvent)
+                AimSection(form.type, onEvent)
             }
         }
         PeriodSection(
@@ -279,21 +290,53 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             allowOnce = custom,
         )
         AmountSection(form, onEvent)
-        if (form.period == RulePeriod.Daily) {
-            DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
-        }
-        if (custom) ReminderSection(form, onEvent)
-        SwitchListItem(
-            title = "On",
-            supportingText = if (custom) {
-                "Paused goals are kept but not shown as due"
-            } else {
-                "Paused rules are kept but not evaluated"
-            },
-            checked = form.enabled,
-            onCheckedChange = { onEvent(RuleEditorEvent.SetEnabled(it)) },
-        )
+        MoreOptions(state, onEvent)
     }
+}
+
+/**
+ * Direction C: days, a personal goal's aim, "+" step and reminder, and Paused. Open from the start when the goal uses
+ * one of them ([usesMoreOptions]) or a problem inside needs fixing.
+ */
+@Composable
+private fun MoreOptions(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
+    val form = state.form
+    val daysError = state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems
+    var open by rememberSaveable { mutableStateOf(usesMoreOptions(form)) }
+    val expanded = open || daysError
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        ListItem(
+            content = { Text("More options") },
+            supportingContent = { if (!expanded) Text(moreOptionsHint(state.domain)) },
+            trailingContent = {
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                )
+            },
+            modifier = Modifier.clickable(
+                onClickLabel = if (expanded) "Hide more options" else "Show more options",
+                onClick = { open = !expanded },
+            ),
+        )
+        if (expanded) {
+            if (state.domain == TrackingDomain.CUSTOM) CustomMoreOptions(form, onEvent)
+            if (form.period == RulePeriod.Daily) DaysSection(form.days, daysError, onEvent)
+            if (state.domain == TrackingDomain.CUSTOM) ReminderSection(form, onEvent)
+            // UX-11: one word for the state, "Paused", as on the Goals tab.
+            SwitchListItem(
+                title = "Paused",
+                supportingText = "Kept as it is, but not tracked, never due and never alerting",
+                checked = !form.enabled,
+                onCheckedChange = { onEvent(RuleEditorEvent.SetEnabled(!it)) },
+            )
+        }
+    }
+}
+
+private fun moreOptionsHint(domain: TrackingDomain): String = when (domain) {
+    TrackingDomain.CUSTOM -> "Days, at least or at most, + step, reminder, pause"
+    else -> "Days, pause"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -332,7 +375,7 @@ private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditor
 
             null -> Unit
         }
-        if (missingTarget) Text("Choose what this rule is for", color = MaterialTheme.colorScheme.error)
+        if (missingTarget) Text("Choose what this goal is for", color = MaterialTheme.colorScheme.error)
     }
     if (pickApp) {
         AppPickerSheet(
@@ -372,25 +415,33 @@ private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onE
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * UX-11 (D-5): "At least" or "At most", and for "At most" whether to be alerted. The model keeps three types:
+ * At least = MIN_GOAL, At most + alerts = LIMIT, At most without = MAX_GOAL.
+ */
 @Composable
-private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
+private fun AimSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Type", inset = false)
+        SectionHeader("Aim", inset = false)
         ChoiceRow(
-            listOf(RuleType.MIN_GOAL, RuleType.LIMIT, RuleType.MAX_GOAL).map { it to it.label },
-            selected = type,
-            onSelect = { onEvent(RuleEditorEvent.SetType(it)) },
-        )
-        Text(
-            when (type) {
-                RuleType.MIN_GOAL -> "A goal: use it at least this much, e.g. for learning. Reached at 100 %."
-                RuleType.LIMIT -> "A limit: use it at most this much. Turns amber at 80 % and red when reached."
-                RuleType.MAX_GOAL -> "A softer cap: try to stay under it. Shown as progress only."
+            listOf(true to "At least", false to "At most"),
+            selected = type == RuleType.MIN_GOAL,
+            onSelect = { atLeast ->
+                when {
+                    atLeast -> onEvent(RuleEditorEvent.SetType(RuleType.MIN_GOAL))
+                    type == RuleType.MIN_GOAL -> onEvent(RuleEditorEvent.SetType(RuleType.LIMIT))
+                    else -> Unit // already "At most": keep the alert setting
+                }
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (type != RuleType.MIN_GOAL) {
+            SwitchListItem(
+                title = "Alert me when I get close",
+                supportingText = "A notification at 80 % and when it's reached",
+                checked = type.alerts,
+                onCheckedChange = { onEvent(RuleEditorEvent.SetType(if (it) RuleType.LIMIT else RuleType.MAX_GOAL)) },
+            )
+        }
     }
 }
 

@@ -45,6 +45,17 @@ data class UsageRule(
     val domain: TrackingDomain get() = metric.domain
     val isArchived: Boolean get() = archivedAt != null
 
+    /**
+     * D-6 / ARCH-05: whether this rule can post a phone notification (limit warnings, goal reminders, "goal reached").
+     * The 15-minute background check only runs while at least one rule can. "At most" goals without alerts are
+     * silent, and personal goals notify only with a reminder.
+     */
+    val canNotify: Boolean
+        get() = enabled && !isArchived && when (domain) {
+            TrackingDomain.CUSTOM -> type == RuleType.MIN_GOAL && reminderMinute != null
+            else -> type != RuleType.MAX_GOAL
+        }
+
     /** What keeps this rule from being saved as it is (GOAL-02 / GOAL-11 / FIT-12 / CUS-01); empty = valid. */
     @Suppress("CyclomaticComplexMethod") // one flat check per rule of the editor
     fun problems(): Set<RuleProblem> = buildSet {

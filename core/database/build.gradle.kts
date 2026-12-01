@@ -12,6 +12,8 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    // RES-01: the framework open helper is wrapped so a damaged file is renamed, not deleted.
+    implementation(libs.androidx.sqlite.framework)
 
     // JVM migration tests (MigrationJvmTest) run Room on Robolectric's SQLite.
     testImplementation(libs.androidx.test.ext.junit)

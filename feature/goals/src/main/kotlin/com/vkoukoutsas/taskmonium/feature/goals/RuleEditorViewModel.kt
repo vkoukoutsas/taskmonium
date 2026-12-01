@@ -342,7 +342,7 @@ class RuleEditorViewModel @Inject constructor(
     private fun delete() {
         viewModelScope.launch {
             if (ruleId > 0) ruleRepository.deleteRule(ruleId)
-            _closed.send(if (original?.type?.isCap == true) "Limit deleted" else "Goal deleted")
+            _closed.send("Goal deleted")
         }
     }
 
@@ -370,7 +370,7 @@ class RuleEditorViewModel @Inject constructor(
                 describeTarget(current, apps, categories)?.name ?: original?.targetLabel
             }
             ruleRepository.saveRule(rule(current, current.target ?: RuleTarget.NoTarget).copy(targetLabel = label))
-            _closed.send(if (current.type.isCap) "Limit saved" else "Goal saved")
+            _closed.send("Goal saved")
         }
     }
 

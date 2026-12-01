@@ -16,16 +16,22 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** "Limit", "Stay under", "At least": the rule types as the editor names them. */
+/**
+ * UX-11 (D-5): users see two aims, "At least" and "At most". Whether an "At most" goal alerts is a separate switch
+ * ("Alert me when I get close"): LIMIT = at most with alerts, MAX_GOAL = at most without. Copy rules: DESIGN.md
+ * "Words we use".
+ */
 val RuleType.label: String
     get() = when (this) {
-        RuleType.LIMIT -> "Limit"
-        RuleType.MAX_GOAL -> "Stay under"
+        RuleType.LIMIT, RuleType.MAX_GOAL -> "At most"
         RuleType.MIN_GOAL -> "At least"
     }
 
+/** UX-11: an "At most" goal that notifies at 80 % and 100 % (only these are called "limits" in copy). */
+val RuleType.alerts: Boolean get() = this == RuleType.LIMIT
+
 /**
- * One line for a rule's amount: "At most 1h 00m a day", "Try to stay under 30m a day", "At least 10h 00m a week",
+ * One line for a goal's amount: "At most 1h 00m a day", "At most 30m a day", "At least 10h 00m a week",
  * "At least 5h 00m from 1 Dec to 14 Dec", "At least 8,000 steps a day", "At least 3 rides a week".
  */
 fun ruleAmountText(rule: UsageRule): String {
@@ -34,8 +40,7 @@ fun ruleAmountText(rule: UsageRule): String {
     val custom = rule.target as? RuleTarget.Custom
     return when {
         custom != null && rule.type == RuleType.MIN_GOAL -> customGoalText(rule, custom, amount, suffix)
-        rule.type == RuleType.LIMIT -> "At most $amount $suffix"
-        rule.type == RuleType.MAX_GOAL -> "Try to stay under $amount $suffix"
+        rule.type != RuleType.MIN_GOAL -> "At most $amount $suffix"
         else -> "At least $amount $suffix"
     }
 }
@@ -80,7 +85,7 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
     RuleStatus.NOT_ACTIVE_TODAY -> when (val period = progress.rule.period) {
         is RulePeriod.Custom -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
         is RulePeriod.Once -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
-        else -> "Not active today"
+        else -> "Not today"
     }
 
     RuleStatus.WARNING -> "${progress.rule.formatAmount(progress.remaining)} left"

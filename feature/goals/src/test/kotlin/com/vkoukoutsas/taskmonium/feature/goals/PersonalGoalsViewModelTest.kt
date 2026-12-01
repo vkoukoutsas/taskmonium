@@ -67,7 +67,6 @@ class PersonalGoalsViewModelTest {
         log,
         entries,
         userData,
-        SavedStateHandle(mapOf(GoalsViewModel.KEY_DOMAIN to TrackingDomain.CUSTOM.name)),
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =
@@ -76,15 +75,14 @@ class PersonalGoalsViewModelTest {
     private val vitamin = UsageRule(0, RuleTarget.Custom(), RuleType.MIN_GOAL, 1, targetLabel = "Vitamin D")
 
     @Test
-    fun `the Personal tab is always offered and splits recurring and one-off goals`() = runTest {
+    fun `personal goals are always offered and measured, recurring and one-off alike`() = runTest {
         val daily = rules.saveRule(vitamin)
         val rent = rules.saveRule(vitamin.copy(targetLabel = "Pay rent", period = RulePeriod.Once(today, today)))
         val state = viewModel().success { it.items.size == 2 }
         assertThat(state.domains).contains(TrackingDomain.CUSTOM)
-        assertThat(state.isPersonal).isTrue()
-        assertThat(state.measured).isTrue()
-        assertThat(state.recurring.map { it.rule.id }).containsExactly(daily)
-        assertThat(state.oneOff.map { it.rule.id }).containsExactly(rent)
+        assertThat(state.measured(TrackingDomain.CUSTOM)).isTrue()
+        assertThat(state.hero?.rule?.id).isEqualTo(daily)
+        assertThat(state.tiles.map { it.rule.id }).containsExactly(rent)
     }
 
     @Test

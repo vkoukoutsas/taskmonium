@@ -9,7 +9,6 @@ import com.vkoukoutsas.taskmonium.core.common.dispatchers.ApplicationScope
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
 import com.vkoukoutsas.taskmonium.core.work.workers.FitnessSyncWorker
-import com.vkoukoutsas.taskmonium.core.work.workers.RuleCheckWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.UsageIngestionWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,11 +27,14 @@ import javax.inject.Inject
 class WorkInitializer @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notifier: RuleNotifier,
+    private val ruleCheck: RuleCheckScheduler,
     @ApplicationScope private val scope: CoroutineScope,
     @Dispatcher(AppDispatchers.IO) private val io: CoroutineDispatcher,
 ) {
     fun initialize() {
         scope.launch(io) { scheduleIfChanged() }
+        // D-6: the 15-minute rule check follows the rules (only while one can notify).
+        scope.launch(io) { runCatching { ruleCheck.follow() } }
     }
 
     /** Enqueues the periodic work unless this app version already did. Returns whether it enqueued. */
@@ -53,12 +55,8 @@ class WorkInitializer @Inject constructor(
             ExistingPeriodicWorkPolicy.UPDATE,
             UsageIngestionWorker.periodicRequest(),
         )
-        // GOAL-06: limit warnings and goal reminders. Cheap when no rule is enabled (one table read).
-        workManager.enqueueUniquePeriodicWork(
-            RuleCheckWorker.UNIQUE_PERIODIC,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            RuleCheckWorker.periodicRequest(),
-        )
+        // GOAL-06: the rule check is scheduled by RuleCheckScheduler, only while a rule can notify (D-6).
+
         // FIT-07: hourly Health Connect catch-up. Does nothing until fitness is connected.
         workManager.enqueueUniquePeriodicWork(
             FitnessSyncWorker.UNIQUE_PERIODIC,
@@ -73,7 +71,7 @@ class WorkInitializer @Inject constructor(
 
     private companion object {
         /** Bump when a request or channel changes without an app version change (rare: debug builds). */
-        const val SCHEDULE_VERSION = 1
+        const val SCHEDULE_VERSION = 2
         const val PREFS = "work_schedule"
         const val KEY_STAMP = "stamp"
     }

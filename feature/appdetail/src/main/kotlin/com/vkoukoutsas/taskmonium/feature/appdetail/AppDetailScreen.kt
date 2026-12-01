@@ -298,11 +298,11 @@ private fun DetailList(
  * They always describe today, whatever period the chart shows.
  */
 private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: () -> Unit, onEditRule: (Long) -> Unit) {
-    item { SectionHeader("Goals & limits today") }
+    item { SectionHeader("Goals today") }
     if (state.app.isExcluded) {
         item {
             Text(
-                "Hidden apps don't count toward goals and limits.",
+                "Hidden apps don't count toward goals.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -324,7 +324,7 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
     }
     item {
         ListItem(
-            content = { Text("Add a goal or limit for this app") },
+            content = { Text("Add a goal for this app") },
             leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onAddRule),
         )

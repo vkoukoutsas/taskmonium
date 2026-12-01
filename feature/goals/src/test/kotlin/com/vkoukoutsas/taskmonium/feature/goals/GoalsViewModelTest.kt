@@ -1,6 +1,5 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
-import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
@@ -81,7 +80,7 @@ class GoalsViewModelTest {
 
     private fun at(hour: Int, minute: Int = 0) = today.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = GoalsViewModel(
+    private fun viewModel() = GoalsViewModel(
         usage,
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
@@ -96,11 +95,10 @@ class GoalsViewModelTest {
         LogCustomGoalUseCase(entries, rules, userData, time),
         entries,
         userData,
-        handle,
     )
 
     @Test
-    fun `the user's order drives the list, the ring and the tiles, and keeps the other tab's order`() = runTest {
+    fun `the user's order drives the list, the ring and the tiles across areas`() = runTest {
         val learning = rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
         val steps = rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
         val duo = rules.saveRule(UsageRule(0, RuleTarget.App("duo"), RuleType.MIN_GOAL, 5))
@@ -116,13 +114,12 @@ class GoalsViewModelTest {
             assertThat((awaitItem() as GoalsUiState.Success).reordering).isTrue()
             vm.onEvent(GoalsEvent.SaveOrder(listOf(duo, learning, entertainment)))
             val after = awaitItem() as GoalsUiState.Success
-            assertThat(after.items.map { it.rule.id }).containsExactly(duo, learning, entertainment).inOrder()
+            assertThat(after.items.map { it.rule.id }).containsExactly(duo, learning, entertainment, steps).inOrder()
             assertThat(after.hasUserOrder).isTrue()
             assertThat(after.hero?.rule?.id).isEqualTo(duo)
             // The user's order wins over urgency: the near-limit tile no longer jumps ahead.
-            assertThat(after.tiles.map { it.rule.id }).containsExactly(learning, entertainment).inOrder()
-            assertThat(after.goals.map { it.rule.id }).containsExactly(duo, learning).inOrder()
-            // The fitness tab keeps its place after this tab's rules.
+            assertThat(after.tiles.map { it.rule.id }).containsExactly(learning, entertainment, steps).inOrder()
+            // A goal left out of the saved list keeps its place after the others.
             assertThat(rules.observeRuleOrder().first())
                 .containsExactly("uid-$duo", "uid-$learning", "uid-$entertainment", "uid-$steps").inOrder()
         }
@@ -143,7 +140,7 @@ class GoalsViewModelTest {
     }
 
     @Test
-    fun `groups today's rules into limits, goals, not today and paused, with names and a summary`() = runTest {
+    fun `running goals are tiles and the others are in the not today and paused group, with names`() = runTest {
         rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
         rules.saveRule(UsageRule(0, RuleTarget.App("duo"), RuleType.MIN_GOAL, 5))
         rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(FUN), RuleType.LIMIT, 60))
@@ -154,15 +151,16 @@ class GoalsViewModelTest {
 
         viewModel().uiState.test {
             val state = awaitItem() as GoalsUiState.Success
-            assertThat(state.goals.map { it.target.name }).containsExactly("German learning", "Duolingo").inOrder()
-            assertThat(state.goals.map { it.progress.status })
-                .containsExactly(RuleStatus.ON_TRACK, RuleStatus.REACHED).inOrder()
-            assertThat(state.limits.single().target.name).isEqualTo("Entertainment")
-            assertThat(state.limits.single().progress.status).isEqualTo(RuleStatus.WARNING) // 55 of 60
-            assertThat(state.notToday.single().target.name).isEqualTo("All screen time")
-            assertThat(state.paused.single().target.name).isEqualTo("YouTube")
-            assertThat(state.limitsRespected).isEqualTo(1)
-            assertThat(state.goalsReached).isEqualTo(1)
+            val status = state.items.associate { it.target.name to it.progress.status }
+            assertThat(status).containsExactly(
+                "German learning", RuleStatus.ON_TRACK,
+                "Duolingo", RuleStatus.REACHED,
+                "Entertainment", RuleStatus.WARNING, // 55 of 60
+                "All screen time", RuleStatus.NOT_ACTIVE_TODAY,
+                "YouTube", RuleStatus.PAUSED,
+            )
+            assertThat(state.hero?.target?.name).isEqualTo("German learning")
+            assertThat(state.inactive.map { it.target.name }).containsExactly("All screen time", "YouTube").inOrder()
             assertThat(state.isStale).isFalse()
             assertThat(state.hasUsageAccess).isTrue()
         }
@@ -182,8 +180,8 @@ class GoalsViewModelTest {
             val state = awaitItem() as GoalsUiState.Success
             // The paused YouTube limit is older but not running, so the ring goes to German learning.
             assertThat(state.hero?.target?.name).isEqualTo("German learning")
-            assertThat(state.tiles.map { it.target.name })
-                .containsExactly("Entertainment", "Duolingo", "All screen time", "YouTube").inOrder()
+            assertThat(state.tiles.map { it.target.name }).containsExactly("Entertainment", "Duolingo").inOrder()
+            assertThat(state.inactive.map { it.target.name }).containsExactly("YouTube", "All screen time").inOrder()
         }
     }
 
@@ -232,45 +230,39 @@ class GoalsViewModelTest {
         viewModel().uiState.test {
             assertThat((awaitItem() as GoalsUiState.Success).items).isEmpty()
             rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(FUN), RuleType.LIMIT, 60))
-            assertThat((awaitItem() as GoalsUiState.Success).limits).hasSize(1)
+            assertThat((awaitItem() as GoalsUiState.Success).items).hasSize(1)
         }
     }
 
     @Test
-    fun `goals are split into screen time and fitness, and the route picks the tab`() = runTest {
+    fun `screen time and fitness goals are one list, and measured per area`() = runTest {
+        usage.usageAccess = false
         rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
         rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
         fitness.setHours(listOf(FitnessHour(FitnessMetric.STEPS, at(9), 3000.0)))
 
-        val vm = viewModel()
-        vm.uiState.test {
-            val screen = awaitItem() as GoalsUiState.Success
-            assertThat(screen.domain).isEqualTo(TrackingDomain.SCREEN_TIME)
-            assertThat(screen.showsDomainTabs).isTrue()
-            assertThat(screen.goals.map { it.target.name }).containsExactly("German learning")
-
-            vm.onEvent(GoalsEvent.SelectDomain(TrackingDomain.FITNESS))
-            val fit = awaitItem() as GoalsUiState.Success
-            assertThat(fit.goals.map { it.target.name }).containsExactly("Steps")
-            assertThat(fit.goals.single().progress.used).isEqualTo(3000)
-            assertThat(fit.limits).isEmpty()
-        }
-        val fromNotification = viewModel(SavedStateHandle(mapOf("domain" to "FITNESS")))
-        fromNotification.uiState.test {
-            assertThat((awaitItem() as GoalsUiState.Success).domain).isEqualTo(TrackingDomain.FITNESS)
+        viewModel().uiState.test {
+            val state = awaitItem() as GoalsUiState.Success
+            assertThat(state.items.map { it.target.name }).containsExactly("German learning", "Steps").inOrder()
+            assertThat(state.items.last().progress.used).isEqualTo(3000)
+            assertThat(state.has(TrackingDomain.FITNESS)).isTrue()
+            assertThat(state.measured(TrackingDomain.SCREEN_TIME)).isFalse()
+            assertThat(state.measured(TrackingDomain.FITNESS)).isTrue()
         }
     }
 
     @Test
-    fun `with fitness off there are only the Screen time and Personal tabs`() = runTest {
+    fun `with fitness off its goals and examples are hidden`() = runTest {
         fitness.updateStatus { it.copy(enabled = false) }
-        viewModel(SavedStateHandle(mapOf("domain" to "FITNESS"))).uiState.test {
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 120))
+        rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
+        viewModel().uiState.test {
             val state = awaitItem() as GoalsUiState.Success
             assertThat(state.domains).containsExactly(TrackingDomain.SCREEN_TIME, TrackingDomain.CUSTOM).inOrder()
-            assertThat(state.domain).isEqualTo(TrackingDomain.SCREEN_TIME)
+            assertThat(state.items.map { it.target.name }).containsExactly("German learning")
+            assertThat(GoalTemplate.shownFor(state.domains).map { it.domain }).doesNotContain(TrackingDomain.FITNESS)
         }
     }
-
     private companion object {
         const val LEARNING = 2L
         const val FUN = 3L

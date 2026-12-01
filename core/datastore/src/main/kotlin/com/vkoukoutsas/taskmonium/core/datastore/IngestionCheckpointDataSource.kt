@@ -43,6 +43,14 @@ class IngestionCheckpointDataSource @Inject constructor(
         }
     }
 
+    /**
+     * D-2 restore: the restored database is history of unknown provenance, like after an Android restore. Without a
+     * checkpoint the next run is untrusted: it reads all the OS still keeps and protects the stored rows.
+     */
+    suspend fun clear() {
+        dataStore.edit { it.clear() }
+    }
+
     private companion object {
         val LAST_INGESTED_AT = longPreferencesKey("last_ingested_at")
         val PROTECTED_UNTIL = longPreferencesKey("protected_until")

@@ -385,7 +385,7 @@ fun tileDescription(progress: RuleProgress, name: String): String {
     } else {
         "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
     }
-    val kind = if (progress.rule.type == RuleType.MIN_GOAL) "goal" else "limit"
+    val kind = if (progress.rule.type.alerts) "limit" else "goal" // UX-11: "limit" only for alerting ones
     return listOfNotNull(
         "$name $kind",
         amounts.takeIf { !inactive && progress.hasData },

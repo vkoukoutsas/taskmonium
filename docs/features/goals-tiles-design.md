@@ -1,5 +1,8 @@
 # Design: goal tiles (GOAL-13 to GOAL-17, proposal, not implemented)
 
+> **Since 2026-12-01 (D-5):** the Goals tab is one list for every area (no domain tabs, no summary card, no pages)
+> and the editor says "At least" / "At most" with an "Alert me when I get close" switch instead of Limit / Stay under.
+> See [DESIGN.md](../DESIGN.md) "Goals", "Goal editor" and "Words we use". The text below is the earlier design.
 - **Status:** designed 2026-11-30. GOAL-13 to GOAL-16 implemented 2026-12-01 with the recommendations below. The
   ring goes to the first running rule in the user's order (GOAL-15, stored in DataStore); without an order, creation
   order, and the tiles sort by urgency. GOAL-17 is open.

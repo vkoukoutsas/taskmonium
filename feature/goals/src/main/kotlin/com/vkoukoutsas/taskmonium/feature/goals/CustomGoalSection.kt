@@ -1,12 +1,14 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -43,7 +45,10 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** CUS-05: name and emoji (D9), "Done / not done" or "An amount" with its unit and "+" step, and the goal type (D6). */
+/**
+ * CUS-05: name and emoji (D9), "Done / not done" or "An amount" with its unit. Direction C: the aim (D6) and the "+"
+ * step are in [CustomMoreOptions]; the emoji are one scrolling row.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
@@ -63,7 +68,7 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = custom.icon == null,
                 onClick = { onEvent(RuleEditorEvent.SetIcon(null)) },
@@ -85,32 +90,29 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
             selected = custom.kind,
             onSelect = { onEvent(RuleEditorEvent.SetCustomKind(it)) },
         )
-        if (custom.kind == CustomKind.AMOUNT) {
-            UnitFields(custom.unit, custom.step, onEvent)
-        } else {
-            Hint("Tick it off when it's done.")
-        }
+        if (custom.kind == CustomKind.AMOUNT) UnitFields(custom.unit, onEvent)
     }
+}
+
+/** Direction C: the folded part of a personal goal: "At least" or "At most" (never alerts, D6) and the "+" step. */
+@Composable
+internal fun CustomMoreOptions(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
+    val custom = form.custom ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Type", inset = false)
+        SectionHeader("Aim", inset = false)
         ChoiceRow(
             listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).map { it to it.label },
             selected = form.type,
             onSelect = { onEvent(RuleEditorEvent.SetType(it)) },
         )
-        Hint(
-            if (form.type == RuleType.MIN_GOAL) {
-                "Something to do: reached at 100 %."
-            } else {
-                "Something to keep low, e.g. coffees: shown as progress, without reminders."
-            },
-        )
+        if (form.type == RuleType.MAX_GOAL) Hint("For something to keep low, like coffees. Sends no reminders.")
     }
+    if (custom.kind == CustomKind.AMOUNT) StepField(custom.step, onEvent)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UnitFields(unit: String?, step: Int, onEvent: (RuleEditorEvent) -> Unit) {
+private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit) {
     OutlinedTextField(
         value = unit.orEmpty(),
         onValueChange = { onEvent(RuleEditorEvent.SetUnit(it)) },
@@ -128,6 +130,10 @@ private fun UnitFields(unit: String?, step: Int, onEvent: (RuleEditorEvent) -> U
             )
         }
     }
+}
+
+@Composable
+private fun StepField(step: Int, onEvent: (RuleEditorEvent) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("The + button adds", style = MaterialTheme.typography.bodyLarge)
         FilledTonalIconButton(onClick = { onEvent(RuleEditorEvent.SetStep(step - 1)) }, enabled = step > 1) {
@@ -140,7 +146,7 @@ private fun UnitFields(unit: String?, step: Int, onEvent: (RuleEditorEvent) -> U
     }
 }
 
-/** CUS-08 (D3): off, at the shared random time, or at a time of the user's choice. "Stay under" never reminds. */
+/** CUS-08 (D3): off, at the shared random time, or at a time of the user's choice. "At most" never reminds. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
@@ -155,7 +161,7 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
             supportingText = if (canRemind) {
                 "Once a day while it isn't done"
             } else {
-                "\"Stay under\" goals send no reminders"
+                "\"At most\" goals send no reminders"
             },
             checked = minute != null,
             enabled = canRemind,

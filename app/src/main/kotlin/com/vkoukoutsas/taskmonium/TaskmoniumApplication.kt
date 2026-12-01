@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.work.WorkInitializer
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -22,6 +23,8 @@ class TaskmoniumApplication :
 
     @Inject lateinit var workInitializer: WorkInitializer
 
+    @Inject lateinit var diagnostics: DiagnosticsRepository
+
     /** Lets WorkManager construct @HiltWorker classes (UsageIngestionWorker) with injected dependencies. */
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -29,6 +32,7 @@ class TaskmoniumApplication :
     override fun onCreate() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) enableStrictMode()
         super.onCreate()
+        diagnostics.install() // D-4: crashes are kept on this phone for Settings → Diagnostics
         workInitializer.initialize() // periodic work and channels, off the main thread and once per version
         // TODO(INFRA-11): logging (Timber) - debug vs release trees.
     }

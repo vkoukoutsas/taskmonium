@@ -149,8 +149,8 @@ class TodayViewModel @Inject constructor(
                     is IngestResult.Failed -> lastAttemptFailed.value = true
                 }
             } finally {
+                // ARCH-07: no tick here; a run that stored data moves lastRefreshedAt, which the clock follows.
                 isRefreshing.value = false
-                ticks.tryEmit(Unit)
             }
         }
     }

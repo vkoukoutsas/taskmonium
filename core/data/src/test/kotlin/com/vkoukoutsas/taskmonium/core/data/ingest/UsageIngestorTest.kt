@@ -197,7 +197,7 @@ class UsageIngestorTest {
 
     @Test
     fun `the repository turns a failed run into a Failed result and stays usable`() = runTest {
-        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os)
+        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os, clock)
         os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
         sessionDao.failNextWrite = true
 
@@ -283,6 +283,20 @@ class UsageIngestorTest {
         ingestor().ingest()
 
         assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L, "video", 30L)
+    }
+
+    @Test
+    fun `a run that finds nothing new rewrites no rows (ARCH-06)`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+        ingestor.ingest()
+        val idsBefore = sessionDao.rows.map { it.id }
+
+        clock.now = at(today, 13, 0)
+        val result = ingestor.ingest()
+
+        assertThat(result).isEqualTo(IngestResult.Success(1))
+        assertThat(sessionDao.rows.map { it.id }).isEqualTo(idsBefore)
     }
 
     @Test
@@ -394,6 +408,12 @@ class UsageIngestorTest {
         fun add(pkg: String, start: Long, end: Long, day: LocalDate) {
             rows += UsageSessionEntity(nextId++, pkg, start, end, day.toEpochDay())
         }
+
+        override suspend fun sessionsStartingFrom(cutoffMillis: Long, minDayEpoch: Long): List<UsageSessionEntity> =
+            rows.filter { it.dayEpoch >= minDayEpoch && it.startMillis >= cutoffMillis }
+
+        override suspend fun countSpanning(cutoffMillis: Long, minDayEpoch: Long): Int =
+            rows.count { it.dayEpoch >= minDayEpoch && it.startMillis < cutoffMillis && it.endMillis > cutoffMillis }
 
         override suspend fun deleteStartingFrom(cutoffMillis: Long, minDayEpoch: Long) {
             if (failNextWrite) {

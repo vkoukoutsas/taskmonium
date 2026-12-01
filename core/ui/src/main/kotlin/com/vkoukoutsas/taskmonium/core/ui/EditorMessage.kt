@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
- * UX-31: the rule editor closes with a short confirmation ("Limit saved", "Goal archived") that the screen it returns
+ * UX-31: the rule editor closes with a short confirmation ("Goal saved", "Goal archived") that the screen it returns
  * to shows as a snackbar. The app's navigation puts it in the previous back stack entry's [SavedStateHandle] under
  * [EDITOR_MESSAGE_KEY]; the screen passes that handle here.
  */

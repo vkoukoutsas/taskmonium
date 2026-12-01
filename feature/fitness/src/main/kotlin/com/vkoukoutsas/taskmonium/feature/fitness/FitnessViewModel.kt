@@ -191,8 +191,8 @@ class FitnessViewModel @Inject constructor(
                 val result = fitnessRepository.sync()
                 if (result !is FitnessSyncResult.Unavailable) fitnessRepository.importIfNeeded()
             } finally {
+                // ARCH-07: no tick here; synced rows reach the screen through Room's own invalidation.
                 isSyncing.value = false
-                ticks.tryEmit(Unit)
             }
         }
     }

@@ -23,7 +23,11 @@ import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.navigateToOnboarding
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.onboardingScreen
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.dataBackupScreen
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.diagnosticsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.hiddenAppsScreen
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDataBackup
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDiagnostics
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToHiddenApps
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.settingsScreen
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
@@ -41,7 +45,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *                  Fitness ──► Activity detail
  *                  Goals (Screen time | Fitness) | Settings   (tabs)
  *                  Goals / Fitness / App detail / Category detail ──► Rule editor
- *                                       Settings ──► Hidden apps
+ *                                       Settings ──► Hidden apps / Data & backup / Diagnostics
  */
 @Composable
 fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, modifier: Modifier = Modifier) {
@@ -110,7 +114,13 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
                 navController.popBackStack()
             },
         )
-        settingsScreen(onHiddenAppsClick = navController::navigateToHiddenApps)
+        settingsScreen(
+            onHiddenAppsClick = navController::navigateToHiddenApps,
+            onDataBackupClick = navController::navigateToDataBackup,
+            onDiagnosticsClick = navController::navigateToDiagnostics,
+        )
         hiddenAppsScreen(onBack = navController::popBackStack)
+        dataBackupScreen(onBack = navController::popBackStack)
+        diagnosticsScreen(onBack = navController::popBackStack)
     }
 }

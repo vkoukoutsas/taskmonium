@@ -126,11 +126,9 @@ class AppDetailViewModel @Inject constructor(
             AppDetailEvent.Resumed -> {
                 ticks.tryEmit(Unit)
                 // Pull new events too: Today, below in the back stack, doesn't resume while this screen is shown.
-                // Failures are shown on Today (TRK-13); here stored data simply stays.
-                viewModelScope.launch {
-                    usageRepository.refresh()
-                    ticks.tryEmit(Unit)
-                }
+                // Failures are shown on Today (TRK-13); here stored data simply stays. A run that stored data moves
+                // lastRefreshedAt, which the clock follows (ARCH-07), so no second tick.
+                viewModelScope.launch { usageRepository.refresh() }
             }
         }
     }

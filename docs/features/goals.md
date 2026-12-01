@@ -1,5 +1,8 @@
 # Feature: Goals & limits
 
+> **Since 2026-12-01 (D-5):** the Goals tab is one list for every area (no domain tabs, no summary card, no pages)
+> and the editor says "At least" / "At most" with an "Alert me when I get close" switch instead of Limit / Stay under.
+> See [DESIGN.md](../DESIGN.md) "Goals", "Goal editor" and "Words we use". The text below is the earlier design.
 - **Module:** `feature:goals` (+ a limit-notification worker in `core:work`)
 - **Backlog epic:** GOAL
 - **Status:** first slice implemented: editor (GOAL-02), progress tab (GOAL-01), overlap regression (GOAL-09), typed
