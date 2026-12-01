@@ -16,7 +16,9 @@ GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the new
 
 ## Versioning
 - `versionName` = tag without `v` (`1.2.3`), and `versionCode` = `MAJOR*1_000_000 + MINOR*1_000 + PATCH`.
-- Local builds: `0.0.1-dev` / `1`. Debug builds add `-debug` and the `.debug` applicationId suffix.
+- Local builds: the current version with `-dev`, now `0.1.0-dev` / `1000` (raised 2026-12-01 for the usage,
+  time-range, fitness and goal-tile features). Bump the fallback in `app/build.gradle.kts` with each minor or
+  major step. Debug builds add `-debug` and the `.debug` applicationId suffix.
 
 ## Signing
 - **Play App Signing**: Google holds the app-signing key, and we keep only an **upload key** (resettable if lost).

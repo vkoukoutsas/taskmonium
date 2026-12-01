@@ -12,9 +12,10 @@ plugins {
 }
 
 // ---- Versioning -------------------------------------------------------------------------
-// CI injects both (see .github/workflows/release.yml); local builds fall back to dev values.
-val ciVersionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1
-val ciVersionName = providers.environmentVariable("VERSION_NAME").orNull ?: "0.0.1-dev"
+// CI injects both (see .github/workflows/release.yml); local builds fall back to the current version
+// (semantic versioning, versionCode = MAJOR*1_000_000 + MINOR*1_000 + PATCH).
+val ciVersionCode = providers.environmentVariable("VERSION_CODE").orNull?.toInt() ?: 1_000
+val ciVersionName = providers.environmentVariable("VERSION_NAME").orNull ?: "0.1.0-dev"
 
 // ---- Signing ----------------------------------------------------------------------------
 // Release signing material NEVER lives in git. Locally: keystore.properties (gitignored,

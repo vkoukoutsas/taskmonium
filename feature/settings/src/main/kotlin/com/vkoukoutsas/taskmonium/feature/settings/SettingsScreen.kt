@@ -257,7 +257,7 @@ private fun SettingsPreview() {
                 UserPreferences(),
                 hasUsageAccess = true,
                 lastRefreshedAt = 0,
-                appVersion = "0.0.1-dev",
+                appVersion = "0.1.0-dev",
             ),
             onEvent = {},
             onUsageAccessClick = {},
