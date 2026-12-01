@@ -93,6 +93,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** B — status as tonal *containers* (badge chip with onContainer text) reads well in both
   themes and with dynamic color. Add a screenshot test in light+dark.
 - **Decision needed from the owner:** no.
+- **Status:** option A done 2026-12-01: `UsageColors` follow the theme through light/dark pairs (`#1B5E20`/`#81C784`,
+  `#7A5200`/`#FFCF5C`, `#B3261E`/`#FFB4AB`); `StatusColorsTest` checks ≥ 4.5:1 on the M3 surface tones. B's tonal
+  containers and a light+dark screenshot test are still open (screenshot tooling is a new dependency).
 
 ### UX-05: Bar charts have no values, no axis and fixed-height labels (clip at large font)
 - **Severity / value:** medium · **Effort:** M

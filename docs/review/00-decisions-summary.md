@@ -98,7 +98,7 @@ custom goals.
   the TRK-09 freeze.
 - ~~CI guard that fails if the merged manifest gains INTERNET (SEC-09)~~ done 2026-12-01; ~~pin Actions by SHA
   (SEC-06)~~ done 2026-12-01.
-- Accessibility baseline: status colors with contrast in both themes (UX-04), ~~switch state for TalkBack
+- ~~Accessibility baseline: status colors with contrast in both themes (UX-04), switch state for TalkBack
   (UX-20)~~ done 2026-12-01.
 - The rest of UX's six quick wins are listed at the end of file 04.
 

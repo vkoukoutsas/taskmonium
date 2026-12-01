@@ -54,7 +54,9 @@ Settings**. Screen time is today's Today tab with Categories inside it ("Apps ·
 - Material 3. **Dynamic color on by default** (wallpaper colors; minSdk 31 guarantees support).
 - Fallback brand scheme: teal primary (`#00696B` / `#4CDADB` dark), amber secondary (`#7B5800` / `#F8BD2A` dark).
 - Semantic `UsageColors`: OnTrack green, Warning amber, Exceeded red. They are used only for goals and limits, and
-  are independent of the wallpaper so status is always recognizable.
+  are independent of the wallpaper so status is always recognizable. Each has a light-theme and a dark-theme tone
+  (`LightStatusColors` / `DarkStatusColors`) with at least 4.5:1 contrast on every M3 surface tone, because they are
+  used as small text (UX-04, checked by `StatusColorsTest`).
 - Durations use the compact form `2h 05m` (`formatDuration`). TalkBack reads `2 hours 5 minutes`.
 
 ## Charts
