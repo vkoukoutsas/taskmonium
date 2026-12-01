@@ -64,6 +64,8 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Decision needed from the owner:** yes — are 24h/48h/7d worth a top-level chip each?
 
 ### UX-03: Two refresh affordances on Today (icon + pull-to-refresh) and a separate Retry banner
+- **Status:** option A done 2026-12-01: the app-bar icon is gone; pull-to-refresh and the stale/failed banner stay,
+  and the list has a TalkBack "Refresh" custom action. TalkBack check on the device pending.
 - **Severity / value:** low · **Effort:** S
 - **Evidence:** `TodayScreen.kt:107-111` (Refresh `IconButton`), `:139-143` (`PullToRefreshBox`), `:192-193` +
   `:248-283` (RefreshStatusRow with "Retry"); Goals repeats it with its own stale banner `GoalsScreen.kt:480-488`.
