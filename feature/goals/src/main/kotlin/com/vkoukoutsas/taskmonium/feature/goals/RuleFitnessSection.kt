@@ -30,16 +30,11 @@ internal fun FitnessTargetSection(state: RuleEditorUiState.Editing, onEvent: (Ru
         }
         if (choice != null && choice != FitnessChoice.STEPS) {
             SectionHeader("Count", inset = false)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(RuleMetric.ACTIVITY_MINUTES to "Minutes", RuleMetric.ACTIVITY_SESSIONS to "Sessions")
-                    .forEach { (metric, label) ->
-                        FilterChip(
-                            selected = state.form.metric == metric,
-                            onClick = { onEvent(RuleEditorEvent.SetActivityMeasure(metric)) },
-                            label = { Text(label) },
-                        )
-                    }
-            }
+            ChoiceRow(
+                listOf(RuleMetric.ACTIVITY_MINUTES to "Minutes", RuleMetric.ACTIVITY_SESSIONS to "Sessions"),
+                selected = state.form.metric,
+                onSelect = { onEvent(RuleEditorEvent.SetActivityMeasure(it)) },
+            )
         }
         Text(
             when (choice) {

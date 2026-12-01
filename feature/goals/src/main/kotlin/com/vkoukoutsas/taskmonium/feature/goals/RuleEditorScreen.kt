@@ -303,20 +303,15 @@ private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditor
     val missingTarget = state.showProblems && RuleProblem.NO_TARGET in state.problems
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("For", inset = false)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceRow(
             listOf(
                 TargetKind.APP to "An app",
                 TargetKind.CATEGORY to "A category",
                 TargetKind.TOTAL to "All screen time",
-            )
-                .forEach { (kind, label) ->
-                    FilterChip(
-                        selected = state.kind == kind,
-                        onClick = { onEvent(RuleEditorEvent.SelectKind(kind)) },
-                        label = { Text(label) },
-                    )
-                }
-        }
+            ),
+            selected = state.kind,
+            onSelect = { onEvent(RuleEditorEvent.SelectKind(it)) },
+        )
         when (state.kind) {
             TargetKind.APP -> {
                 val target = state.form.target as? RuleTarget.App
@@ -382,15 +377,11 @@ private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onE
 private fun TypeSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Type", inset = false)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(RuleType.MIN_GOAL, RuleType.LIMIT, RuleType.MAX_GOAL).forEach { option ->
-                FilterChip(
-                    selected = type == option,
-                    onClick = { onEvent(RuleEditorEvent.SetType(option)) },
-                    label = { Text(option.label) },
-                )
-            }
-        }
+        ChoiceRow(
+            listOf(RuleType.MIN_GOAL, RuleType.LIMIT, RuleType.MAX_GOAL).map { it to it.label },
+            selected = type,
+            onSelect = { onEvent(RuleEditorEvent.SetType(it)) },
+        )
         Text(
             when (type) {
                 RuleType.MIN_GOAL -> "A goal: use it at least this much, e.g. for learning. Reached at 100 %."

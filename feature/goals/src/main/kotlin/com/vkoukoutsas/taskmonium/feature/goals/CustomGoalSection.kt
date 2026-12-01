@@ -80,15 +80,11 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Track it as", inset = false)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(CustomKind.CHECK to "Done / not done", CustomKind.AMOUNT to "An amount").forEach { (kind, label) ->
-                FilterChip(
-                    selected = custom.kind == kind,
-                    onClick = { onEvent(RuleEditorEvent.SetCustomKind(kind)) },
-                    label = { Text(label) },
-                )
-            }
-        }
+        ChoiceRow(
+            listOf(CustomKind.CHECK to "Done / not done", CustomKind.AMOUNT to "An amount"),
+            selected = custom.kind,
+            onSelect = { onEvent(RuleEditorEvent.SetCustomKind(it)) },
+        )
         if (custom.kind == CustomKind.AMOUNT) {
             UnitFields(custom.unit, custom.step, onEvent)
         } else {
@@ -97,15 +93,11 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Type", inset = false)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).forEach { option ->
-                FilterChip(
-                    selected = form.type == option,
-                    onClick = { onEvent(RuleEditorEvent.SetType(option)) },
-                    label = { Text(option.label) },
-                )
-            }
-        }
+        ChoiceRow(
+            listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).map { it to it.label },
+            selected = form.type,
+            onSelect = { onEvent(RuleEditorEvent.SetType(it)) },
+        )
         Hint(
             if (form.type == RuleType.MIN_GOAL) {
                 "Something to do: reached at 100 %."

@@ -589,6 +589,11 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** Segmented buttons for ≤4 exclusive options, `enterAlwaysScrollBehavior` on tab screens, Save
   in app bar.
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-01. Editor choices with 2–3 short options are a `SingleChoiceSegmentedButtonRow`
+  (`ChoiceRow`): For (app / category / all), Type, Track it as, a personal goal's Type, and an activity's Count. The
+  fitness "What" (4 longer labels), the period/schedule (up to 5 with "Custom") and the period-kind selector stay
+  chips. Today, Categories, Fitness, Goals and Settings use `enterAlwaysScrollBehavior`. Save in the app bar was done in
+  UX-13, the "Change" text in UX-06. Pending: a look on the device at the 3-segment rows (label wrap).
 
 ## Per screen: keep · cut · merge · change
 
