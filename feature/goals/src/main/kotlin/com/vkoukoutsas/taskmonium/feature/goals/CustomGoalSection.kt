@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -17,10 +16,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -33,9 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -160,20 +157,18 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Reminder")
-        ListItem(
-            content = { Text("Remind me") },
-            supportingContent = {
-                Text(if (canRemind) "Once a day while it isn't done" else "\"Stay under\" goals send no reminders")
+        SwitchListItem(
+            title = "Remind me",
+            supportingText = if (canRemind) {
+                "Once a day while it isn't done"
+            } else {
+                "\"Stay under\" goals send no reminders"
             },
-            trailingContent = { Switch(checked = minute != null, onCheckedChange = null, enabled = canRemind) },
-            modifier = Modifier.selectable(
-                selected = minute != null,
-                enabled = canRemind,
-                role = Role.Switch,
-                onClick = {
-                    onEvent(RuleEditorEvent.SetReminder(if (minute == null) UsageRule.REMINDER_ANY_TIME else null))
-                },
-            ),
+            checked = minute != null,
+            enabled = canRemind,
+            onCheckedChange = { on ->
+                onEvent(RuleEditorEvent.SetReminder(if (on) UsageRule.REMINDER_ANY_TIME else null))
+            },
         )
         if (minute != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

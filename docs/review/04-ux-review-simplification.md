@@ -354,6 +354,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   Role.Switch)` with `Switch(onCheckedChange = null)`. B) Fix each call site.
 - **Recommendation:** A (also fixes UX-06's double target).
 - **Decision needed from the owner:** no.
+- **Status:** option A done 2026-12-01: `SwitchListItem` in `core:designsystem` (one `toggleable` row, Switch role)
+  replaces all six switch rows (Show fitness, Goal reached notifications, Dynamic color, Hide from screen time,
+  rule On, Remind me). TalkBack check on a device pending (TRK-09 freeze).
 
 ### UX-21: Declining Health Connect at onboarding still leaves a Fitness bottom tab and a Fitness goals tab
 - **Severity / value:** high (simplicity for non-fitness users) · **Effort:** S

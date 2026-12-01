@@ -12,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
@@ -47,11 +47,11 @@ internal fun HealthConnectSection(
     val context = LocalContext.current
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     Column {
-        ListItem(
-            content = { Text("Show fitness") },
-            supportingContent = { Text("Steps, walks, hikes and rides from Health Connect, with their goals") },
-            trailingContent = { Switch(checked = status.enabled, onCheckedChange = null) },
-            modifier = Modifier.clickable { onEvent(SettingsEvent.SetFitnessEnabled(!status.enabled)) },
+        SwitchListItem(
+            title = "Show fitness",
+            supportingText = "Steps, walks, hikes and rides from Health Connect, with their goals",
+            checked = status.enabled,
+            onCheckedChange = { onEvent(SettingsEvent.SetFitnessEnabled(it)) },
         )
         if (!status.enabled) return@Column
         StatusRow(status, onConnect, onOpenStore = { openHealthConnectInStore(context) })
@@ -95,11 +95,11 @@ internal fun HealthConnectSection(
             onClick = { onEvent(SettingsEvent.SyncFitness) },
             action = "Update now",
         )
-        ListItem(
-            content = { Text("Goal reached notifications") },
-            supportingContent = { Text("A notification when a fitness goal is reached") },
-            trailingContent = { Switch(checked = celebrate, onCheckedChange = null) },
-            modifier = Modifier.clickable { onEvent(SettingsEvent.SetCelebrateFitness(!celebrate)) },
+        SwitchListItem(
+            title = "Goal reached notifications",
+            supportingText = "A notification when a fitness goal is reached",
+            checked = celebrate,
+            onCheckedChange = { onEvent(SettingsEvent.SetCelebrateFitness(it)) },
         )
         if (status.connected) {
             Row(

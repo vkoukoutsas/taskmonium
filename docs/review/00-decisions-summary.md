@@ -92,12 +92,14 @@ custom goals.
 - ~~Correct CICD.md: usage access needs no Play declaration (PROD-06).~~ Done 2026-12-01 (CICD.md, ADR-0010 note).
 - ~~Log sheet: make it scroll; undo for deleting an entry (UX-16).~~ Done 2026-12-01. ~~Notification "Allow" after a prior denial (UX-22).~~ Done 2026-12-01 (asking in
   context still open).
-- Stale "Categories tab" text in the editor (UX-13); dark window theme to avoid the white flash (PROD-19, done 2026-12-01).
+- ~~Stale "Categories tab" text in the editor (UX-12)~~ done 2026-12-01; ~~dark window theme to avoid the white
+  flash (PROD-19)~~ done 2026-12-01.
 - JVM (Robolectric) tests for `UsageSessionDao.replaceFrom`, range queries and `core:work` (ARCH-12): allowed under
   the TRK-09 freeze.
 - ~~CI guard that fails if the merged manifest gains INTERNET (SEC-09)~~ done 2026-12-01; ~~pin Actions by SHA
   (SEC-06)~~ done 2026-12-01.
-- Accessibility baseline: status colors with contrast in both themes, switch state for TalkBack (UX-04/20).
+- Accessibility baseline: status colors with contrast in both themes (UX-04), ~~switch state for TalkBack
+  (UX-20)~~ done 2026-12-01.
 - The rest of UX's six quick wins are listed at the end of file 04.
 
 ## Still unverified

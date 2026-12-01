@@ -24,7 +24,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
@@ -185,18 +185,11 @@ private fun SettingsList(
                 }
             }
         }
-        ListItem(
-            content = { Text("Dynamic color") },
-            supportingContent = { Text("Use colors from your wallpaper") },
-            trailingContent = {
-                Switch(
-                    checked = state.preferences.useDynamicColor,
-                    onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
-                )
-            },
-            modifier = Modifier.clickable {
-                onEvent(SettingsEvent.SetDynamicColor(!state.preferences.useDynamicColor))
-            },
+        SwitchListItem(
+            title = "Dynamic color",
+            supportingText = "Use colors from your wallpaper",
+            checked = state.preferences.useDynamicColor,
+            onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
         )
 
         HorizontalDivider()

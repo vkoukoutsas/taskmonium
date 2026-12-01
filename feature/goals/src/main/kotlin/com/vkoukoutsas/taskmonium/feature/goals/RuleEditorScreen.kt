@@ -43,7 +43,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
@@ -224,23 +224,15 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             DaysSection(form.days, state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems, onEvent)
         }
         if (custom) ReminderSection(form, onEvent)
-        ListItem(
-            content = { Text("On") },
-            supportingContent = {
-                Text(
-                    if (custom) {
-                        "Paused goals are kept but not shown as due"
-                    } else {
-                        "Paused rules are kept but not evaluated"
-                    },
-                )
+        SwitchListItem(
+            title = "On",
+            supportingText = if (custom) {
+                "Paused goals are kept but not shown as due"
+            } else {
+                "Paused rules are kept but not evaluated"
             },
-            trailingContent = { Switch(checked = form.enabled, onCheckedChange = null) },
-            modifier = Modifier.selectable(
-                selected = form.enabled,
-                role = Role.Switch,
-                onClick = { onEvent(RuleEditorEvent.SetEnabled(!form.enabled)) },
-            ),
+            checked = form.enabled,
+            onCheckedChange = { onEvent(RuleEditorEvent.SetEnabled(it)) },
         )
         Button(onClick = { onEvent(RuleEditorEvent.Save) }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
         if (custom && !state.isNew && !state.isArchived) {

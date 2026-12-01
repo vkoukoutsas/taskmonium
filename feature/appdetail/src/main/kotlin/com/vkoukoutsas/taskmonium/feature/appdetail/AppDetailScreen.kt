@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
@@ -230,16 +230,11 @@ private fun DetailList(
                 trailingContent = { Text("Change", color = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.clickable(onClickLabel = "Change category", onClick = onPickCategory),
             )
-            ListItem(
-                content = { Text("Hide from screen time") },
-                supportingContent = { Text("Leave this app out of totals and lists") },
-                trailingContent = {
-                    Switch(
-                        checked = state.app.isExcluded,
-                        onCheckedChange = { onEvent(AppDetailEvent.SetHidden(it)) },
-                    )
-                },
-                modifier = Modifier.clickable { onEvent(AppDetailEvent.SetHidden(!state.app.isExcluded)) },
+            SwitchListItem(
+                title = "Hide from screen time",
+                supportingText = "Leave this app out of totals and lists",
+                checked = state.app.isExcluded,
+                onCheckedChange = { onEvent(AppDetailEvent.SetHidden(it)) },
             )
             HorizontalDivider()
         }
