@@ -238,6 +238,9 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   set a "settings were reset" flag shown once. C) Nothing.
 - **Recommendation:** A (+B if cheap). Add a JVM test that writes garbage to each file and asserts a clean read.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: all four files are created through `resilientPreferences` with
+  `ReplaceFileCorruptionHandler { emptyPreferences() }`; `CorruptPreferencesTest` writes garbage and reads cleanly.
+  B (a "settings were reset" notice) not done.
 
 ### RES-04: The owner has no way to learn about crashes, ANRs or background failures
 - **Severity / value:** high (for a pilot/release) · **Effort:** S/M
