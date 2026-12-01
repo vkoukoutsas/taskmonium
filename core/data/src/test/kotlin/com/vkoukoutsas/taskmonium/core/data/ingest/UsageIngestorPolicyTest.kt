@@ -97,6 +97,53 @@ class UsageIngestorPolicyTest {
         assertThat(p.replaceFrom).isEqualTo(floor)
     }
 
+    /**
+     * RES-07 (1): the clock is set 5 days ahead, a run happens, then the clock is corrected. The run in the future is
+     * untrusted, so its floor is the first event the OS returned (real time, not the future). After the correction
+     * the checkpoint lies in the future: the run counts from today, is trusted, and recomputes today only.
+     */
+    @Test
+    fun `a clock jump forward and back keeps history and recomputes only today`() {
+        val ahead = today.plusDays(5)
+        val lastRealRun = at(today.minusDays(1), hour = 22)
+        val firstEvent = at(today.minusDays(1), hour = 7)
+        val duringJump = UsageIngestor.plan(
+            lastIngestedAt = lastRealRun,
+            queryFrom = startOf(UsageIngestor.fromDay(lastRealRun, ahead, zone)),
+            firstEventAt = firstEvent,
+            protectedUntil = null,
+            latestStoredEnd = null,
+            now = at(ahead),
+            today = ahead,
+            zone = zone,
+        )
+        assertThat(duringJump.trusted).isFalse()
+        assertThat(duringJump.replaceFrom).isEqualTo(firstEvent) // the floor it records: in the past, not ahead
+
+        val corrected = plan(lastIngestedAt = at(ahead), firstEventAt = firstEvent, protectedUntil = firstEvent)
+        assertThat(corrected.trusted).isTrue()
+        assertThat(corrected.sessionizeFrom).isEqualTo(startOf(today))
+        assertThat(corrected.replaceFrom).isEqualTo(startOf(today)) // earlier days stay as stored
+    }
+
+    /** RES-07 (2): after a zone change in either direction, the query still starts before the last run. */
+    @Test
+    fun `a zone change of a whole day never leaves a gap after the last run`() {
+        val east = ZoneId.of("Etc/GMT-12") // UTC+12
+        val west = ZoneId.of("Etc/GMT+12") // UTC-12
+        val lastRun = at(today, hour = 11) // 23:00 in UTC+12, 23:00 the day before in UTC-12
+        val now = at(today, hour = 12)
+        listOf(east to west, west to east).forEach { (_, current) ->
+            val localToday = java.time.Instant.ofEpochMilli(now).atZone(current).toLocalDate()
+            val from = UsageIngestor.fromDay(lastRun, localToday, current)
+            val queryFrom = from.atStartOfDay(current).toInstant().toEpochMilli()
+            assertThat(queryFrom).isAtMost(lastRun)
+            val p = UsageIngestor.plan(lastRun, queryFrom, lastRun, null, null, now, localToday, current)
+            assertThat(p.trusted).isTrue()
+            assertThat(p.replaceFrom).isAtMost(lastRun)
+        }
+    }
+
     @Test
     fun `cutoff never lies in the future`() {
         val p = plan(lastIngestedAt = null, firstEventAt = at(today, hour = 6), latestStoredEnd = at(today, hour = 20))

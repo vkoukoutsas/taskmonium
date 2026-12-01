@@ -325,6 +325,11 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   day; DST 23/25-hour days for `goal_entries` day assignment. B) Accept as is.
 - **Recommendation:** A (JVM only, fits the instrumentation freeze).
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01, no code change needed: `UsageIngestorPolicyTest` covers a 5-day jump forward and
+  back (the untrusted run's floor stays in real time; after the correction only today is recomputed) and a UTC+12 ↔
+  UTC-12 change (the query never starts after the last run); `GoalEntryDayTest` covers entries on the 23 h / 25 h
+  DST days and after a zone change. Left as is: sessions recorded while the clock was ahead keep their future
+  timestamps and days (they show up on those future days); removing them would need a product rule.
 
 ### RES-08: The only recovery path is Android backup — unverified, size-capped and at most daily
 - **Severity / value:** high · **Effort:** M (manual export, already planned as DATA-01/04/08/14)
