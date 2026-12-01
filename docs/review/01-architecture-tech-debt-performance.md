@@ -222,6 +222,8 @@ deprecation suppressions; concentrated in goals/rules code.
   `PackageManager` fetcher (new dependency). C) Keep.
 - **Recommendation:** A (no new dependency).
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-01: `AppIcon` keeps decoded icons in a 4 MB `LruCache` keyed by package and pixel size
+  and starts from the cached bitmap. Not measured on a device (TRK-09 freeze); the direct `Dispatchers.IO` stays.
 
 ### ARCH-12: The riskiest SQL and all background code have no JVM tests while instrumentation is frozen
 - **Severity / value:** high · **Effort:** M
