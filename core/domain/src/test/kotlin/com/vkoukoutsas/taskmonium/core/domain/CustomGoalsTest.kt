@@ -15,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestNotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -169,13 +170,27 @@ class CustomGoalsTest {
 
     @Test
     fun `logging from the notification returns the replacement text`() = runTest {
-        val fromNotification = LogFromNotificationUseCase(log, observe, time)
+        val fromNotification = LogFromNotificationUseCase(log, evaluate, TestNotificationLogRepository(), time)
         val vitaminId = rules.saveRule(vitamin)
         val waterId = rules.saveRule(water)
 
-        assertThat(fromNotification(vitaminId)).isEqualTo("Vitamin D" to "Done. Nice work!")
-        assertThat(fromNotification(vitaminId)).isNull() // already done: nothing changes
-        assertThat(fromNotification(waterId)).isEqualTo("Water" to "Logged. 2 of 8 glasses.")
+        assertThat(fromNotification(vitaminId, "vit|remind|1")).isEqualTo("Vitamin D" to "Done. Nice work!")
+        assertThat(fromNotification(vitaminId, "vit|remind|2")).isNull() // already done: nothing changes
+        assertThat(fromNotification(waterId, "water|remind|1")).isEqualTo("Water" to "Logged. 2 of 8 glasses.")
+    }
+
+    /** ARCH-08: the same reminder's button logs once, also when tapped again after a process restart. */
+    @Test
+    fun `a reminder's button logs once even across process restarts`() = runTest {
+        val notificationLog = TestNotificationLogRepository()
+        val waterId = rules.saveRule(water)
+        val first = LogFromNotificationUseCase(log, evaluate, notificationLog, time)
+        assertThat(first(waterId, "water|remind|1")).isNotNull()
+
+        val afterRestart = LogFromNotificationUseCase(log, evaluate, notificationLog, time)
+        assertThat(afterRestart.isHandled("water|remind|1")).isTrue()
+        assertThat(afterRestart(waterId, "water|remind|1")).isNull()
+        assertThat(progress(waterId).used).isEqualTo(2) // one step of 2, not two
     }
 
     // ---- Reminders ----

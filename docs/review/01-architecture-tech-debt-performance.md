@@ -174,6 +174,10 @@ deprecation suppressions; concentrated in goals/rules code.
   B) Persist the handled token in the existing notification log DataStore. C) Both.
 - **Recommendation:** C; both are small.
 - **Decision needed from the owner:** no.
+- **Status:** C done 2026-12-01: `LogFromNotificationUseCase` evaluates only custom goals and records
+  `"<token>|logged"` in the notification log before logging (a lost step after a crash beats a double one); the
+  receiver leaves an already-handled reminder alone and uses the injected application scope and IO dispatcher
+  (`CustomGoalsTest`, new restart case). Pending on a device: tap "Done" on a reminder.
 
 ### ARCH-09: Health Connect sync re-reads two days and one aggregate per activity on every run; deletions never propagate
 - **Severity / value:** medium · **Effort:** M

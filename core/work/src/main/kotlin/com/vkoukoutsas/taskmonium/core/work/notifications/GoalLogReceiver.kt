@@ -3,11 +3,13 @@ package com.vkoukoutsas.taskmonium.core.work.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.ApplicationScope
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.domain.LogFromNotificationUseCase
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Collections
 import javax.inject.Inject
@@ -24,17 +26,26 @@ class GoalLogReceiver : BroadcastReceiver() {
 
     @Inject lateinit var notifier: RuleNotifier
 
+    @Inject @ApplicationScope
+    lateinit var scope: CoroutineScope
+
+    @Inject
+    @Dispatcher(AppDispatchers.IO)
+    lateinit var io: CoroutineDispatcher
+
     @Suppress("ReturnCount") // ignore foreign, malformed and repeated taps
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_LOG) return
         val ruleId = intent.getLongExtra(EXTRA_RULE_ID, 0L)
         val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0)
         val token = intent.getStringExtra(EXTRA_TOKEN) ?: return
+        // In memory for taps in quick succession; the use case also records the token for a later process (ARCH-08).
         if (ruleId <= 0L || !handled.add(token)) return
         val pending = goAsync()
-        scope.launch {
+        scope.launch(io) {
             try {
-                val texts = logFromNotification(ruleId)
+                if (logFromNotification.isHandled(token)) return@launch
+                val texts = logFromNotification(ruleId, token)
                 if (texts == null) {
                     notifier.cancel(notificationId)
                 } else {
@@ -55,6 +66,5 @@ class GoalLogReceiver : BroadcastReceiver() {
         const val EXTRA_TOKEN = "token"
 
         private val handled: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
