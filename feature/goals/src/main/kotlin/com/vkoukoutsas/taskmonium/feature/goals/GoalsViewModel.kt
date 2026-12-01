@@ -193,6 +193,9 @@ sealed interface GoalsEvent {
 
     data class DeleteEntry(val entryUid: String) : GoalsEvent
 
+    /** UX-16: "Undo" after deleting an entry in the log sheet puts it back (same day and amount). */
+    data class RestoreEntry(val entry: GoalEntry) : GoalsEvent
+
     /** CUS-10: show or leave the archived goals. */
     data class ShowArchived(val show: Boolean) : GoalsEvent
 
@@ -315,6 +318,8 @@ class GoalsViewModel @Inject constructor(
             is GoalsEvent.SetTodayTotal -> write { logCustomGoal.setDayTotal(event.ruleId, event.total) }
 
             is GoalsEvent.DeleteEntry -> write { logCustomGoal.deleteEntry(event.entryUid) }
+
+            is GoalsEvent.RestoreEntry -> write { logCustomGoal.undo(QuickLogResult.Removed(event.entry)) }
 
             is GoalsEvent.ShowArchived -> showsArchived.value = event.show
 

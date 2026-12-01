@@ -90,7 +90,7 @@ custom goals.
 - ~~Fix `release.yml` (save the AAB before uploading) and the local versionCode clash with v0.1.0 (PROD-13).~~
   Done 2026-12-01: artifact step + documented first-upload procedure.
 - ~~Correct CICD.md: usage access needs no Play declaration (PROD-06).~~ Done 2026-12-01 (CICD.md, ADR-0010 note).
-- Log sheet: make it scroll; undo for deleting an entry (UX-16). Notification "Allow" after a prior denial (UX-22).
+- ~~Log sheet: make it scroll; undo for deleting an entry (UX-16).~~ Done 2026-12-01. Notification "Allow" after a prior denial (UX-22).
 - Stale "Categories tab" text in the editor (UX-13); dark window theme to avoid the white flash (PROD-19).
 - JVM (Robolectric) tests for `UsageSessionDao.replaceFrom`, range queries and `core:work` (ARCH-12): allowed under
   the TRK-09 freeze.

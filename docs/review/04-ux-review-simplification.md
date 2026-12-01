@@ -277,6 +277,9 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Decision needed from the owner:** yes — one "goal detail" sheet for all domains?
 
 ### UX-16: Log sheet: up to 50 entries in a non-scrolling column; entry delete has no undo
+- **Status:** option A done 2026-12-01: the sheet is a `LazyColumn`; deleting shows a "Deleted +n · Undo" row inside
+  the sheet (a snackbar would sit behind the modal sheet), which puts the entry back with its day and time. JVM test
+  added; look and feel on the device with CUS-13.
 - **Severity / value:** medium · **Effort:** S
 - **Evidence:** `feature/goals/.../LogSheet.kt:67-122` (`ModalBottomSheet { Column { … Entries(…) } }`, no
   `verticalScroll`/`LazyColumn`), `:149-161` (`entries.take(50)`, ✕ deletes immediately), `:112-120` ("Set today's

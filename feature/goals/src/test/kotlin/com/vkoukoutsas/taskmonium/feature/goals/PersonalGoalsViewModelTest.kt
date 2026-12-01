@@ -145,6 +145,25 @@ class PersonalGoalsViewModelTest {
     }
 
     @Test
+    fun `a deleted entry can be put back with undo`() = runTest {
+        val id = rules.saveRule(
+            vitamin.copy(type = RuleType.MIN_GOAL, amount = 8, target = RuleTarget.Custom(CustomKind.AMOUNT)),
+        )
+        val entry = log.log(id, 3)!!
+        val vm = viewModel()
+        vm.success { s -> s.items.single().progress.used == 3L }
+
+        vm.onEvent(GoalsEvent.DeleteEntry(entry.uid))
+        vm.success { s -> s.items.single().progress.used == 0L }
+
+        vm.onEvent(GoalsEvent.RestoreEntry(entry))
+        vm.success { s -> s.items.single().progress.used == 3L }
+        val restored = entries.current().single()
+        assertThat(restored.day).isEqualTo(entry.day)
+        assertThat(restored.loggedAtMillis).isEqualTo(entry.loggedAtMillis)
+    }
+
+    @Test
     fun `an overdue goal is as urgent as a limit that is over`() {
         fun item(id: Long, status: RuleStatus) = RuleProgressItem(
             RuleProgress(vitamin.copy(id = id), 0, status),

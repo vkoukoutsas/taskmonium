@@ -2,9 +2,13 @@ package com.vkoukoutsas.taskmonium.feature.goals
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -25,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +54,7 @@ import java.time.LocalDate
 
 /**
  * CUS-07: log a custom goal: −/+, set today's amount, log for yesterday, and the entries of the current window with
- * delete. The editor is behind "Edit".
+ * delete and undo (UX-16). The whole sheet scrolls. The editor is behind "Edit".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,63 +67,28 @@ internal fun LogSheet(
 ) {
     val rule = item.rule
     val target = rule.target as? RuleTarget.Custom ?: return
-    val progress = item.progress
     var setAmount by rememberSaveable { mutableStateOf(false) }
+    // UX-16: the last deleted entry, offered back with "Undo" inside the sheet (a snackbar would sit behind it).
+    var deleted by remember(rule.id) { mutableStateOf<GoalEntry?>(null) }
     ModalBottomSheet(onDismissRequest = { onEvent(GoalsEvent.ShowLogSheet(null)) }) {
-        Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ListItem(
-                leadingContent = { RuleTargetIcon(null, null, false, target) },
-                content = {
-                    Text(
-                        item.target.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.semantics {
-                            heading()
-                        },
-                    )
+        // Lazy, so every entry of a long week or month can be reached (UX-16).
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Header(item, target, today, onEdit) }
+            item { LogControls(item, target, today, onEvent) { setAmount = true } }
+            entries(
+                entries = entries,
+                deleted = deleted,
+                today = today,
+                format = { rule.formatAmount(it.toLong()) },
+                onDelete = { entry ->
+                    deleted = entry
+                    onEvent(GoalsEvent.DeleteEntry(entry.uid))
                 },
-                supportingContent = { statusText(progress, today)?.let { Text(it) } },
-                trailingContent = {
-                    TextButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = null)
-                        Text("Edit", Modifier.padding(start = 8.dp))
-                    }
+                onUndo = { entry ->
+                    deleted = null
+                    onEvent(GoalsEvent.RestoreEntry(entry))
                 },
             )
-            val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                FilledTonalIconButton(
-                    onClick = { onEvent(GoalsEvent.RemoveLatest(rule.id)) },
-                    enabled = canLog && progress.used > 0,
-                ) { Icon(Icons.Filled.Remove, contentDescription = "Remove the last entry") }
-                Text(
-                    when {
-                        rule.isSingleCheck -> if (progress.status == RuleStatus.REACHED) "Done" else "Not done yet"
-                        else -> progressText(progress)
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                FilledTonalIconButton(
-                    onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount)) },
-                    enabled = canLog,
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Log ${rule.formatAmount(target.quickAmount.toLong())}")
-                }
-            }
-            Row(Modifier.padding(horizontal = 8.dp)) {
-                TextButton(onClick = { setAmount = true }, enabled = canLog) { Text("Set today's amount…") }
-                // Only when yesterday counts for the current window (not on its first day).
-                if (canLog && progress.window?.first?.isBefore(today) == true) {
-                    TextButton(onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount, daysAgo = 1)) }) {
-                        Text("Log for yesterday")
-                    }
-                }
-            }
-            Entries(entries, today, onEvent) { rule.formatAmount(it.toLong()) }
         }
     }
     if (setAmount) {
@@ -134,31 +104,118 @@ internal fun LogSheet(
 }
 
 @Composable
-private fun Entries(
-    entries: List<GoalEntry>,
+private fun Header(item: RuleProgressItem, target: RuleTarget.Custom, today: LocalDate, onEdit: () -> Unit) {
+    ListItem(
+        leadingContent = { RuleTargetIcon(null, null, false, target) },
+        content = {
+            Text(
+                item.target.name,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics {
+                    heading()
+                },
+            )
+        },
+        supportingContent = { statusText(item.progress, today)?.let { Text(it) } },
+        trailingContent = {
+            TextButton(onClick = onEdit) {
+                Icon(Icons.Outlined.Edit, contentDescription = null)
+                Text("Edit", Modifier.padding(start = 8.dp))
+            }
+        },
+    )
+}
+
+@Composable
+private fun LogControls(
+    item: RuleProgressItem,
+    target: RuleTarget.Custom,
     today: LocalDate,
     onEvent: (GoalsEvent) -> Unit,
-    format: (Int) -> String,
+    onSetAmount: () -> Unit,
 ) {
-    Text(
-        if (entries.isEmpty()) "Nothing logged in this period yet." else "Logged in this period",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { heading() },
-    )
-    entries.take(MAX_ENTRIES_SHOWN).forEach { entry ->
-        val time = formatTimeOfDay(entry.loggedAtMillis)
-        val whenText = if (entry.day == today) time else "${shortDate(entry.day)} (logged $time)"
+    val rule = item.rule
+    val progress = item.progress
+    val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            FilledTonalIconButton(
+                onClick = { onEvent(GoalsEvent.RemoveLatest(rule.id)) },
+                enabled = canLog && progress.used > 0,
+            ) { Icon(Icons.Filled.Remove, contentDescription = "Remove the last entry") }
+            Text(
+                when {
+                    rule.isSingleCheck -> if (progress.status == RuleStatus.REACHED) "Done" else "Not done yet"
+                    else -> progressText(progress)
+                },
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            FilledTonalIconButton(
+                onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount)) },
+                enabled = canLog,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = "Log ${rule.formatAmount(target.quickAmount.toLong())}")
+            }
+        }
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            TextButton(onClick = onSetAmount, enabled = canLog) { Text("Set today's amount…") }
+            // Only when yesterday counts for the current window (not on its first day).
+            if (canLog && progress.window?.first?.isBefore(today) == true) {
+                TextButton(onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount, daysAgo = 1)) }) {
+                    Text("Log for yesterday")
+                }
+            }
+        }
+    }
+}
+
+@Suppress("LongParameterList") // the list, its undo row and their callbacks
+private fun LazyListScope.entries(
+    entries: List<GoalEntry>,
+    deleted: GoalEntry?,
+    today: LocalDate,
+    format: (Int) -> String,
+    onDelete: (GoalEntry) -> Unit,
+    onUndo: (GoalEntry) -> Unit,
+) {
+    item {
+        Text(
+            if (entries.isEmpty()) "Nothing logged in this period yet." else "Logged in this period",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { heading() },
+        )
+    }
+    if (deleted != null) {
+        item(key = "deleted") {
+            ListItem(
+                content = { Text("Deleted +${format(deleted.amount)}") },
+                supportingContent = { Text(whenText(deleted, today)) },
+                trailingContent = { TextButton(onClick = { onUndo(deleted) }) { Text("Undo") } },
+            )
+        }
+    }
+    items(entries.take(MAX_ENTRIES_SHOWN), key = { it.uid }) { entry ->
+        val whenText = whenText(entry, today)
         ListItem(
             content = { Text("+${format(entry.amount)}") },
             supportingContent = { Text(whenText) },
             trailingContent = {
-                IconButton(onClick = { onEvent(GoalsEvent.DeleteEntry(entry.uid)) }) {
+                IconButton(onClick = { onDelete(entry) }) {
                     Icon(Icons.Filled.Close, contentDescription = "Delete ${format(entry.amount)}, $whenText")
                 }
             },
         )
     }
+}
+
+private fun whenText(entry: GoalEntry, today: LocalDate): String {
+    val time = formatTimeOfDay(entry.loggedAtMillis)
+    return if (entry.day == today) time else "${shortDate(entry.day)} (logged $time)"
 }
 
 @Composable
