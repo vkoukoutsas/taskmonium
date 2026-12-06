@@ -155,7 +155,7 @@ private fun TileContent(
                 target.name,
                 style = MaterialTheme.typography.titleSmall,
                 color = textColor,
-                maxLines = 1,
+                maxLines = 2, // UX-25 B: "German learning" fits a half-width tile
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -168,18 +168,18 @@ private fun TileContent(
         }
         if (look.showsNumbers && !progress.rule.isSingleCheck) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
+                FittingNumber(
                     bigNumber(progress, progress.used),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.SemiBold,
-                    color = textColor,
-                    maxLines = 1,
+                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    textColor,
+                    Modifier.weight(1f, fill = false),
                 )
                 Text(
                     " / ${bigNumber(progress, progress.targetAmount)}",
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 3.dp),
                 )
             }
@@ -243,24 +243,26 @@ fun RuleHeroRing(
                         )
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // UX-25 B: the text stays inside the ring; the number shrinks instead of clipping at 200 %.
+                Column(
+                    Modifier.padding(horizontal = (RING_STROKE + RING_TEXT_INSET).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     val single = progress.rule.isSingleCheck
-                    Text(
+                    FittingNumber(
                         when {
                             !look.showsNumbers -> "–"
                             single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
                             else -> bigNumber(progress, progress.used)
                         },
-                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                        LocalContentColor.current,
                     )
                     if (!single) {
-                        Text(
+                        FittingNumber(
                             "of ${bigNumber(progress, progress.targetAmount)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            MaterialTheme.typography.bodySmall,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -270,7 +272,7 @@ fun RuleHeroRing(
                     target.name,
                     style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -423,6 +425,7 @@ private const val FILL_ALPHA = 0.22f
 private const val PILL_ALPHA = 0.18f
 private const val RING_SIZE = 132
 private const val RING_STROKE = 12
+private const val RING_TEXT_INSET = 4
 private const val RING_TRACK_ALPHA = 0.18f
 private const val FULL_CIRCLE = 360f
 private const val START_ANGLE = -90f

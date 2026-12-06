@@ -167,6 +167,7 @@ fun PeriodChart(usage: PeriodUsage, today: LocalDate, modifier: Modifier = Modif
         contentDescription = chartSummary(usage, usage.period.title(today, locale), locale),
         modifier = modifier,
         height = height,
+        valueLabel = { formatDuration(it.toLong()) },
     )
 }
 

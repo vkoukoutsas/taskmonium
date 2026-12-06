@@ -221,15 +221,16 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
                 bars = summary.buckets.map { b ->
                     Bar(
                         label = bucketLabel(b.bucket, size, count, locale),
-                        value = if (group ==
-                            null
-                        ) {
+                        value = if (group == null) {
                             (b.steps ?: 0L).toFloat()
                         } else {
                             b.activeMillis.getValue(group).toFloat()
                         },
                         highlighted = b.isCurrent,
                     )
+                },
+                valueLabel = { max ->
+                    if (group == null) Amounts.number(max.toLong(), locale) else formatDuration(max.toLong())
                 },
                 contentDescription = "${state.period.title(state.today, locale)}: " +
                     if (group == null) {

@@ -112,6 +112,10 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
   exists — ties charts to goals.
 - **Recommendation:** A now (S), B+C later (M). Use `onSurfaceVariant`-based inactive bars with ≥3:1 contrast.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-06: `BarChart(valueLabel = …)` draws a dashed line at the highest bar with its value
+  ("4h 10m", "12,480"), used by the usage charts (Today, App detail, Categories) and Fitness. Both label bands are
+  measured from the text, so they grow with the font size. Inactive bars use `outline` (3:1 non-text contrast
+  in M3). B (tap a bar, per-bar TalkBack) and C (limit line) remain.
 
 ### UX-06: App detail mixes data, settings and goals in one scroll; "Hide" has no confirmation or undo
 - **Severity / value:** medium · **Effort:** S
@@ -473,6 +477,10 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** B + C; add `@PreviewFontScale` / `@PreviewScreenSizes` previews for tiles, Today and editor
   (JVM screenshot tests, e.g. Roborazzi/Paparazzi, avoid the instrumentation freeze).
 - **Decision needed from the owner:** no.
+- **Status:** B + C done 2026-12-06: tile and ring numbers use `BasicText(autoSize = StepBased)` (down to half size,
+  one line), names get two lines, the ring's text is inset inside the stroke; from 150 % font size the Goals grid is
+  one column with the ring on its own row (`tileColumns`, JVM-tested). The chart label bands are measured (UX-05).
+  Screenshot tests and the 200 % device pass (A11Y-01) remain.
 
 ### UX-26: Fallback colour scheme defines only two colours; dark mode relies on M3 baseline purple
 - **Severity / value:** low · **Effort:** S

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
@@ -32,10 +33,20 @@ internal data class TileClicks(val onOpen: (RuleProgressItem) -> Unit, val onQui
 internal fun GoalTiles(state: GoalsUiState.Success, clicks: TileClicks, modifier: Modifier = Modifier) {
     val hero = state.hero
     val tiles = state.tiles
-    val besideHero = if (hero != null) tiles.take(TILES_BESIDE_HERO) else emptyList()
+    // UX-25 C: at a large font size, one tile per row so names and numbers keep their room.
+    val columns = tileColumns(LocalDensity.current.fontScale)
+    val besideHero = if (hero != null && columns > 1) tiles.take(TILES_BESIDE_HERO) else emptyList()
     val rest = tiles.drop(besideHero.size)
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {
-        if (hero != null) {
+        if (hero != null && columns == 1) {
+            RuleHeroRing(
+                hero.shownProgress(state),
+                hero.tileTarget(),
+                onClick = { clicks.onOpen(hero) },
+                modifier = Modifier.fillMaxWidth(),
+                onQuickLog = hero.quickLog(clicks),
+            )
+        } else if (hero != null) {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                 RuleHeroRing(
                     hero.shownProgress(state),
@@ -51,14 +62,17 @@ internal fun GoalTiles(state: GoalsUiState.Success, clicks: TileClicks, modifier
                 }
             }
         }
-        rest.chunked(COLUMNS).forEach { row ->
+        rest.chunked(columns).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP.dp)) {
                 row.forEach { Tile(it, state, clicks, Modifier.weight(1f).fillMaxHeight()) }
-                if (row.size < COLUMNS) Spacer(Modifier.weight(1f))
+                if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
+
+/** UX-25 C: two columns, one from 150 % font size on (Android 14+ scales up to 200 %). */
+internal fun tileColumns(fontScale: Float): Int = if (fontScale >= LARGE_FONT_SCALE) 1 else COLUMNS
 
 @Composable
 private fun Tile(item: RuleProgressItem, state: GoalsUiState.Success, clicks: TileClicks, modifier: Modifier) {
@@ -85,3 +99,4 @@ private fun RuleProgressItem.tileTarget() =
 private const val GAP = 12
 private const val COLUMNS = 2
 private const val TILES_BESIDE_HERO = 2
+private const val LARGE_FONT_SCALE = 1.5f
