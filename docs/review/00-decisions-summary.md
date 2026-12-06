@@ -80,7 +80,9 @@ custom goals.
   JVM before optimizing queries; no retention limit by default.
 - **Decided 2026-12-01 as recommended.** Done: the 15-minute check is scheduled only while a goal can notify; an
   ingestion run that finds nothing new writes nothing (ARCH-06); screens refresh from Room instead of extra ticks
-  (ARCH-07). Pending: the 300k-session JVM measurement. No retention setting.
+  (ARCH-07). No retention setting. Measured 2026-12-06 (300k sessions, JVM): the Year view needs ≈ 3.7 s of
+  database work, almost all of it in counting "opens"; the fix is a stored start flag in the next migration
+  (ARCH-03 C). Retention would not help: the cost comes from one year of rows.
 
 ### D-7 Monetization (MON-00..12, LT-09)
 - **Path A)** Free app + one-time "Pro" ($4.99, launch $2.99) + supporter tiers, all via Play Billing.

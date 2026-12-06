@@ -42,7 +42,7 @@ Still waiting for something:
 |---|---|
 | RES-08 open format | its own work item (M4); the quick copy is done |
 | D-3 code (separate fitness file, deletion mirroring, "Delete my data") | its own work item (new database file and migration path) |
-| D-6 measurement | the 300k-session JVM measurement (a test, deferred) |
+| ARCH-03 C (from the D-6 measurement) | the next Room migration: a stored `is_start` flag (Year view ≈ 3.7 s at 100k sessions a year, JVM) |
 | D-5 Direction A, ARCH-01/02 | a later decision |
 | ARCH-15 B | ARCH-14's migration (batched, needs a Room schema change) |
 | ARCH-10 B | an emulator run (startup measurement) |

@@ -91,6 +91,16 @@ deprecation suppressions; concentrated in goals/rules code.
   are schema changes — batch them with the next planned migration (DATA-06 provenance).
 - **Decision needed from the owner:** yes — what history depth must stay fast (1 year? 5 years?), and is a
   retention setting (DATA-02) wanted at all?
+- **Status:** A done 2026-12-06 (`core:database` `LargeHistoryMeasurementTest`, 300,030 synthetic sessions over 3
+  years, 80 apps, warm desktop JVM). Every range query reads `usage_sessions` through an index (`EXPLAIN QUERY PLAN`,
+  asserted). Timings per query: year app list ~1.0 s, year total ~0.9 s, previous-year total ~0.9 s, the 12 month
+  totals ~1.0 s together, first day 1 ms, today's app list 5 ms, one app's year sessions ~0.1 s. **Year view ≈ 3.7 s
+  of database work**, far above the 50 ms per query threshold. The cost is the correlated "opens" sub-query: the same
+  year total without it takes ~28 ms. A `LAG()` window rewrite (no schema change) counts the same opens (asserted)
+  but only reaches ~0.3–0.4 s; an extra `(package_name, end_ms)` index changed nothing. The year queries scan one
+  year of rows, so the cost comes from one year of history (~100k sessions), whatever the retention. **Next: C**,
+  a stored `is_start` flag set by the sessionizer, in the next migration (with the DATA-06 provenance columns if
+  that comes first). The answer to the history-depth question no longer changes the fix.
 
 ### ARCH-04: Dead "recorded-day" query API in the usage repository and DAO
 - **Severity / value:** low · **Effort:** S
@@ -175,7 +185,7 @@ deprecation suppressions; concentrated in goals/rules code.
 - **Decision needed from the owner:** no.
 - **Status:** A done 2026-12-01 (D-6): screens tick the clock only on resume; writes rely on Room's table invalidation
   (Goals, Today, Fitness, Categories, App detail). Not done: a `distinctUntilChanged` on date-only consumers. The
-  300k-session measurement is pending.
+  300k-session measurement is done (see ARCH-03 status): fewer re-runs matter because each year query costs ~1 s.
 
 ### ARCH-08: Logging from a notification evaluates every rule of every domain
 - **Severity / value:** low–medium · **Effort:** S
