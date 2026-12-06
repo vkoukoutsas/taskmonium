@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.healthconnect
 import com.vkoukoutsas.taskmonium.core.model.ActivityType
 import com.vkoukoutsas.taskmonium.core.model.FitnessHour
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
 
 /** A Health Connect read: a value, or why there is none. A failure is never turned into "no data" or zero. */
@@ -21,7 +22,7 @@ sealed interface HealthRead<out T> {
     data class Failed(val cause: Throwable) : HealthRead<Nothing>
 }
 
-/** A walk, hike or ride as read from Health Connect, before it is stored. */
+/** An exercise session as read from Health Connect, before it is stored. */
 data class HealthSession(
     val id: String,
     val startMillis: Long,
@@ -36,10 +37,26 @@ data class HealthSession(
     /** Duration minus pause segments. */
     val activeMillis: Long,
     val lastModifiedMillis: Long,
+    val endZoneOffsetSeconds: Int? = null,
+    val notes: String? = null,
+    /** Health Connect's Device.TYPE_*; null when the record names no device. */
+    val deviceType: Int? = null,
+    /** Health Connect holds a route for it (readable or behind consent). */
+    val hasRoute: Boolean = false,
+    val plannedSessionId: String? = null,
 )
 
-/** What kind of data [HealthDataSource.oldestRecordMillis] looks at. */
-enum class HealthRecordKind { STEPS, EXERCISE }
+/**
+ * HCD-03: what changed in Health Connect since a changes token. [earliestChange] is, per type, the start of the oldest
+ * record added or edited; [deletedIds] are deleted records (HCD-13 marks them). When [tokenExpired] the changes are
+ * unknown and the caller falls back to its normal window and takes a new token.
+ */
+data class HealthChanges(
+    val earliestChange: Map<HealthDataType, Long>,
+    val deletedIds: Set<String>,
+    val nextToken: String?,
+    val tokenExpired: Boolean,
+)
 
 /**
  * FIT-01: read-only access to Health Connect data. Implemented over the Health Connect client; tests use fakes.
@@ -55,8 +72,14 @@ interface HealthDataSource {
     /** Steps during [session], counted from the session's own app only; null when that app recorded none. */
     suspend fun stepsDuring(session: HealthSession): HealthRead<Long?>
 
-    /** Start of the oldest record of [kind] Health Connect lets this app read; null when there is none. */
-    suspend fun oldestRecordMillis(kind: HealthRecordKind): HealthRead<Long?>
+    /** Start of the oldest record of [type] Health Connect lets this app read; null when there is none. */
+    suspend fun oldestRecordMillis(type: HealthDataType): HealthRead<Long?>
+
+    /** HCD-03: a changes token for [types], taken before reading so nothing written meanwhile is missed. */
+    suspend fun changesToken(types: Set<HealthDataType>): HealthRead<String>
+
+    /** HCD-03: every change since [token], all pages read. */
+    suspend fun changes(token: String): HealthRead<HealthChanges>
 }
 
 /** FIT-01 / FIT-02: is Health Connect here, and what did the user allow. */
@@ -77,6 +100,9 @@ object HealthPermissionNames {
     const val READ_HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
     const val READ_IN_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
-    /** The data permissions: steps and exercise sessions. */
+    /** The data permissions requested today: steps and exercise sessions (every other type with HCD-12/14). */
     val DATA: Set<String> = setOf(READ_STEPS, READ_EXERCISE)
+
+    /** HCD-02: the read permission of each catalog type, for HCD-12's grouped request. */
+    fun of(type: HealthDataType): String = type.readPermission()
 }

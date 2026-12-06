@@ -19,7 +19,10 @@ data class FitnessHourEntity(
     @ColumnInfo(name = "synced_at_ms") val syncedAtMs: Long,
 )
 
-/** FIT-05: a walk, hike or ride from Health Connect. Never deleted by a sync. */
+/**
+ * FIT-05: an exercise session from Health Connect (walks, hikes and rides now; every type later, HCD-07). Never deleted
+ * by a sync. Schema v7 (HCD-01) added the end offset, notes, device, route flag, planned session and deletion mark.
+ */
 @Entity(tableName = "activity_sessions", indices = [Index("start_ms")])
 data class ActivitySessionEntity(
     /** Health Connect record id. */
@@ -37,6 +40,15 @@ data class ActivitySessionEntity(
     @ColumnInfo(name = "active_ms") val activeMs: Long,
     @ColumnInfo(name = "last_modified_ms") val lastModifiedMs: Long,
     @ColumnInfo(name = "synced_at_ms") val syncedAtMs: Long,
+    @ColumnInfo(name = "end_zone_offset_s") val endZoneOffsetSeconds: Int? = null,
+    val notes: String? = null,
+    /** Health Connect's Device.TYPE_* of the recording device; null when unknown. */
+    @ColumnInfo(name = "device_type") val deviceType: Int? = null,
+    /** Health Connect has a route for it (stored in `exercise_route_points` when readable, HCD-10). */
+    @ColumnInfo(name = "has_route", defaultValue = "0") val hasRoute: Boolean = false,
+    @ColumnInfo(name = "planned_session_id") val plannedSessionId: String? = null,
+    /** H5 / HCD-13: deleted in Health Connect; the row is kept and hidden. */
+    @ColumnInfo(name = "deleted_in_hc_ms") val deletedInHcMs: Long? = null,
 )
 
 /** Per-session values in the same long layout: steps now; distance or heart rate later. */

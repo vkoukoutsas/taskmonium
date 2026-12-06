@@ -154,5 +154,73 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+/**
+ * 6 -> 7 (HCD-01, docs/DB_MIGRATION_PLAN.md step 1): tables for every other Health Connect type: records with values
+ * (`health_records`, `health_record_values`), sleep (`sleep_sessions`, `sleep_stages`) and exercise details
+ * (`exercise_segments`, `exercise_laps`, `exercise_route_points`), plus six nullable or defaulted `activity_sessions`
+ * columns. Only additions: every existing row keeps its values, the new tables start empty and the import fills them.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `end_zone_offset_s` INTEGER")
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `notes` TEXT")
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `device_type` INTEGER")
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `has_route` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `planned_session_id` TEXT")
+        db.execSQL("ALTER TABLE `activity_sessions` ADD COLUMN `deleted_in_hc_ms` INTEGER")
+        V7_TABLES.forEach { db.execSQL(it.trimIndent()) }
+    }
+}
+
+private const val CASCADE_TO_SESSIONS =
+    "FOREIGN KEY(`session_id`) REFERENCES `activity_sessions`(`hc_id`) ON UPDATE NO ACTION ON DELETE CASCADE"
+
+private val V7_TABLES = listOf(
+    """
+    CREATE TABLE IF NOT EXISTS `health_records` (`hc_id` TEXT NOT NULL, `record_type` TEXT NOT NULL,
+        `start_ms` INTEGER NOT NULL, `end_ms` INTEGER NOT NULL, `start_zone_offset_s` INTEGER,
+        `end_zone_offset_s` INTEGER, `source_package` TEXT NOT NULL, `recording_method` INTEGER, `device_type` INTEGER,
+        `title` TEXT, `notes` TEXT, `payload` TEXT, `last_modified_ms` INTEGER NOT NULL, `synced_at_ms` INTEGER NOT NULL,
+        `deleted_in_hc_ms` INTEGER, PRIMARY KEY(`hc_id`))
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS `index_health_records_record_type_start_ms`
+        ON `health_records` (`record_type`, `start_ms`)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS `health_record_values` (`record_id` TEXT NOT NULL, `field` TEXT NOT NULL,
+        `num_value` REAL, `text_value` TEXT, PRIMARY KEY(`record_id`, `field`),
+        FOREIGN KEY(`record_id`) REFERENCES `health_records`(`hc_id`) ON UPDATE NO ACTION ON DELETE CASCADE)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS `sleep_sessions` (`hc_id` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+        `end_ms` INTEGER NOT NULL, `start_zone_offset_s` INTEGER, `end_zone_offset_s` INTEGER, `title` TEXT,
+        `notes` TEXT, `source_package` TEXT NOT NULL, `recording_method` INTEGER, `device_type` INTEGER,
+        `last_modified_ms` INTEGER NOT NULL, `synced_at_ms` INTEGER NOT NULL, `deleted_in_hc_ms` INTEGER,
+        PRIMARY KEY(`hc_id`))
+    """,
+    "CREATE INDEX IF NOT EXISTS `index_sleep_sessions_end_ms` ON `sleep_sessions` (`end_ms`)",
+    """
+    CREATE TABLE IF NOT EXISTS `sleep_stages` (`session_id` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+        `end_ms` INTEGER NOT NULL, `stage` INTEGER NOT NULL, PRIMARY KEY(`session_id`, `start_ms`),
+        FOREIGN KEY(`session_id`) REFERENCES `sleep_sessions`(`hc_id`) ON UPDATE NO ACTION ON DELETE CASCADE)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS `exercise_segments` (`session_id` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+        `end_ms` INTEGER NOT NULL, `segment_type` INTEGER NOT NULL, `repetitions` INTEGER NOT NULL,
+        PRIMARY KEY(`session_id`, `start_ms`, `segment_type`), $CASCADE_TO_SESSIONS)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS `exercise_laps` (`session_id` TEXT NOT NULL, `start_ms` INTEGER NOT NULL,
+        `end_ms` INTEGER NOT NULL, `length_m` REAL, PRIMARY KEY(`session_id`, `start_ms`), $CASCADE_TO_SESSIONS)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS `exercise_route_points` (`session_id` TEXT NOT NULL, `time_ms` INTEGER NOT NULL,
+        `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `altitude_m` REAL, `horizontal_accuracy_m` REAL,
+        `vertical_accuracy_m` REAL, PRIMARY KEY(`session_id`, `time_ms`), $CASCADE_TO_SESSIONS)
+    """,
+)
+
 /** Every manual migration, oldest first. */
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+val ALL_MIGRATIONS =
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)

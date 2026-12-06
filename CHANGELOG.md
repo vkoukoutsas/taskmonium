@@ -23,6 +23,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 - Year and month views count opens much faster on long histories; the database is upgraded once, history is kept
   (schema 6, ARCH-03).
 - Categories screens no longer reload when you come back to them on the same day (ARCH-07).
+- Room for more Health Connect data (sleep, body measurements, vitals, routes): the database is upgraded once,
+  history is kept (schema 7, HCD-01). The fitness sync reads each data type on its own and picks up edits Health
+  Connect reports (HCD-02, HCD-03; no visible change yet).
 
 ## 0.1.0 (2026-12-01, not published)
 

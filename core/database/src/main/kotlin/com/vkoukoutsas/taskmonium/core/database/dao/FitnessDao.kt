@@ -48,6 +48,10 @@ interface FitnessDao {
     )
     suspend fun latestHourStart(): Long?
 
+    /** Start of the newest hour of [metric] (on the primary key); null when none is stored. HCD-03 catch-up. */
+    @Query("SELECT MAX(start_ms) FROM fitness_hourly WHERE metric = :metric")
+    suspend fun latestHourStart(metric: String): Long?
+
     @Query("SELECT MIN(start_ms) FROM fitness_hourly")
     fun observeEarliestHourStart(): Flow<Long?>
 
@@ -68,15 +72,58 @@ interface FitnessDao {
     }
 
     /**
-     * PROD-12 B: Settings › Fitness › Delete fitness data. Every imported hour, session and session value, in one
-     * transaction. Usage history, goals and custom goal entries are other tables and stay.
+     * PROD-12 B: Settings › Fitness › Delete fitness data. Every table filled from Health Connect (hours, sessions and
+     * their values, segments, laps and routes; records and their values; sleep and its stages, HCD-01), in one
+     * transaction. Children go first, so this doesn't depend on foreign-key cascades. Usage history, goals and custom
+     * goal entries are other tables and stay.
      */
     @Transaction
     suspend fun deleteAll() {
         deleteSessionValues()
+        deleteSessionDetails()
         deleteSessions()
         deleteHours()
+        deleteHealthRecords()
+        deleteSleep()
     }
+
+    /** The schema-v7 children of sessions: segments, laps, route points. */
+    suspend fun deleteSessionDetails() {
+        deleteExerciseSegments()
+        deleteExerciseLaps()
+        deleteExerciseRoutePoints()
+    }
+
+    suspend fun deleteHealthRecords() {
+        deleteHealthRecordValues()
+        deleteHealthRecordRows()
+    }
+
+    suspend fun deleteSleep() {
+        deleteSleepStages()
+        deleteSleepSessions()
+    }
+
+    @Query("DELETE FROM exercise_segments")
+    suspend fun deleteExerciseSegments()
+
+    @Query("DELETE FROM exercise_laps")
+    suspend fun deleteExerciseLaps()
+
+    @Query("DELETE FROM exercise_route_points")
+    suspend fun deleteExerciseRoutePoints()
+
+    @Query("DELETE FROM health_record_values")
+    suspend fun deleteHealthRecordValues()
+
+    @Query("DELETE FROM health_records")
+    suspend fun deleteHealthRecordRows()
+
+    @Query("DELETE FROM sleep_stages")
+    suspend fun deleteSleepStages()
+
+    @Query("DELETE FROM sleep_sessions")
+    suspend fun deleteSleepSessions()
 
     @Query("DELETE FROM activity_session_values")
     suspend fun deleteSessionValues()

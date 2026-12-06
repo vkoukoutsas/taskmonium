@@ -234,8 +234,71 @@ class MigrationJvmTest {
         }
     }
 
+    /** HCD-01: additive. Sessions keep every value and get empty new columns; the new tables start empty. */
     @Test
-    fun `a v1 database migrates through every version to 6`() = runTest {
+    fun `6 to 7 keeps fitness data and adds empty health tables`() = runTest {
+        createVersion(6) { db ->
+            db.insertOrThrow(
+                "activity_sessions",
+                null,
+                ContentValues().apply {
+                    put("hc_id", "ride")
+                    put("start_ms", 1_000)
+                    put("end_ms", 3_601_000)
+                    put("zone_offset_s", 3600)
+                    put("hc_type", 8)
+                    put("activity", "biking")
+                    put("title", "Morning ride")
+                    put("source_package", "com.watch")
+                    put("active_ms", 3_600_000)
+                    put("last_modified_ms", 5)
+                    put("synced_at_ms", 6)
+                },
+            )
+            db.insertOrThrow(
+                "activity_session_values",
+                null,
+                ContentValues().apply {
+                    put("session_id", "ride")
+                    put("metric", "steps")
+                    put("value", 120.0)
+                },
+            )
+            db.insertOrThrow(
+                "fitness_hourly",
+                null,
+                ContentValues().apply {
+                    put("metric", "steps")
+                    put("start_ms", 0)
+                    put("value", 1234.0)
+                    put("synced_at_ms", 1)
+                },
+            )
+            db.insertOrThrow("usage_sessions", null, session("duo", start = 0))
+        }
+        withMigratedRoom { room ->
+            val row = room.fitnessDao().observeSession("ride").first()!!
+            assertThat(row.session.title).isEqualTo("Morning ride")
+            assertThat(row.session.activeMs).isEqualTo(3_600_000)
+            assertThat(row.steps).isEqualTo(120.0)
+            assertThat(row.session.endZoneOffsetSeconds).isNull()
+            assertThat(row.session.notes).isNull()
+            assertThat(row.session.hasRoute).isFalse()
+            assertThat(row.session.deletedInHcMs).isNull()
+            assertThat(room.fitnessDao().hourCount()).isEqualTo(1)
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+            val db = room.openHelper.readableDatabase
+            V7_TABLES.forEach { table ->
+                db.query("SELECT COUNT(*) FROM $table").use { c ->
+                    c.moveToFirst()
+                    assertThat(c.getInt(0)).isEqualTo(0)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a v1 database migrates through every version to 7`() = runTest {
         createV1 { db ->
             db.insertOrThrow("usage_rules", null, rule(1, "TOTAL", null, "LIMIT", 180))
             db.insertOrThrow("usage_sessions", null, session("duo", start = 0))
@@ -337,6 +400,15 @@ class MigrationJvmTest {
 
     private companion object {
         const val DB_NAME = "migration-test.db"
+        val V7_TABLES = listOf(
+            "health_records",
+            "health_record_values",
+            "sleep_sessions",
+            "sleep_stages",
+            "exercise_segments",
+            "exercise_laps",
+            "exercise_route_points",
+        )
         val SCHEMAS = File("schemas/com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase")
         val DAY: LocalDate = LocalDate.of(2026, 11, 30)
         const val MIN_MS = 60_000L

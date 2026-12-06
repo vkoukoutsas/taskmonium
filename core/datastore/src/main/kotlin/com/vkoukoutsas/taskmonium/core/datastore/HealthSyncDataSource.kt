@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.HealthSyncPrefs
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,7 @@ data class HealthSyncState(
     val importCursorDay: Long? = null,
     /** Oldest day Health Connect has (the import's end); null = not known yet. */
     val importFloorDay: Long? = null,
-    /** `TrackedFitnessData.itemKeys` whose history is fully imported. */
+    /** `HealthDataType.itemKeys` whose history is fully imported. */
     val importedItems: Set<String> = emptySet(),
     /** Items the running import reads; empty = none running. */
     val importingItems: Set<String> = emptySet(),
@@ -35,13 +36,22 @@ data class HealthSyncState(
     val lastSyncFailed: Boolean = false,
     /** Settings → Disconnect: data kept, reading stopped. */
     val disconnectedAt: Long? = null,
+    /** HCD-03: the type the import is reading now ([importCursorDay] and [importFloorDay] are its progress). */
+    val importCurrentType: String? = null,
+    /** HCD-03: Health Connect changes token, valid for exactly [changesTypes] (type keys). */
+    val changesToken: String? = null,
+    val changesTypes: Set<String> = emptySet(),
 )
+
+/** HCD-03: how far the history import of one type got. Days are epoch days. */
+data class TypeImportProgress(val cursorDay: Long? = null, val floorDay: Long? = null, val emptyChunksInRow: Long = 0)
 
 /**
  * DataStore file `health_sync`. Like the ingestion checkpoint it is excluded from Android backup: after a restore the
  * import simply runs again over the restored rows (upserts, nothing deleted), and the catch-up starts from the
  * restored newest data.
  */
+@Suppress("TooManyFunctions") // one atomic edit per sync step
 class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val dataStore: DataStore<Preferences>) {
     val state: Flow<HealthSyncState> = dataStore.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
@@ -57,10 +67,73 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
                 lastSyncAt = p[LAST_SYNC_AT],
                 lastSyncFailed = p[LAST_SYNC_FAILED] ?: false,
                 disconnectedAt = p[DISCONNECTED_AT],
+                importCurrentType = p[CURRENT_TYPE],
+                changesToken = p[CHANGES_TOKEN],
+                changesTypes = p[CHANGES_TYPES].orEmpty(),
             )
         }
 
     suspend fun current(): HealthSyncState = state.first()
+
+    /** HCD-03: the saved progress of [typeKey]'s import; empty when it hasn't started. */
+    suspend fun typeProgress(typeKey: String): TypeImportProgress = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { p ->
+            TypeImportProgress(p[cursorKey(typeKey)], p[floorKey(typeKey)], p[emptyKey(typeKey)] ?: 0)
+        }
+        .first()
+
+    /**
+     * HCD-03: an import started before per-type progress shared one cursor over steps and exercise. It becomes the
+     * progress of each of [typeKeys], so neither reads those days again. Does nothing once adopted or when none is
+     * left.
+     */
+    suspend fun adoptLegacyProgress(typeKeys: Set<String>) = edit { p ->
+        val cursor = p[IMPORT_CURSOR]
+        if (p[CURRENT_TYPE] != null || cursor == null || p[IMPORTING_ITEMS].isNullOrEmpty()) return@edit
+        typeKeys.forEach { key ->
+            p[cursorKey(key)] = cursor
+            p[IMPORT_FLOOR]?.let { p[floorKey(key)] = it }
+            p[emptyKey(key)] = p[EMPTY_CHUNKS] ?: 0
+        }
+        typeKeys.firstOrNull()?.let { p[CURRENT_TYPE] = it }
+    }
+
+    /** HCD-03: [typeKey]'s oldest day; also shown as the import's floor while it runs. */
+    suspend fun setTypeFloor(typeKey: String, day: Long) = edit {
+        it[floorKey(typeKey)] = day
+        it[IMPORT_FLOOR] = day
+        it[CURRENT_TYPE] = typeKey
+    }
+
+    /** HCD-03: after each chunk of [typeKey]. One atomic edit, so a stopped worker resumes exactly here. */
+    suspend fun recordTypeChunk(typeKey: String, cursorDay: Long, emptyChunksInRow: Long) = edit {
+        it[cursorKey(typeKey)] = cursorDay
+        it[emptyKey(typeKey)] = emptyChunksInRow
+        it[IMPORT_CURSOR] = cursorDay
+        it[EMPTY_CHUNKS] = emptyChunksInRow
+        it[CURRENT_TYPE] = typeKey
+        it[RATE_LIMITED] = false
+    }
+
+    /** HCD-03: [typeKey] reached its oldest record: its [items] are imported; the next type starts from today. */
+    suspend fun finishType(typeKey: String, items: Set<String>) = edit {
+        it[IMPORTED_ITEMS] = it[IMPORTED_ITEMS].orEmpty() + items
+        it[IMPORTING_ITEMS] = it[IMPORTING_ITEMS].orEmpty() - items
+        it.remove(cursorKey(typeKey))
+        it.remove(floorKey(typeKey))
+        it.remove(emptyKey(typeKey))
+        it.remove(IMPORT_CURSOR)
+        it.remove(IMPORT_FLOOR)
+        it.remove(CURRENT_TYPE)
+        it[EMPTY_CHUNKS] = 0
+    }
+
+    /** HCD-03: [token] covers exactly [typeKeys]. */
+    suspend fun setChangesToken(token: String, typeKeys: Set<String>) = edit {
+        it[CHANGES_TOKEN] = token
+        it[CHANGES_TYPES] = typeKeys
+    }
 
     /** A new import for [items] from today back: clears the cursor and floor of the previous one. */
     suspend fun startImport(items: Set<String>) = edit {
@@ -72,33 +145,36 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         it[RATE_LIMITED] = false
     }
 
-    suspend fun setFloor(day: Long?) = edit { if (day == null) it.remove(IMPORT_FLOOR) else it[IMPORT_FLOOR] = day }
-
-    /** After each chunk: the import reached [cursorDay]. One atomic edit, so a stopped worker resumes exactly here. */
-    suspend fun recordChunk(cursorDay: Long, emptyChunksInRow: Long) = edit {
-        it[IMPORT_CURSOR] = cursorDay
-        it[EMPTY_CHUNKS] = emptyChunksInRow
-        it[RATE_LIMITED] = false
-    }
-
     suspend fun setRateLimited() = edit { it[RATE_LIMITED] = true }
 
-    /** The import reached its end: [items] are imported, nothing is running. */
-    suspend fun finishImport(items: Set<String>) = edit {
-        it[IMPORTED_ITEMS] = it[IMPORTED_ITEMS].orEmpty() + items
+    /**
+     * The run reached its end: nothing is running. Items still listed as importing (their permission went away) are
+     * not imported; they come back when allowed again and resume at their type's saved progress.
+     */
+    suspend fun finishImport() = edit {
         it[IMPORTING_ITEMS] = emptySet()
         it[IMPORT_DONE] = true
         it[RATE_LIMITED] = false
-    }
-
-    /** Settings → Re-import: everything counts as not imported; the next import reads it all again. */
-    suspend fun resetImport() = edit {
-        it[IMPORTED_ITEMS] = emptySet()
-        it[IMPORTING_ITEMS] = emptySet()
-        it[IMPORT_DONE] = false
         it.remove(IMPORT_CURSOR)
         it.remove(IMPORT_FLOOR)
-        it[EMPTY_CHUNKS] = 0
+        it.remove(CURRENT_TYPE)
+    }
+
+    /**
+     * Settings → Re-import, and Delete fitness data: everything counts as not imported; the next import reads it all
+     * again. Per-type progress and the changes token go too.
+     */
+    suspend fun resetImport() = edit { p ->
+        p[IMPORTED_ITEMS] = emptySet()
+        p[IMPORTING_ITEMS] = emptySet()
+        p[IMPORT_DONE] = false
+        p.remove(IMPORT_CURSOR)
+        p.remove(IMPORT_FLOOR)
+        p.remove(CURRENT_TYPE)
+        p.remove(CHANGES_TOKEN)
+        p.remove(CHANGES_TYPES)
+        p[EMPTY_CHUNKS] = 0
+        p.asMap().keys.filter { it.name.startsWith(TYPE_PREFIX) }.forEach { p.remove(it) }
     }
 
     suspend fun recordSync(at: Long, failed: Boolean) = edit {
@@ -124,5 +200,14 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
         val LAST_SYNC_FAILED = booleanPreferencesKey("last_sync_failed")
         val DISCONNECTED_AT = longPreferencesKey("disconnected_at")
+        val CURRENT_TYPE = stringPreferencesKey("import_current_type")
+        val CHANGES_TOKEN = stringPreferencesKey("changes_token")
+        val CHANGES_TYPES = stringSetPreferencesKey("changes_types")
+
+        const val TYPE_PREFIX = "type_"
+
+        fun cursorKey(type: String) = longPreferencesKey("${TYPE_PREFIX}cursor_$type")
+        fun floorKey(type: String) = longPreferencesKey("${TYPE_PREFIX}floor_$type")
+        fun emptyKey(type: String) = longPreferencesKey("${TYPE_PREFIX}empty_$type")
     }
 }

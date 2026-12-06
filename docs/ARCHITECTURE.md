@@ -162,7 +162,7 @@ Spec: [features/custom-goals.md](features/custom-goals.md) · ADR-0016.
 flowchart LR
     UI[feature:goals<br/>Personal tab · log sheet · editor] --> LOG[LogCustomGoalUseCase<br/>core:domain]
     NA[GoalLogReceiver<br/>core:work, not exported] --> LFN[LogFromNotificationUseCase] --> LOG
-    LOG --> GER[GoalEntryRepository<br/>core:data] --> DB[(Room v6<br/>goal_entries · usage_rules)]
+    LOG --> GER[GoalEntryRepository<br/>core:data] --> DB[(Room v7<br/>goal_entries · usage_rules)]
     DB --> EC[EvaluateCustomGoalsUseCase] --> OBS[ObserveRuleProgressUseCase]
     OBS --> UI & RC[RuleCheckWorker → RuleNotificationPlanner<br/>channel personal_reminders]
 ```

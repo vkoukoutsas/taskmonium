@@ -84,6 +84,9 @@ internal class FitnessHistoryImportWorker @AssistedInject constructor(
         when (val result = sync.importHistory()) {
             is FitnessSyncResult.Success -> RunResult.Done
 
+            // HCD-03: this run's read budget is used up; the hourly sync schedules the import again and it resumes.
+            FitnessSyncResult.Paused -> RunResult.Done
+
             FitnessSyncResult.RateLimited -> RunResult.Retry
 
             is FitnessSyncResult.Failed -> RunResult.Failed(result.cause)

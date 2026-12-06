@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
@@ -47,4 +48,6 @@ internal object DatabaseModule {
     @Provides fun providesFitnessDao(db: TaskmoniumDatabase): FitnessDao = db.fitnessDao()
 
     @Provides fun providesGoalEntryDao(db: TaskmoniumDatabase): GoalEntryDao = db.goalEntryDao()
+
+    @Provides fun providesHealthRecordDao(db: TaskmoniumDatabase): HealthRecordDao = db.healthRecordDao()
 }

@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_4_5
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_5_6
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_6_7
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -52,14 +53,19 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            6,
+            7,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
+            MIGRATION_6_7,
         ).use { db ->
+            db.query("SELECT COUNT(*) FROM health_records").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0)) // v7 (HCD-01): new tables start empty
+            }
             db.query("SELECT is_start FROM usage_sessions").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0)) // v6 (ARCH-03 C): a lone session is an open

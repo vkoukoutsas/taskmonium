@@ -2,6 +2,9 @@ package com.vkoukoutsas.taskmonium.core.data.di
 
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.LocalDiagnosticsRepository
+import com.vkoukoutsas.taskmonium.core.data.fitness.ExerciseImporter
+import com.vkoukoutsas.taskmonium.core.data.fitness.HealthTypeImporter
+import com.vkoukoutsas.taskmonium.core.data.fitness.StepsImporter
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
@@ -26,6 +29,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 
 /** Interface -> implementation bindings. Tests replace this module with fakes (@TestInstallIn). */
 @Module
@@ -54,4 +58,15 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository
+}
+
+/** HCD-03: one importer per Health Connect type the sync reads. Kept apart so a fake DataModule leaves it in place. */
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class HealthImportModule {
+    @Binds @IntoSet
+    abstract fun bindsStepsImporter(impl: StepsImporter): HealthTypeImporter
+
+    @Binds @IntoSet
+    abstract fun bindsExerciseImporter(impl: ExerciseImporter): HealthTypeImporter
 }

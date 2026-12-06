@@ -45,15 +45,12 @@ enum class ActivityGroup(val types: Set<ActivityType>, val label: String) {
 }
 
 /**
- * The one place that says what is imported from Health Connect. Growing it makes the next sync import the new items'
- * history ([itemKeys] are compared with the keys already imported), without touching what is already stored.
+ * The exercise types whose sessions are stored (FIT-05). What else is imported is the set of importers over
+ * [HealthDataType] (HCD-02/03); growing either makes the next sync import the new items' history without touching
+ * what is already stored.
  */
 object TrackedFitnessData {
-    val metrics: Set<FitnessMetric> = setOf(FitnessMetric.STEPS)
     val activities: Set<ActivityType> = ActivityType.entries.toSet()
-
-    val itemKeys: Set<String>
-        get() = metrics.map { "metric:${it.key}" }.toSet() + activities.map { "activity:${it.key}" }
 }
 
 /** One hour of an aggregated metric. No row means Health Connect had no data for that hour, which differs from 0. */
@@ -172,8 +169,18 @@ data class HealthPermissionState(
     /** Whether this Health Connect version offers the history / background permissions at all. */
     val historyAvailable: Boolean = true,
     val backgroundAvailable: Boolean = true,
+    /** HCD-02: other granted data types (everything but [steps] and [exercise]). */
+    val otherTypes: Set<HealthDataType> = emptySet(),
 ) {
-    val anyData: Boolean get() = steps || exercise
+    val anyData: Boolean get() = steps || exercise || otherTypes.isNotEmpty()
+
+    /** Every data type this app may read now. */
+    val readable: Set<HealthDataType>
+        get() = buildSet {
+            if (steps) add(HealthDataType.STEPS)
+            if (exercise) add(HealthDataType.EXERCISE)
+            addAll(otherTypes)
+        }
 
     companion object {
         val NONE = HealthPermissionState(steps = false, exercise = false, history = false, background = false)
@@ -222,7 +229,12 @@ data class FitnessSyncStatus(
 
 /** Result of a sync or import step (FIT-04..07). A failure never changes stored data. */
 sealed interface FitnessSyncResult {
-    data class Success(val hoursWritten: Int, val sessionsWritten: Int) : FitnessSyncResult
+    /** [recordsWritten]: rows of every other kind (records, sleep sessions), HCD-03. */
+    data class Success(val hoursWritten: Int, val sessionsWritten: Int, val recordsWritten: Int = 0) :
+        FitnessSyncResult
+
+    /** HCD-03: the import used its read budget for this run; the next run continues at the saved cursor. */
+    data object Paused : FitnessSyncResult
     data object NotConnected : FitnessSyncResult
     data object Unavailable : FitnessSyncResult
     data object RateLimited : FitnessSyncResult

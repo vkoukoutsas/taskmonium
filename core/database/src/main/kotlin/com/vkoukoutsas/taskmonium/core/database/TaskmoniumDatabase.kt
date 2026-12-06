@@ -6,14 +6,22 @@ import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseLapEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseRoutePointEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseSegmentEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
@@ -30,6 +38,9 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *       reminder_minute, archived_at. Additive: [MIGRATION_4_5].
  *   6 - usage_sessions is_start: whether a session is a new "open", stored instead of a sub-query per row
  *       (ARCH-03 C). Added column, values computed once: [MIGRATION_5_6].
+ *   7 - every other Health Connect type (HCD-01): health_records + health_record_values, sleep_sessions + sleep_stages,
+ *       exercise_segments, exercise_laps, exercise_route_points; activity_sessions end_zone_offset_s, notes,
+ *       device_type, has_route, planned_session_id, deleted_in_hc_ms. Additive: [MIGRATION_6_7].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */
@@ -43,6 +54,13 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
         ActivitySessionEntity::class,
         ActivitySessionValueEntity::class,
         GoalEntryEntity::class,
+        HealthRecordEntity::class,
+        HealthRecordValueEntity::class,
+        SleepSessionEntity::class,
+        SleepStageEntity::class,
+        ExerciseSegmentEntity::class,
+        ExerciseLapEntity::class,
+        ExerciseRoutePointEntity::class,
     ],
     version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,
@@ -55,4 +73,5 @@ abstract class TaskmoniumDatabase : RoomDatabase() {
     abstract fun usageRuleDao(): UsageRuleDao
     abstract fun fitnessDao(): FitnessDao
     abstract fun goalEntryDao(): GoalEntryDao
+    abstract fun healthRecordDao(): HealthRecordDao
 }
