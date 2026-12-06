@@ -5,12 +5,13 @@ import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
@@ -18,12 +19,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -35,14 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
-import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
+import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
@@ -50,11 +46,30 @@ import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
 import kotlinx.coroutines.launch
 
+/** UX-19 A: the subpages of Settings. Data & backup, Diagnostics and Hidden apps have their own screens. */
+enum class SettingsPage(val title: String) {
+    TRACKING("Tracking"),
+    NOTIFICATIONS("Notifications"),
+    FITNESS("Fitness & Health Connect"),
+    APPEARANCE("Appearance"),
+    ABOUT("Privacy & about"),
+    LICENSES("Open-source licenses"),
+}
+
+/** What the Settings pages open elsewhere. */
+internal data class SettingsNavigation(
+    val onPageClick: (SettingsPage) -> Unit = {},
+    val onHiddenAppsClick: () -> Unit = {},
+    val onDataBackupClick: () -> Unit = {},
+    val onDiagnosticsClick: () -> Unit = {},
+    val onBack: () -> Unit = {},
+)
+
+/** The Settings tab ([page] null) or one of its subpages; all share one [SettingsViewModel] state. */
 @Composable
 internal fun SettingsScreen(
-    onHiddenAppsClick: () -> Unit,
-    onDataBackupClick: () -> Unit = {},
-    onDiagnosticsClick: () -> Unit = {},
+    navigation: SettingsNavigation,
+    page: SettingsPage? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,32 +82,49 @@ internal fun SettingsScreen(
     val request = rememberHealthConnectPermissionRequest { viewModel.onEvent(SettingsEvent.HealthPermissionsChanged) }
     SettingsContent(
         uiState = uiState,
+        page = page,
         onEvent = viewModel::onEvent,
-        onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
-        onHiddenAppsClick = onHiddenAppsClick,
-        onConnectHealth = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
-        onDataBackupClick = onDataBackupClick,
-        onDiagnosticsClick = onDiagnosticsClick,
+        actions = SettingsActions(
+            navigation = navigation,
+            onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+            onConnectHealth = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
+        ),
     )
 }
+
+/** Navigation plus the actions that leave the app (Android settings, the Health Connect dialog). */
+internal data class SettingsActions(
+    val navigation: SettingsNavigation = SettingsNavigation(),
+    val onUsageAccessClick: () -> Unit = {},
+    val onConnectHealth: () -> Unit = {},
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsContent(
     uiState: SettingsUiState,
     onEvent: (SettingsEvent) -> Unit,
-    onUsageAccessClick: () -> Unit,
-    onHiddenAppsClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onConnectHealth: () -> Unit = {},
-    onDataBackupClick: () -> Unit = {},
-    onDiagnosticsClick: () -> Unit = {},
+    page: SettingsPage? = null,
+    actions: SettingsActions = SettingsActions(),
 ) {
     // UX-33: the app bar scrolls away with the content and comes back on the first scroll up.
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { TopAppBar(title = { Text("Settings") }, scrollBehavior = scrollBehavior) },
+        topBar = {
+            TopAppBar(
+                title = { Text(page?.title ?: "Settings") },
+                navigationIcon = {
+                    if (page != null) {
+                        IconButton(onClick = actions.navigation.onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { padding ->
         when (uiState) {
             SettingsUiState.Loading -> Box(
@@ -102,153 +134,77 @@ internal fun SettingsContent(
                 CircularProgressIndicator()
             }
 
-            is SettingsUiState.Success -> SettingsList(
-                uiState,
-                onEvent,
-                onUsageAccessClick,
-                onHiddenAppsClick,
-                onConnectHealth,
-                Modifier.padding(padding),
-                onDataBackupClick = onDataBackupClick,
-                onDiagnosticsClick = onDiagnosticsClick,
-            )
+            is SettingsUiState.Success -> when (page) {
+                null -> Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SettingsHome(uiState, actions)
+                }
+
+                // The licenses list scrolls by itself (lazy).
+                SettingsPage.LICENSES -> LicensesPage(PaddingValues(), Modifier.padding(padding))
+
+                else -> Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SettingsPageContent(page, uiState, onEvent, actions)
+                }
+            }
         }
     }
 }
 
+/**
+ * UX-19 A: the top level is a short list, one row per area with its state, instead of 25 rows of which most were
+ * Health Connect plumbing.
+ */
 @Composable
-private fun SettingsList(
-    state: SettingsUiState.Success,
-    onEvent: (SettingsEvent) -> Unit,
-    onUsageAccessClick: () -> Unit,
-    onHiddenAppsClick: () -> Unit,
-    onConnectHealth: () -> Unit,
-    modifier: Modifier = Modifier,
-    onDataBackupClick: () -> Unit = {},
-    onDiagnosticsClick: () -> Unit = {},
-) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        SectionHeader("Tracking")
-        ListItem(
-            content = { Text("Usage access") },
-            supportingContent = {
-                Text(
-                    if (state.hasUsageAccess) {
-                        "Allowed" + (state.lastRefreshedAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
-                    } else {
-                        "Off: nothing is tracked. Tap to open Android settings."
-                    },
-                )
-            },
-            leadingContent = {
+private fun SettingsHome(state: SettingsUiState.Success, actions: SettingsActions) {
+    val nav = actions.navigation
+    UsageAccessRow(state, actions.onUsageAccessClick)
+    NavigationRow("Tracking", trackingSummary(state)) { nav.onPageClick(SettingsPage.TRACKING) }
+    NavigationRow("Notifications", "Limit alerts and reminders, per kind") {
+        nav.onPageClick(SettingsPage.NOTIFICATIONS)
+    }
+    state.fitness?.let { fitness ->
+        NavigationRow("Fitness & Health Connect", fitnessSummary(fitness)) { nav.onPageClick(SettingsPage.FITNESS) }
+    }
+    NavigationRow("Appearance", appearanceSummary(state.preferences)) { nav.onPageClick(SettingsPage.APPEARANCE) }
+    HorizontalDivider()
+    NavigationRow("Data & backup", "Back up your history and goals to a file, or restore one", nav.onDataBackupClick)
+    NavigationRow(
+        "Diagnostics",
+        "Crashes and background jobs on this phone, to share if something goes wrong",
+        nav.onDiagnosticsClick,
+    )
+    NavigationRow("Privacy & about", "Version ${state.appVersion} · privacy · licenses") {
+        nav.onPageClick(SettingsPage.ABOUT)
+    }
+}
+
+@Composable
+internal fun UsageAccessRow(state: SettingsUiState.Success, onClick: () -> Unit) {
+    ListItem(
+        content = { Text("Usage access") },
+        supportingContent = {
+            Text(
                 if (state.hasUsageAccess) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
+                    "Allowed" + (state.lastRefreshedAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
                 } else {
-                    Icon(Icons.Filled.Error, contentDescription = null, tint = UsageColors.Exceeded)
-                }
-            },
-            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-            modifier = Modifier.clickable(onClick = onUsageAccessClick),
-        )
-        HiddenAppsRow(state.hiddenAppCount, onHiddenAppsClick)
-        // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
-        ListItem(
-            content = { Text("Weeks") },
-            supportingContent = {
-                Text(
-                    when (state.preferences.weekStart) {
-                        WeekStart.ISO -> "Start on Monday, ISO 8601 week numbers"
-                        WeekStart.LOCALE -> "First day and week numbers follow your language and region"
-                    },
-                )
-            },
-        )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            WeekStart.entries.forEachIndexed { index, weekStart ->
-                SegmentedButton(
-                    selected = state.preferences.weekStart == weekStart,
-                    onClick = { onEvent(SettingsEvent.SetWeekStart(weekStart)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, WeekStart.entries.size),
-                ) {
-                    Text(
-                        when (weekStart) {
-                            WeekStart.ISO -> "ISO (Monday)"
-                            WeekStart.LOCALE -> "Follow my locale"
-                        },
-                    )
-                }
+                    "Off: nothing is tracked. Tap to open Android settings."
+                },
+            )
+        },
+        leadingContent = {
+            if (state.hasUsageAccess) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
+            } else {
+                Icon(Icons.Filled.Error, contentDescription = null, tint = UsageColors.Exceeded)
             }
-        }
-
-        HorizontalDivider()
-        SectionHeader("Health Connect")
-        state.fitness?.let {
-            HealthConnectSection(it, state.preferences.celebrateFitnessGoals, onEvent, onConnectHealth)
-        }
-
-        HorizontalDivider()
-        SectionHeader("Data")
-        NavigationRow(
-            title = "Data & backup",
-            supporting = "Back up your history and goals to a file, or restore one",
-            onClick = onDataBackupClick,
-        )
-        NavigationRow(
-            title = "Diagnostics",
-            supporting = "Crashes and background jobs on this phone, to share if something goes wrong",
-            onClick = onDiagnosticsClick,
-        )
-
-        HorizontalDivider()
-        SectionHeader("Appearance")
-        ListItem(content = { Text("Theme") })
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = state.preferences.themeMode == mode,
-                    onClick = { onEvent(SettingsEvent.SetThemeMode(mode)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                ) {
-                    Text(
-                        when (mode) {
-                            ThemeMode.SYSTEM -> "System"
-                            ThemeMode.LIGHT -> "Light"
-                            ThemeMode.DARK -> "Dark"
-                        },
-                    )
-                }
-            }
-        }
-        SwitchListItem(
-            title = "Dynamic color",
-            supportingText = "Use colors from your wallpaper",
-            checked = state.preferences.useDynamicColor,
-            onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
-        )
-
-        HorizontalDivider()
-        SectionHeader("Privacy")
-        ListItem(
-            content = { Text("Usage is processed on this phone") },
-            supportingContent = {
-                Text(
-                    "Taskmonium has no account, no server and no internet permission. Steps and activities are " +
-                        "only read from Health Connect, never changed there. Android may back up your usage and " +
-                        "fitness history and settings to your Google account, or transfer them to a new phone, " +
-                        "depending on your device's backup settings. Backups you make under Data & backup go " +
-                        "only where you save them.",
-                )
-            },
-        )
-
-        HorizontalDivider()
-        SectionHeader("About")
-        ListItem(content = { Text("Version") }, supportingContent = { Text(state.appVersion) })
-    }
+        },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 @Composable
-private fun NavigationRow(title: String, supporting: String, onClick: () -> Unit) {
+internal fun NavigationRow(title: String, supporting: String, onClick: () -> Unit) {
     ListItem(
         content = { Text(title) },
         supportingContent = { Text(supporting) },
@@ -257,23 +213,33 @@ private fun NavigationRow(title: String, supporting: String, onClick: () -> Unit
     )
 }
 
-/** SET-04 entry point: how many apps are left out of totals, tap to review. */
-@Composable
-private fun HiddenAppsRow(count: Int, onClick: () -> Unit) {
-    ListItem(
-        content = { Text("Hidden apps") },
-        supportingContent = {
-            Text(
-                when (count) {
-                    0 -> "None. Hide an app from its detail screen."
-                    1 -> "1 app left out of totals · tap to review"
-                    else -> "$count apps left out of totals · tap to review"
-                },
-            )
-        },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+internal fun trackingSummary(state: SettingsUiState.Success): String {
+    val hidden = when (state.hiddenAppCount) {
+        0 -> "No hidden apps"
+        1 -> "1 hidden app"
+        else -> "${state.hiddenAppCount} hidden apps"
+    }
+    val weeks = when (state.preferences.weekStart) {
+        WeekStart.ISO -> "weeks start Monday"
+        WeekStart.LOCALE -> "weeks follow your region"
+    }
+    return "$hidden · $weeks"
+}
+
+internal fun fitnessSummary(status: FitnessSyncStatus): String = when {
+    !status.enabled -> "Off"
+    status.connected -> "Connected" + (status.lastSyncAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
+    status.disconnectedAt != null -> "Disconnected; imported data is kept"
+    else -> "Not connected"
+}
+
+internal fun appearanceSummary(preferences: UserPreferences): String {
+    val theme = when (preferences.themeMode) {
+        ThemeMode.SYSTEM -> "Theme follows the system"
+        ThemeMode.LIGHT -> "Light theme"
+        ThemeMode.DARK -> "Dark theme"
+    }
+    return if (preferences.useDynamicColor) "$theme · wallpaper colors" else theme
 }
 
 @Preview
@@ -288,8 +254,6 @@ private fun SettingsPreview() {
                 appVersion = "0.1.0-dev",
             ),
             onEvent = {},
-            onUsageAccessClick = {},
-            onHiddenAppsClick = {},
         )
     }
 }

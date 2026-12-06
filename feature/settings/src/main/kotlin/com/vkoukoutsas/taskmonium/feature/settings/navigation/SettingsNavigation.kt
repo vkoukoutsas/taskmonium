@@ -4,9 +4,12 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.vkoukoutsas.taskmonium.feature.settings.DataBackupScreen
 import com.vkoukoutsas.taskmonium.feature.settings.DiagnosticsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.HiddenAppsScreen
+import com.vkoukoutsas.taskmonium.feature.settings.SettingsNavigation
+import com.vkoukoutsas.taskmonium.feature.settings.SettingsPage
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
@@ -25,6 +28,10 @@ data object DataBackupRoute
 @Serializable
 data object DiagnosticsRoute
 
+/** UX-19 A: one Settings subpage, by [SettingsPage] name. */
+@Serializable
+data class SettingsPageRoute(val page: String)
+
 fun NavController.navigateToSettings(navOptions: NavOptions? = null) = navigate(SettingsRoute, navOptions)
 
 fun NavController.navigateToHiddenApps() = navigate(HiddenAppsRoute)
@@ -33,17 +40,30 @@ fun NavController.navigateToDataBackup() = navigate(DataBackupRoute)
 
 fun NavController.navigateToDiagnostics() = navigate(DiagnosticsRoute)
 
+fun NavController.navigateToSettingsPage(page: SettingsPage) = navigate(SettingsPageRoute(page.name))
+
+/**
+ * The Settings tab and its subpages (UX-19 A). Subpages are not tabs, so the navigation bar is hidden there.
+ */
+@Suppress("LongParameterList")
 fun NavGraphBuilder.settingsScreen(
     onHiddenAppsClick: () -> Unit,
     onDataBackupClick: () -> Unit = {},
     onDiagnosticsClick: () -> Unit = {},
+    onPageClick: (SettingsPage) -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
-    composable<SettingsRoute> {
-        SettingsScreen(
-            onHiddenAppsClick = onHiddenAppsClick,
-            onDataBackupClick = onDataBackupClick,
-            onDiagnosticsClick = onDiagnosticsClick,
-        )
+    val navigation = SettingsNavigation(
+        onPageClick = onPageClick,
+        onHiddenAppsClick = onHiddenAppsClick,
+        onDataBackupClick = onDataBackupClick,
+        onDiagnosticsClick = onDiagnosticsClick,
+        onBack = onBack,
+    )
+    composable<SettingsRoute> { SettingsScreen(navigation) }
+    composable<SettingsPageRoute> { entry ->
+        val page = SettingsPage.entries.firstOrNull { it.name == entry.toRoute<SettingsPageRoute>().page }
+        SettingsScreen(navigation, page ?: SettingsPage.TRACKING)
     }
 }
 

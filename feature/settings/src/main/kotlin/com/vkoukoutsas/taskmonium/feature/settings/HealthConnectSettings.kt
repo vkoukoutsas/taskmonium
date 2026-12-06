@@ -34,16 +34,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * FIT-11: Health Connect in Settings: status, what is allowed, past data and background access, history import,
- * last sync, "Show fitness", "Goal reached" notifications, and Disconnect (imported data is kept).
+ * FIT-11: Health Connect in Settings › Fitness & Health Connect (UX-19): status, what is allowed, past data and
+ * background access, history import, last sync, "Show fitness" and Disconnect (imported data is kept). The "Goal
+ * reached" switch lives in Settings › Notifications.
  */
 @Composable
-internal fun HealthConnectSection(
-    status: FitnessSyncStatus,
-    celebrate: Boolean,
-    onEvent: (SettingsEvent) -> Unit,
-    onConnect: () -> Unit,
-) {
+internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsEvent) -> Unit, onConnect: () -> Unit) {
     val context = LocalContext.current
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     Column {
@@ -94,12 +90,6 @@ internal fun HealthConnectSection(
                 ?: "Not yet",
             onClick = { onEvent(SettingsEvent.SyncFitness) },
             action = "Update now",
-        )
-        SwitchListItem(
-            title = "Goal reached notifications",
-            supportingText = "A notification when a fitness goal is reached",
-            checked = celebrate,
-            onCheckedChange = { onEvent(SettingsEvent.SetCelebrateFitness(it)) },
         )
         if (status.connected) {
             Row(

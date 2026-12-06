@@ -29,6 +29,7 @@ import com.vkoukoutsas.taskmonium.feature.settings.navigation.hiddenAppsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDataBackup
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDiagnostics
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToHiddenApps
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToSettingsPage
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.settingsScreen
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.feature.today.navigation.navigateToToday
@@ -45,6 +46,8 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *                  Fitness ──► Activity detail
  *                  Goals (Screen time | Fitness) | Settings   (tabs)
  *                  Goals / Fitness / App detail / Category detail ──► Rule editor
+ *                                       Settings ──► Tracking / Notifications / Fitness & Health Connect /
+ *                                                    Appearance / Privacy & about ──► Licenses   (UX-19 A)
  *                                       Settings ──► Hidden apps / Data & backup / Diagnostics
  */
 @Composable
@@ -118,6 +121,8 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onHiddenAppsClick = navController::navigateToHiddenApps,
             onDataBackupClick = navController::navigateToDataBackup,
             onDiagnosticsClick = navController::navigateToDiagnostics,
+            onPageClick = navController::navigateToSettingsPage,
+            onBack = { navController.popBackStack() },
         )
         hiddenAppsScreen(onBack = navController::popBackStack)
         dataBackupScreen(onBack = navController::popBackStack)

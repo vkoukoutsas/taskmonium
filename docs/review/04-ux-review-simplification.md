@@ -372,6 +372,12 @@ Finding format: see [README.md](README.md). IDs `UX-nn`.
 - **Recommendation:** A. Add a Notifications subpage: Limit alerts (on/off, at 80 %/100 %), Personal reminders,
   Fitness celebrations, each linking to its Android channel (`Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS`).
 - **Decision needed from the owner:** no (layout), yes if new notification preferences are added — which ones?
+- **Status:** A done 2026-12-06 without new preferences: Settings is Usage access · Tracking › · Notifications › ·
+  Fitness & Health Connect › · Appearance › · Data & backup › · Diagnostics › · Privacy & about ›, each row with its
+  state (`SettingsScreen.kt`, `SettingsPages.kt`, route `SettingsPageRoute`). Notifications shows whether the app may
+  notify and one row per channel (Off when blocked) that opens Android's page for it; "Goal reached notifications"
+  moved there from Health Connect. Channel ids are shared in `core:common` `NotificationChannelIds`. JVM test
+  `SettingsSummariesTest`; on-device check pending.
 
 ### UX-20: Switch rows don't announce on/off to TalkBack, or have two focus targets
 - **Severity / value:** medium (accessibility) · **Effort:** S

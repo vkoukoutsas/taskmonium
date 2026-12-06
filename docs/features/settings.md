@@ -14,7 +14,8 @@ See whether tracking works, and adjust appearance.
 | Health Connect (FIT-11, implemented) | Status; data read per type → "Manage in Health Connect"; past data and background toggles; history import progress and Re-import; last sync and Retry; Show fitness; Disconnect (imported data is always kept). See [fitness.md](fitness.md#settings--health-connect-fit-11) | ✅ (device check pending) |
 | Appearance | Theme (System/Light/Dark), Dynamic color | ✅ |
 | Privacy | "Usage is processed on this phone": no account, server or internet permission; Android may back up or transfer usage history and settings per the device's backup settings (SET-03a, matches `data_extraction_rules.xml`) | ✅ |
-| About | Version; licenses + privacy policy (SET-03) | ✅ / 🚧 |
+| About | Settings › Privacy & about: version, health note, open-source licenses (AboutLibraries); privacy-policy link (SET-03, PROD-04) | ✅ / 🚧 |
+| Layout | UX-19 A: top level is one row per area with its state; Tracking, Notifications (Android channels), Fitness & Health Connect, Appearance and Privacy & about are subpages | ✅ |
 | Data | "Data & backup" → `feature:portability`: export, mirror folder, weekly backups, import, devices (DATA-14, see [portability.md](portability.md)). Replaces the "Export comes later" row | 🚧 M4 |
 | Later | Day starts at (SET-05), retention (DATA-02) | 🚧 |
 

@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.taskmonium.android.application.compose)
     alias(libs.plugins.taskmonium.hilt)
     alias(libs.plugins.kotlin.serialization)
+    // PROD-10: collects the licenses of every dependency into res/raw/aboutlibraries.json at build time (offline).
+    alias(libs.plugins.aboutlibraries.android)
 }
 
 // ---- Versioning -------------------------------------------------------------------------

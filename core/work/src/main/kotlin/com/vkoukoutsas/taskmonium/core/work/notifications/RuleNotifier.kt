@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.vkoukoutsas.taskmonium.core.common.notifications.NotificationChannelIds
 import com.vkoukoutsas.taskmonium.core.domain.RuleNotification
 import com.vkoukoutsas.taskmonium.core.domain.RuleNotificationKind
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
@@ -147,10 +148,10 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         }
 
     companion object {
-        const val CHANNEL_LIMITS = "limits"
-        const val CHANNEL_GOALS = "goal_reminders"
-        const val CHANNEL_FITNESS = "fitness_reminders"
-        const val CHANNEL_PERSONAL = "personal_reminders"
+        const val CHANNEL_LIMITS = NotificationChannelIds.LIMITS
+        const val CHANNEL_GOALS = NotificationChannelIds.GOALS
+        const val CHANNEL_FITNESS = NotificationChannelIds.FITNESS
+        const val CHANNEL_PERSONAL = NotificationChannelIds.PERSONAL
 
         /** What a locked screen shows instead of a personal reminder's text (SEC-08). */
         const val PUBLIC_TITLE = "Personal reminder"

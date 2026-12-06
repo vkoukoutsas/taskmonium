@@ -198,6 +198,10 @@
 - **Recommendation:** B, on a Settings → About page that also shows the privacy-policy link, version/build, a
   "Send feedback" `mailto:` (no INTERNET needed: it opens the mail app) and the health disclaimer.
 - **Decision needed from the owner:** no (library choice is technical); yes for the public email address (PROD-11).
+- **Status:** B done 2026-12-06 except the owner decisions: AboutLibraries 15.3.0 (plugin on `:app`, licenses read
+  from build-time `aboutlibraries.json`, no network). Settings › Privacy & about shows the privacy statement, a health
+  disclaimer, the version and "Open-source licenses". The privacy-policy link (PROD-04) and "Send feedback" `mailto:`
+  (PROD-11) wait for those decisions. Release manifest guard and on-device check pending.
 
 ### PROD-11: Support channel and developer contact
 - **Class:** Play blocker (a contact email is mandatory in the listing) · **Effort:** S
