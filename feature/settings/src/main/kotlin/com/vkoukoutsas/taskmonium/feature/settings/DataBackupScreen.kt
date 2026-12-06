@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
@@ -47,6 +48,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.model.AutoBackupPolicy
+import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
 import com.vkoukoutsas.taskmonium.core.model.BackupSummary
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopy
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopyKind
@@ -83,11 +86,15 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onEvent(DataBackupEvent.Check(it)) }
     }
+    val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        tree?.let { viewModel.onEvent(DataBackupEvent.SetAutoBackupFolder(it)) }
+    }
     DataBackupContent(
         uiState = uiState,
         onBack = onBack,
         onBackUp = { createBackup.launch(DataBackupViewModel.suggestedName()) },
         onRestoreFile = { openBackup.launch(arrayOf("*/*")) },
+        onChooseAutoFolder = { chooseFolder.launch(null) },
         onSaveCopy = { copy ->
             savingCopy = copy.name
             saveCopy.launch("taskmonium-${copy.name}")
@@ -107,6 +114,7 @@ internal fun DataBackupContent(
     onSaveCopy: (DatabaseCopy) -> Unit,
     onEvent: (DataBackupEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onChooseAutoFolder: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -141,6 +149,14 @@ internal fun DataBackupContent(
                     },
                     leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
                     modifier = Modifier.clickable(enabled = !uiState.busy, onClick = onBackUp),
+                )
+            }
+            item {
+                AutoBackupRow(
+                    status = uiState.autoBackup,
+                    enabled = !uiState.busy,
+                    onChoose = onChooseAutoFolder,
+                    onTurnOff = { onEvent(DataBackupEvent.SetAutoBackupFolder(null)) },
                 )
             }
             item {
@@ -224,6 +240,29 @@ private fun DamagedNotice(copy: DatabaseCopy) {
             ),
         )
     }
+}
+
+/** D-2: the weekly copy to a folder; tap to choose (or change) the folder. */
+@Composable
+private fun AutoBackupRow(status: AutoBackupStatus, enabled: Boolean, onChoose: () -> Unit, onTurnOff: () -> Unit) {
+    ListItem(
+        content = { Text("Back up every week") },
+        supportingContent = { Text(autoBackupText(status) { formatTime(it) }) },
+        leadingContent = { Icon(Icons.Outlined.EventRepeat, contentDescription = null) },
+        trailingContent = {
+            if (status.enabled) TextButton(onClick = onTurnOff, enabled = enabled) { Text("Turn off") }
+        },
+        modifier = Modifier.clickable(enabled = enabled, onClick = onChoose),
+    )
+}
+
+/** What the weekly-backup row says; [time] formats a moment. */
+internal fun autoBackupText(status: AutoBackupStatus, time: (Long) -> String): String {
+    val folder = status.folderName ?: return "Off. Choose a folder, for example one your cloud drive syncs: a " +
+        "backup is saved there every week and the last ${AutoBackupPolicy.KEEP} are kept."
+    val last = status.lastBackupAt?.let { "last ${time(it)}" } ?: "no copy yet"
+    val failed = if (status.lastFailed) ". The last try failed; tap to choose the folder again." else ""
+    return "To \"$folder\" · $last · keeps ${AutoBackupPolicy.KEEP}$failed"
 }
 
 @Composable

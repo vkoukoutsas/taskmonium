@@ -371,6 +371,12 @@ IDs: `SEC-nn` security/privacy, `RES-nn` resilience/data safety. Format per [REA
   file first (schema version, sessions, goals, first and last day), keeps the current data as a copy, replaces the
   file and restarts the app. App settings in DataStore are not included. Open: the open export format
   (EXPORT_FORMAT.md, M4), a larger work item not started.
+  2026-12-06: "Back up every week" (a scaled-down DATA-15): the user chooses a folder (system folder picker, access
+  kept with a persisted URI permission); the first copy is written at once, then a daily `AutoBackupWorker` (battery
+  and storage not low) writes `taskmonium-auto-<date>.db` when 7 days have passed and keeps the newest 4. Other files
+  in the folder are never touched. Folder and last run live in the device-local DataStore `auto_backup` (not in
+  Android backup). Failures show on the row with "choose the folder again". JVM tests `AutoBackupPolicyTest`,
+  `AutoBackupTextTest`; the SAF write path needs the on-device check.
 
 ### SEC-09: "No INTERNET" is a promise without a guard; library-merged permissions are unreviewed
 - **Status:** guard done 2026-12-01: `:app:verifyReleasePermissions` compares the merged release manifest with

@@ -1,0 +1,50 @@
+package com.vkoukoutsas.taskmonium.feature.settings
+
+import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
+import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** D-2: what Data & backup says about the weekly copy. */
+class AutoBackupTextTest {
+    private val time: (Long) -> String = { "T$it" }
+
+    @Test
+    fun `off explains what choosing a folder does`() {
+        val text = autoBackupText(AutoBackupStatus(), time)
+        assertTrue(text, text.startsWith("Off. Choose a folder"))
+        assertTrue(text, "last 4 are kept" in text)
+    }
+
+    @Test
+    fun `on names the folder and the last copy`() {
+        assertEquals(
+            "To \"Backups\" · no copy yet · keeps 4",
+            autoBackupText(AutoBackupStatus(folderName = "Backups"), time),
+        )
+        assertEquals(
+            "To \"Backups\" · last T5 · keeps 4",
+            autoBackupText(AutoBackupStatus(folderName = "Backups", lastBackupAt = 5), time),
+        )
+    }
+
+    @Test
+    fun `a failed try asks to choose the folder again`() {
+        val text = autoBackupText(AutoBackupStatus(folderName = "Backups", lastBackupAt = 5, lastFailed = true), time)
+        assertTrue(text, text.endsWith("The last try failed; tap to choose the folder again."))
+    }
+
+    @Test
+    fun `choosing a folder reports the first copy or why it failed`() {
+        assertEquals(
+            "Weekly backup is on. First copy saved (1 KB)",
+            DataBackupViewModel.autoBackupMessage(AutoBackupOutcome.Saved("taskmonium-auto-2026-12-06.db", 1024)),
+        )
+        assertEquals(
+            "The folder is set, but the first copy failed: disk full",
+            DataBackupViewModel.autoBackupMessage(AutoBackupOutcome.Failed("disk full")),
+        )
+        assertTrue(DataBackupViewModel.autoBackupMessage(AutoBackupOutcome.Off).startsWith("Automatic backup is off"))
+    }
+}

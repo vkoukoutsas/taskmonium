@@ -16,7 +16,7 @@ See whether tracking works, and adjust appearance.
 | Privacy | "Usage is processed on this phone": no account, server or internet permission; Android may back up or transfer usage history and settings per the device's backup settings (SET-03a, matches `data_extraction_rules.xml`) | ✅ |
 | About | Settings › Privacy & about: version, health note, open-source licenses (AboutLibraries); privacy-policy link (SET-03, PROD-04) | ✅ / 🚧 |
 | Layout | UX-19 A: top level is one row per area with its state; Tracking, Notifications (Android channels), Fitness & Health Connect, Appearance and Privacy & about are subpages | ✅ |
-| Data | "Data & backup" → `feature:portability`: export, mirror folder, weekly backups, import, devices (DATA-14, see [portability.md](portability.md)). Replaces the "Export comes later" row | 🚧 M4 |
+| Data | "Data & backup": Back up now, Back up every week (folder, newest 4 kept), Restore, copies kept on this phone (D-2). Open export format, mirror folder, devices later (DATA-14, see [portability.md](portability.md)) | ✅ / 🚧 M4 |
 | Later | Day starts at (SET-05), retention (DATA-02) | 🚧 |
 
 ## Data

@@ -38,9 +38,20 @@ annotation class NotificationPrefs
 @Retention(AnnotationRetention.BINARY)
 annotation class HealthSyncPrefs
 
+/** D-2: the automatic backup folder and its last run (device-local: the folder permission is this phone's). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AutoBackupPrefs
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DataStoreModule {
+    @Provides
+    @Singleton
+    @AutoBackupPrefs
+    fun providesAutoBackupDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        resilientPreferences { context.preferencesDataStoreFile("auto_backup") }
+
     @Provides
     @Singleton
     @HealthSyncPrefs

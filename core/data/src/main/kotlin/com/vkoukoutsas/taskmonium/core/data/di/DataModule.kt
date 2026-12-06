@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.di
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.LocalDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultAppRepository
@@ -17,6 +18,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.LocalDatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.SafAutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
@@ -47,6 +49,8 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsDatabaseBackupRepository(impl: LocalDatabaseBackupRepository): DatabaseBackupRepository
+
+    @Binds abstract fun bindsAutoBackupRepository(impl: SafAutoBackupRepository): AutoBackupRepository
 
     @Binds
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository

@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.ApplicationScope
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
+import com.vkoukoutsas.taskmonium.core.work.workers.AutoBackupWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.FitnessSyncWorker
 import com.vkoukoutsas.taskmonium.core.work.workers.UsageIngestionWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -63,6 +64,13 @@ class WorkInitializer @Inject constructor(
             ExistingPeriodicWorkPolicy.UPDATE,
             FitnessSyncWorker.periodicRequest(),
         )
+
+        // D-2: daily check for the weekly backup to the user's folder. Returns at once while no folder is chosen.
+        workManager.enqueueUniquePeriodicWork(
+            AutoBackupWorker.UNIQUE_PERIODIC,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            AutoBackupWorker.periodicRequest(),
+        )
         notifier.ensureChannels() // RuleNotifier also ensures them before posting
     }
 
@@ -71,7 +79,7 @@ class WorkInitializer @Inject constructor(
 
     private companion object {
         /** Bump when a request or channel changes without an app version change (rare: debug builds). */
-        const val SCHEDULE_VERSION = 2
+        const val SCHEDULE_VERSION = 3 // 3: automatic backup check (D-2)
         const val PREFS = "work_schedule"
         const val KEY_STAMP = "stamp"
     }
