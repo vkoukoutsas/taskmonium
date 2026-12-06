@@ -3,15 +3,18 @@
 # attaches artifacts to a GitHub Release. Promotion to other tracks is a separate, manual step (promote.yml).
 name: Release
 
+# Automatic trigger paused 2026-12-06 (owner decision): run by hand until the workflows are reviewed and optimized.
+# Previously: push of a tag "v*.*.*". By hand: push the tag, then Run workflow and pick that TAG under "Use workflow
+# from" (the version is derived from the tag name; the job is skipped on a branch).
 on:
-  push:
-    tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write # create GitHub release
 
 jobs:
   release:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production   # GitHub Environment -> secrets scoped here + optional required reviewers

@@ -101,6 +101,15 @@ deprecation suppressions; concentrated in goals/rules code.
   year of rows, so the cost comes from one year of history (~100k sessions), whatever the retention. **Next: C**,
   a stored `is_start` flag set by the sessionizer, in the next migration (with the DATA-06 provenance columns if
   that comes first). The answer to the history-depth question no longer changes the fix.
+- **C done 2026-12-06 (code, JVM tests written; not run yet):** schema 6 adds `usage_sessions.is_start`.
+  `MIGRATION_5_6` fills it once with the old rule (`CONTINUES_A_PIECE` in `dao/SessionStarts.kt`, shared with the
+  DAO), so opens counts are unchanged. `UsageSessionDao.insertAll` recomputes the flag for the inserted days and the
+  day after (`markStarts`), which covers midnight splits and a refresh continuing a piece across its cutoff. The
+  range queries read the flag (`OPENS_IN_RANGE`) instead of a sub-query per row. Tests: `MigrationJvmTest` 5→6
+  (chained pieces, midnight, other apps) and 1→6, `UsageSessionDaoJvmTest.storedStartFlagFollowsLaterRefreshes`,
+  and `LargeHistoryMeasurementTest` asserting that the flag counts the same opens as the old sub-query on 300k
+  sessions. Pending: the new timings (next JVM run) and the instrumented `MigrationTest` (TRK-09 freeze). DATA-06's
+  provenance columns were not ready, so they will need their own migration.
 
 ### ARCH-04: Dead "recorded-day" query API in the usage repository and DAO
 - **Severity / value:** low · **Effort:** S
@@ -184,8 +193,12 @@ deprecation suppressions; concentrated in goals/rules code.
 - **Recommendation:** A (half a day, covered by existing ViewModel tests). B only if profiling shows a need.
 - **Decision needed from the owner:** no.
 - **Status:** A done 2026-12-01 (D-6): screens tick the clock only on resume; writes rely on Room's table invalidation
-  (Goals, Today, Fitness, Categories, App detail). Not done: a `distinctUntilChanged` on date-only consumers. The
-  300k-session measurement is done (see ARCH-03 status): fewer re-runs matter because each year query costs ~1 s.
+  (Goals, Today, Fitness, Categories, App detail). The 300k-session measurement is done (see ARCH-03 status): fewer
+  re-runs matter because each year query costs ~1 s. **Rest done 2026-12-06:** `distinctByDate()` (core:domain
+  `PeriodClock.kt`) on the date-only consumers, Categories and Category detail: a resume, a refresh or an unrelated
+  preference change no longer re-subscribes their queries for a calendar period (rolling windows still follow every
+  reading). Today, Goals, Fitness and App detail keep every reading on purpose: they show something that depends on
+  "now" (staleness banner, the current hour bar, comparison with the previous period up to the same time).
 
 ### ARCH-08: Logging from a notification evaluates every rule of every domain
 - **Severity / value:** low–medium · **Effort:** S

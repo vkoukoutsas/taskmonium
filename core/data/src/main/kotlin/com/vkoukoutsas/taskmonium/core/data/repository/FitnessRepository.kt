@@ -64,6 +64,12 @@ interface FitnessRepository {
     /** Settings → Disconnect: revoke Health Connect access, keep the imported data. */
     suspend fun disconnect()
 
+    /**
+     * PROD-12 B, Settings → Delete fitness data: disconnects first when connected (so nothing is read back right
+     * away), then deletes every imported step hour and activity. Connecting again imports the history again.
+     */
+    suspend fun deleteFitnessData()
+
     /** The data permissions to request, plus the optional history and background ones the phone offers. */
     suspend fun permissionsToRequest(): Set<String>
 }
@@ -145,6 +151,12 @@ internal class DefaultFitnessRepository @Inject constructor(
         healthStatus.revokeAll()
         syncState.setDisconnected(System.currentTimeMillis())
         refreshConnection()
+    }
+
+    override suspend fun deleteFitnessData() {
+        refreshConnection()
+        if (connection.value.permissions.anyData) disconnect()
+        sync.deleteAll()
     }
 
     override suspend fun permissionsToRequest(): Set<String> {

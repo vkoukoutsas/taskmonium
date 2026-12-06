@@ -1,10 +1,10 @@
 # PR / main-branch pipeline. Goal: < 10 min feedback. Runs on a plain Linux runner (no emulator).
 name: CI
 
+# Automatic triggers paused 2026-12-06 (owner decision): run by hand until the workflows are reviewed and optimized.
+# Previously: pull_request, and push to main.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

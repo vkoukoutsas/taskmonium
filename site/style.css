@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; }
+body {
+  margin: 0;
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.5rem 0 0.25rem; }
+h2 { font-size: 1.2rem; margin-top: 2rem; }
+.meta, .nav { color: GrayText; font-size: 0.95rem; }
+li { margin: 0.4rem 0; }
+a { color: LinkText; }

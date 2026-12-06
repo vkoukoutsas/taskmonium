@@ -160,6 +160,33 @@ class HealthConnectSyncTest {
         assertThat(sync.itemsToImport()).isEmpty()
     }
 
+    /** PROD-12 B: everything imported goes, and the next import reads the whole history again. */
+    @Test
+    fun `delete all removes imported data and lets the history be imported again`() = runTest {
+        val oldest = today.minusDays(9)
+        source.steps[at(oldest, LocalTime.of(10, 0))] = 800.0
+        source.oldest[HealthRecordKind.STEPS] = at(oldest, LocalTime.of(10, 0))
+        source.sessions +=
+            health("walk", at(today, LocalTime.of(8, 0)), at(today, LocalTime.of(9, 0)), ActivityType.WALKING)
+        source.sessionSteps["walk"] = 4000
+        sync.importHistory()
+        assertThat(dao.hours).isNotEmpty()
+        assertThat(dao.sessions).isNotEmpty()
+        assertThat(sync.itemsToImport()).isEmpty()
+
+        sync.deleteAll()
+
+        assertThat(dao.hours).isEmpty()
+        assertThat(dao.sessions).isEmpty()
+        assertThat(dao.values).isEmpty()
+        assertThat(state.current().importDone).isFalse()
+        assertThat(state.current().importCursorDay).isNull()
+        assertThat(sync.itemsToImport()).hasSize(5)
+        sync.importHistory()
+        assertThat(dao.hours).hasSize(1)
+        assertThat(dao.sessions.keys).containsExactly("walk")
+    }
+
     @Test
     fun `an interrupted import resumes at its cursor without rereading`() = runTest {
         val oldest = today.minusDays(30)
@@ -324,6 +351,12 @@ class HealthConnectSyncTest {
         override fun observeEarliestSessionStart(): Flow<Long?> = changes.map { null }
         override suspend fun hourCount() = hours.size
         override suspend fun sessionCount() = sessions.size
+        override suspend fun deleteSessionValues() = values.clear()
+        override suspend fun deleteSessions() = sessions.clear()
+        override suspend fun deleteHours() {
+            hours.clear()
+            changes.value++
+        }
     }
 
     private companion object {

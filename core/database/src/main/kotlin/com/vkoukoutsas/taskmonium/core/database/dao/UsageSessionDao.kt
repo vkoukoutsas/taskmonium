@@ -10,22 +10,16 @@ import com.vkoukoutsas.taskmonium.core.database.model.RangeTotalRow
 import kotlinx.coroutines.flow.Flow
 
 /**
- * RANGE-12 "opens": row `s` is a genuine start unless a piece of the same app ends exactly where it starts (a midnight
- * split or an ingestion cutoff). The day bound keeps the lookup on the (package_name, day_epoch) index.
+ * Opens in a range: genuine starts (`is_start`, see [CONTINUES_A_PIECE]) that lie inside `[fromMs, toMs)`; sessions
+ * running into it don't count. ARCH-03 C: the flag is stored, so this no longer runs a sub-query per row.
  */
-private const val IS_START =
-    """NOT EXISTS (SELECT 1 FROM usage_sessions p
-                   WHERE p.package_name = s.package_name
-                     AND p.day_epoch BETWEEN s.day_epoch - 1 AND s.day_epoch
-                     AND p.end_ms = s.start_ms)"""
-
-/** Opens in a range: genuine starts that lie inside `[fromMs, toMs)` (sessions running into it don't count). */
-private const val OPENS_IN_RANGE = "SUM(CASE WHEN s.start_ms >= :fromMs AND $IS_START THEN 1 ELSE 0 END)"
+private const val OPENS_IN_RANGE = "SUM(CASE WHEN s.start_ms >= :fromMs AND s.is_start = 1 THEN 1 ELSE 0 END)"
 
 /** A session's content without its row id, for the ARCH-06 "anything changed?" comparison. */
 private fun UsageSessionEntity.key(): String = "$packageName|$startMillis|$endMillis|$dayEpoch"
 
-// One DAO per table: the session queries (range, ingestion) belong together.
+// One DAO per table: the session queries (range, ingestion, the ARCH-03 start flag) belong together.
+@Suppress("TooManyFunctions")
 @Dao
 interface UsageSessionDao {
 
@@ -75,8 +69,26 @@ interface UsageSessionDao {
     )
     suspend fun trimSpanning(cutoffMillis: Long, minDayEpoch: Long)
 
+    /**
+     * Inserts [sessions] and sets `is_start` on every row whose predecessor may have changed: the days of the new rows
+     * and the day after (a piece split at midnight continues there). Use this, not [insertRaw].
+     */
+    @Transaction
+    suspend fun insertAll(sessions: List<UsageSessionEntity>) {
+        if (sessions.isEmpty()) return
+        insertRaw(sessions)
+        markStarts(sessions.minOf { it.dayEpoch }, sessions.maxOf { it.dayEpoch } + 1)
+    }
+
     @Insert
-    suspend fun insertAll(sessions: List<UsageSessionEntity>)
+    suspend fun insertRaw(sessions: List<UsageSessionEntity>)
+
+    /** ARCH-03 C: recomputes `is_start` for the rows of days [fromDay]..[toDay] (same rule as MIGRATION_5_6). */
+    @Query(
+        "UPDATE usage_sessions SET is_start = CASE WHEN " + CONTINUES_A_PIECE + " THEN 0 ELSE 1 END " +
+            "WHERE day_epoch BETWEEN :fromDay AND :toDay",
+    )
+    suspend fun markStarts(fromDay: Long, toDay: Long)
 
     /**
      * End of the latest stored session, null when empty. Bounds a refresh whose data provenance is unknown.

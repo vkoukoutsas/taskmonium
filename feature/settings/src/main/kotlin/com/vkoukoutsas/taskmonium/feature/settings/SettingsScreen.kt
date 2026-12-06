@@ -173,7 +173,7 @@ private fun SettingsHome(state: SettingsUiState.Success, actions: SettingsAction
         "Crashes and background jobs on this phone, to share if something goes wrong",
         nav.onDiagnosticsClick,
     )
-    NavigationRow("Privacy & about", "Version ${state.appVersion} · privacy · licenses") {
+    NavigationRow("Privacy & about", "Version ${state.appVersion} · privacy · feedback · licenses") {
         nav.onPageClick(SettingsPage.ABOUT)
     }
 }

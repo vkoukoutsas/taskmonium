@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.Flow
 data class ActivitySessionRow(@Embedded val session: ActivitySessionEntity, val steps: Double?)
 
 /**
- * FIT-03: fitness data copied from Health Connect. Writes only add or update (FIT scope: imported data is kept), so
- * there is no delete here.
+ * FIT-03: fitness data copied from Health Connect. Sync only adds or updates (imported data is kept); the one delete is
+ * the user's own "Delete fitness data" (PROD-12 B, [deleteAll]).
  */
 @Suppress("TooManyFunctions") // hours, sessions, values and their bounds
 @Dao
@@ -66,6 +66,26 @@ interface FitnessDao {
         upsertSessions(sessions)
         upsertSessionValues(values)
     }
+
+    /**
+     * PROD-12 B: Settings › Fitness › Delete fitness data. Every imported hour, session and session value, in one
+     * transaction. Usage history, goals and custom goal entries are other tables and stay.
+     */
+    @Transaction
+    suspend fun deleteAll() {
+        deleteSessionValues()
+        deleteSessions()
+        deleteHours()
+    }
+
+    @Query("DELETE FROM activity_session_values")
+    suspend fun deleteSessionValues()
+
+    @Query("DELETE FROM activity_sessions")
+    suspend fun deleteSessions()
+
+    @Query("DELETE FROM fitness_hourly")
+    suspend fun deleteHours()
 
     /** Sessions overlapping `[fromMs, toMs)`, oldest first, with their steps. */
     @Query(

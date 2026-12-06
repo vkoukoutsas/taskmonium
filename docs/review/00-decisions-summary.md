@@ -82,7 +82,9 @@ custom goals.
   ingestion run that finds nothing new writes nothing (ARCH-06); screens refresh from Room instead of extra ticks
   (ARCH-07). No retention setting. Measured 2026-12-06 (300k sessions, JVM): the Year view needs ≈ 3.7 s of
   database work, almost all of it in counting "opens"; the fix is a stored start flag in the next migration
-  (ARCH-03 C). Retention would not help: the cost comes from one year of rows.
+  (ARCH-03 C). Retention would not help: the cost comes from one year of rows. 2026-12-06: the stored flag is in
+  (schema 6, `MIGRATION_5_6`), and date-only screens skip clock readings that change nothing (ARCH-07); new timings
+  pending the next test run.
 
 ### D-7 Monetization (MON-00..12, LT-09)
 - **Path A)** Free app + one-time "Pro" ($4.99, launch $2.99) + supporter tiers, all via Play Billing.
@@ -108,6 +110,17 @@ custom goals.
   Year 3: file-based multi-device merge, encrypted backup, family. Are more tracking domains coming?
 - Risk: Android developer verification (from 2026-09-30 in four countries, global 2027) affects F-Droid / sideload.
 - **Decided 2026-12-01: the roadmap above.** New tracking domains wait for the per-domain rule split (ARCH-01).
+
+### Production decisions of 2026-12-06 (file 03)
+- **1A, PROD-03:** declare all four Health Connect permissions (steps, exercise, history, background); dropping
+  history is the fallback if review refuses. Justifications in [PLAY_DECLARATIONS.md](../PLAY_DECLARATIONS.md).
+- **2A, PROD-04 / PROD-11:** privacy policy on GitHub Pages from this repository's `site/` folder
+  (`https://vkoukoutsas.github.io/taskmonium/privacy.html`), and a dedicated contact email; until that exists the
+  placeholder `vkoukoutsas@placeholder.com` is used. Policy, in-app links and "Send feedback" done the same day; the
+  page is published by hand (`pages.yml`).
+- **3A, REL-10:** commit `Gemfile.lock` only once the Play uploads (REL-04) are set up.
+- **CI:** all GitHub Actions triggers paused (manual `workflow_dispatch` only) until the workflows are reviewed and
+  optimized; the jobs are kept.
 
 ## Do without a decision (quick wins and hygiene)
 

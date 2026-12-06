@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -35,8 +36,8 @@ import java.time.format.FormatStyle
 
 /**
  * FIT-11: Health Connect in Settings › Fitness & Health Connect (UX-19): status, what is allowed, past data and
- * background access, history import, last sync, "Show fitness" and Disconnect (imported data is kept). The "Goal
- * reached" switch lives in Settings › Notifications.
+ * background access, history import, last sync, "Show fitness" and Disconnect (imported data is kept), and Delete
+ * fitness data (PROD-12 B). The "Goal reached" switch lives in Settings › Notifications.
  */
 @Composable
 internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsEvent) -> Unit, onConnect: () -> Unit) {
@@ -117,6 +118,56 @@ internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsE
             },
             dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } },
         )
+    }
+    // Outside the column's early returns: imported data can be deleted even with fitness hidden or Health Connect gone.
+    DeleteFitnessData(status, onDelete = { onEvent(SettingsEvent.DeleteFitnessData) })
+}
+
+/** PROD-12 B: deletes what was imported, after a confirmation. Not while an import is writing. */
+@Composable
+private fun DeleteFitnessData(status: FitnessSyncStatus, onDelete: () -> Unit) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val importing = status.import.running
+    HorizontalDivider()
+    ListItem(
+        content = { Text("Delete fitness data") },
+        supportingContent = {
+            Text(
+                if (importing) {
+                    "Available when the history import has finished"
+                } else {
+                    "Remove every step count and activity imported from Health Connect"
+                },
+            )
+        },
+        modifier = Modifier.clickable(enabled = !importing) { confirm = true },
+    )
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Delete fitness data?") },
+            text = { Text(deleteFitnessMessage(status.connected)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    onDelete()
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The confirmation text: what goes, what stays, and how to get it back. */
+internal fun deleteFitnessMessage(connected: Boolean): String = buildString {
+    append("Every step count, walk, hike and ride Taskmonium imported is deleted from this phone. ")
+    append("Nothing in Health Connect changes. Screen time, goals and personal entries stay; fitness goals show no ")
+    append("progress until data comes back. ")
+    if (connected) {
+        append("Taskmonium also disconnects from Health Connect, so nothing is read again. Connect again any time ")
+        append("to import your history again.")
+    } else {
+        append("If you connect Health Connect again, your history is imported again.")
     }
 }
 

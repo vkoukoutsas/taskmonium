@@ -26,9 +26,11 @@ import kotlin.random.Random
  *
  * Result 2026-12-06 (warm, desktop JVM): each year query ~0.9–1.2 s, the Year view's 16 queries ~3.7 s. The cost is
  * the correlated "opens" sub-query: the same total without it takes ~28 ms. A `LAG()` window rewrite counts the same
- * opens in ~0.3–0.4 s; an extra (package_name, end_ms) index changed nothing. Next step: ARCH-03 option C (a stored
- * "is start" flag, a migration). The year queries scan one year of rows, so the cost depends on a year's volume
- * (~100k sessions), not on how many years are kept.
+ * opens in ~0.3–0.4 s; an extra (package_name, end_ms) index changed nothing. The year queries scan one year of rows,
+ * so the cost depends on a year's volume (~100k sessions), not on how many years are kept.
+ *
+ * ARCH-03 C (schema 6) stores the flag (`is_start`), so the year queries should now cost about the control's time.
+ * The test checks that the stored flag counts the same opens as the old sub-query. New timings: pending the next run.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
@@ -87,17 +89,16 @@ class LargeHistoryMeasurementTest {
                     "AND end_ms > $yearFrom AND start_ms < $yearTo",
             ).use { it.moveToFirst() }
         }
-        // Candidate: opens from the previous piece of the same app (window function), no schema change.
-        var windowOpens = 0L
-        timings["candidate: year total with LAG() opens"] = timed {
-            windowOpens = db.openHelper.readableDatabase.query(windowTotal(yearFrom, yearTo)).use {
+        // Before ARCH-03 C: opens from the correlated sub-query per row. The stored flag must count the same.
+        var subQueryOpens = 0L
+        timings["before: year opens by sub-query"] = timed {
+            subQueryOpens = db.openHelper.readableDatabase.query(subQueryOpens(yearFrom, yearTo)).use {
                 it.moveToFirst()
-                it.getLong(1)
+                it.getLong(0)
             }
         }
         val daoOpens = dao.observeTotalInRange(yearFrom, yearTo, day(yearFrom) - 1, day(yearTo) + 1, null).first()
-        // The candidate must count the same opens as the DAO, or its timing means nothing.
-        assertEquals(daoOpens.sessionCount.toLong(), windowOpens)
+        assertEquals(subQueryOpens, daoOpens.sessionCount.toLong())
 
         val yearView = timings.filterKeys { it in YEAR_VIEW }.values.sum()
         println("RANGE-14 measurement, $inserted sessions over $DAYS days (JVM, Robolectric SQLite):")
@@ -112,14 +113,13 @@ class LargeHistoryMeasurementTest {
         timings.forEach { (name, ms) -> assertTrue("$name took $ms ms", ms < GROSS_REGRESSION_MS) }
     }
 
-    private fun windowTotal(from: Long, to: Long): String = """
-        SELECT SUM(MIN(end_ms, $to) - MAX(start_ms, $from)),
-               SUM(CASE WHEN start_ms >= $from AND (prev_end IS NULL OR prev_end != start_ms) THEN 1 ELSE 0 END)
-        FROM (SELECT start_ms, end_ms,
-                     LAG(end_ms) OVER (PARTITION BY package_name ORDER BY start_ms) AS prev_end
-              FROM usage_sessions
-              WHERE day_epoch BETWEEN ${day(from) - 2} AND ${day(to) + 1} AND end_ms >= $from AND start_ms < $to)
-        WHERE end_ms > $from
+    /** The opens query as it was before ARCH-03 C, as the reference for the stored flag. */
+    private fun subQueryOpens(from: Long, to: Long): String = """
+        SELECT COUNT(*) FROM usage_sessions s
+        WHERE s.day_epoch BETWEEN ${day(from) - 1} AND ${day(to) + 1} AND s.end_ms > $from AND s.start_ms < $to
+          AND s.start_ms >= $from
+          AND NOT EXISTS (SELECT 1 FROM usage_sessions p WHERE p.package_name = s.package_name
+                          AND p.day_epoch BETWEEN s.day_epoch - 1 AND s.day_epoch AND p.end_ms = s.start_ms)
     """.trimIndent()
 
     /** `EXPLAIN QUERY PLAN` of the year total and app list, with the same WHERE clauses as the DAO. */

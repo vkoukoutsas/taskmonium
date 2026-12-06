@@ -53,6 +53,9 @@ sealed interface SettingsEvent {
 
     /** Revoke Health Connect access; imported data is kept. */
     data object DisconnectHealthConnect : SettingsEvent
+
+    /** PROD-12 B: delete every imported step and activity (disconnects first when connected). */
+    data object DeleteFitnessData : SettingsEvent
 }
 
 @HiltViewModel
@@ -117,6 +120,8 @@ class SettingsViewModel @Inject constructor(
             SettingsEvent.ReimportHistory -> viewModelScope.launch { fitnessRepository.reimportHistory() }
 
             SettingsEvent.DisconnectHealthConnect -> viewModelScope.launch { fitnessRepository.disconnect() }
+
+            SettingsEvent.DeleteFitnessData -> viewModelScope.launch { fitnessRepository.deleteFitnessData() }
         }
     }
 

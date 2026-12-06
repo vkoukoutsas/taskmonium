@@ -3,12 +3,10 @@
 # so CI runs on the same device profile as the real test phone.
 name: Instrumented tests
 
+# Automatic triggers paused 2026-12-06 (owner decision): run by hand until the workflows are reviewed and optimized.
+# Previously: nightly schedule (cron "0 2 * * *") and push to main.
 on:
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   pixel9:

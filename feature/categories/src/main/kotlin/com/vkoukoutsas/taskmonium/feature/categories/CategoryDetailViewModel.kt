@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.distinctByDate
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
@@ -103,7 +104,7 @@ class CategoryDetailViewModel @Inject constructor(
         observeClock(),
     ) { prefs, snapshot ->
         selection.resolve(snapshot.today, prefs.weekStart.weekFields(Locale.getDefault())) to snapshot
-    }.flatMapLatest { (period, snapshot) ->
+    }.distinctByDate().flatMapLatest { (period, snapshot) ->
         combine(
             category,
             categoryRepository.observeCategories(),

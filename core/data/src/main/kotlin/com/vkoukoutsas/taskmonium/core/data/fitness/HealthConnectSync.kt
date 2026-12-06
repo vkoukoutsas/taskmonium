@@ -27,7 +27,7 @@ import javax.inject.Singleton
 
 /**
  * The only writer of the fitness tables (FIT-04..07). Reads Health Connect through [HealthDataSource] and upserts:
- * nothing imported is ever deleted (owner decision 2026-11-30).
+ * sync never deletes imported data (owner decision 2026-11-30); only the user's [deleteAll] does (PROD-12 B).
  *
  *  - [catchUp]: from the start of the local day of the newest stored data, but never later than the start of
  *    yesterday, up to now. The whole last day is read again, so a walk uploaded later that day is picked up; starting
@@ -100,6 +100,15 @@ class HealthConnectSync @Inject constructor(
         val kinds = items.kinds() intersect permissions.kinds()
         if (kinds.isEmpty()) return FitnessSyncResult.NotConnected
         importChunks(items, kinds, state.importCursorDay, state.importFloorDay, state.emptyChunksInRow)
+    }
+
+    /**
+     * PROD-12 B: deletes every imported hour and session and marks nothing as imported, so connecting again reads the
+     * history again. Under the same mutex as [catchUp] and [importHistory], so no write lands after the delete.
+     */
+    suspend fun deleteAll() = mutex.withLock {
+        dao.deleteAll()
+        syncState.resetImport()
     }
 
     @Suppress("CyclomaticComplexMethod", "ReturnCount") // one loop: chunk, record, stop conditions

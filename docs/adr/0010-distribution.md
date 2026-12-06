@@ -10,6 +10,12 @@ plus a Data safety form and a privacy policy.
 > **Correction 2026-12-01 (review PROD-06):** `PACKAGE_USAGE_STATS` needs no Permissions declaration form; it is not
 > in Play's sensitive-permissions list. The review steps come from the Health Connect permissions (Health apps
 > declaration, added later by ADR-0015), the Data safety form and the privacy policy. The decision below is unchanged.
+>
+> **Update 2026-12-06 (review PROD-25):** the daily phone is a Pixel 8 Pro; "Pixel 9" below and in the workflows is
+> the reference device profile (managed device, TESTING.md). A public Play launch is being prepared (review file 03:
+> privacy policy on GitHub Pages, Health apps declaration for all four permissions, listing, rollout runbook in
+> CICD.md); whether and when to go public is still the owner's PROD-01 decision. CI triggers are paused for now (see
+> CICD.md).
 
 ## Decision
 - M1–M3: install via `./gradlew installDebug` (USB or Wireless debugging).

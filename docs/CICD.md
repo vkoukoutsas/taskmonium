@@ -2,12 +2,21 @@
 
 Same pipeline design as tastymonium, minus Firebase. All workflows live in `.github/workflows/`.
 
-| Workflow | Trigger | Does | Secrets |
+> **Automatic triggers paused (owner decision 2026-12-06).** Every workflow runs only by hand (Actions › workflow ›
+> Run workflow) until the workflows are reviewed and optimized. The jobs are unchanged; each file's header names the
+> trigger it had. Until then, run `.\gradlew.bat spotlessCheck detekt testDebugUnitTest :core:model:test
+> :app:verifyReleasePermissions` locally before pushing, since nothing checks a push.
+
+| Workflow | Trigger (paused: was) | Does | Secrets |
 |----------|---------|------|---------|
-| `ci.yml` | every PR + push to main | install SDK 37 → lint → unit tests → debug APK → **R8 release build** → upload reports, APK, lint SARIF | none |
-| `instrumented-tests.yml` | nightly, manual, push to main | `pixel9Api37DebugAndroidTest`: Gradle Managed Device, **Pixel 9 on Android 17**, ATD image, KVM | none |
-| `release.yml` | tag `vX.Y.Z` | versionCode from tag → signed AAB → workflow artifact (AAB + mapping, 90 days) → Fastlane → Play **internal** track → GitHub Release (AAB + mapping) | `production` environment |
+| `ci.yml` | manual (was: every PR + push to main) | install SDK 37 → lint → unit tests → debug APK → **R8 release build** → upload reports, APK, lint SARIF | none |
+| `instrumented-tests.yml` | manual (was: nightly + push to main) | `pixel9Api37DebugAndroidTest`: Gradle Managed Device, **Pixel 9 on Android 17**, ATD image, KVM | none |
+| `release.yml` | manual on a tag ref (was: push of tag `vX.Y.Z`) | versionCode from tag → signed AAB → workflow artifact (AAB + mapping, 90 days) → Fastlane → Play **internal** track → GitHub Release (AAB + mapping) | `production` environment |
 | `promote.yml` | manual | move the same binary internal → alpha/beta/production (staged rollout) | `production` environment |
+| `pages.yml` | manual | publish `site/` (privacy policy, PROD-04) to `https://vkoukoutsas.github.io/taskmonium/` | none (Pages: Source = GitHub Actions) |
+
+`release.yml` by hand: push the tag, then Run workflow and choose the **tag** under "Use workflow from"; the job is
+skipped on a branch, because the version comes from the tag name.
 
 ## Why SDK 37 is installed in CI
 GitHub's Ubuntu runners preinstall an Android SDK that often lags behind the newest platform. Each workflow runs
@@ -41,14 +50,36 @@ That is expected: `release.yml` saves the signed AAB and `mapping.txt` as a work
 - Generate: `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 9125`
   then `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.jks"))` → secret. Keep an offline backup.
 
-## Getting the app on the Pixel 9
+## Getting the app on the phone
+The daily phone is a Pixel 8 Pro (TRK-09 accuracy run, instrumentation freeze until 2026-12-07); the Pixel 9 is the
+reference profile for the managed device and docs/TESTING.md.
 1. **Sideload (M1–M3, simplest):** enable Developer options → USB debugging (or Wireless debugging), then
    `./gradlew installDebug` (or `installRelease` with a signing config). Updates overwrite in place, and data is kept.
 2. **Play internal track (M5, REL-01..05):** up to 100 testers, available within minutes, auto-updates.
    `PACKAGE_USAGE_STATS` needs **no** Permissions declaration form (not in Play's sensitive-permissions list, checked
    2026-12-01), but the listing and the onboarding disclosure must show usage tracking as the core purpose. Play does
    require the **Health apps declaration** for the Health Connect permissions, a **Data safety** form and a
-   **privacy policy URL** (review PROD-03/04/06/07). Verify the effective merged manifest, backup/transfer configuration and signed recovery path for REL-05/07/08.
+   **privacy policy URL** (review PROD-03/04/06/07; answers drafted in [PLAY_DECLARATIONS.md](PLAY_DECLARATIONS.md),
+   policy URL `https://vkoukoutsas.github.io/taskmonium/privacy.html`). Verify the effective merged manifest,
+   backup/transfer configuration and signed recovery path for REL-05/07/08.
+
+## Production rollout runbook (PROD-22)
+`promote.yml` to `production` starts a staged rollout at **10 %** (`rollout: 0.1`, `release_status: inProgress`).
+Raising, halting and completing it are done by hand in Play Console › Release › Production.
+
+1. **10 %, 2–3 days.** Watch Android vitals (user-perceived crash rate and ANR rate, against Play's bad-behaviour
+   thresholds, and against the previous release), new reviews and the pre-launch report. Look at the release's own
+   numbers, not the app's overall ones.
+2. **50 %, 2–3 days** if nothing regressed. Same checks.
+3. **100 %** (Complete rollout).
+
+On a regression at any step:
+- **Halt** the rollout in Play Console. Users who already updated keep the new build; nobody else gets it.
+- Fix on `main` and ship a **PATCH** tag (`vX.Y.Z+1`) through the normal path: `release.yml` → internal → check on the
+  phone → `promote.yml` to production at 10 % again.
+- **Never** try to undo a rollout with a lower `versionCode` (Play rejects it, and installed phones can't downgrade).
+  A database migration in the halted build has already run on updated phones; the fix must open that schema.
+- Answer reviews that report the problem once the fix is live.
 
 ## Dependabot
 Weekly Gradle PRs (grouped: Kotlin toolchain, Compose, AndroidX), monthly Actions and Bundler.

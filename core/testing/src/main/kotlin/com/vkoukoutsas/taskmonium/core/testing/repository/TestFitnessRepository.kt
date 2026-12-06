@@ -31,6 +31,8 @@ class TestFitnessRepository : FitnessRepository {
         private set
     var disconnects = 0
         private set
+    var deletes = 0
+        private set
 
     fun setHours(list: List<FitnessHour>) {
         hours.value = list
@@ -81,6 +83,16 @@ class TestFitnessRepository : FitnessRepository {
     override suspend fun disconnect() {
         disconnects++
         statusFlow.update { it.copy(permissions = HealthPermissionState.NONE, disconnectedAt = 1) }
+    }
+
+    override suspend fun deleteFitnessData() {
+        deletes++
+        if (statusFlow.value.connected) disconnect()
+        hours.value = emptyList()
+        sessions.value = emptyList()
+        statusFlow.update {
+            it.copy(import = FitnessImportState(running = false, done = false, importedBackTo = null, floor = null))
+        }
     }
 
     override suspend fun permissionsToRequest(): Set<String> = setOf("android.permission.health.READ_STEPS")

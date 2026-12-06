@@ -77,6 +77,8 @@
   sees — Fitness tab history chart, hourly catch-up for reminders). Keep B as a fallback if review refuses it.
 - **Decision needed from the owner:** yes — keep full-history import and background reads in the first public
   build, accepting a possibly longer review?
+- **Decision 2026-12-06: A** — declare all four permissions. Justifications drafted in
+  [PLAY_DECLARATIONS.md](../PLAY_DECLARATIONS.md); B stays the fallback if review refuses.
 
 ### PROD-04: Privacy policy URL, the same one shown in Health Connect and in the app
 - **Class:** Play blocker · **Effort:** S–M
@@ -98,6 +100,15 @@
   Settings. Version the policy date in the page.
 - **Decision needed from the owner:** yes — which hosting (GitHub Pages recommended) and which public contact
   email?
+- **Decision 2026-12-06: A** — GitHub Pages from this repository (`site/`), URL
+  `https://vkoukoutsas.github.io/taskmonium/privacy.html`, and a dedicated email (PROD-11; placeholder
+  `vkoukoutsas@placeholder.com` until it exists).
+- **Status:** code done 2026-12-06: `site/privacy.html` (stored data, where it goes, Android backup, retention and
+  deletion, health disclaimer, contact) and a manual `pages.yml` workflow; the app links it from Settings › Privacy &
+  about, both onboarding pages and the Health Connect rationale screen (`core:ui` `AppLinks`). **Not published yet:**
+  Settings › Pages › Source = GitHub Actions, then run "Pages". GitHub Pages on a free account needs a public
+  repository (a private one needs GitHub Pro); otherwise fall back to a small public `taskmonium-site` repo with the
+  same files.
 
 ### PROD-05: Health data security wording ("encryption at rest") and backup
 - **Class:** strongly recommended (review risk) · **Effort:** S (wording) or M (encryption)
@@ -189,6 +200,10 @@
   (adults; avoid declaring children, which triggers the Families policy).
 - **Decision needed from the owner:** yes — app category, and whether the listing leads with screen time or with
   goals (ties to the UX review in file 04).
+- **Status:** text done 2026-12-06: title "Taskmonium: Screen Time Goals" (29/30), short description (80/80) and full
+  description (~1,800/4,000) cover screen time, categories, limits and goals, personal goals, optional fitness, backups,
+  fitness deletion, the "not a medical device" line and the policy URL. Leads with screen time; the category is still
+  the owner's choice. Graphics and screenshots are still missing.
 
 ### PROD-10: About screen: privacy policy link, open-source licenses, version, contact
 - **Class:** strongly recommended (attribution notices for Apache-2.0 dependencies; the policy link is needed for
@@ -204,8 +219,9 @@
 - **Decision needed from the owner:** no (library choice is technical); yes for the public email address (PROD-11).
 - **Status:** B done 2026-12-06 except the owner decisions: AboutLibraries 15.3.0 (plugin on `:app`, licenses read
   from build-time `aboutlibraries.json`, no network). Settings › Privacy & about shows the privacy statement, a health
-  disclaimer, the version and "Open-source licenses". The privacy-policy link (PROD-04) and "Send feedback" `mailto:`
-  (PROD-11) wait for those decisions. Release manifest guard and on-device check pending.
+  disclaimer, the version and "Open-source licenses". Release manifest guard and on-device check pending.
+  2026-12-06: "Privacy policy" (browser) and "Send feedback" (`mailto:` with app and Android version only) rows added
+  after decisions 2A/PROD-11; the address is a placeholder (`AppLinks.FEEDBACK_EMAIL`, `TODO(PROD-11)`).
 
 ### PROD-11: Support channel and developer contact
 - **Class:** Play blocker (a contact email is mandatory in the listing) · **Effort:** S
@@ -217,6 +233,9 @@
 - **Recommendation:** A, also used in the privacy policy and the About page; answer public feedback through Play's
   review replies.
 - **Decision needed from the owner:** yes — which address and developer name to publish?
+- **Decision 2026-12-06: A**, a dedicated address. Until it exists the app (`AppLinks.FEEDBACK_EMAIL`,
+  `TODO(PROD-11)`) and `site/` use the placeholder `vkoukoutsas@placeholder.com`; replace it in both before the policy
+  is published or a build goes to testers.
 
 ### PROD-12: Data deletion, retention statement and health disclaimer
 - **Class:** strongly recommended (Data safety asks about deletion; the Health Connect FAQ asks the policy to cover
@@ -234,6 +253,12 @@
   information; not medical advice") to About and the listing.
 - **Decision needed from the owner:** yes — add an in-app delete for fitness data (and for everything) before
   production?
+- **Status:** B for fitness done 2026-12-06: Settings › Fitness › "Delete fitness data" (shown even with fitness
+  hidden; not while an import runs) asks for confirmation, disconnects Health Connect when connected, then deletes
+  every hour, session and session value in one transaction under the sync mutex and resets the import state
+  (`HealthConnectSync.deleteAll`); connecting again imports the history again. The policy and the rationale screen
+  describe it; the disclaimer is in About, the policy and the listing. "Delete all data" is still open (clearing app
+  storage covers it, as the policy says).
 
 ### PROD-13: Play account, app creation, upload key and the first upload
 - **Status:** gaps 1–2 handled 2026-12-01 with option A: `release.yml` saves the AAB + mapping as a workflow artifact
@@ -386,6 +411,7 @@
   bad-behaviour thresholds) and reviews for 2–3 days → 50 % → 100 %; halt in Console on a regression and ship a
   PATCH tag. Never shrink the rollout with a lower versionCode.
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-06: runbook in [CICD.md](../CICD.md#production-rollout-runbook-prod-22).
 
 ### PROD-23: Startup performance (baseline profile)
 - **Class:** nice to have · **Effort:** M
@@ -419,6 +445,11 @@
   `docs/PLAY_DECLARATIONS.md` holding the Data safety answers, Health apps justifications, content rating answers and
   the merged release manifest permission list per release; finish INFRA-04.
 - **Decision needed from the owner:** no.
+- **Status:** partly done 2026-12-06: CICD.md and ADR-0010 no longer claim a `PACKAGE_USAGE_STATS` declaration
+  (fixed 2026-12-01), now name the Pixel 8 Pro as the daily phone, link PLAY_DECLARATIONS.md and the policy URL, and
+  record that the CI triggers are paused (owner decision; every workflow is `workflow_dispatch` only). REL-05 manifest
+  evidence and INFRA-04 are still open; INFRA-04's "green hosted CI run / required check" waits until CI is turned
+  back on.
 
 ## Owner decisions in this file
 

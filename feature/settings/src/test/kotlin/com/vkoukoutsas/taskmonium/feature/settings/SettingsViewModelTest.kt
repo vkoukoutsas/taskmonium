@@ -84,6 +84,28 @@ class SettingsViewModelTest {
         }
     }
 
+    /** PROD-12 B: deleting fitness data while connected disconnects too, so nothing is read back at once. */
+    @Test
+    fun `delete fitness data disconnects and resets the import`() = runTest {
+        val vm = viewModel()
+        vm.onEvent(SettingsEvent.DeleteFitnessData)
+        assertThat(fitness.deletes).isEqualTo(1)
+        assertThat(fitness.disconnects).isEqualTo(1)
+        vm.uiState.test {
+            val status = awaitSuccess().fitness!!
+            assertThat(status.connected).isFalse()
+            assertThat(status.import.done).isFalse()
+        }
+    }
+
+    @Test
+    fun `the delete confirmation says what stays and how data comes back`() {
+        assertThat(deleteFitnessMessage(connected = true)).contains("disconnects from Health Connect")
+        assertThat(deleteFitnessMessage(connected = false)).doesNotContain("disconnects")
+        assertThat(deleteFitnessMessage(connected = false)).contains("Nothing in Health Connect changes")
+        assertThat(deleteFitnessMessage(connected = false)).contains("imported again")
+    }
+
     private suspend fun ReceiveTurbine<SettingsUiState>.awaitSuccess(): SettingsUiState.Success {
         while (true) {
             val item = awaitItem()

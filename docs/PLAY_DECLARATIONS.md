@@ -32,8 +32,8 @@ Re-read the Play Help pages linked there on the day of submission; forms change.
 |---|---|---|
 | Does your app collect or share any of the required user data types? | **No** | Play counts data as collected only when it leaves the device. Taskmonium processes usage and fitness data on the phone and has no internet permission. |
 | Is all of the user data collected by your app encrypted in transit? | Not applicable | Nothing is transmitted by the app. |
-| Do you provide a way for users to request that their data is deleted? | Explain in the privacy policy | Uninstalling or clearing the app's storage deletes everything; a "Delete my data" action is planned (PROD-12, D-3). |
-| Privacy policy URL | **Pending PROD-04** | Must be the same URL shown in Health Connect's privacy link and in Settings › Privacy & about. |
+| Do you provide a way for users to request that their data is deleted? | Explain in the privacy policy | Uninstalling or clearing the app's storage deletes everything; Settings › Fitness › Delete fitness data removes imported health data (PROD-12 B). "Delete all data" in-app is still planned (D-3). |
+| Privacy policy URL | `https://vkoukoutsas.github.io/taskmonium/privacy.html` (PROD-04 A; publish `site/` first) | The same URL is linked from Settings › Privacy & about, onboarding and the Health Connect rationale screen (`AppLinks.PRIVACY_POLICY`). |
 
 Points to state in the privacy policy, not in the form:
 
@@ -44,8 +44,8 @@ Points to state in the privacy policy, not in the form:
 
 ## Health apps declaration (PROD-03)
 
-Feature to select: *Health and fitness → Activity and fitness*. One justification per data type. Drafted for
-option A (all four permissions); **the owner's decision on PROD-03 is still open** — drop the rows that are not kept.
+Feature to select: *Health and fitness → Activity and fitness*. One justification per data type. **Owner decision
+2026-12-06: option A, all four permissions** (PROD-03); dropping history (option B) is the fallback if review refuses.
 
 | Permission | Justification draft |
 |---|---|
@@ -73,4 +73,5 @@ All four: data is shown to the user only, processed on the phone, never sold, sh
 | Ads | No ads | Changes if monetization adds ads (review file 05) |
 | Target audience | 18+ or 13+; not designed for children | Owner picks the age group |
 | Content rating | Questionnaire: no violence, user content, gambling or location sharing | — |
-| Health disclaimer | "Not a medical device", shown in Settings › Privacy & about | — |
+| Health disclaimer | "Not a medical device", shown in Settings › Privacy & about, the privacy policy and the listing | — |
+| Contact email | Dedicated address (PROD-11 A); placeholder `vkoukoutsas@placeholder.com` in the app and `site/` until it exists | Create the address, then replace it in `AppLinks.FEEDBACK_EMAIL` and `site/` |

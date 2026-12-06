@@ -24,4 +24,9 @@ data class UsageSessionEntity(
     @ColumnInfo(name = "end_ms") val endMillis: Long,
     /** java.time.LocalDate.toEpochDay() in the zone that was current when the session was recorded. */
     @ColumnInfo(name = "day_epoch") val dayEpoch: Long,
+    /**
+     * ARCH-03 C: false when a piece of the same app ends exactly where this one starts (a midnight split or an
+     * ingestion cutoff), so it is not a new "open". Set by `UsageSessionDao.insertAll`, never by callers.
+     */
+    @ColumnInfo(name = "is_start", defaultValue = "1") val isStart: Boolean = true,
 )

@@ -16,6 +16,13 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 - Charts show their scale (a line at the highest bar with its value); goal tiles keep names and numbers readable at
   large font sizes, in one column at 150 % and above (UX-05, UX-25).
 - Screen time, fitness and personal goals are evaluated by one shared pipeline (ARCH-02; no visible change).
+- Settings › Fitness: "Delete fitness data" removes every imported step count and activity, after a confirmation;
+  connecting Health Connect again imports them again (PROD-12).
+- Privacy policy link in Privacy & about, onboarding and Health Connect's permission screen; "Send feedback" opens
+  your mail app (PROD-04, PROD-10, PROD-11).
+- Year and month views count opens much faster on long histories; the database is upgraded once, history is kept
+  (schema 6, ARCH-03).
+- Categories screens no longer reload when you come back to them on the same day (ARCH-07).
 
 ## 0.1.0 (2026-12-01, not published)
 

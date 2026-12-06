@@ -28,6 +28,8 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *       metric (default SCREEN_TIME) and target_activity. Additive: [MIGRATION_3_4].
  *   5 - custom goals (CUS-02): goal_entries; usage_rules custom_kind, custom_unit, custom_step, icon,
  *       reminder_minute, archived_at. Additive: [MIGRATION_4_5].
+ *   6 - usage_sessions is_start: whether a session is a new "open", stored instead of a sub-query per row
+ *       (ARCH-03 C). Added column, values computed once: [MIGRATION_5_6].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */

@@ -38,6 +38,9 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
+import com.vkoukoutsas.taskmonium.core.ui.AppLinks
+import com.vkoukoutsas.taskmonium.core.ui.openPrivacyPolicy
+import com.vkoukoutsas.taskmonium.core.ui.sendFeedback
 
 @Composable
 internal fun SettingsPageContent(
@@ -204,20 +207,27 @@ private fun AppearancePage(state: SettingsUiState.Success, onEvent: (SettingsEve
     )
 }
 
-/** PROD-10 / SET-03: privacy statement, health note, version and the open-source licenses. */
+/** PROD-10 / SET-03 / PROD-04 / PROD-11: privacy statement and policy, health note, feedback, version, licenses. */
 @Composable
 private fun AboutPage(state: SettingsUiState.Success, navigation: SettingsNavigation) {
+    val context = LocalContext.current
     SectionHeader("Privacy")
     ListItem(
         content = { Text("Usage is processed on this phone") },
         supportingContent = { Text(PRIVACY_TEXT) },
     )
+    NavigationRow("Privacy policy", "What is stored, where, and how to delete it · opens your browser") {
+        context.openPrivacyPolicy()
+    }
     ListItem(
         content = { Text("Not medical advice") },
         supportingContent = { Text(HEALTH_TEXT) },
     )
     HorizontalDivider()
     SectionHeader("About")
+    NavigationRow("Send feedback", "Write to ${AppLinks.FEEDBACK_EMAIL} · opens your mail app") {
+        context.sendFeedback(state.appVersion)
+    }
     ListItem(content = { Text("Version") }, supportingContent = { Text(state.appVersion) })
     NavigationRow("Open-source licenses", "The libraries Taskmonium is built with") {
         navigation.onPageClick(SettingsPage.LICENSES)

@@ -42,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.ui.openPrivacyPolicy
 import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
 import kotlinx.coroutines.launch
 
@@ -113,7 +114,17 @@ internal fun HealthConnectPage(onConnect: () -> Unit, onNotNow: () -> Unit, modi
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PrivacyPolicyLink()
         }
+    }
+}
+
+/** PROD-04: the full policy, before any permission is granted. Opens the browser. */
+@Composable
+private fun PrivacyPolicyLink() {
+    val context = LocalContext.current
+    TextButton(onClick = { context.openPrivacyPolicy() }, modifier = Modifier.fillMaxWidth()) {
+        Text("Privacy policy")
     }
 }
 
@@ -158,6 +169,7 @@ internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> U
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PrivacyPolicyLink()
         }
     }
 }

@@ -428,9 +428,14 @@ class UsageIngestorTest {
                 if (spans) it.copy(endMillis = cutoffMillis) else it
             }
         }
-        override suspend fun insertAll(sessions: List<UsageSessionEntity>) {
+        override suspend fun insertAll(sessions: List<UsageSessionEntity>) = insertRaw(sessions)
+
+        override suspend fun insertRaw(sessions: List<UsageSessionEntity>) {
             sessions.forEach { rows += it.copy(id = nextId++) }
         }
+
+        // Opens (is_start) aren't read by ingestion.
+        override suspend fun markStarts(fromDay: Long, toDay: Long) = Unit
         override suspend fun latestSessionEnd(): Long? = rows.maxOfOrNull { it.endMillis }
 
         override fun observeFirstDay(): Flow<Long?> = flowOf(rows.minOfOrNull { it.dayEpoch })

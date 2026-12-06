@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetCategoryUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.distinctByDate
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
@@ -84,7 +85,7 @@ class CategoriesViewModel @Inject constructor(
     ) { saved, prefs, snapshot ->
         val selection = PeriodSelection.decode(saved) ?: PeriodSelection(PeriodKind.DAY)
         selection.resolve(snapshot.today, prefs.weekStart.weekFields(Locale.getDefault())) to snapshot
-    }.flatMapLatest { (period, snapshot) ->
+    }.distinctByDate().flatMapLatest { (period, snapshot) ->
         combine(
             getCategoryUsage(period.range(snapshot.nowMillis, snapshot.zone)),
             usageRepository.observeFirstDay(),

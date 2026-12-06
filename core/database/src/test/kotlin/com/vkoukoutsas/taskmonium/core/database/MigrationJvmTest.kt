@@ -198,16 +198,58 @@ class MigrationJvmTest {
         }
     }
 
+    /** ARCH-03 C: the stored flag gives the same opens the per-row sub-query gave, across midnight too. */
     @Test
-    fun `a v1 database migrates through every version to 5`() = runTest {
+    fun `5 to 6 marks continued pieces and keeps every session and open`() = runTest {
+        val day = DAY.toEpochDay()
+        val midnight = (day + 1) * DAY_MS
+        createVersion(5) { db ->
+            db.insertOrThrow("usage_sessions", null, piece("a", midnight - 20 * MIN_MS, midnight - 10 * MIN_MS, day))
+            db.insertOrThrow("usage_sessions", null, piece("a", midnight - 10 * MIN_MS, midnight, day)) // cutoff
+            db.insertOrThrow("usage_sessions", null, piece("a", midnight, midnight + MIN_MS, day + 1)) // midnight
+            db.insertOrThrow("usage_sessions", null, piece("a", midnight + 2 * MIN_MS, midnight + 3 * MIN_MS, day + 1))
+            db.insertOrThrow("usage_sessions", null, piece("b", midnight - 10 * MIN_MS, midnight, day))
+            db.insertOrThrow("usage_sessions", null, piece("c", midnight, midnight + MIN_MS, day + 1)) // other app
+        }
+        withMigratedRoom { room ->
+            val flags = room.openHelper.readableDatabase
+                .query("SELECT package_name, start_ms, is_start FROM usage_sessions ORDER BY package_name, start_ms")
+                .use { c ->
+                    buildList { while (c.moveToNext()) add("${c.getString(0)}@${c.getLong(1)}=${c.getInt(2)}") }
+                }
+            assertThat(flags).containsExactly(
+                "a@${midnight - 20 * MIN_MS}=1",
+                "a@${midnight - 10 * MIN_MS}=0",
+                "a@$midnight=0",
+                "a@${midnight + 2 * MIN_MS}=1",
+                "b@${midnight - 10 * MIN_MS}=1",
+                "c@$midnight=1",
+            ).inOrder()
+            val dao = room.usageSessionDao()
+            val both = dao.observeTotalInRange(day * DAY_MS, (day + 2) * DAY_MS, day - 1, day + 2, null).first()
+            assertThat(both.sessionCount).isEqualTo(4) // a twice, b, c
+            assertThat(both.foregroundMs).isEqualTo(33 * MIN_MS)
+            val second = dao.observeTotalInRange(midnight, (day + 2) * DAY_MS, day, day + 2, "a").first()
+            assertThat(second.sessionCount).isEqualTo(1) // the midnight piece continues, only 00:02 opens
+        }
+    }
+
+    @Test
+    fun `a v1 database migrates through every version to 6`() = runTest {
         createV1 { db ->
             db.insertOrThrow("usage_rules", null, rule(1, "TOTAL", null, "LIMIT", 180))
+            db.insertOrThrow("usage_sessions", null, session("duo", start = 0))
+            db.insertOrThrow("usage_sessions", null, session("duo", start = 500)) // continues the first
         }
         withMigratedRoom { room ->
             val rule = room.usageRuleDao().observeAll().first().single()
             assertThat(rule.metric).isEqualTo("SCREEN_TIME")
             assertThat(rule.periodType).isEqualTo("DAY")
             assertThat(rule.customStep).isEqualTo(1)
+            val day = DAY.toEpochDay()
+            val total = room.usageSessionDao().observeTotalInRange(0, DAY_MS, day - 1, day + 1, null).first()
+            assertThat(total.foregroundMs).isEqualTo(1_000)
+            assertThat(total.sessionCount).isEqualTo(1)
         }
     }
 
@@ -275,6 +317,13 @@ class MigrationJvmTest {
         put("day_epoch", DAY.toEpochDay())
     }
 
+    private fun piece(pkg: String, start: Long, end: Long, day: Long) = ContentValues().apply {
+        put("package_name", pkg)
+        put("start_ms", start)
+        put("end_ms", end)
+        put("day_epoch", day)
+    }
+
     private fun rule(id: Long, targetType: String, targetValue: String?, type: String, minutes: Int) =
         ContentValues().apply {
             put("id", id)
@@ -290,6 +339,8 @@ class MigrationJvmTest {
         const val DB_NAME = "migration-test.db"
         val SCHEMAS = File("schemas/com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase")
         val DAY: LocalDate = LocalDate.of(2026, 11, 30)
+        const val MIN_MS = 60_000L
+        const val DAY_MS = 86_400_000L
         val UUID_REGEX = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }
 }

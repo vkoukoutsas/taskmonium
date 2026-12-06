@@ -1,14 +1,29 @@
-Taskmonium shows how long you use each app, every day.
+Taskmonium shows where your phone time goes and helps you set goals that fit your day. Your history stays on your phone for as long as you want, so you can look back over weeks, months and years.
 
-- Today at a glance: total screen time, time per app, number of opens
-- Go back day by day and see the last 7 days as a chart
-- Per-app detail: every session of the day, daily average, longest session
-- Hide apps you don't want counted
+SCREEN TIME
+• Today at a glance: total screen time, time per app and how often you opened each app
+• Day, week, month and year views, with the change against the previous period
+• Per-app detail: every session, daily average, longest session and when in the day you use it
+• Group apps into categories, and hide apps you don't want counted
 
-Coming soon: group apps into categories, and set daily goals and limits.
+GOALS AND LIMITS
+• Daily or weekly limits for an app, a category or all screen time, with a heads-up before you reach them
+• Goals to spend more time on what matters, for example 30 minutes of language learning a day
+• Personal goals you log yourself, such as glasses of water or pages read, with optional reminders
 
-Private by design: Taskmonium processes your usage on your phone and has no account, no server and no
-internet permission. Android may include your usage history and settings in your device backup or transfer
-them to a new phone, depending on your device's backup settings.
+FITNESS (OPTIONAL)
+• Connect Health Connect to see your steps and your walks, hikes and bike rides next to your screen time
+• Step and activity goals, for example 8,000 steps a day or 3 rides a week
+• Taskmonium only reads from Health Connect and never changes anything there
 
-Taskmonium needs the Android "Usage access" permission to read app usage.
+YOUR DATA STAYS YOURS
+• No account, no ads, no analytics, and no internet permission: usage and fitness data are processed on your phone
+• Save a backup file once or every week to a folder you choose, and restore it on a new phone
+• Delete imported fitness data at any time in Settings
+• Android may include your history and settings in your device backup, depending on your backup settings
+
+Taskmonium needs the Android "Usage access" permission to read app usage. Fitness needs Health Connect and your permission for steps and exercise.
+
+Taskmonium is not a medical device and gives no medical advice.
+
+Privacy policy: https://vkoukoutsas.github.io/taskmonium/privacy.html

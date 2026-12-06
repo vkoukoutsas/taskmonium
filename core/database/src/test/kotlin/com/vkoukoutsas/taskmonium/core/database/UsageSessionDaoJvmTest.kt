@@ -208,6 +208,30 @@ class UsageSessionDaoJvmTest {
         assertEquals(0, dao.observeSessionsInRange(midnight + 5 * MIN, midnight + 5 * MIN, 100, 102, null).first().size)
     }
 
+    /** ARCH-03 C: a piece continued by a later refresh (ingestion cutoff) is still one open; a trimmed span too. */
+    @Test
+    fun storedStartFlagFollowsLaterRefreshes() = runTest {
+        val dao = db.usageSessionDao()
+        val day = 100 * DAY
+        dao.insertAll(listOf(session("a", day + HOUR, day + HOUR + 5 * MIN, 100)))
+        // The next refresh recomputes from the cutoff (the end of the stored piece) and continues it.
+        dao.replaceFrom(
+            cutoffMillis = day + HOUR + 5 * MIN,
+            minDayEpoch = 99,
+            sessions = listOf(
+                session("a", day + HOUR + 5 * MIN, day + HOUR + 9 * MIN, 100), // continuation
+                session("a", day + 2 * HOUR, day + 2 * HOUR + MIN, 100), // a new open
+            ),
+        )
+        assertEquals(2, dao.observeTotalInRange(day, day + DAY, 99, 101, packageName = null).first().sessionCount)
+
+        // A later piece on the next day that starts at midnight, inserted before its predecessor exists.
+        dao.insertAll(listOf(session("b", day + DAY, day + DAY + MIN, 101)))
+        assertEquals(1, dao.observeTotalInRange(day + DAY, day + 2 * DAY, 100, 102, "b").first().sessionCount)
+        dao.insertAll(listOf(session("b", day + DAY - MIN, day + DAY, 100)))
+        assertEquals(1, dao.observeTotalInRange(day, day + 2 * DAY, 99, 102, "b").first().sessionCount)
+    }
+
     @Test
     fun emptyRangeTotalIsZero() = runTest {
         val total = db.usageSessionDao().observeTotalInRange(0, DAY, -1, 1, packageName = null).first()
