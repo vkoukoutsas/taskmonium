@@ -1,5 +1,9 @@
 # Taskmonium implementation and design review
 
+> **Superseded (2026-12-06).** This is the 30 November snapshot. Its findings (R1–R7 and the milestone order) were
+> carried into [review/](review/README.md) (2026-12 product review: ARCH, SEC/RES, PROD, UX findings with status
+> lines) and into [BACKLOG.md](BACKLOG.md). Read those for current status; this file is kept for history only.
+
 **Snapshot:** `37ba291` on `main` · **Reviewed:** 30 November 2026 · **Audience:** implementation, testing and release owners
 
 ## Assessment

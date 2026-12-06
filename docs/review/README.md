@@ -27,10 +27,14 @@ done finding has a **Status:** line under it. As of 2026-12-01 (JVM suite: 326 t
 
 | Area | Done |
 |---|---|
-| 01 Architecture | ARCH-04, ARCH-05 (A: the rule check only while a goal can notify; the hourly ingestion stays), ARCH-06, ARCH-07, ARCH-08, ARCH-10 (A; B needs an emulator), ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration), ARCH-16 (A+B; C needs icon sources), ARCH-17 |
+| 01 Architecture | ARCH-02 (A), ARCH-03 (A: measured, C next), ARCH-04, ARCH-05 (A: the rule check only while a goal can notify; the hourly ingestion stays), ARCH-06, ARCH-07, ARCH-08, ARCH-10 (A; B needs an emulator), ARCH-11, ARCH-12, ARCH-15 (A; B waits for ARCH-14's migration), ARCH-16 (A+B; C needs icon sources), ARCH-17 |
 | 02 Security / resilience | SEC-06, SEC-08, SEC-09, RES-01, RES-02, RES-03, RES-04 (A), RES-06, RES-07 (tests; clock-ahead rule A), RES-08 (quick copy; the open export format is open) |
-| 03 Production | PROD-06, PROD-13, PROD-19 |
-| 04 UX | UX-03, UX-04, UX-06, UX-07, UX-09, UX-10 (A), UX-11 (A+C), UX-12, UX-13, UX-14 (A), UX-16, UX-17, UX-20, UX-22, UX-24, UX-27, UX-31, UX-32, UX-33 |
+| 03 Production | PROD-02 (REL-09), PROD-06, PROD-07 ([PLAY_DECLARATIONS.md](../PLAY_DECLARATIONS.md)), PROD-10 (B; policy link and contact wait for PROD-04/11), PROD-13, PROD-14 (part: CHANGELOG), PROD-19 |
+| 04 UX | UX-03, UX-04, UX-05 (A), UX-06, UX-07, UX-09, UX-10 (A), UX-11 (A+C), UX-12, UX-13, UX-14 (A), UX-16, UX-17, UX-19 (A), UX-20, UX-22, UX-24, UX-25, UX-27, UX-31, UX-32, UX-33 |
+
+Batch of 2026-12-06 (ARCH-02, UX-05, UX-25, UX-19, PROD-10, weekly backup, the 300k measurement, these docs): one
+commit per bundle with targeted JVM tests; the full JVM suite runs once at the end of the batch, device checks
+after the TRK-09 freeze.
 
 On 2026-12-01 the owner decided D-1..D-9 as recommended ([00-decisions-summary.md](00-decisions-summary.md)). The
 decided code work (D-2 A, D-4 A, D-5 vocabulary + C + B, D-6) is in one commit, compiled with targeted JVM tests;
@@ -43,7 +47,7 @@ Still waiting for something:
 | RES-08 open format | its own work item (M4); the quick copy is done |
 | D-3 code (separate fitness file, deletion mirroring, "Delete my data") | its own work item (new database file and migration path) |
 | ARCH-03 C (from the D-6 measurement) | the next Room migration: a stored `is_start` flag (Year view ≈ 3.7 s at 100k sessions a year, JVM) |
-| D-5 Direction A, ARCH-01/02 | a later decision |
+| D-5 Direction A, ARCH-01 | a later decision |
 | ARCH-15 B | ARCH-14's migration (batched, needs a Room schema change) |
 | ARCH-10 B | an emulator run (startup measurement) |
 | ARCH-16 C | replacement icon sources for `icons-extended` |

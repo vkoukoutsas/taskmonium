@@ -1,0 +1,31 @@
+# Changelog
+
+What changed for people using Taskmonium, newest first. Versions follow `MAJOR.MINOR.PATCH`
+(`versionCode = MAJOR*1_000_000 + MINOR*1_000 + PATCH`, see [docs/CICD.md](docs/CICD.md)). For each release, copy
+a short version (500 characters at most) to `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for
+Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/review/](docs/review/README.md).
+
+## Unreleased
+
+- Settings is now a short list with one row per area (Tracking, Notifications, Fitness & Health Connect,
+  Appearance, Data & backup, Diagnostics, Privacy & about), each showing its state (UX-19).
+- New Notifications page: whether Taskmonium may notify, and each kind (limits, goal reminders, personal reminders,
+  fitness reminders) with a link to Android's switch for it (UX-19).
+- Privacy & about: privacy statement, health note, version and the open-source licenses (PROD-10).
+- Data & backup: "Back up every week" saves a copy to a folder you choose and keeps the last 4 (D-2).
+- Charts show their scale (a line at the highest bar with its value); goal tiles keep names and numbers readable at
+  large font sizes, in one column at 150 % and above (UX-05, UX-25).
+- Screen time, fitness and personal goals are evaluated by one shared pipeline (ARCH-02; no visible change).
+
+## 0.1.0 (2026-12-01, not published)
+
+First version used on the owner's phone and shared with a tester as a debug build.
+
+- Screen time per app and category for a day, week, month, year or custom dates, kept on the phone beyond Android's
+  own few days of history; hidden apps; categories.
+- Goals and limits per day, week, month or custom dates, with limit alerts and reminders; goal tiles and a hero
+  ring; personal goals with a log and reminders.
+- Fitness from Health Connect (read only): steps, walks, hikes and rides, history import, fitness goals and reminders.
+- Data & backup: back up to a file and restore, copies kept before upgrades and restores, damaged-database
+  recovery. Diagnostics: crashes and background jobs, shareable as text.
+- No account, no server, no internet permission.

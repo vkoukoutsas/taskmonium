@@ -56,6 +56,7 @@
 - **Recommendation:** add a yearly "targetSdk bump + behaviour-change review" item; Play usually requires
   API N-1 by 31 August each year.
 - **Decision needed from the owner:** no.
+- **Status:** done 2026-12-06: BACKLOG REL-09, next by 2027-08-31.
 
 ### PROD-03: Health apps declaration in Play Console (Health Connect data types)
 - **Class:** Play blocker · **Effort:** S (form) + review time
@@ -149,6 +150,9 @@
 - **Recommendation:** answer "no data collected/shared", keep the reasoning in a `docs/PLAY_DECLARATIONS.md` (or in
   REL-05) together with the merged-manifest evidence, and re-check it on every permission change.
 - **Decision needed from the owner:** no (unless monetization adds network use).
+- **Status:** done 2026-12-06: [PLAY_DECLARATIONS.md](../PLAY_DECLARATIONS.md) holds the Data safety answers with
+  evidence and re-check triggers, plus drafts for the Health apps declaration (PROD-03, pending its decision) and the
+  smaller forms. REL-05 ◐ verifies them on the release build.
 
 ### PROD-08: Notifications, background work and foreground services
 - **Class:** compliant; verification pending · **Effort:** S
@@ -272,6 +276,8 @@
   (INFRA-04 branch protection ◐); pin `softprops/action-gh-release` and `ruby/setup-ruby` to SHAs (Dependabot keeps
   them current); add required reviewers to the `production` environment as a second confirmation.
 - **Decision needed from the owner:** no.
+- **Status:** partly done 2026-12-06: `CHANGELOG.md` added; BACKLOG REL-10 tracks the rest. `Gemfile.lock` waits for
+  a first `bundle install` (no Ruby on the dev PC). Actions were already pinned to SHAs (SEC-06).
 
 ### PROD-15: Crash and ANR visibility without network
 - **Class:** strongly recommended · **Effort:** S
