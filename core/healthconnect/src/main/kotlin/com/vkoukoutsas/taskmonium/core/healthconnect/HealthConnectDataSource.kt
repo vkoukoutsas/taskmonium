@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.healthconnect
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.changes.DeletionChange
@@ -116,7 +117,7 @@ internal class HealthConnectDataSource @Inject constructor(
     }
 
     override suspend fun hourly(type: HealthDataType, fromMillis: Long, toMillis: Long): HealthRead<List<HourValue>> =
-        read {
+        read("hourly ${type.key}") {
             val metrics = HourlyMetrics.of(type).associate { it.key to HealthAggregates.HOURLY.getValue(it.key) }
             // Nutrition has 42 totals: asked for in groups, so one request stays small.
             metrics.entries.chunked(METRICS_PER_REQUEST).flatMap { group ->
@@ -134,14 +135,15 @@ internal class HealthConnectDataSource @Inject constructor(
             }
         }
 
-    override suspend fun sessions(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSession>> = read {
-        readAll(ExerciseSessionRecord::class, fromMillis, toMillis).map { it.toHealthSession() }
-    }
+    override suspend fun sessions(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSession>> =
+        read("sessions") {
+            readAll(ExerciseSessionRecord::class, fromMillis, toMillis).map { it.toHealthSession() }
+        }
 
     override suspend fun sessionValues(
         session: HealthSession,
         readable: Set<HealthDataType>,
-    ): HealthRead<Map<String, Double>> = read {
+    ): HealthRead<Map<String, Double>> = read("session values") {
         val keys = HealthAggregates.SESSION.filterKeys { it in SessionValueKeys.readableKeys(readable) }
         if (keys.isEmpty()) return@read emptyMap()
         val result = requireClient().aggregate(
@@ -158,11 +160,11 @@ internal class HealthConnectDataSource @Inject constructor(
         type: HealthDataType,
         fromMillis: Long,
         toMillis: Long,
-    ): HealthRead<List<HealthRecordData>> = read {
+    ): HealthRead<List<HealthRecordData>> = read("records ${type.key}") {
         readAll(type.recordClass(), fromMillis, toMillis).mapNotNull { it.toRecordData() }
     }
 
-    override suspend fun sleep(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSleep>> = read {
+    override suspend fun sleep(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSleep>> = read("sleep") {
         readAll(SleepSessionRecord::class, fromMillis, toMillis).map { it.toHealthSleep() }
     }
 
@@ -184,7 +186,7 @@ internal class HealthConnectDataSource @Inject constructor(
             } while (pageToken != null)
         }
 
-    override suspend fun oldestRecordMillis(type: HealthDataType): HealthRead<Long?> = read {
+    override suspend fun oldestRecordMillis(type: HealthDataType): HealthRead<Long?> = read("oldest ${type.key}") {
         requireClient().readRecords(
             ReadRecordsRequest(
                 recordType = type.recordClass(),
@@ -195,11 +197,11 @@ internal class HealthConnectDataSource @Inject constructor(
         ).records.firstOrNull()?.startMillis()
     }
 
-    override suspend fun changesToken(types: Set<HealthDataType>): HealthRead<String> = read {
+    override suspend fun changesToken(types: Set<HealthDataType>): HealthRead<String> = read("changes token") {
         requireClient().getChangesToken(ChangesTokenRequest(recordTypes = types.map { it.recordClass() }.toSet()))
     }
 
-    override suspend fun changes(token: String): HealthRead<HealthChanges> = read {
+    override suspend fun changes(token: String): HealthRead<HealthChanges> = read("changes") {
         val earliest = mutableMapOf<HealthDataType, Long>()
         val deleted = mutableSetOf<String>()
         var next: String = token
@@ -230,10 +232,13 @@ internal class HealthConnectDataSource @Inject constructor(
 
     private fun requireClient(): HealthConnectClient = client ?: throw HealthConnectUnavailable()
 
-    /** Runs a Health Connect call on IO and maps its failures. Cancellation is never swallowed. */
+    /**
+     * Runs a Health Connect call on IO and maps its failures. Cancellation is never swallowed. An unexpected failure
+     * is logged (on this phone only) with [what] was read: diagnostics keep class names only.
+     */
     // Any client failure must become a result, never a crash; the mapped result is what callers need.
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun <T> read(block: suspend () -> T): HealthRead<T> = withContext(ioDispatcher) {
+    private suspend fun <T> read(what: String = "", block: suspend () -> T): HealthRead<T> = withContext(ioDispatcher) {
         try {
             HealthRead.Ok(block())
         } catch (e: CancellationException) {
@@ -243,13 +248,19 @@ internal class HealthConnectDataSource @Inject constructor(
         } catch (e: SecurityException) {
             HealthRead.NoPermission
         } catch (e: Exception) {
-            if (e.isRateLimit()) HealthRead.RateLimited else HealthRead.Failed(e)
+            if (e.isRateLimit()) {
+                HealthRead.RateLimited
+            } else {
+                Log.w(TAG, "Health Connect read failed: $what", e)
+                HealthRead.Failed(e)
+            }
         }
     }
 
     private class HealthConnectUnavailable : IllegalStateException("Health Connect is not available")
 
     private companion object {
+        const val TAG = "HealthConnect"
         const val PAGE_SIZE = 1000
         const val METRICS_PER_REQUEST = 12
         const val MAX_CHANGE_PAGES = 20

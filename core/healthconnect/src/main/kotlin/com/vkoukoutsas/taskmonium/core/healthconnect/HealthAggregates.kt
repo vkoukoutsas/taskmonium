@@ -2,7 +2,6 @@ package com.vkoukoutsas.taskmonium.core.healthconnect
 
 import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.aggregate.AggregationResult
-import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.BasalMetabolicRateRecord
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
@@ -12,7 +11,6 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HydrationRecord
-import androidx.health.connect.client.records.MindfulnessSessionRecord
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
@@ -36,7 +34,6 @@ import java.time.Duration
  * ([com.vkoukoutsas.taskmonium.core.model.HourlyMetrics], [SessionValueKeys]). Values always come from the aggregate
  * API, which removes the overlap between apps; they are never summed from raw records.
  */
-@OptIn(ExperimentalMindfulnessSessionApi::class)
 internal object HealthAggregates {
     /** Every hourly key ([com.vkoukoutsas.taskmonium.core.model.HourlyMetric.key]) and its metric. */
     val HOURLY: Map<String, AggregateMetric<*>> = mapOf(
@@ -51,7 +48,6 @@ internal object HealthAggregates {
         "hydration_l" to HydrationRecord.VOLUME_TOTAL,
         "exercise_ms" to ExerciseSessionRecord.EXERCISE_DURATION_TOTAL,
         "sleep_ms" to SleepSessionRecord.SLEEP_DURATION_TOTAL,
-        "mindfulness_ms" to MindfulnessSessionRecord.MINDFULNESS_DURATION_TOTAL,
         "heart_rate_bpm_avg" to HeartRateRecord.BPM_AVG,
         "heart_rate_bpm_min" to HeartRateRecord.BPM_MIN,
         "heart_rate_bpm_max" to HeartRateRecord.BPM_MAX,

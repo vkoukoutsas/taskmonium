@@ -25,6 +25,8 @@ class HealthCatalogTest {
             assertEquals(HourlyKind.COUNT, HourlyMetrics.byKey(it.weightKey!!)?.kind)
         }
         assertEquals(NutritionFields.ALL.size, HourlyMetrics.of(HealthDataType.NUTRITION).size)
+        // Health Connect client 1.1.0 can't aggregate mindfulness on the platform (seen on a Pixel 8 Pro).
+        assertTrue(HourlyMetrics.of(HealthDataType.MINDFULNESS).isEmpty())
         assertTrue(
             HealthDataType.SERIES.all {
                 HourlyMetrics.of(it).isNotEmpty() || it.storage == HealthStorage.RECORD

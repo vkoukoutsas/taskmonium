@@ -204,6 +204,19 @@ class HealthConnectSyncTest {
     }
 
     @Test
+    fun `a type Health Connect rejects does not hold back the other types`() = runTest {
+        val walk = at(today, LocalTime.of(8, 0))
+        source.sessions += health("walk", walk, walk + HOUR, ActivityType.WALKING)
+        source.failSteps = true
+
+        assertThat(sync.catchUp()).isInstanceOf(FitnessSyncResult.Failed::class.java)
+
+        assertThat(dao.sessions).containsKey("walk")
+        assertThat(state.current().lastSyncFailed).isTrue()
+        assertThat(state.current().changesToken).isNull() // the failed type sees the same changes next time
+    }
+
+    @Test
     fun `a change to an older record moves that type's catch-up back`() = runTest {
         sync.catchUp() // takes the first token
         assertThat(state.current().changesToken).isEqualTo("token-1")
@@ -274,6 +287,24 @@ class HealthConnectSyncTest {
         assertThat(lastSteps).isLessThan(source.calls.indexOfFirst { it == "sessions" })
         assertThat(source.stepRequests.last().first).isEqualTo(midnight(today.minusDays(3)))
         assertThat(source.sessionRequests.last().first).isEqualTo(midnight(today.minusDays(20)))
+    }
+
+    @Test
+    fun `a type that fails stays pending while the next types are imported`() = runTest {
+        source.oldest[HealthDataType.STEPS] = at(today.minusDays(3), LocalTime.NOON)
+        source.oldest[HealthDataType.EXERCISE] = at(today.minusDays(3), LocalTime.NOON)
+        source.failSteps = true
+
+        assertThat(sync.importHistory()).isInstanceOf(FitnessSyncResult.Failed::class.java)
+        assertThat(source.sessionRequests).isNotEmpty()
+        assertThat(state.current().importedItems).contains("exercise:all")
+        assertThat(state.current().importedItems).doesNotContain("metric:steps")
+        assertThat(state.current().importDone).isFalse()
+
+        source.failSteps = false
+        assertThat(sync.importHistory()).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(state.current().importedItems).contains("metric:steps")
+        assertThat(sync.itemsToImport()).isEmpty()
     }
 
     /** PROD-12 B: everything imported goes, and the next import reads the whole history again. */

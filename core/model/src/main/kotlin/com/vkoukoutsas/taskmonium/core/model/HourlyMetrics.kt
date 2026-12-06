@@ -46,7 +46,8 @@ object HourlyMetrics {
         HourlyMetric("hydration_l", HealthDataType.HYDRATION, HourlyKind.SUM, "L"),
         HourlyMetric("exercise_ms", HealthDataType.EXERCISE, HourlyKind.SUM, "ms"),
         HourlyMetric("sleep_ms", HealthDataType.SLEEP, HourlyKind.SUM, "ms"),
-        HourlyMetric("mindfulness_ms", HealthDataType.MINDFULNESS, HourlyKind.SUM, "ms"),
+        // No hourly mindfulness total: Health Connect client 1.1.0 rejects that aggregate on the platform
+        // ("Unsupported aggregation type MindfulnessSession_duration"); sessions are stored as records.
         HourlyMetric("heart_rate_bpm_avg", HealthDataType.HEART_RATE, HourlyKind.AVG, "bpm", weightKey = HR_COUNT),
         HourlyMetric("heart_rate_bpm_min", HealthDataType.HEART_RATE, HourlyKind.MIN, "bpm"),
         HourlyMetric("heart_rate_bpm_max", HealthDataType.HEART_RATE, HourlyKind.MAX, "bpm"),

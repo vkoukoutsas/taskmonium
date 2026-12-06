@@ -68,6 +68,9 @@ class HealthConnectSync @Inject constructor(
             when (val written = importer.writeRange(from, now, zone, permissions.readable)) {
                 is HealthRead.Ok -> totals.add(importer.type, written.value)
 
+                // One type Health Connect rejects must not hold back the others; the run still counts as failed.
+                is HealthRead.Failed -> result = result ?: written.toFailure()
+
                 else -> {
                     result = written.toFailure()
                     break
@@ -123,6 +126,7 @@ class HealthConnectSync @Inject constructor(
         }
         val totals = Totals()
         var budget = maxChunks
+        var failed: FitnessSyncResult? = null
         for (importer in importers.filter { it.type in typesOf(importing) }) {
             when (val run = importType(importer, budget, permissions.readable)) {
                 is TypeRun.Done -> {
@@ -133,9 +137,15 @@ class HealthConnectSync @Inject constructor(
 
                 TypeRun.Paused -> return FitnessSyncResult.Paused
 
-                is TypeRun.Stopped -> return run.result
+                // A type Health Connect rejects stays pending at its cursor; the next types are still imported.
+                is TypeRun.Stopped -> if (run.result is FitnessSyncResult.Failed) {
+                    failed = failed ?: run.result
+                } else {
+                    return run.result
+                }
             }
         }
+        if (failed != null) return failed
         syncState.finishImport()
         totals.success()
     }
