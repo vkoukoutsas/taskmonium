@@ -15,14 +15,9 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -41,24 +36,18 @@ class EvaluateUsageRulesUseCase @Inject constructor(
     private val ruleRepository: UsageRuleRepository,
     private val userDataRepository: UserDataRepository,
 ) {
-    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> = combine(
-        ruleRepository.observeRules().map { rules -> rules.filter { it.domain == TrackingDomain.SCREEN_TIME } },
-        userDataRepository.userPreferences.map { it.weekStart.weekFields(Locale.getDefault()) }.distinctUntilChanged(),
-    ) { rules, weekFields -> rules to weekFields }
-        .flatMapLatest { (rules, weekFields) ->
-            val today = clock.today
-            // One query per distinct window: all daily rules share today, all weekly rules this week.
-            val windows = rules.mapNotNull { it.period.windowFor(today, weekFields) }.distinct()
-            if (windows.isEmpty()) {
-                flowOf(evaluate(rules, emptyMap(), today, weekFields))
-            } else {
-                combine(
-                    windows.map { window ->
-                        usageRepository.observeAppUsageInRange(window.rangeUntil(clock)).map { window to it }
-                    },
-                ) { pairs -> evaluate(rules, pairs.toMap(), today, weekFields) }
-            }
-        }
+    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> =
+        ruleSets().flatMapLatest { forRuleSet(it, clock) }
+
+    /** The rules and week setting all areas share; [ObserveRuleProgressUseCase] observes it once (ARCH-02). */
+    fun ruleSets(): Flow<RuleSet> = observeRuleSet(ruleRepository, userDataRepository)
+
+    fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
+        clock = clock,
+        select = { it.domain == TrackingDomain.SCREEN_TIME },
+        observeWindow = { window -> usageRepository.observeAppUsageInRange(window.rangeUntil(clock)) },
+        evaluate = ::evaluate,
+    )
 
     companion object {
         /** Warn when this fraction of a limit is used. */

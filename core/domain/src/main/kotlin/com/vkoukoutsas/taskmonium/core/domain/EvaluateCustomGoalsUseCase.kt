@@ -10,14 +10,9 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -31,23 +26,15 @@ class EvaluateCustomGoalsUseCase @Inject constructor(
     private val ruleRepository: UsageRuleRepository,
     private val userDataRepository: UserDataRepository,
 ) {
-    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> = combine(
-        ruleRepository.observeRules().map { rules ->
-            rules.filter { it.domain == TrackingDomain.CUSTOM && !it.isArchived }
-        },
-        userDataRepository.userPreferences.map { it.weekStart.weekFields(Locale.getDefault()) }.distinctUntilChanged(),
-    ) { rules, weekFields -> rules to weekFields }
-        .flatMapLatest { (rules, weekFields) ->
-            val today = clock.today
-            val windows = rules.mapNotNull { it.period.windowFor(today, weekFields) }.distinct()
-            if (windows.isEmpty()) {
-                flowOf(evaluate(rules, emptyMap(), today, weekFields))
-            } else {
-                combine(windows.map { window -> entryRepository.observeTotals(window).map { window to it } }) {
-                    evaluate(rules, it.toMap(), today, weekFields)
-                }
-            }
-        }
+    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> =
+        observeRuleSet(ruleRepository, userDataRepository).flatMapLatest { forRuleSet(it, clock) }
+
+    fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
+        clock = clock,
+        select = { it.domain == TrackingDomain.CUSTOM && !it.isArchived },
+        observeWindow = { window -> entryRepository.observeTotals(window) },
+        evaluate = ::evaluate,
+    )
 
     companion object {
         fun evaluate(

@@ -10,8 +10,10 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.customName
 import com.vkoukoutsas.taskmonium.core.model.displayName
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import javax.inject.Inject
 
 /** How a rule's target is shown: its name, and an app icon or a category color. */
@@ -44,16 +46,22 @@ class ObserveRuleProgressUseCase @Inject constructor(
     private val appRepository: AppRepository,
     private val categoryRepository: CategoryRepository,
 ) {
+    /** The rules and the week setting are observed once and shared by the three areas (ARCH-02). */
+    @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgressItem>> = combine(
-        evaluateRules(clock),
-        evaluateFitnessRules(clock),
-        evaluateCustomGoals(clock),
+        evaluateRules.ruleSets().flatMapLatest { set ->
+            combine(
+                evaluateRules.forRuleSet(set, clock),
+                evaluateFitnessRules.forRuleSet(set, clock),
+                evaluateCustomGoals.forRuleSet(set, clock),
+            ) { screenTime, fitness, custom -> screenTime + fitness + custom }
+        },
         appRepository.observeApps(),
         categoryRepository.observeCategories(),
-    ) { screenTime, fitness, custom, apps, categories ->
+    ) { progress, apps, categories ->
         val appsByPackage = apps.associateBy { it.packageName }
         val categoriesById = categories.associateBy { it.id }
-        (screenTime + fitness + custom)
+        progress
             .sortedBy { it.rule.id }
             .map { RuleProgressItem(it, describe(it.rule, appsByPackage, categoriesById)) }
     }

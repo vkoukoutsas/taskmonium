@@ -18,13 +18,9 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 
 /** Stored fitness data of one rule window, up to now. */
@@ -47,28 +43,22 @@ class EvaluateFitnessRulesUseCase @Inject constructor(
     private val ruleRepository: UsageRuleRepository,
     private val userDataRepository: UserDataRepository,
 ) {
-    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> = combine(
-        ruleRepository.observeRules().map { rules -> rules.filter { it.domain == TrackingDomain.FITNESS } },
-        userDataRepository.userPreferences.map { it.weekStart.weekFields(Locale.getDefault()) }.distinctUntilChanged(),
-    ) { rules, weekFields -> rules to weekFields }
-        .flatMapLatest { (rules, weekFields) ->
-            val today = clock.today
-            val windows = rules.mapNotNull { it.period.windowFor(today, weekFields) }.distinct()
-            if (windows.isEmpty()) {
-                flowOf(evaluate(rules, emptyMap(), today, weekFields))
-            } else {
-                combine(windows.map { window -> observeWindow(window, clock) }) { pairs ->
-                    evaluate(rules, pairs.toMap(), today, weekFields)
-                }
-            }
-        }
+    operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> =
+        observeRuleSet(ruleRepository, userDataRepository).flatMapLatest { forRuleSet(it, clock) }
 
-    private fun observeWindow(window: DateWindow, clock: ClockSnapshot): Flow<Pair<DateWindow, FitnessWindowData>> {
+    fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
+        clock = clock,
+        select = { it.domain == TrackingDomain.FITNESS },
+        observeWindow = { window -> observeWindow(window, clock) },
+        evaluate = ::evaluate,
+    )
+
+    private fun observeWindow(window: DateWindow, clock: ClockSnapshot): Flow<FitnessWindowData> {
         val range = window.rangeUntil(clock)
         return combine(
             fitnessRepository.observeHours(FitnessMetric.STEPS, range),
             fitnessRepository.observeSessions(range),
-        ) { hours, sessions -> window to FitnessWindowData(range, hours, sessions) }
+        ) { hours, sessions -> FitnessWindowData(range, hours, sessions) }
     }
 
     companion object {

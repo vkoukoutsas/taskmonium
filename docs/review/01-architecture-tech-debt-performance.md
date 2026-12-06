@@ -61,6 +61,10 @@ deprecation suppressions; concentrated in goals/rules code.
   three classes). B) Fold into the per-domain strategy of ARCH-01-B. C) Leave it.
 - **Recommendation:** A now (half a day), B later if ARCH-01 goes ahead. Inject week fields/locale via one flow.
 - **Decision needed from the owner:** no.
+- **Status:** A done 2026-12-06: `RuleWindows.kt` holds the one pipeline (`observeRuleSet`: rules + week fields, the
+  locale read in one place; `RuleSet.evaluateWindows`: one data flow per distinct window). The three evaluators keep
+  their constructors and expose `forRuleSet`; `ObserveRuleProgressUseCase` observes the rules and preferences once
+  instead of three times. `RuleWindowsTest` covers distinct windows, selection and the week setting.
 
 ### ARCH-03: Every usage screen aggregates raw sessions live; the year view runs ~16 re-executing queries
 - **Severity / value:** medium (grows with history) · **Effort:** M
