@@ -4,14 +4,24 @@
   The Room DB is backed up: usage history older than a few days exists ONLY there (the OS purges its log).
   The ingestion checkpoint is excluded on purpose: after a restore on a new phone, the first run must backfill
   from that phone's own OS log instead of trusting a timestamp from the old phone. (DATA-03 verifies restore.)
+  HCD-09 (H4): health_sensitive.db (cycle tracking, sexual activity) is excluded from both: it never leaves the phone.
+  Exercise routes (H2) are in taskmonium.db and are backed up. BackupRulesTest checks these rules.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
+        <exclude domain="database" path="health_sensitive.db" />
+        <exclude domain="database" path="health_sensitive.db-wal" />
+        <exclude domain="database" path="health_sensitive.db-shm" />
+        <exclude domain="database" path="health_sensitive.db-journal" />
         <include domain="file" path="datastore/user_prefs.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
+        <exclude domain="database" path="health_sensitive.db" />
+        <exclude domain="database" path="health_sensitive.db-wal" />
+        <exclude domain="database" path="health_sensitive.db-shm" />
+        <exclude domain="database" path="health_sensitive.db-journal" />
         <include domain="file" path="datastore/user_prefs.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

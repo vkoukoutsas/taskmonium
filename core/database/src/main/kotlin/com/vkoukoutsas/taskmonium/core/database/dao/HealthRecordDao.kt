@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseLapEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseRoutePointEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseSegmentEntity
@@ -66,6 +68,25 @@ interface HealthRecordDao {
 
     @Query("SELECT COUNT(*) FROM health_records WHERE record_type = :recordType")
     suspend fun recordCount(recordType: String): Int
+
+    @Query("UPDATE health_records SET deleted_in_hc_ms = :atMs WHERE hc_id IN (:ids) AND deleted_in_hc_ms IS NULL")
+    suspend fun markRecordsDeletedChunk(ids: List<String>, atMs: Long): Int
+
+    @Query("UPDATE sleep_sessions SET deleted_in_hc_ms = :atMs WHERE hc_id IN (:ids) AND deleted_in_hc_ms IS NULL")
+    suspend fun markSleepDeletedChunk(ids: List<String>, atMs: Long): Int
+
+    @Query("UPDATE activity_sessions SET deleted_in_hc_ms = :atMs WHERE hc_id IN (:ids) AND deleted_in_hc_ms IS NULL")
+    suspend fun markSessionsDeletedChunk(ids: List<String>, atMs: Long): Int
+
+    /**
+     * H5 / HCD-13: exercise sessions, records and nights deleted in Health Connect get `deleted_in_hc_ms` and are
+     * hidden; the rows stay. An upsert of the same id (restored in Health Connect) clears the mark. The number of rows
+     * marked.
+     */
+    @Transaction
+    suspend fun markDeleted(ids: Collection<String>, atMs: Long): Int = ids.toList().chunked(ID_CHUNK).sumOf {
+        markSessionsDeletedChunk(it, atMs) + markRecordsDeletedChunk(it, atMs) + markSleepDeletedChunk(it, atMs)
+    }
 
     // --- Sleep (shape E) --------------------------------------------------------------------------------------------
 
@@ -142,6 +163,36 @@ interface HealthRecordDao {
         }
         segments.chunked(ID_CHUNK).forEach { insertSegments(it) }
         laps.chunked(ID_CHUNK).forEach { insertLaps(it) }
+    }
+
+    @Upsert
+    suspend fun upsertExerciseSessions(sessions: List<ActivitySessionEntity>)
+
+    @Upsert
+    suspend fun upsertExerciseValues(values: List<ActivitySessionValueEntity>)
+
+    @Query("DELETE FROM activity_session_values WHERE session_id IN (:sessionIds)")
+    suspend fun deleteExerciseValues(sessionIds: List<String>)
+
+    /**
+     * HCD-07/10: sessions with their values, segments and laps (replaced as a whole) and, for sessions in [routes],
+     * their route, in one transaction. A session not in [routes] keeps the route already stored.
+     */
+    @Transaction
+    suspend fun upsertExercise(
+        sessions: List<ActivitySessionEntity>,
+        values: List<ActivitySessionValueEntity>,
+        segments: List<ExerciseSegmentEntity>,
+        laps: List<ExerciseLapEntity>,
+        routes: Map<String, List<ExerciseRoutePointEntity>>,
+    ) {
+        if (sessions.isEmpty()) return
+        upsertExerciseSessions(sessions)
+        val ids = sessions.map { it.hcId }
+        ids.chunked(ID_CHUNK).forEach { deleteExerciseValues(it) }
+        values.chunked(ID_CHUNK).forEach { upsertExerciseValues(it) }
+        replaceExerciseDetails(ids, segments, laps)
+        routes.forEach { (id, points) -> replaceRoute(id, points) }
     }
 
     /** Replaces the route of [sessionId] (stored in `activity_sessions`) with [points]. */

@@ -1,0 +1,152 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "898476e395fc2df6e30cb2a1fdfb38d8",
+    "entities": [
+      {
+        "tableName": "sensitive_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`hc_id` TEXT NOT NULL, `record_type` TEXT NOT NULL, `start_ms` INTEGER NOT NULL, `end_ms` INTEGER NOT NULL, `start_zone_offset_s` INTEGER, `end_zone_offset_s` INTEGER, `source_package` TEXT NOT NULL, `recording_method` INTEGER, `device_type` INTEGER, `last_modified_ms` INTEGER NOT NULL, `synced_at_ms` INTEGER NOT NULL, `deleted_in_hc_ms` INTEGER, PRIMARY KEY(`hc_id`))",
+        "fields": [
+          {
+            "fieldPath": "hcId",
+            "columnName": "hc_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordType",
+            "columnName": "record_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startMs",
+            "columnName": "start_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endMs",
+            "columnName": "end_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startZoneOffsetSeconds",
+            "columnName": "start_zone_offset_s",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endZoneOffsetSeconds",
+            "columnName": "end_zone_offset_s",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordingMethod",
+            "columnName": "recording_method",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "deviceType",
+            "columnName": "device_type",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastModifiedMs",
+            "columnName": "last_modified_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncedAtMs",
+            "columnName": "synced_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedInHcMs",
+            "columnName": "deleted_in_hc_ms",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "hc_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sensitive_records_record_type_start_ms",
+            "unique": false,
+            "columnNames": [
+              "record_type",
+              "start_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sensitive_records_record_type_start_ms` ON `${TABLE_NAME}` (`record_type`, `start_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sensitive_record_values",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`record_id` TEXT NOT NULL, `field` TEXT NOT NULL, `num_value` REAL, `text_value` TEXT, PRIMARY KEY(`record_id`, `field`), FOREIGN KEY(`record_id`) REFERENCES `sensitive_records`(`hc_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "recordId",
+            "columnName": "record_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "field",
+            "columnName": "field",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "numValue",
+            "columnName": "num_value",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "textValue",
+            "columnName": "text_value",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "record_id",
+            "field"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "sensitive_records",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "record_id"
+            ],
+            "referencedColumns": [
+              "hc_id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '898476e395fc2df6e30cb2a1fdfb38d8')"
+    ]
+  }
+}

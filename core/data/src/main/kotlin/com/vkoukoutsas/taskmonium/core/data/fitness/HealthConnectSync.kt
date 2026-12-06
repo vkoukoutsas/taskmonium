@@ -1,7 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.data.fitness
 
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
-import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncDataSource
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthConnectStatus
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthDataSource
@@ -11,9 +10,11 @@ import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
 import com.vkoukoutsas.taskmonium.core.model.HealthStorage
+import com.vkoukoutsas.taskmonium.core.model.HourlyMetrics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -40,7 +41,7 @@ import javax.inject.Singleton
 class HealthConnectSync @Inject constructor(
     private val source: HealthDataSource,
     private val status: HealthConnectStatus,
-    private val dao: FitnessDao,
+    private val store: HealthStore,
     private val syncState: HealthSyncDataSource,
     private val timeSource: TimeSource,
     importers: Set<@JvmSuppressWildcards HealthTypeImporter>,
@@ -63,8 +64,8 @@ class HealthConnectSync @Inject constructor(
         val totals = Totals()
         var result: FitnessSyncResult? = null
         for (importer in active) {
-            val from = catchUpStart(importer.latestStoredMillis(), now, zone, changes.earliest[importer.type])
-            when (val written = importer.writeRange(from, now, zone)) {
+            val from = catchUpStart(importer.latestStoredMillis(), now, zone, changes.changedAt(importer.type, now))
+            when (val written = importer.writeRange(from, now, zone, permissions.readable)) {
                 is HealthRead.Ok -> totals.add(importer.type, written.value)
 
                 else -> {
@@ -73,8 +74,12 @@ class HealthConnectSync @Inject constructor(
                 }
             }
         }
-        // The token moves on only when every type was stored, so a failed run sees the same changes again.
-        if (result == null) changes.nextToken?.let { syncState.setChangesToken(it, types.keys()) }
+        if (result == null) {
+            // HCD-13 (H5): records deleted in Health Connect are marked and hidden, never removed.
+            store.markDeleted(changes.deletedIds, now)
+            // The token moves on only when every type was stored, so a failed run sees the same changes again.
+            changes.nextToken?.let { syncState.setChangesToken(it, types.keys()) }
+        }
         val final = result ?: totals.success()
         syncState.recordSync(now, failed = final !is FitnessSyncResult.Success)
         final
@@ -119,7 +124,7 @@ class HealthConnectSync @Inject constructor(
         val totals = Totals()
         var budget = maxChunks
         for (importer in importers.filter { it.type in typesOf(importing) }) {
-            when (val run = importType(importer, budget)) {
+            when (val run = importType(importer, budget, permissions.readable)) {
                 is TypeRun.Done -> {
                     totals.add(importer.type, run.written)
                     budget -= run.chunks
@@ -140,13 +145,17 @@ class HealthConnectSync @Inject constructor(
      * reads the history again. Under the same mutex as [catchUp] and [importHistory], so no write lands after it.
      */
     suspend fun deleteAll() = mutex.withLock {
-        dao.deleteAll()
+        store.deleteAll()
         syncState.resetImport()
     }
 
     /** One type's import from its saved cursor; at most [budget] chunks. */
     @Suppress("CyclomaticComplexMethod", "ReturnCount", "LongMethod") // one loop: chunk, record, stop conditions
-    private suspend fun importType(importer: HealthTypeImporter, budget: Int): TypeRun {
+    private suspend fun importType(
+        importer: HealthTypeImporter,
+        budget: Int,
+        readable: Set<HealthDataType>,
+    ): TypeRun {
         val key = importer.type.key
         val zone = timeSource.zone()
         val now = timeSource.nowMillis()
@@ -183,7 +192,7 @@ class HealthConnectSync @Inject constructor(
             val chunkStart = maxOf(cursor.minusDays(CHUNK_DAYS), stop)
             val from = chunkStart.startMillis(zone)
             val to = minOf(cursor.startMillis(zone), now)
-            when (val read = importer.writeRange(from, to, zone)) {
+            when (val read = importer.writeRange(from, to, zone, readable)) {
                 is HealthRead.Ok -> {
                     written += read.value
                     emptyInRow = if (read.value == 0) emptyInRow + 1 else 0
@@ -210,10 +219,10 @@ class HealthConnectSync @Inject constructor(
         if (saved != null) {
             val read = source.changes(saved)
             if (read is HealthRead.Ok && !read.value.tokenExpired && read.value.nextToken != null) {
-                return Changes(read.value.earliestChange, read.value.nextToken)
+                return Changes(read.value.earliestChange, read.value.deletedIds, read.value.nextToken)
             }
         }
-        return Changes(emptyMap(), (source.changesToken(types) as? HealthRead.Ok)?.value)
+        return Changes(emptyMap(), emptySet(), (source.changesToken(types) as? HealthRead.Ok)?.value)
     }
 
     private suspend fun rateLimited(): FitnessSyncResult {
@@ -247,7 +256,23 @@ class HealthConnectSync @Inject constructor(
         data class Stopped(val result: FitnessSyncResult) : TypeRun
     }
 
-    private data class Changes(val earliest: Map<HealthDataType, Long>, val nextToken: String?)
+    private data class Changes(
+        val earliest: Map<HealthDataType, Long>,
+        val deletedIds: Set<String>,
+        val nextToken: String?,
+    ) {
+        /**
+         * Where [type]'s catch-up must reach back to. HCD-13: a deletion names no type and hours have no record id, so
+         * after any deletion the hourly metrics are read again for [DELETION_REREAD_DAYS] (an hour emptied entirely
+         * keeps its old value: documented limit).
+         */
+        fun changedAt(type: HealthDataType, now: Long): Long? {
+            val changed = earliest[type]
+            if (deletedIds.isEmpty() || HourlyMetrics.of(type).isEmpty()) return changed
+            val reread = now - Duration.ofDays(DELETION_REREAD_DAYS).toMillis()
+            return if (changed == null) reread else minOf(changed, reread)
+        }
+    }
 
     /** Rows written per kind of storage, for [FitnessSyncResult.Success]. */
     private class Totals {
@@ -279,6 +304,9 @@ class HealthConnectSync @Inject constructor(
         /** How far back a change reported by Health Connect can move a type's catch-up. */
         const val MAX_CHANGE_LOOKBACK_DAYS = 31L
 
+        /** HCD-13: hours read again after a deletion in Health Connect. */
+        const val DELETION_REREAD_DAYS = 30L
+
         /** Short pause between import chunks, to stay under Health Connect's read limits. */
         const val PAUSE_BETWEEN_CHUNKS_MS = 250L
 
@@ -306,8 +334,12 @@ class HealthConnectSync @Inject constructor(
 
         private fun Set<HealthDataType>.keys(): Set<String> = mapTo(HashSet()) { it.key }
 
-        private suspend fun HealthTypeImporter.writeRange(from: Long, to: Long, zone: ZoneId): HealthRead<Int> =
-            if (to <= from) HealthRead.Ok(0) else write(from, to, zone)
+        private suspend fun HealthTypeImporter.writeRange(
+            from: Long,
+            to: Long,
+            zone: ZoneId,
+            readable: Set<HealthDataType>,
+        ): HealthRead<Int> = if (to <= from) HealthRead.Ok(0) else write(from, to, zone, readable)
 
         private fun HealthRead<*>.toFailure(): FitnessSyncResult = when (this) {
             is HealthRead.Ok -> FitnessSyncResult.Success(0, 0)

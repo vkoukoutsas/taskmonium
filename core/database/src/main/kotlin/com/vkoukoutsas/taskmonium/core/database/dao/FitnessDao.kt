@@ -61,7 +61,10 @@ interface FitnessDao {
     @Upsert
     suspend fun upsertSessionValues(values: List<ActivitySessionValueEntity>)
 
-    /** Sessions and their values in one transaction, so a session never appears without its steps. */
+    /**
+     * Sessions and their values in one transaction, so a session never appears without its steps. The sync writes
+     * through [HealthRecordDao.upsertExercise] (HCD-07), which also replaces values, segments and laps.
+     */
     @Transaction
     suspend fun upsertSessionsWithValues(
         sessions: List<ActivitySessionEntity>,
@@ -134,13 +137,16 @@ interface FitnessDao {
     @Query("DELETE FROM fitness_hourly")
     suspend fun deleteHours()
 
-    /** Sessions overlapping `[fromMs, toMs)`, oldest first, with their steps. */
+    /**
+     * Sessions overlapping `[fromMs, toMs)`, oldest first, with their steps. Sessions deleted in Health Connect
+     * (`deleted_in_hc_ms`, H5 / HCD-13, marked by [HealthRecordDao.markDeleted]) are left out here and below.
+     */
     @Query(
         """
         SELECT s.*, (SELECT v.value FROM activity_session_values v
                      WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
         FROM activity_sessions s
-        WHERE s.end_ms > :fromMs AND s.start_ms < :toMs
+        WHERE s.end_ms > :fromMs AND s.start_ms < :toMs AND s.deleted_in_hc_ms IS NULL
         ORDER BY s.start_ms
         """,
     )
@@ -150,7 +156,7 @@ interface FitnessDao {
         """
         SELECT s.*, (SELECT v.value FROM activity_session_values v
                      WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
-        FROM activity_sessions s WHERE s.hc_id = :hcId
+        FROM activity_sessions s WHERE s.hc_id = :hcId AND s.deleted_in_hc_ms IS NULL
         """,
     )
     fun observeSession(hcId: String): Flow<ActivitySessionRow?>
@@ -167,7 +173,7 @@ interface FitnessDao {
     )
     suspend fun latestSessionEnd(): Long?
 
-    @Query("SELECT MIN(start_ms) FROM activity_sessions")
+    @Query("SELECT MIN(start_ms) FROM activity_sessions WHERE deleted_in_hc_ms IS NULL")
     fun observeEarliestSessionStart(): Flow<Long?>
 
     @Query("SELECT COUNT(*) FROM fitness_hourly")

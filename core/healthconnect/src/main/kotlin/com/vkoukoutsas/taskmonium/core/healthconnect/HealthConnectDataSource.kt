@@ -5,10 +5,13 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
+import androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
@@ -18,12 +21,11 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
-import com.vkoukoutsas.taskmonium.core.model.ActivityType
-import com.vkoukoutsas.taskmonium.core.model.FitnessHour
-import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
+import com.vkoukoutsas.taskmonium.core.model.HourlyMetrics
+import com.vkoukoutsas.taskmonium.core.model.SessionValueKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -32,6 +34,7 @@ import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.reflect.KClass
 
 /**
  * Health Connect behind [HealthDataSource] and [HealthConnectStatus]. Every call goes through [read], which maps
@@ -80,6 +83,14 @@ internal class HealthConnectDataSource @Inject constructor(
             backgroundAvailable = backgroundAvailable,
             otherTypes = HealthDataType.entries
                 .filter { it != HealthDataType.STEPS && it != HealthDataType.EXERCISE }
+                .filter { type ->
+                    // HCD-05: a type behind a feature this Health Connect lacks is skipped, not failed.
+                    FEATURE_OF[type]?.let {
+                        features.getFeatureStatus(it) ==
+                            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+                    }
+                        ?: true
+                }
                 .filterTo(HashSet()) { it.readPermission() in granted },
         )
     }
@@ -88,51 +99,74 @@ internal class HealthConnectDataSource @Inject constructor(
         client?.let { hc -> read { hc.permissionController.revokeAllPermissions() } }
     }
 
-    override suspend fun hourlySteps(fromMillis: Long, toMillis: Long): HealthRead<List<FitnessHour>> = read {
-        requireClient().aggregateGroupByDuration(
-            AggregateGroupByDurationRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = between(fromMillis, toMillis),
-                timeRangeSlicer = Duration.ofHours(1),
-            ),
-        ).mapNotNull { group ->
-            group.result[StepsRecord.COUNT_TOTAL]?.let { steps ->
-                FitnessHour(FitnessMetric.STEPS, group.startTime.toEpochMilli(), steps.toDouble())
+    override suspend fun hourly(type: HealthDataType, fromMillis: Long, toMillis: Long): HealthRead<List<HourValue>> =
+        read {
+            val metrics = HourlyMetrics.of(type).associate { it.key to HealthAggregates.HOURLY.getValue(it.key) }
+            // Nutrition has 42 totals: asked for in groups, so one request stays small.
+            metrics.entries.chunked(METRICS_PER_REQUEST).flatMap { group ->
+                val keys = group.associate { it.key to it.value }
+                requireClient().aggregateGroupByDuration(
+                    AggregateGroupByDurationRequest(
+                        metrics = keys.values.toSet(),
+                        timeRangeFilter = between(fromMillis, toMillis),
+                        timeRangeSlicer = Duration.ofHours(1),
+                    ),
+                ).flatMap { slice ->
+                    val start = slice.startTime.toEpochMilli()
+                    HealthAggregates.valuesOf(slice.result, keys).map { (key, value) -> HourValue(key, start, value) }
+                }
             }
         }
+
+    override suspend fun sessions(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSession>> = read {
+        readAll(ExerciseSessionRecord::class, fromMillis, toMillis).map { it.toHealthSession() }
     }
 
-    override suspend fun sessions(
+    override suspend fun sessionValues(
+        session: HealthSession,
+        readable: Set<HealthDataType>,
+    ): HealthRead<Map<String, Double>> = read {
+        val keys = HealthAggregates.SESSION.filterKeys { it in SessionValueKeys.readableKeys(readable) }
+        if (keys.isEmpty()) return@read emptyMap()
+        val result = requireClient().aggregate(
+            AggregateRequest(
+                metrics = keys.values.toSet(),
+                timeRangeFilter = between(session.startMillis, session.endMillis),
+                dataOriginFilter = setOf(DataOrigin(session.sourcePackage)),
+            ),
+        )
+        HealthAggregates.valuesOf(result, keys)
+    }
+
+    override suspend fun records(
+        type: HealthDataType,
         fromMillis: Long,
         toMillis: Long,
-        types: Set<ActivityType>,
-    ): HealthRead<List<HealthSession>> = read {
+    ): HealthRead<List<HealthRecordData>> = read {
+        readAll(type.recordClass(), fromMillis, toMillis).mapNotNull { it.toRecordData() }
+    }
+
+    override suspend fun sleep(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSleep>> = read {
+        readAll(SleepSessionRecord::class, fromMillis, toMillis).map { it.toHealthSleep() }
+    }
+
+    /** Every record of [recordType] in the range, all pages. */
+    private suspend fun <T : Record> readAll(recordType: KClass<T>, fromMillis: Long, toMillis: Long): List<T> =
         buildList {
             var pageToken: String? = null
             do {
                 val response = requireClient().readRecords(
                     ReadRecordsRequest(
-                        recordType = ExerciseSessionRecord::class,
+                        recordType = recordType,
                         timeRangeFilter = between(fromMillis, toMillis),
                         pageSize = PAGE_SIZE,
                         pageToken = pageToken,
                     ),
                 )
-                response.records.mapNotNullTo(this) { record -> record.toHealthSession()?.takeIf { it.type in types } }
+                addAll(response.records)
                 pageToken = response.pageToken
             } while (pageToken != null)
         }
-    }
-
-    override suspend fun stepsDuring(session: HealthSession): HealthRead<Long?> = read {
-        requireClient().aggregate(
-            AggregateRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = between(session.startMillis, session.endMillis),
-                dataOriginFilter = setOf(DataOrigin(session.sourcePackage)),
-            ),
-        )[StepsRecord.COUNT_TOTAL]
-    }
 
     override suspend fun oldestRecordMillis(type: HealthDataType): HealthRead<Long?> = read {
         requireClient().readRecords(
@@ -201,6 +235,7 @@ internal class HealthConnectDataSource @Inject constructor(
 
     private companion object {
         const val PAGE_SIZE = 1000
+        const val METRICS_PER_REQUEST = 12
         const val MAX_CHANGE_PAGES = 20
         const val ANDROID_14 = 34
 
@@ -213,40 +248,54 @@ internal class HealthConnectDataSource @Inject constructor(
                 it.message?.contains("quota", ignoreCase = true) == true
         }
 
-        fun ExerciseSessionRecord.toHealthSession(): HealthSession? {
-            val type = activityTypeOf(exerciseType) ?: return null
-            val start = startTime.toEpochMilli()
-            val end = endTime.toEpochMilli()
-            val paused = segments
-                .filter { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }
-                .sumOf { Duration.between(it.startTime, it.endTime).toMillis() }
-            return HealthSession(
-                id = metadata.id,
-                startMillis = start,
-                endMillis = end,
-                zoneOffsetSeconds = startZoneOffset?.totalSeconds,
-                hcType = exerciseType,
-                type = type,
-                title = title,
-                sourcePackage = metadata.dataOrigin.packageName,
-                recordingMethod = metadata.recordingMethod,
-                activeMillis = (end - start - paused).coerceAtLeast(0),
-                lastModifiedMillis = metadata.lastModifiedTime.toEpochMilli(),
-                endZoneOffsetSeconds = endZoneOffset?.totalSeconds,
-                notes = notes,
-                deviceType = metadata.device?.type,
-                hasRoute = exerciseRouteResult !is ExerciseRouteResult.NoData,
-                plannedSessionId = plannedExerciseSessionId,
-            )
-        }
+        /** Types behind a Health Connect feature flag; left out of the readable types when the feature is missing. */
+        @OptIn(ExperimentalMindfulnessSessionApi::class)
+        val FEATURE_OF: Map<HealthDataType, Int> = mapOf(
+            HealthDataType.SKIN_TEMPERATURE to HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE,
+            HealthDataType.PLANNED_EXERCISE to HealthConnectFeatures.FEATURE_PLANNED_EXERCISE,
+            HealthDataType.MINDFULNESS to HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION,
+        )
     }
 }
 
-/** Health Connect exercise types the app tracks (FIT scope 2026-11-30); everything else is ignored. */
-internal fun activityTypeOf(hcType: Int): ActivityType? = when (hcType) {
-    ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> ActivityType.WALKING
-    ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> ActivityType.HIKING
-    ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> ActivityType.BIKING
-    ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> ActivityType.BIKING_STATIONARY
-    else -> null
+/** HCD-07/10: every exercise type, with segments, laps and (when readable) the route. */
+internal fun ExerciseSessionRecord.toHealthSession(): HealthSession {
+    val start = startTime.toEpochMilli()
+    val end = endTime.toEpochMilli()
+    val paused = segments
+        .filter { it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }
+        .sumOf { Duration.between(it.startTime, it.endTime).toMillis() }
+    val route = (exerciseRouteResult as? ExerciseRouteResult.Data)?.exerciseRoute?.route?.map {
+        HealthRoutePoint(
+            timeMillis = it.time.toEpochMilli(),
+            latitude = it.latitude,
+            longitude = it.longitude,
+            altitudeMeters = it.altitude?.inMeters,
+            horizontalAccuracyMeters = it.horizontalAccuracy?.inMeters,
+            verticalAccuracyMeters = it.verticalAccuracy?.inMeters,
+        )
+    }
+    return HealthSession(
+        id = metadata.id,
+        startMillis = start,
+        endMillis = end,
+        zoneOffsetSeconds = startZoneOffset?.totalSeconds,
+        hcType = exerciseType,
+        activityKey = exerciseTypeKey(exerciseType),
+        title = title,
+        sourcePackage = metadata.dataOrigin.packageName,
+        recordingMethod = metadata.recordingMethod,
+        activeMillis = (end - start - paused).coerceAtLeast(0),
+        lastModifiedMillis = metadata.lastModifiedTime.toEpochMilli(),
+        endZoneOffsetSeconds = endZoneOffset?.totalSeconds,
+        notes = notes,
+        deviceType = metadata.device?.type,
+        hasRoute = exerciseRouteResult !is ExerciseRouteResult.NoData,
+        plannedSessionId = plannedExerciseSessionId,
+        segments = segments.map {
+            HealthSegment(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.segmentType, it.repetitions)
+        },
+        laps = laps.map { HealthLap(it.startTime.toEpochMilli(), it.endTime.toEpochMilli(), it.length?.inMeters) },
+        route = route,
+    )
 }

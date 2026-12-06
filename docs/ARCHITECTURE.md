@@ -154,6 +154,30 @@ flowchart LR
   data (never later than yesterday) to now. Upsert only; imported data is never deleted.
 - The rule check refreshes per domain: usage ingestion for screen-time rules, a Health Connect sync for fitness rules.
 
+### Every Health Connect type (HCD, 2026-12-06)
+
+```mermaid
+flowchart LR
+    SRC[HealthDataSource<br/>hourly · sessions · sessionValues · records · sleep · changes] --> IMP[CatalogImporter<br/>one per HealthDataType]
+    IMP --> STORE[HealthStore<br/>RoomHealthStore]
+    STORE --> MAIN[(taskmonium.db<br/>fitness_hourly · activity_sessions + details<br/>sleep_* · health_records*)]
+    STORE --> SENS[(health_sensitive.db<br/>sensitive_records*)]
+```
+
+- `HealthDataType` (core:model) is the catalog; its `storage` picks the importer path: hourly metrics
+  (`HourlyMetrics`, aggregate API only), exercise sessions with segments, laps, route and per-session values, sleep
+  with stages, records with values (`health_records` / `health_record_values`), or sensitive records.
+- `HealthStore` is the importers' only write interface; cross-table writes are `@Transaction` DAO methods because
+  `core:data` has no Room dependency.
+- Series data is stored as summaries only (H1): hourly avg/min/max/count and per-record `_avg/_min/_max/sample_count`.
+- Cycle tracking and sexual activity (H4) live in `health_sensitive.db` (`SensitiveHealthDatabase`, own schema and
+  migrations), excluded from cloud backup, device transfer and backup files; no copy-before-upgrade or damaged-file
+  recovery, since Health Connect is the source.
+- Deletions (H5): after a clean run, the ids from the Changes API get `deleted_in_hc_ms` in both databases; every read
+  hides them; a re-import clears the mark. A deletion of an hourly type re-reads the last 30 days of hours.
+- A type is read only when its permission is granted; per-session values only for readable types; a route is replaced
+  only when it was readable.
+
 ## Custom goals (MC, implemented 2026-12-01)
 
 Spec: [features/custom-goals.md](features/custom-goals.md) · ADR-0016.
@@ -215,6 +239,8 @@ flowchart LR
 - Future permissions (POST_NOTIFICATIONS, SYSTEM_ALERT_WINDOW) are added only with their feature (GOAL-06/07).
 - MF: Health Connect read permissions for steps and exercise, plus optional history and background reads.
   Read only; the data stays on the phone and is part of Android backup with the rest of the database (ADR-0015).
+  Exception (HCD-09, H4): cycle tracking and sexual activity are in `health_sensitive.db`, excluded from backup and
+  device transfer (`backup_rules.xml`, `data_extraction_rules.xml`, checked by `BackupRulesTest`).
 
 ## Planned reliability contracts
 

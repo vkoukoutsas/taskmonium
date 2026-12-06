@@ -1,10 +1,12 @@
 package com.vkoukoutsas.taskmonium.core.data.di
 
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.LocalDiagnosticsRepository
-import com.vkoukoutsas.taskmonium.core.data.fitness.ExerciseImporter
+import com.vkoukoutsas.taskmonium.core.data.fitness.CatalogImporter
+import com.vkoukoutsas.taskmonium.core.data.fitness.HealthStore
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthTypeImporter
-import com.vkoukoutsas.taskmonium.core.data.fitness.StepsImporter
+import com.vkoukoutsas.taskmonium.core.data.fitness.RoomHealthStore
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
@@ -25,11 +27,13 @@ import com.vkoukoutsas.taskmonium.core.data.repository.SafAutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthDataSource
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.IntoSet
+import dagger.multibindings.ElementsIntoSet
 
 /** Interface -> implementation bindings. Tests replace this module with fakes (@TestInstallIn). */
 @Module
@@ -60,13 +64,22 @@ internal abstract class DataModule {
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository
 }
 
-/** HCD-03: one importer per Health Connect type the sync reads. Kept apart so a fake DataModule leaves it in place. */
+/**
+ * HCD-03..10: the Health Connect store and one importer per catalog type. Kept apart so a fake DataModule leaves it in
+ * place.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class HealthImportModule {
-    @Binds @IntoSet
-    abstract fun bindsStepsImporter(impl: StepsImporter): HealthTypeImporter
+    @Binds abstract fun bindsHealthStore(impl: RoomHealthStore): HealthStore
 
-    @Binds @IntoSet
-    abstract fun bindsExerciseImporter(impl: ExerciseImporter): HealthTypeImporter
+    companion object {
+        @Provides
+        @ElementsIntoSet
+        fun providesImporters(
+            source: HealthDataSource,
+            store: HealthStore,
+            timeSource: TimeSource,
+        ): Set<HealthTypeImporter> = CatalogImporter.all(source, store, timeSource)
+    }
 }

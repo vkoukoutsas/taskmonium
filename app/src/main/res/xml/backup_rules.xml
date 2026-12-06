@@ -3,8 +3,13 @@
   Android Auto Backup rules (Google Drive backup of app data, managed by the OS).
   Only used on API <= 30, i.e. never with minSdk 31; kept because the manifest attribute expects it.
   See data_extraction_rules.xml for the rules that actually apply.
+  HCD-09 (H4): health_sensitive.db (cycle tracking, sexual activity) never leaves the phone. BackupRulesTest checks it.
 -->
 <full-backup-content>
     <include domain="database" path="." />
+    <exclude domain="database" path="health_sensitive.db" />
+    <exclude domain="database" path="health_sensitive.db-wal" />
+    <exclude domain="database" path="health_sensitive.db-shm" />
+    <exclude domain="database" path="health_sensitive.db-journal" />
     <include domain="file" path="datastore/user_prefs.preferences_pb" />
 </full-backup-content>

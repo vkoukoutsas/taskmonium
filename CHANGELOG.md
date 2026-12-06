@@ -7,6 +7,13 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- Health Connect: the app can now store every kind of Health Connect data except medical records: hourly totals
+  and averages, every exercise type with laps, segments and routes, sleep with stages, body measurements, vitals,
+  nutrition and cycle tracking. Long series such as heart rate are kept as summaries only. These types are imported
+  once their permissions are added in a later version (HCD-04..10).
+- Cycle tracking and sexual activity are kept in a separate file that is never included in Android backup, a phone
+  transfer or a saved backup file (HCD-09).
+- Data deleted in Health Connect is hidden in Taskmonium too, and shown again if it comes back (HCD-13).
 - Settings is now a short list with one row per area (Tracking, Notifications, Fitness & Health Connect,
   Appearance, Data & backup, Diagnostics, Privacy & about), each showing its state (UX-19).
 - New Notifications page: whether Taskmonium may notify, and each kind (limits, goal reminders, personal reminders,

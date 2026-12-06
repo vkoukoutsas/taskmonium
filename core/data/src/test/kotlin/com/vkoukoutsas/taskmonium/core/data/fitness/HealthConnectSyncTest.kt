@@ -8,29 +8,38 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
-import com.vkoukoutsas.taskmonium.core.database.dao.ActivitySessionRow
-import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseLapEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseRoutePointEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseSegmentEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SensitiveRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SensitiveRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncDataSource
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthChanges
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthConnectStatus
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthDataSource
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthLap
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthRead
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthRecordData
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthRoutePoint
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthSegment
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthSession
+import com.vkoukoutsas.taskmonium.core.healthconnect.HealthSleep
+import com.vkoukoutsas.taskmonium.core.healthconnect.HourValue
 import com.vkoukoutsas.taskmonium.core.model.ActivityType
-import com.vkoukoutsas.taskmonium.core.model.FitnessHour
-import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
+import com.vkoukoutsas.taskmonium.core.model.SleepStage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -53,7 +62,7 @@ class HealthConnectSyncTest {
     }
     private val source = FakeHealthData()
     private val status = FakeStatus()
-    private val dao = FakeFitnessDao()
+    private val dao = FakeHealthStore()
     private val store: DataStore<Preferences> by lazy {
         PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob())) {
             tmp.newFile("health_sync.preferences_pb")
@@ -67,7 +76,7 @@ class HealthConnectSyncTest {
             dao,
             state,
             time,
-            setOf(ExerciseImporter(source, dao, time), StepsImporter(source, dao, time)),
+            CatalogImporter.all(source, dao, time),
         )
     }
 
@@ -136,14 +145,40 @@ class HealthConnectSyncTest {
         assertThat(state.current().lastSyncAt).isEqualTo(time.now)
     }
 
+    /** HCD-07/10: every type, with segments, laps, a readable route and values from the session's own app. */
     @Test
-    fun `other exercise types are never stored`() = runTest {
-        source.sessions +=
-            health("run", at(today, LocalTime.of(7, 0)), at(today, LocalTime.of(7, 40)), ActivityType.WALKING)
-                .copy(hcType = 56) // the fake drops types outside the requested set, like the adapter
-        source.dropType = ActivityType.WALKING
+    fun `every exercise type is stored with its details`() = runTest {
+        status.permissions = ALL.copy(otherTypes = setOf(HealthDataType.DISTANCE))
+        val start = at(today, LocalTime.of(7, 0))
+        source.sessions += health("run", start, start + 40 * MINUTE, ActivityType.WALKING).copy(
+            hcType = 56,
+            activityKey = "running",
+            segments = listOf(HealthSegment(start, start + 5 * MINUTE, 58, 0)),
+            laps = listOf(HealthLap(start, start + 20 * MINUTE, 4000.0)),
+            route = listOf(HealthRoutePoint(start, 52.5, 13.4, 34.0, 3.0, null)),
+            hasRoute = true,
+        )
+        source.sessions += health("swim", start + HOUR, start + 2 * HOUR, ActivityType.WALKING)
+            .copy(hcType = 74, activityKey = "swimming_pool", hasRoute = true) // route behind consent: none read
+        source.sessionValues["run"] = mapOf("steps" to 5200.0, "distance_m" to 8000.0, "heart_rate_bpm_avg" to 150.0)
+
         sync.catchUp()
-        assertThat(dao.sessions).isEmpty()
+
+        assertThat(dao.sessions.getValue("run").activity).isEqualTo("running")
+        assertThat(dao.sessions.getValue("swim").activity).isEqualTo("swimming_pool")
+        // Only the readable types are asked for: steps and distance here, not heart rate.
+        assertThat(source.valueRequests.getValue("run")).containsExactly(
+            HealthDataType.STEPS,
+            HealthDataType.EXERCISE,
+            HealthDataType.DISTANCE,
+        )
+        assertThat(dao.values.filter { it.sessionId == "run" }.map { it.metric })
+            .containsExactly("steps", "distance_m", "heart_rate_bpm_avg")
+        assertThat(dao.segments.single().segmentType).isEqualTo(58)
+        assertThat(dao.laps.single().lengthM).isEqualTo(4000.0)
+        assertThat(dao.routes.getValue("run").single().latitude).isEqualTo(52.5)
+        assertThat(dao.routes).doesNotContainKey("swim")
+        assertThat(dao.sessions.getValue("swim").hasRoute).isTrue()
     }
 
     @Test
@@ -215,7 +250,7 @@ class HealthConnectSyncTest {
         source.steps[at(today, LocalTime.of(10, 0))] = 100.0
         source.oldest[HealthDataType.STEPS] = at(oldest, LocalTime.of(10, 0))
 
-        assertThat(sync.itemsToImport()).hasSize(5) // steps + 4 activity types
+        assertThat(sync.itemsToImport()).hasSize(6) // steps + 4 activity types + exercise:all
         val result = sync.importHistory()
 
         assertThat(result).isEqualTo(FitnessSyncResult.Success(hoursWritten = 3, sessionsWritten = 0))
@@ -263,11 +298,11 @@ class HealthConnectSyncTest {
         assertThat(dao.hours).isEmpty()
         assertThat(dao.sessions).isEmpty()
         assertThat(dao.values).isEmpty()
-        assertThat(dao.otherTablesCleared).isTrue()
+        assertThat(dao.everythingDeleted).isTrue()
         assertThat(state.current().importDone).isFalse()
         assertThat(state.current().importCursorDay).isNull()
         assertThat(state.current().changesToken).isNull()
-        assertThat(sync.itemsToImport()).hasSize(5)
+        assertThat(sync.itemsToImport()).hasSize(6)
         sync.importHistory()
         assertThat(dao.hours).hasSize(1)
         assertThat(dao.sessions.keys).containsExactly("walk")
@@ -302,7 +337,7 @@ class HealthConnectSyncTest {
         assertThat(sync.importHistory(maxChunks = 2)).isEqualTo(FitnessSyncResult.Paused)
         assertThat(source.stepRequests).hasSize(2)
         assertThat(state.current().importDone).isFalse()
-        assertThat(sync.itemsToImport()).hasSize(5)
+        assertThat(sync.itemsToImport()).hasSize(6)
 
         assertThat(sync.importHistory()).isInstanceOf(FitnessSyncResult.Success::class.java)
         assertThat(source.stepRequests[2].second).isEqualTo(midnight(today.plusDays(1).minusDays(14)))
@@ -331,6 +366,8 @@ class HealthConnectSyncTest {
         assertThat(source.sessionRequests.last().first).isEqualTo(midnight(today.minusDays(20)))
         assertThat(state.current().importDone).isTrue()
         assertThat(state.current().importedItems).hasSize(5)
+        // HCD-07: the exercise history is read once more for every type and the new details.
+        assertThat(sync.itemsToImport()).containsExactly(HealthDataType.EXERCISE_ALL_ITEM)
     }
 
     @Test
@@ -388,12 +425,96 @@ class HealthConnectSyncTest {
 
         status.permissions = ALL
         source.rateLimitOnSessionCall = null
-        assertThat(sync.itemsToImport()).hasSize(4)
+        assertThat(sync.itemsToImport()).hasSize(5)
         val before = source.sessionRequests.size
         sync.importHistory()
         // Resumes after the one exercise chunk that was read, not from today.
         assertThat(source.sessionRequests[before].second).isEqualTo(midnight(today.plusDays(1).minusDays(7)))
-        assertThat(state.current().importedItems).hasSize(5)
+        assertThat(state.current().importedItems).hasSize(6)
+    }
+
+    // ---- Other types (HCD-04..09) ----
+
+    @Test
+    fun `hourly metrics, nights with stages and records go to their own tables`() = runTest {
+        status.permissions = ALL.copy(
+            otherTypes = setOf(HealthDataType.SLEEP, HealthDataType.WEIGHT, HealthDataType.HEART_RATE),
+        )
+        val night = at(today, LocalTime.of(0, 30))
+        source.hours[HealthDataType.HEART_RATE] = listOf(
+            HourValue("heart_rate_bpm_avg", night, 58.0),
+            HourValue("heart_rate_count", night, 60.0),
+        )
+        source.nights += sleep("n1", night, night + 7 * HOUR)
+        source.records[HealthDataType.WEIGHT] = listOf(record("w1", HealthDataType.WEIGHT, mapOf("weight_kg" to 71.5)))
+        source.records[HealthDataType.HEART_RATE] =
+            listOf(record("hr1", HealthDataType.HEART_RATE, mapOf("bpm_avg" to 58.0, "sample_count" to 3600.0)))
+
+        val result = sync.catchUp()
+
+        assertThat(result).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(dao.hours.keys.map { it.first }).containsAtLeast("heart_rate_bpm_avg", "heart_rate_count")
+        assertThat(dao.nights.keys).containsExactly("n1")
+        assertThat(dao.stages.map { it.stage }).containsExactly(4, 1).inOrder()
+        assertThat(dao.records.keys).containsExactly("w1", "hr1")
+        // H1: a heart-rate series of 3600 samples is a fixed handful of values, not a row per sample.
+        assertThat(dao.recordValues.filter { it.recordId == "hr1" }).hasSize(2)
+        assertThat(dao.sensitive).isEmpty()
+    }
+
+    /** HCD-09: cycle tracking goes to the separate database only. */
+    @Test
+    fun `cycle tracking is stored in the sensitive database only`() = runTest {
+        status.permissions = ALL.copy(otherTypes = setOf(HealthDataType.MENSTRUATION_FLOW))
+        source.records[HealthDataType.MENSTRUATION_FLOW] =
+            listOf(record("f1", HealthDataType.MENSTRUATION_FLOW, mapOf("flow" to 2.0)))
+
+        sync.catchUp()
+
+        assertThat(dao.sensitive.keys).containsExactly("f1")
+        assertThat(dao.sensitiveValues.single().numValue).isEqualTo(2.0)
+        assertThat(dao.records).isEmpty()
+        assertThat(sync.itemsToImport()).contains("record:menstruation_flow")
+    }
+
+    // ---- Deletions in Health Connect (HCD-13, H5) ----
+
+    @Test
+    fun `a deletion in Health Connect marks the row and rereads a month of hours`() = runTest {
+        val walk = at(today.minusDays(2), LocalTime.of(8, 0))
+        dao.sessions["walk"] = sessionEntity("walk", walk, walk + HOUR)
+        sync.catchUp()
+        source.changes = HealthChanges(emptyMap(), setOf("walk", "unknown"), "token-next", false)
+        source.stepRequests.clear()
+        source.sessionRequests.clear()
+
+        sync.catchUp()
+
+        assertThat(dao.deleted).containsExactly("walk", time.now)
+        assertThat(dao.sessions).containsKey("walk") // kept, only hidden
+        assertThat(source.stepRequests.first().first).isEqualTo(midnight(today.minusDays(30)))
+        // Exercise has an hourly metric too (exercise_ms), so it is read again as well.
+        assertThat(source.sessionRequests.single().first).isEqualTo(midnight(today.minusDays(30)))
+        assertThat(state.current().changesToken).isEqualTo("token-next")
+    }
+
+    @Test
+    fun `deletions wait for a run in which every type was stored`() = runTest {
+        sync.catchUp()
+        source.changes = HealthChanges(emptyMap(), setOf("walk"), "token-next", false)
+        source.failSteps = true
+        sync.catchUp()
+        assertThat(dao.deleted).isEmpty()
+        assertThat(state.current().changesToken).isEqualTo("token-1")
+    }
+
+    @Test
+    fun `a record restored in Health Connect is shown again`() = runTest {
+        val walk = at(today, LocalTime.of(8, 0))
+        dao.sessions["walk"] = sessionEntity("walk", walk, walk + HOUR).copy(deletedInHcMs = 1L)
+        source.sessions += health("walk", walk, walk + HOUR, ActivityType.WALKING)
+        sync.catchUp()
+        assertThat(dao.sessions.getValue("walk").deletedInHcMs).isNull()
     }
 
     // ---- Fakes ----
@@ -410,12 +531,41 @@ class HealthConnectSyncTest {
         endMillis = end,
         zoneOffsetSeconds = 3600,
         hcType = 0,
-        type = type,
+        activityKey = type.key,
         title = null,
         sourcePackage = "com.watch",
         recordingMethod = null,
         activeMillis = end - start,
         lastModifiedMillis = 0,
+    )
+
+    private fun sleep(id: String, start: Long, end: Long) = HealthSleep(
+        id = id,
+        startMillis = start,
+        endMillis = end,
+        startZoneOffsetSeconds = 3600,
+        endZoneOffsetSeconds = 3600,
+        title = null,
+        notes = null,
+        sourcePackage = "com.watch",
+        recordingMethod = null,
+        deviceType = null,
+        lastModifiedMillis = 0,
+        stages = listOf(SleepStage(start, start + HOUR, 4), SleepStage(start + HOUR, end, 1)),
+    )
+
+    private fun record(id: String, type: HealthDataType, numbers: Map<String, Double>) = HealthRecordData(
+        id = id,
+        type = type,
+        startMillis = at(today, LocalTime.of(7, 0)),
+        endMillis = at(today, LocalTime.of(7, 0)),
+        startZoneOffsetSeconds = 3600,
+        endZoneOffsetSeconds = 3600,
+        sourcePackage = "com.scale",
+        recordingMethod = null,
+        deviceType = null,
+        lastModifiedMillis = 0,
+        numbers = numbers,
     )
 
     private class FakeStatus : HealthConnectStatus {
@@ -431,8 +581,13 @@ class HealthConnectSyncTest {
     @Suppress("TooManyFunctions")
     private class FakeHealthData : HealthDataSource {
         val steps = sortedMapOf<Long, Double>()
+        val hours = mutableMapOf<HealthDataType, List<HourValue>>()
         val sessions = mutableListOf<HealthSession>()
         val sessionSteps = mutableMapOf<String, Long>()
+        val sessionValues = mutableMapOf<String, Map<String, Double>>()
+        val valueRequests = mutableMapOf<String, Set<HealthDataType>>()
+        val nights = mutableListOf<HealthSleep>()
+        val records = mutableMapOf<HealthDataType, List<HealthRecordData>>()
         val oldest = mutableMapOf<HealthDataType, Long>()
         val stepRequests = mutableListOf<Pair<Long, Long>>()
         val sessionRequests = mutableListOf<Pair<Long, Long>>()
@@ -441,41 +596,56 @@ class HealthConnectSyncTest {
         var rateLimitOnSessionCall: Int? = null
         var failSteps = false
         var failOldest = false
-        var dropType: ActivityType? = null
         var changes: HealthChanges? = null
         val changesRead = mutableListOf<String>()
         var tokensIssued = 0
 
         @Suppress("ReturnCount")
-        override suspend fun hourlySteps(fromMillis: Long, toMillis: Long): HealthRead<List<FitnessHour>> {
+        override suspend fun hourly(
+            type: HealthDataType,
+            fromMillis: Long,
+            toMillis: Long,
+        ): HealthRead<List<HourValue>> {
+            if (type != HealthDataType.STEPS) {
+                calls += "hours:${type.key}"
+                return HealthRead.Ok(hours[type].orEmpty().filter { it.startMillis in fromMillis until toMillis })
+            }
             stepRequests += fromMillis to toMillis
             calls += "steps"
             if (failSteps) return HealthRead.Failed(IllegalStateException("boom"))
             if (rateLimitOnStepCall == stepRequests.size) return HealthRead.RateLimited
             return HealthRead.Ok(
                 steps.filterKeys { it in fromMillis until toMillis }.map { (start, value) ->
-                    FitnessHour(FitnessMetric.STEPS, start, value)
+                    HourValue("steps", start, value)
                 },
             )
         }
 
-        override suspend fun sessions(
-            fromMillis: Long,
-            toMillis: Long,
-            types: Set<ActivityType>,
-        ): HealthRead<List<HealthSession>> {
+        override suspend fun sessions(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSession>> {
             sessionRequests += fromMillis to toMillis
             calls += "sessions"
             if (rateLimitOnSessionCall == sessionRequests.size) return HealthRead.RateLimited
-            return HealthRead.Ok(
-                sessions.filter {
-                    it.endMillis > fromMillis && it.startMillis < toMillis && it.type in types && it.type != dropType
-                },
-            )
+            return HealthRead.Ok(sessions.filter { it.endMillis > fromMillis && it.startMillis < toMillis })
         }
 
-        override suspend fun stepsDuring(session: HealthSession): HealthRead<Long?> =
-            HealthRead.Ok(sessionSteps[session.id])
+        override suspend fun sessionValues(
+            session: HealthSession,
+            readable: Set<HealthDataType>,
+        ): HealthRead<Map<String, Double>> {
+            valueRequests[session.id] = readable
+            val steps = sessionSteps[session.id]?.let { mapOf("steps" to it.toDouble()) }.orEmpty()
+            return HealthRead.Ok(steps + sessionValues[session.id].orEmpty())
+        }
+
+        override suspend fun records(
+            type: HealthDataType,
+            fromMillis: Long,
+            toMillis: Long,
+        ): HealthRead<List<HealthRecordData>> =
+            HealthRead.Ok(records[type].orEmpty().filter { it.startMillis in fromMillis until toMillis })
+
+        override suspend fun sleep(fromMillis: Long, toMillis: Long): HealthRead<List<HealthSleep>> =
+            HealthRead.Ok(nights.filter { it.endMillis > fromMillis && it.startMillis < toMillis })
 
         override suspend fun oldestRecordMillis(type: HealthDataType): HealthRead<Long?> =
             if (failOldest) HealthRead.Failed(IllegalStateException("probe")) else HealthRead.Ok(oldest[type])
@@ -490,85 +660,102 @@ class HealthConnectSyncTest {
     }
 
     @Suppress("TooManyFunctions")
-    private class FakeFitnessDao : FitnessDao {
+    private class FakeHealthStore : HealthStore {
         val hours = linkedMapOf<Pair<String, Long>, FitnessHourEntity>()
         val sessions = linkedMapOf<String, ActivitySessionEntity>()
         val values = mutableListOf<ActivitySessionValueEntity>()
-        private val cleared = mutableSetOf<String>()
-        val otherTablesCleared get() = cleared.size == OTHER_TABLES
-        private val changes = MutableStateFlow(0)
+        val segments = mutableListOf<ExerciseSegmentEntity>()
+        val laps = mutableListOf<ExerciseLapEntity>()
+        val routes = mutableMapOf<String, List<ExerciseRoutePointEntity>>()
+        val nights = linkedMapOf<String, SleepSessionEntity>()
+        val stages = mutableListOf<SleepStageEntity>()
+        val records = linkedMapOf<String, HealthRecordEntity>()
+        val recordValues = mutableListOf<HealthRecordValueEntity>()
+        val sensitive = linkedMapOf<String, SensitiveRecordEntity>()
+        val sensitiveValues = mutableListOf<SensitiveRecordValueEntity>()
+        val deleted = linkedMapOf<String, Long>()
+        var everythingDeleted = false
 
-        override suspend fun upsertHours(hours: List<FitnessHourEntity>) {
-            hours.forEach { this.hours[it.metric to it.startMs] = it }
-            changes.value++
-        }
-
-        override fun observeHours(metric: String, fromMs: Long, toMs: Long): Flow<List<FitnessHourEntity>> =
-            changes.map { hours.values.filter { it.metric == metric && it.startMs in fromMs until toMs } }
-
-        override suspend fun latestHourStart(): Long? = hours.values.maxOfOrNull { it.startMs }
         override suspend fun latestHourStart(metric: String): Long? =
             hours.values.filter { it.metric == metric }.maxOfOrNull { it.startMs }
 
-        override fun observeEarliestHourStart(): Flow<Long?> = changes.map { hours.values.minOfOrNull { it.startMs } }
-        override suspend fun upsertSessions(sessions: List<ActivitySessionEntity>) {
-            sessions.forEach { this.sessions[it.hcId] = it }
+        override suspend fun upsertHours(hours: List<FitnessHourEntity>) {
+            hours.forEach { this.hours[it.metric to it.startMs] = it }
         }
 
-        override suspend fun upsertSessionValues(values: List<ActivitySessionValueEntity>) {
-            this.values.removeAll { old -> values.any { it.sessionId == old.sessionId && it.metric == old.metric } }
-            this.values += values
-        }
-
-        override fun observeSessionsInRange(fromMs: Long, toMs: Long): Flow<List<ActivitySessionRow>> =
-            changes.map { emptyList() }
-
-        override fun observeSession(hcId: String): Flow<ActivitySessionRow?> = changes.map { null }
         override suspend fun latestSessionEnd(): Long? = sessions.values.maxOfOrNull { it.endMs }
-        override fun observeEarliestSessionStart(): Flow<Long?> = changes.map { null }
-        override suspend fun hourCount() = hours.size
-        override suspend fun sessionCount() = sessions.size
-        override suspend fun deleteSessionValues() = values.clear()
-        override suspend fun deleteSessions() = sessions.clear()
-        override suspend fun deleteHours() {
+
+        override suspend fun upsertExercise(rows: List<ExerciseRows>) {
+            rows.forEach { row ->
+                val id = row.session.hcId
+                sessions[id] = row.session
+                values.removeAll { it.sessionId == id }
+                values += row.values
+                segments.removeAll { it.sessionId == id }
+                segments += row.segments
+                laps.removeAll { it.sessionId == id }
+                laps += row.laps
+                row.route?.let { routes[id] = it }
+            }
+        }
+
+        override suspend fun latestSleepEnd(): Long? = nights.values.maxOfOrNull { it.endMs }
+
+        override suspend fun upsertSleep(sessions: List<SleepSessionEntity>, stages: List<SleepStageEntity>) {
+            sessions.forEach { nights[it.hcId] = it }
+            this.stages.removeAll { old -> sessions.any { it.hcId == old.sessionId } }
+            this.stages += stages
+        }
+
+        override suspend fun latestRecordStart(recordType: String): Long? =
+            records.values.filter { it.recordType == recordType }.maxOfOrNull { it.startMs }
+
+        override suspend fun upsertRecords(records: List<HealthRecordEntity>, values: List<HealthRecordValueEntity>) {
+            records.forEach { this.records[it.hcId] = it }
+            recordValues.removeAll { old -> records.any { it.hcId == old.recordId } }
+            recordValues += values
+        }
+
+        override suspend fun latestSensitiveStart(recordType: String): Long? =
+            sensitive.values.filter { it.recordType == recordType }.maxOfOrNull { it.startMs }
+
+        override suspend fun upsertSensitive(
+            records: List<SensitiveRecordEntity>,
+            values: List<SensitiveRecordValueEntity>,
+        ) {
+            records.forEach { sensitive[it.hcId] = it }
+            sensitiveValues.removeAll { old -> records.any { it.hcId == old.recordId } }
+            sensitiveValues += values
+        }
+
+        override suspend fun markDeleted(ids: Set<String>, atMs: Long): Int {
+            ids.filter { it in sessions || it in records || it in nights || it in sensitive }.forEach { id ->
+                deleted[id] = atMs
+                sessions[id]?.let { sessions[id] = it.copy(deletedInHcMs = atMs) }
+            }
+            return deleted.size
+        }
+
+        override suspend fun deleteAll() {
             hours.clear()
-            changes.value++
-        }
-
-        override suspend fun deleteExerciseSegments() {
-            cleared += "segments"
-        }
-
-        override suspend fun deleteExerciseLaps() {
-            cleared += "laps"
-        }
-
-        override suspend fun deleteExerciseRoutePoints() {
-            cleared += "route"
-        }
-
-        override suspend fun deleteHealthRecordValues() {
-            cleared += "record_values"
-        }
-
-        override suspend fun deleteHealthRecordRows() {
-            cleared += "records"
-        }
-
-        override suspend fun deleteSleepStages() {
-            cleared += "stages"
-        }
-
-        override suspend fun deleteSleepSessions() {
-            cleared += "sleep"
-        }
-
-        private companion object {
-            const val OTHER_TABLES = 7
+            sessions.clear()
+            values.clear()
+            segments.clear()
+            laps.clear()
+            routes.clear()
+            nights.clear()
+            stages.clear()
+            records.clear()
+            recordValues.clear()
+            sensitive.clear()
+            sensitiveValues.clear()
+            everythingDeleted = true
         }
     }
 
     private companion object {
         val ALL = HealthPermissionState(steps = true, exercise = true, history = true, background = true)
+        const val MINUTE = 60_000L
+        const val HOUR = 3_600_000L
     }
 }

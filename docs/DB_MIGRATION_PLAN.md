@@ -124,16 +124,19 @@ their history" mechanism (FIT-06), one item key per type (`metric:distance`, `re
 
 ## Step 1b · `health_sensitive.db` v1 (HCD-09, H4)
 
+**Status 2026-12-06: done** (`SensitiveHealthDatabase`, `SensitiveRecordDao`, schema `1.json` committed with the
+code; JVM DAO tests pass; an instrumented open test waits for the freeze).
+
 A second Room database in `core:database` (own `@Database`, own schema folder, own DAO), same shape B layout:
 
 ```sql
-CREATE TABLE sensitive_records (            -- same columns as health_records
+CREATE TABLE sensitive_records (            -- health_records' columns without title, notes, payload
   hc_id TEXT PRIMARY KEY NOT NULL, record_type TEXT NOT NULL,
   start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, start_zone_offset_s INTEGER, end_zone_offset_s INTEGER,
-  source_package TEXT NOT NULL, recording_method INTEGER, device_type INTEGER, title TEXT, notes TEXT,
+  source_package TEXT NOT NULL, recording_method INTEGER, device_type INTEGER,
   last_modified_ms INTEGER NOT NULL, synced_at_ms INTEGER NOT NULL, deleted_in_hc_ms INTEGER
 );
-CREATE INDEX index_sensitive_records_type_start ON sensitive_records(record_type, start_ms);
+CREATE INDEX index_sensitive_records_record_type_start_ms ON sensitive_records(record_type, start_ms);
 CREATE TABLE sensitive_record_values (
   record_id TEXT NOT NULL REFERENCES sensitive_records(hc_id) ON DELETE CASCADE,
   field TEXT NOT NULL, num_value REAL, text_value TEXT, PRIMARY KEY (record_id, field)
@@ -144,8 +147,9 @@ CREATE TABLE sensitive_record_values (
   backup and device transfer, while the main database stays included. A JVM test parses both XML files.
 - After a restore on a new phone the file is missing; the sync sees its items as not imported and reads them again
   from Health Connect (if Health Connect itself restored them).
-- The damaged-database recovery and pre-upgrade copies (DATA epic) treat it like the main file but never put it in
-  a backup the user didn't create.
+- No damaged-database recovery or pre-upgrade copies for this file (decided 2026-12-06): Health Connect is the
+  source, so a lost or damaged file is read again, and no extra copies of this data exist on the phone.
+  Backup files the user saves (D-2) are `VACUUM INTO` of the main database only.
 - Its own migrations from v1 follow the same rules as the main database.
 
 ---

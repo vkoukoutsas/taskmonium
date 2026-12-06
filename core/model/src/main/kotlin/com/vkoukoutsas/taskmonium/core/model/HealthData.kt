@@ -80,12 +80,15 @@ enum class HealthDataType(val key: String, val storage: HealthStorage, val group
     /**
      * The import's bookkeeping keys (DataStore `health_sync`). Steps and exercise keep the keys used since FIT-06
      * (`metric:steps`, `activity:<type>`), so their imported state survives; the others get one key per type.
+     * Exercise also has [EXERCISE_ALL_ITEM] (HCD-07): every exercise type with its details and per-session values.
+     * Installs that imported only walks and rides lack it, so their exercise history is read once more.
      */
     val itemKeys: Set<String>
         get() = when (this) {
             STEPS -> setOf("metric:steps")
 
-            EXERCISE -> TrackedFitnessData.activities.mapTo(LinkedHashSet()) { "activity:${it.key}" }
+            EXERCISE ->
+                TrackedFitnessData.activities.mapTo(LinkedHashSet()) { "activity:${it.key}" } + EXERCISE_ALL_ITEM
 
             SLEEP -> setOf("sleep")
 
@@ -96,6 +99,12 @@ enum class HealthDataType(val key: String, val storage: HealthStorage, val group
         }
 
     companion object {
+        const val EXERCISE_ALL_ITEM = "exercise:all"
+
+        /** Types whose samples are kept only as summaries (H1, HCD-08): hourly, and per record in its values. */
+        val SERIES: Set<HealthDataType>
+            get() = setOf(HEART_RATE, SPEED, POWER, STEPS_CADENCE, CYCLING_CADENCE, SKIN_TEMPERATURE)
+
         fun fromKey(key: String): HealthDataType? = entries.firstOrNull { it.key == key }
 
         /** The type an import item key belongs to; null for an unknown key. */

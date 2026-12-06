@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseLapEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseRoutePointEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseSegmentEntity
@@ -84,6 +85,47 @@ class HealthRecordDaoTest {
         assertThat(dao.segmentsOf("ride")).isEmpty()
         assertThat(dao.lapsOf("ride").single().lengthM).isEqualTo(500.0)
         assertThat(dao.routeOf("ride").map { it.timeMs }).containsExactly(3L)
+    }
+
+    /** HCD-07/10: one transaction; values replaced; a session without a readable route keeps the stored one. */
+    @Test
+    fun `upsert exercise replaces values and keeps a route that was not read again`() = runTest {
+        val values = { id: String, steps: Double -> ActivitySessionValueEntity(id, "steps", steps) }
+        dao.upsertExercise(
+            listOf(session("ride")),
+            listOf(values("ride", 100.0), ActivitySessionValueEntity("ride", "distance_m", 5000.0)),
+            listOf(ExerciseSegmentEntity("ride", 0, 10, 1, 0)),
+            emptyList(),
+            mapOf("ride" to listOf(point("ride", 1))),
+        )
+        dao.upsertExercise(listOf(session("ride")), listOf(values("ride", 120.0)), emptyList(), emptyList(), emptyMap())
+
+        val row = db.fitnessDao().observeSession("ride").first()
+        assertThat(row?.steps).isEqualTo(120.0)
+        assertThat(dao.segmentsOf("ride")).isEmpty()
+        assertThat(dao.routeOf("ride").map { it.timeMs }).containsExactly(1L)
+    }
+
+    /** HCD-13 (H5): marked and hidden, never removed; an upsert of the same id shows it again. */
+    @Test
+    fun `deletions in Health Connect are marked, hidden, and undone by a restore`() = runTest {
+        val fitness = db.fitnessDao()
+        dao.upsertExercise(listOf(session("ride")), emptyList(), emptyList(), emptyList(), emptyMap())
+        dao.upsertRecordsWithValues(listOf(record("bp", 10)), listOf(value("bp", "systolic", 120.0)))
+        dao.upsertSleepWithStages(listOf(night("n", 0, 100)), emptyList())
+
+        assertThat(dao.markDeleted(listOf("ride", "bp", "n", "unknown"), atMs = 77)).isEqualTo(3)
+        assertThat(dao.markDeleted(listOf("ride"), atMs = 88)).isEqualTo(0) // first mark kept
+
+        assertThat(fitness.observeSessionsInRange(0, 10_000_000).first()).isEmpty()
+        assertThat(fitness.observeSession("ride").first()).isNull()
+        assertThat(dao.observeRecords("blood_pressure", 0, 100).first()).isEmpty()
+        assertThat(dao.observeSleepInRange(0, 200).first()).isEmpty()
+        assertThat(fitness.sessionCount()).isEqualTo(1)
+        assertThat(dao.valuesOf(listOf("bp"))).isNotEmpty()
+
+        dao.upsertExercise(listOf(session("ride")), emptyList(), emptyList(), emptyList(), emptyMap())
+        assertThat(fitness.observeSessionsInRange(0, 10_000_000).first().single().session.hcId).isEqualTo("ride")
     }
 
     /** PROD-12 B: "Delete fitness data" covers every table filled from Health Connect. */

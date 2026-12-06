@@ -2,12 +2,14 @@ package com.vkoukoutsas.taskmonium.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import com.vkoukoutsas.taskmonium.core.database.SensitiveHealthDatabase
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
+import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
@@ -36,6 +38,20 @@ internal object DatabaseModule {
             // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
             .build()
     }
+
+    /**
+     * HCD-09: the second database for cycle tracking and sexual activity. No RES-01/02 copies: those land in folders
+     * that are backed up, and everything in this file can be read again from Health Connect.
+     */
+    @Provides
+    @Singleton
+    fun providesSensitiveDatabase(@ApplicationContext context: Context): SensitiveHealthDatabase =
+        Room.databaseBuilder(context, SensitiveHealthDatabase::class.java, SensitiveHealthDatabase.NAME)
+            // NEVER fallbackToDestructiveMigration(): add a migration with each version.
+            .build()
+
+    @Provides
+    fun providesSensitiveRecordDao(db: SensitiveHealthDatabase): SensitiveRecordDao = db.sensitiveRecordDao()
 
     @Provides fun providesUsageSessionDao(db: TaskmoniumDatabase): UsageSessionDao = db.usageSessionDao()
 
