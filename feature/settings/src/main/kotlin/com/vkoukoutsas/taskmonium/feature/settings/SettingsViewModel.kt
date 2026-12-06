@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
@@ -31,6 +32,8 @@ sealed interface SettingsUiState {
         val hiddenAppCount: Int = 0,
         /** FIT-11: Health Connect connection, sync and import. */
         val fitness: FitnessSyncStatus? = null,
+        /** HCD-12: stored rows per Health Connect type. */
+        val healthCounts: Map<HealthDataType, Int> = emptyMap(),
     ) : SettingsUiState
 }
 
@@ -54,7 +57,7 @@ sealed interface SettingsEvent {
     /** Revoke Health Connect access; imported data is kept. */
     data object DisconnectHealthConnect : SettingsEvent
 
-    /** PROD-12 B: delete every imported step and activity (disconnects first when connected). */
+    /** PROD-12 B: delete everything imported from Health Connect (disconnects first when connected). */
     data object DeleteFitnessData : SettingsEvent
 }
 
@@ -76,8 +79,8 @@ class SettingsViewModel @Inject constructor(
         hasAccess,
         usageRepository.lastRefreshedAt,
         appRepository.observeApps(),
-        fitnessRepository.status,
-    ) { prefs, access, last, apps, fitness ->
+        combine(fitnessRepository.status, fitnessRepository.observeStoredCounts(), ::Pair),
+    ) { prefs, access, last, apps, (fitness, counts) ->
         SettingsUiState.Success(
             prefs,
             access,
@@ -85,6 +88,7 @@ class SettingsViewModel @Inject constructor(
             appVersion,
             hiddenAppCount = apps.count { it.isExcluded },
             fitness = fitness,
+            healthCounts = counts,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState.Loading)
 

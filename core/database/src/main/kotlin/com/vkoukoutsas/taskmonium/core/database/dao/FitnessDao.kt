@@ -10,6 +10,9 @@ import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntit
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import kotlinx.coroutines.flow.Flow
 
+/** A key (metric or record type) and its row count (HCD-12). */
+data class KeyCount(val key: String, val count: Int)
+
 /** A session with its steps (from `activity_session_values`, null = none recorded). */
 data class ActivitySessionRow(@Embedded val session: ActivitySessionEntity, val steps: Double?)
 
@@ -20,6 +23,13 @@ data class ActivitySessionRow(@Embedded val session: ActivitySessionEntity, val 
 @Suppress("TooManyFunctions") // hours, sessions, values and their bounds
 @Dao
 interface FitnessDao {
+    /** HCD-12: hours stored per metric key, for Settings' counts. */
+    @Query("SELECT metric AS `key`, COUNT(*) AS count FROM fitness_hourly GROUP BY metric")
+    fun observeHourCounts(): Flow<List<KeyCount>>
+
+    @Query("SELECT COUNT(*) FROM activity_sessions WHERE deleted_in_hc_ms IS NULL")
+    fun observeSessionCount(): Flow<Int>
+
     @Upsert
     suspend fun upsertHours(hours: List<FitnessHourEntity>)
 

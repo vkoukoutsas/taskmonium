@@ -123,9 +123,21 @@ class HealthRecordDaoTest {
         assertThat(dao.observeSleepInRange(0, 200).first()).isEmpty()
         assertThat(fitness.sessionCount()).isEqualTo(1)
         assertThat(dao.valuesOf(listOf("bp"))).isNotEmpty()
+        // HCD-12: Settings' counts leave out what Health Connect deleted.
+        assertThat(fitness.observeSessionCount().first()).isEqualTo(0)
+        assertThat(dao.observeSleepCount().first()).isEqualTo(0)
+        assertThat(dao.observeRecordCounts().first()).isEmpty()
 
         dao.upsertExercise(listOf(session("ride")), emptyList(), emptyList(), emptyList(), emptyMap())
         assertThat(fitness.observeSessionsInRange(0, 10_000_000).first().single().session.hcId).isEqualTo("ride")
+        assertThat(fitness.observeSessionCount().first()).isEqualTo(1)
+    }
+
+    @Test
+    fun `stored counts are per metric and per record type`() = runTest {
+        dao.upsertRecordsWithValues(listOf(record("a", 1), record("b", 2)), emptyList())
+        assertThat(dao.observeRecordCounts().first().associate { it.key to it.count })
+            .containsExactly("blood_pressure", 2)
     }
 
     /** PROD-12 B: "Delete fitness data" covers every table filled from Health Connect. */

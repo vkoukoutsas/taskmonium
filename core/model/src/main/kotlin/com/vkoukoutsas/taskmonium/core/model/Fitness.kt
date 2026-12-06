@@ -171,6 +171,14 @@ data class HealthPermissionState(
     val backgroundAvailable: Boolean = true,
     /** HCD-02: other granted data types (everything but [steps] and [exercise]). */
     val otherTypes: Set<HealthDataType> = emptySet(),
+    /**
+     * HCD-12: the types this build declares and this Health Connect supports, i.e. what may be asked for. Release
+     * builds declare only the types a shipped feature uses (H6); the owner's debug build declares all.
+     */
+    val offered: Set<HealthDataType> = DEFAULT_OFFERED,
+    /** HCD-10: every exercise route may be read ([routesOffered]: this build declares that permission). */
+    val routes: Boolean = false,
+    val routesOffered: Boolean = false,
 ) {
     val anyData: Boolean get() = steps || exercise || otherTypes.isNotEmpty()
 
@@ -182,9 +190,37 @@ data class HealthPermissionState(
             addAll(otherTypes)
         }
 
+    /** HCD-12: offered types that are not allowed: shown as "not allowed", never as "no data". */
+    val notAllowed: Set<HealthDataType> get() = offered - readable
+
     companion object {
+        /** What every build declares (FIT-02). */
+        val DEFAULT_OFFERED: Set<HealthDataType> = setOf(HealthDataType.STEPS, HealthDataType.EXERCISE)
+
         val NONE = HealthPermissionState(steps = false, exercise = false, history = false, background = false)
     }
+}
+
+/**
+ * HCD-12: stored rows per type, for Settings: hours with data for hourly types (the type's fullest metric), sessions
+ * for exercise, nights for sleep, records otherwise. Rows deleted in Health Connect are not counted.
+ */
+object HealthStoredCounts {
+    fun of(
+        hourCounts: Map<String, Int>,
+        sessions: Int,
+        nights: Int,
+        records: Map<String, Int>,
+        sensitive: Map<String, Int>,
+    ): Map<HealthDataType, Int> = HealthDataType.entries.associateWith { type ->
+        when (type.storage) {
+            HealthStorage.HOURLY -> HourlyMetrics.of(type).maxOfOrNull { hourCounts[it.key] ?: 0 } ?: 0
+            HealthStorage.EXERCISE -> sessions
+            HealthStorage.SLEEP -> nights
+            HealthStorage.RECORD -> records[type.key] ?: 0
+            HealthStorage.SENSITIVE -> sensitive[type.key] ?: 0
+        }
+    }.filterValues { it > 0 }
 }
 
 /** Progress of the one-time history import (FIT-06). */
@@ -223,6 +259,8 @@ data class FitnessSyncStatus(
     val import: FitnessImportState,
     /** Disconnected in Settings; imported data is kept and shown. */
     val disconnectedAt: Long?,
+    /** HCD-12: types whose history import has finished (every item of the type). */
+    val importedTypes: Set<HealthDataType> = emptySet(),
 ) {
     val connected: Boolean get() = availability == HealthAvailability.AVAILABLE && permissions.anyData
 }

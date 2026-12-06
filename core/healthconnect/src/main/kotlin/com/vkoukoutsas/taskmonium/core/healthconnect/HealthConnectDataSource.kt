@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.healthconnect
 
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.changes.DeletionChange
@@ -69,30 +70,45 @@ internal class HealthConnectDataSource @Inject constructor(
 
     private fun permissionState(hc: HealthConnectClient, granted: Set<String>): HealthPermissionState {
         val features = hc.features
-        val historyAvailable = features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
-            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-        val backgroundAvailable =
-            features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
-                HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        fun available(feature: Int) =
+            features.getFeatureStatus(feature) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
+        // HCD-05: a type behind a feature this Health Connect lacks is skipped, not failed.
+        val supported = HealthDataType.entries.filter { type -> FEATURE_OF[type]?.let(::available) ?: true }
+        val declared = declaredPermissions
         return HealthPermissionState(
             steps = HealthPermission.getReadPermission(StepsRecord::class) in granted,
             exercise = HealthPermission.getReadPermission(ExerciseSessionRecord::class) in granted,
             history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted,
             background = HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in granted,
-            historyAvailable = historyAvailable,
-            backgroundAvailable = backgroundAvailable,
-            otherTypes = HealthDataType.entries
+            historyAvailable = available(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY),
+            backgroundAvailable = available(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND),
+            otherTypes = supported
                 .filter { it != HealthDataType.STEPS && it != HealthDataType.EXERCISE }
-                .filter { type ->
-                    // HCD-05: a type behind a feature this Health Connect lacks is skipped, not failed.
-                    FEATURE_OF[type]?.let {
-                        features.getFeatureStatus(it) ==
-                            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-                    }
-                        ?: true
-                }
                 .filterTo(HashSet()) { it.readPermission() in granted },
+            offered = supported.filterTo(LinkedHashSet()) { it.readPermission() in declared },
+            routes = HealthPermissionNames.READ_EXERCISE_ROUTES in granted,
+            routesOffered = HealthPermissionNames.READ_EXERCISE_ROUTES in declared,
         )
+    }
+
+    override fun declaredTypes(): Set<HealthDataType> =
+        HealthDataType.entries.filterTo(LinkedHashSet()) { it.readPermission() in declaredPermissions }
+
+    override fun routesDeclared(): Boolean = HealthPermissionNames.READ_EXERCISE_ROUTES in declaredPermissions
+
+    /** HCD-12 / H6: the permissions in this build's merged manifest (they don't change while the app runs). */
+    private val declaredPermissions: Set<String> by lazy {
+        val info = if (android.os.Build.VERSION.SDK_INT >= ANDROID_13) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION") // the flags overload is API 33+
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        }
+        info.requestedPermissions.orEmpty().toSet()
     }
 
     override suspend fun revokeAll() {
@@ -238,6 +254,7 @@ internal class HealthConnectDataSource @Inject constructor(
         const val METRICS_PER_REQUEST = 12
         const val MAX_CHANGE_PAGES = 20
         const val ANDROID_14 = 34
+        const val ANDROID_13 = 33
 
         fun between(fromMillis: Long, toMillis: Long): TimeRangeFilter =
             TimeRangeFilter.between(Instant.ofEpochMilli(fromMillis), Instant.ofEpochMilli(toMillis))

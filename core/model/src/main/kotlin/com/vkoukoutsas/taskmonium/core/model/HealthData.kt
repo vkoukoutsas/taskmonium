@@ -109,5 +109,9 @@ enum class HealthDataType(val key: String, val storage: HealthStorage, val group
 
         /** The type an import item key belongs to; null for an unknown key. */
         fun ofItem(itemKey: String): HealthDataType? = entries.firstOrNull { itemKey in it.itemKeys }
+
+        /** HCD-12: the types whose every item key is in [importedItems]. */
+        fun importedTypes(importedItems: Set<String>): Set<HealthDataType> =
+            entries.filterTo(LinkedHashSet()) { importedItems.containsAll(it.itemKeys) }
     }
 }

@@ -14,6 +14,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 - Cycle tracking and sexual activity are kept in a separate file that is never included in Android backup, a phone
   transfer or a saved backup file (HCD-09).
 - Data deleted in Health Connect is hidden in Taskmonium too, and shown again if it comes back (HCD-13).
+- Settings › Fitness & Health Connect lists each kind of data by group (Activity, Body, Vitals, Sleep, Nutrition,
+  Cycle, Mindfulness): allowed or not, whether its history is imported, and how much is stored; "Allow more" asks
+  for the rest. Release builds still ask only for steps and exercise (HCD-12, HCD-14).
 - Settings is now a short list with one row per area (Tracking, Notifications, Fitness & Health Connect,
   Appearance, Data & backup, Diagnostics, Privacy & about), each showing its state (UX-19).
 - New Notifications page: whether Taskmonium may notify, and each kind (limits, goal reminders, personal reminders,

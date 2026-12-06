@@ -576,6 +576,8 @@ class HealthConnectSyncTest {
         override suspend fun revokeAll() {
             permissions = HealthPermissionState.NONE
         }
+        override fun declaredTypes() = HealthDataType.entries.toSet()
+        override fun routesDeclared() = true
     }
 
     @Suppress("TooManyFunctions")

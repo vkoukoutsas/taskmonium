@@ -3,6 +3,9 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthConnectSync
 import com.vkoukoutsas.taskmonium.core.database.dao.ActivitySessionRow
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
+import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
+import com.vkoukoutsas.taskmonium.core.database.dao.KeyCount
+import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncDataSource
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncState
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
@@ -16,7 +19,9 @@ import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
+import com.vkoukoutsas.taskmonium.core.model.HealthStoredCounts
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +39,7 @@ interface FitnessImportScheduler {
 }
 
 /** Fitness from Health Connect (FIT epic). All reads come from Room; [sync] copies new data first. */
+@Suppress("TooManyFunctions") // reads, connection, sync and import, deletion, and HCD-12's permission questions
 interface FitnessRepository {
     /** Stored hours of [metric] that start inside [range], oldest first. */
     fun observeHours(metric: FitnessMetric, range: TimeRange): Flow<List<FitnessHour>>
@@ -70,13 +76,28 @@ interface FitnessRepository {
      */
     suspend fun deleteFitnessData()
 
-    /** The data permissions to request, plus the optional history and background ones the phone offers. */
+    /**
+     * HCD-12: every data permission this build offers (H6: release = shipped features only), routes, and the optional
+     * history and background ones the phone offers.
+     */
     suspend fun permissionsToRequest(): Set<String>
+
+    /** HCD-12: the types this build may ask for (its manifest), for the rationale screen; no Health Connect needed. */
+    fun declaredTypes(): Set<HealthDataType>
+
+    /** HCD-10: this build may ask for every exercise route. */
+    fun routesDeclared(): Boolean
+
+    /** HCD-12: stored rows per type (rows deleted in Health Connect are not counted); types with none are left out. */
+    fun observeStoredCounts(): Flow<Map<HealthDataType, Int>>
 }
 
 @Singleton
+@Suppress("LongParameterList", "TooManyFunctions") // implements FitnessRepository over the tables and Health Connect
 internal class DefaultFitnessRepository @Inject constructor(
     private val dao: FitnessDao,
+    private val records: HealthRecordDao,
+    private val sensitive: SensitiveRecordDao,
     private val sync: HealthConnectSync,
     private val healthStatus: HealthConnectStatus,
     private val syncState: HealthSyncDataSource,
@@ -114,6 +135,7 @@ internal class DefaultFitnessRepository @Inject constructor(
             lastSyncFailed = state.lastSyncFailed,
             import = state.toImportState(),
             disconnectedAt = state.disconnectedAt,
+            importedTypes = HealthDataType.importedTypes(state.importedItems),
         )
     }
 
@@ -159,13 +181,21 @@ internal class DefaultFitnessRepository @Inject constructor(
         sync.deleteAll()
     }
 
-    override suspend fun permissionsToRequest(): Set<String> {
-        val current = healthStatus.permissions()
-        return buildSet {
-            addAll(HealthPermissionNames.DATA)
-            if (current.historyAvailable) add(HealthPermissionNames.READ_HISTORY)
-            if (current.backgroundAvailable) add(HealthPermissionNames.READ_IN_BACKGROUND)
-        }
+    override suspend fun permissionsToRequest(): Set<String> =
+        HealthPermissionNames.toRequest(healthStatus.permissions())
+
+    override fun declaredTypes(): Set<HealthDataType> = healthStatus.declaredTypes()
+
+    override fun routesDeclared(): Boolean = healthStatus.routesDeclared()
+
+    override fun observeStoredCounts(): Flow<Map<HealthDataType, Int>> = combine(
+        dao.observeHourCounts(),
+        dao.observeSessionCount(),
+        records.observeSleepCount(),
+        records.observeRecordCounts(),
+        sensitive.observeRecordCounts(),
+    ) { hours, sessions, nights, main, cycle ->
+        HealthStoredCounts.of(hours.byKey(), sessions, nights, main.byKey(), cycle.byKey())
     }
 
     private data class Connection(val availability: HealthAvailability, val permissions: HealthPermissionState)
@@ -173,6 +203,8 @@ internal class DefaultFitnessRepository @Inject constructor(
     private companion object {
         /** Health Connect's RecordingMethod.MANUAL_ENTRY. */
         const val RECORDING_MANUAL = 3
+
+        fun List<KeyCount>.byKey(): Map<String, Int> = associate { it.key to it.count }
 
         fun HealthSyncState.toImportState() = FitnessImportState(
             running = importingItems.isNotEmpty() && !importDone,

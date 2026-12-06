@@ -168,6 +168,15 @@ interface HealthConnectStatus {
 
     /** Revoke every Health Connect permission of this app (Settings → Disconnect). Imported data is kept. */
     suspend fun revokeAll()
+
+    /**
+     * HCD-12 / H6: the types whose read permission this build's merged manifest declares (release: the shipped
+     * features' types; the owner's debug build: all). Works without Health Connect.
+     */
+    fun declaredTypes(): Set<HealthDataType>
+
+    /** HCD-10 / H6: this build declares the permission to read every exercise route. */
+    fun routesDeclared(): Boolean
 }
 
 /** Permission strings, for the request dialog (FIT-02). Plain strings so callers need no Health Connect types. */
@@ -180,9 +189,17 @@ object HealthPermissionNames {
     /** HCD-10: read every exercise route (the client library has only the write constant). */
     const val READ_EXERCISE_ROUTES = "android.permission.health.READ_EXERCISE_ROUTES"
 
-    /** The data permissions requested today: steps and exercise sessions (every other type with HCD-12/14). */
-    val DATA: Set<String> = setOf(READ_STEPS, READ_EXERCISE)
-
     /** HCD-02: the read permission of each catalog type, for HCD-12's grouped request. */
     fun of(type: HealthDataType): String = type.readPermission()
+
+    /**
+     * HCD-12: what the permission dialog asks for: every offered type (several types can share one permission),
+     * routes when offered, and history / background when this Health Connect has them.
+     */
+    fun toRequest(state: HealthPermissionState): Set<String> = buildSet {
+        state.offered.sortedBy { it.priority }.mapTo(this) { of(it) }
+        if (state.routesOffered) add(READ_EXERCISE_ROUTES)
+        if (state.historyAvailable) add(READ_HISTORY)
+        if (state.backgroundAvailable) add(READ_IN_BACKGROUND)
+    }
 }

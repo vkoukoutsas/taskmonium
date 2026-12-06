@@ -177,6 +177,11 @@ flowchart LR
   hides them; a re-import clears the mark. A deletion of an hourly type re-reads the last 30 days of hours.
 - A type is read only when its permission is granted; per-session values only for readable types; a route is replaced
   only when it was readable.
+- What is asked for follows the merged manifest (HCD-12, H6): `HealthConnectDataSource` reads the app's requested
+  permissions, so `HealthPermissionState.offered` is the declared, supported types and
+  `HealthPermissionNames.toRequest` builds the dialog's set. Release declares `core/healthconnect/src/main`'s
+  permissions only (checked by `verifyReleasePermissions`); `src/debug/AndroidManifest.xml` adds every other type and
+  routes. Moving a type to release = moving its line to `src/main` plus the allowlist and Play declarations (HCD-14).
 
 ## Custom goals (MC, implemented 2026-12-01)
 

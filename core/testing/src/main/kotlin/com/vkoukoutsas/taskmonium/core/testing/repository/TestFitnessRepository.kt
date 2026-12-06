@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import kotlinx.coroutines.flow.Flow
@@ -96,6 +97,20 @@ class TestFitnessRepository : FitnessRepository {
     }
 
     override suspend fun permissionsToRequest(): Set<String> = setOf("android.permission.health.READ_STEPS")
+
+    /** HCD-12: what [declaredTypes] returns. */
+    var declared: Set<HealthDataType> = HealthPermissionState.DEFAULT_OFFERED
+
+    override fun declaredTypes(): Set<HealthDataType> = declared
+
+    var routes: Boolean = false
+
+    override fun routesDeclared(): Boolean = routes
+
+    /** HCD-12: what [observeStoredCounts] emits. */
+    val storedCounts = MutableStateFlow<Map<HealthDataType, Int>>(emptyMap())
+
+    override fun observeStoredCounts(): Flow<Map<HealthDataType, Int>> = storedCounts
 
     companion object {
         val CONNECTED = FitnessSyncStatus(

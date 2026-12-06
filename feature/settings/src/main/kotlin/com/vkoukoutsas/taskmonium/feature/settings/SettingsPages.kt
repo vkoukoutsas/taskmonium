@@ -51,10 +51,17 @@ internal fun SettingsPageContent(
 ) {
     when (page) {
         SettingsPage.TRACKING -> TrackingPage(state, onEvent, actions)
+
         SettingsPage.NOTIFICATIONS -> NotificationsPage(state, onEvent)
-        SettingsPage.FITNESS -> state.fitness?.let { HealthConnectSection(it, onEvent, actions.onConnectHealth) }
+
+        SettingsPage.FITNESS -> state.fitness?.let {
+            HealthConnectSection(it, state.healthCounts, onEvent, actions.onConnectHealth)
+        }
+
         SettingsPage.APPEARANCE -> AppearancePage(state, onEvent)
+
         SettingsPage.ABOUT -> AboutPage(state, actions.navigation)
+
         SettingsPage.LICENSES -> Unit // full screen, see SettingsContent
     }
 }

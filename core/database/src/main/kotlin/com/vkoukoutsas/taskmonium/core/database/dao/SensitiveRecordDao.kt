@@ -18,6 +18,13 @@ private const val SENSITIVE_ID_CHUNK = 500
 @Dao
 @Suppress("TooManyFunctions") // writes, reads and the deletion marks of the sensitive tables
 interface SensitiveRecordDao {
+    /** HCD-12: shown records per type, for Settings' counts. */
+    @Query(
+        "SELECT record_type AS `key`, COUNT(*) AS count FROM sensitive_records WHERE deleted_in_hc_ms IS NULL " +
+            "GROUP BY record_type",
+    )
+    fun observeRecordCounts(): Flow<List<KeyCount>>
+
     @Upsert
     suspend fun upsertRecords(records: List<SensitiveRecordEntity>)
 

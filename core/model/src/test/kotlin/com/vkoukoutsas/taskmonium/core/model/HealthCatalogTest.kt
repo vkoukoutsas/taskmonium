@@ -104,6 +104,42 @@ class HealthCatalogTest {
     }
 
     @Test
+    fun `stored counts use each type's own table and its fullest hourly metric`() {
+        val counts = HealthStoredCounts.of(
+            hourCounts = mapOf("heart_rate_bpm_avg" to 10, "heart_rate_count" to 12, "steps" to 5),
+            sessions = 3,
+            nights = 0,
+            records = mapOf("weight" to 2),
+            sensitive = mapOf("menstruation_flow" to 4),
+        )
+        assertEquals(
+            mapOf(
+                HealthDataType.HEART_RATE to 12,
+                HealthDataType.STEPS to 5,
+                HealthDataType.EXERCISE to 3,
+                HealthDataType.WEIGHT to 2,
+                HealthDataType.MENSTRUATION_FLOW to 4,
+            ),
+            counts,
+        ) // no nights: sleep is left out, never 0
+    }
+
+    @Test
+    fun `a type is imported when every item of it is, and not-allowed means offered but unreadable`() {
+        val exerciseButOne = HealthDataType.EXERCISE.itemKeys - HealthDataType.EXERCISE_ALL_ITEM
+        val imported = HealthDataType.importedTypes(setOf("metric:steps") + exerciseButOne)
+        assertTrue(HealthDataType.STEPS in imported)
+        assertTrue(HealthDataType.EXERCISE !in imported)
+
+        val state = HealthPermissionState.NONE.copy(
+            steps = true,
+            offered = setOf(HealthDataType.STEPS, HealthDataType.WEIGHT),
+        )
+        assertEquals(setOf(HealthDataType.WEIGHT), state.notAllowed)
+        assertEquals(setOf(HealthDataType.STEPS, HealthDataType.EXERCISE), HealthPermissionState.NONE.offered)
+    }
+
+    @Test
     fun `watch and phone recordings of one night count once, the one with stages first`() {
         val phone = SleepNight("phone", 0, 9 * hour, "phone")
         val watch = SleepNight("watch", hour, 8 * hour, "watch", stages = listOf(SleepStage(hour, 8 * hour, 4)))

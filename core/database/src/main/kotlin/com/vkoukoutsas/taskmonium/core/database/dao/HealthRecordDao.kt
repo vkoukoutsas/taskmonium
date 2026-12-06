@@ -29,6 +29,15 @@ private const val ID_CHUNK = 500
 @Suppress("TooManyFunctions") // records, values, sleep and three kinds of exercise details
 @Dao
 interface HealthRecordDao {
+    /** HCD-12: shown records per type and shown nights, for Settings' counts. */
+    @Query(
+        "SELECT record_type AS `key`, COUNT(*) AS count FROM health_records WHERE deleted_in_hc_ms IS NULL " +
+            "GROUP BY record_type",
+    )
+    fun observeRecordCounts(): Flow<List<KeyCount>>
+
+    @Query("SELECT COUNT(*) FROM sleep_sessions WHERE deleted_in_hc_ms IS NULL")
+    fun observeSleepCount(): Flow<Int>
     // --- Records with values (shape B) ---------------------------------------------------------------------------
 
     @Upsert

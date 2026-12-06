@@ -8,6 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -27,6 +29,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectInStore
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectSettings
@@ -37,10 +40,16 @@ import java.time.format.FormatStyle
 /**
  * FIT-11: Health Connect in Settings › Fitness & Health Connect (UX-19): status, what is allowed, past data and
  * background access, history import, last sync, "Show fitness" and Disconnect (imported data is kept), and Delete
- * fitness data (PROD-12 B). The "Goal reached" switch lives in Settings › Notifications.
+ * fitness data (PROD-12 B). HCD-12: every offered Health Connect type by group, allowed or not, with its import state
+ * and stored count. The "Goal reached" switch lives in Settings › Notifications.
  */
 @Composable
-internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsEvent) -> Unit, onConnect: () -> Unit) {
+internal fun HealthConnectSection(
+    status: FitnessSyncStatus,
+    counts: Map<HealthDataType, Int>,
+    onEvent: (SettingsEvent) -> Unit,
+    onConnect: () -> Unit,
+) {
     val context = LocalContext.current
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     Column {
@@ -54,12 +63,7 @@ internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsE
         StatusRow(status, onConnect, onOpenStore = { openHealthConnectInStore(context) })
         if (status.availability != HealthAvailability.AVAILABLE) return@Column
         val permissions = status.permissions
-        Row(
-            "Data read",
-            listOf("Steps" to permissions.steps, "Walks, hikes and rides" to permissions.exercise)
-                .joinToString(" · ") { (name, allowed) -> "$name: ${if (allowed) "allowed" else "off"}" },
-            onClick = { openHealthConnectSettings(context) },
-        )
+        HealthDataRows(status, counts, onConnect, onManage = { openHealthConnectSettings(context) })
         if (permissions.historyAvailable) {
             Row(
                 "Past data",
@@ -106,7 +110,7 @@ internal fun HealthConnectSection(status: FitnessSyncStatus, onEvent: (SettingsE
             title = { Text("Disconnect Health Connect?") },
             text = {
                 Text(
-                    "Taskmonium stops reading steps and activities and its Health Connect permissions are removed. " +
+                    "Taskmonium stops reading Health Connect and its Health Connect permissions are removed. " +
                         "Everything imported so far stays in the app. Fitness goals keep their progress up to now.",
                 )
             },
@@ -136,7 +140,7 @@ private fun DeleteFitnessData(status: FitnessSyncStatus, onDelete: () -> Unit) {
                 if (importing) {
                     "Available when the history import has finished"
                 } else {
-                    "Remove every step count and activity imported from Health Connect"
+                    "Remove everything imported from Health Connect"
                 },
             )
         },
@@ -160,7 +164,7 @@ private fun DeleteFitnessData(status: FitnessSyncStatus, onDelete: () -> Unit) {
 
 /** The confirmation text: what goes, what stays, and how to get it back. */
 internal fun deleteFitnessMessage(connected: Boolean): String = buildString {
-    append("Every step count, walk, hike and ride Taskmonium imported is deleted from this phone. ")
+    append("Everything Taskmonium imported from Health Connect is deleted from this phone. ")
     append("Nothing in Health Connect changes. Screen time, goals and personal entries stay; fitness goals show no ")
     append("progress until data comes back. ")
     if (connected) {
@@ -228,14 +232,79 @@ private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit) {
     )
 }
 
+/**
+ * HCD-12: what this build offers, by group, and routes; "Allow more" opens the dialog for what isn't allowed yet,
+ * a tap on "Data read" opens Health Connect to change or revoke.
+ */
 @Composable
-private fun Row(title: String, text: String, onClick: () -> Unit, action: String? = null) {
+private fun HealthDataRows(
+    status: FitnessSyncStatus,
+    counts: Map<HealthDataType, Int>,
+    onConnect: () -> Unit,
+    onManage: () -> Unit,
+) {
+    val permissions = status.permissions
+    Row(
+        "Data read",
+        dataReadSummary(status) + ". Tap to change in Health Connect.",
+        onClick = onManage,
+        action = if (permissions.notAllowed.isNotEmpty()) "Allow more" else null,
+        onAction = onConnect,
+    )
+    healthGroupRows(status, counts).forEach { HealthGroupItem(it) }
+    if (permissions.routesOffered) {
+        Row(
+            "Exercise routes",
+            if (permissions.routes) {
+                "Allowed: each workout's route is imported with it and is part of Android backup"
+            } else {
+                "Off: workouts are imported without their route. Tap to allow."
+            },
+            onClick = onConnect,
+        )
+    }
+}
+
+/** HCD-12: a group with its summary; tap to show each type's state. */
+@Composable
+private fun HealthGroupItem(row: HealthGroupRow) {
+    var expanded by rememberSaveable(row.group) { mutableStateOf(false) }
+    ListItem(
+        content = { Text(row.title) },
+        supportingContent = { Text(row.summary) },
+        trailingContent = {
+            Icon(
+                if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) "Hide types" else "Show types",
+            )
+        },
+        modifier = Modifier.clickable { expanded = !expanded },
+    )
+    if (expanded) {
+        row.lines.forEach { line ->
+            ListItem(
+                content = { Text(line.name) },
+                supportingContent = { Text(line.text) },
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Row(
+    title: String,
+    text: String,
+    onClick: () -> Unit,
+    action: String? = null,
+    onAction: () -> Unit = onClick,
+) {
     ListItem(
         content = { Text(title) },
         supportingContent = { Text(text) },
         trailingContent = {
             if (action != null) {
-                TextButton(onClick = onClick) { Text(action) }
+                TextButton(onClick = onAction) { Text(action) }
             } else {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             }
