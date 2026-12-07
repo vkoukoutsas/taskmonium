@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -55,16 +56,23 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -73,6 +81,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
@@ -99,6 +108,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.TextStyle
+import kotlin.math.roundToInt
 
 @Composable
 internal fun RuleEditorScreen(
@@ -127,6 +137,7 @@ internal fun RuleEditorContent(
     val editing = uiState as? RuleEditorUiState.Editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var saveAttempts by remember { mutableIntStateOf(0) }
     // UX-13: closing (✕ or back) with unsaved edits asks first.
     val close: () -> Unit = {
         if (editing?.isDirty == true) {
@@ -146,7 +157,12 @@ internal fun RuleEditorContent(
                 },
                 actions = {
                     if (editing != null) {
-                        TextButton(onClick = { onEvent(RuleEditorEvent.Save) }) { Text("Save") }
+                        TextButton(
+                            onClick = {
+                                onEvent(RuleEditorEvent.Save)
+                                if (editing.problems.isNotEmpty()) saveAttempts++
+                            },
+                        ) { Text("Save") }
                         if (!editing.isNew) EditorMenu(editing, onEvent, onDelete = { confirmDelete = true })
                     }
                 },
@@ -165,7 +181,14 @@ internal fun RuleEditorContent(
                 modifier = Modifier.padding(padding),
             )
 
-            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding), history, badges)
+            is RuleEditorUiState.Editing -> EditorForm(
+                uiState,
+                onEvent,
+                Modifier.padding(padding),
+                history,
+                badges,
+                saveAttempts = saveAttempts,
+            )
         }
     }
     if (confirmDelete) {
@@ -263,56 +286,93 @@ private fun EditorForm(
     modifier: Modifier,
     history: GoalHistory?,
     badges: GoalBadges?,
+    saveAttempts: Int = 0,
 ) {
     val form = state.form
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        state.draftLabel?.let { name ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                Text(
-                    "Its category \"$name\" was deleted, so this goal is paused. " +
-                        "Choose what it is for to use it again.",
-                    modifier = Modifier.padding(16.dp),
+    val scrollState = rememberScrollState()
+    var viewportCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val sectionCoords = remember { mutableStateMapOf<RuleProblem, LayoutCoordinates>() }
+    var handledSaveAttempt by remember { mutableIntStateOf(0) }
+    val firstProblem = remember(state.problems) { PROBLEM_ORDER.firstOrNull { it in state.problems } }
+    LaunchedEffect(saveAttempts, state.showProblems, firstProblem, sectionCoords[firstProblem]) {
+        if (saveAttempts > handledSaveAttempt && state.showProblems && firstProblem != null) {
+            val viewport = viewportCoords ?: return@LaunchedEffect
+            val section = sectionCoords[firstProblem] ?: return@LaunchedEffect
+            handledSaveAttempt = saveAttempts
+            val y = (viewport.localPositionOf(section, Offset.Zero).y + scrollState.value)
+                .roundToInt()
+                .coerceAtLeast(0)
+            scrollState.animateScrollTo(y)
+        }
+    }
+    Box(modifier.fillMaxSize().onGloballyPositioned { viewportCoords = it }) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .imePadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            state.draftLabel?.let { name ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Text(
+                        "Its category \"$name\" was deleted, so this goal is paused. " +
+                            "Choose what it is for to use it again.",
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+            val custom = state.domain == TrackingDomain.CUSTOM
+            // Direction C: one line naming every setting, also the folded ones.
+            Text(
+                editorSummary(form),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            history?.let { GoalHistoryCard(it) }
+            badges?.let { GoalBadgesCard(it) }
+            when (state.domain) {
+                TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
+
+                TrackingDomain.CUSTOM -> CustomGoalSection(
+                    state,
+                    onEvent,
+                    nameModifier = Modifier.trackProblem(RuleProblem.NO_NAME, sectionCoords),
+                    unitModifier = Modifier.trackProblem(RuleProblem.INVALID_UNIT, sectionCoords),
+                )
+
+                TrackingDomain.SCREEN_TIME -> {
+                    TargetSection(state, onEvent, Modifier.trackProblem(RuleProblem.NO_TARGET, sectionCoords))
+                    AimSection(form.type, onEvent)
+                }
+
+                // Combined goals have their own editor (CMB-05).
+                TrackingDomain.COMBINED -> Unit
+            }
+            Box(Modifier.trackProblem(RuleProblem.INVALID_DATES, sectionCoords)) {
+                PeriodSection(
+                    form.period,
+                    state.showProblems && RuleProblem.INVALID_DATES in state.problems,
+                    onEvent,
+                    allowOnce = custom,
                 )
             }
+            RepeatSection(form.period, form.repeat, form.days, onEvent)
+            AmountSection(
+                form = form,
+                amountInput = state.amountInput,
+                showError = state.showProblems && RuleProblem.AMOUNT_OUT_OF_RANGE in state.problems,
+                onEvent = onEvent,
+                modifier = Modifier.trackProblem(RuleProblem.AMOUNT_OUT_OF_RANGE, sectionCoords),
+            )
+            MoreOptions(
+                state = state,
+                onEvent = onEvent,
+                daysModifier = Modifier.trackProblem(RuleProblem.NO_ACTIVE_DAYS, sectionCoords),
+                reminderModifier = Modifier.trackProblem(RuleProblem.INVALID_REMINDER, sectionCoords),
+            )
         }
-        val custom = state.domain == TrackingDomain.CUSTOM
-        // Direction C: one line naming every setting, also the folded ones.
-        Text(
-            editorSummary(form),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        history?.let { GoalHistoryCard(it) }
-        badges?.let { GoalBadgesCard(it) }
-        when (state.domain) {
-            TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
-
-            TrackingDomain.CUSTOM -> CustomGoalSection(state, onEvent)
-
-            TrackingDomain.SCREEN_TIME -> {
-                TargetSection(state, onEvent)
-                AimSection(form.type, onEvent)
-            }
-
-            // Combined goals have their own editor (CMB-05).
-            TrackingDomain.COMBINED -> Unit
-        }
-        PeriodSection(
-            form.period,
-            state.showProblems && RuleProblem.INVALID_DATES in state.problems,
-            onEvent,
-            allowOnce = custom,
-        )
-        RepeatSection(form.period, form.repeat, form.days, onEvent)
-        AmountSection(form, onEvent)
-        MoreOptions(state, onEvent)
     }
 }
 
@@ -321,7 +381,12 @@ private fun EditorForm(
  * one of them ([usesMoreOptions]) or a problem inside needs fixing.
  */
 @Composable
-private fun MoreOptions(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
+private fun MoreOptions(
+    state: RuleEditorUiState.Editing,
+    onEvent: (RuleEditorEvent) -> Unit,
+    daysModifier: Modifier = Modifier,
+    reminderModifier: Modifier = Modifier,
+) {
     val form = state.form
     val daysError = state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems
     var open by rememberSaveable { mutableStateOf(usesMoreOptions(form)) }
@@ -345,9 +410,11 @@ private fun MoreOptions(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEv
             if (state.domain == TrackingDomain.CUSTOM) CustomMoreOptions(form, onEvent)
             // CMB-07: a count of days counts the goal's days only (C4).
             if (form.period == RulePeriod.Daily || form.repeat?.unit == RepeatUnit.DAY) {
-                DaysSection(form.days, daysError, onEvent)
+                Box(daysModifier) { DaysSection(form.days, daysError, onEvent) }
             }
-            if (state.domain == TrackingDomain.CUSTOM) ReminderSection(form, onEvent)
+            if (state.domain == TrackingDomain.CUSTOM) {
+                Box(reminderModifier) { ReminderSection(form, onEvent) }
+            }
             // UX-11: one word for the state, "Paused", as on the Goals tab.
             SwitchListItem(
                 title = "Paused",
@@ -366,10 +433,14 @@ private fun moreOptionsHint(domain: TrackingDomain): String = when (domain) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TargetSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
+private fun TargetSection(
+    state: RuleEditorUiState.Editing,
+    onEvent: (RuleEditorEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var pickApp by rememberSaveable { mutableStateOf(false) }
     val missingTarget = state.showProblems && RuleProblem.NO_TARGET in state.problems
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("For", inset = false)
         ChoiceRow(
             listOf(
@@ -472,7 +543,13 @@ private fun AimSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
+private fun AmountSection(
+    form: RuleForm,
+    amountInput: String,
+    showError: Boolean,
+    onEvent: (RuleEditorEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val metric = form.metric
     val amount = form.amount
     val period = form.amountPeriod // CMB-07: a repeat count's amount is for each day or week
@@ -483,7 +560,8 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
     fun text(value: Int) = custom?.let { Amounts.custom(value.toLong(), it) }
         ?: Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
     val per = perText(period)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val parsedInput = amountInput.toIntOrNull()
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
             when {
                 custom?.kind == CustomKind.CHECK -> "How often, $per"
@@ -503,10 +581,27 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
                 enabled = amount < max,
             ) { Icon(Icons.Filled.Add, contentDescription = "More") }
         }
+        OutlinedTextField(
+            value = amountInput,
+            onValueChange = { new ->
+                onEvent(RuleEditorEvent.SetAmountInput(new.filter(Char::isDigit).take(MAX_AMOUNT_DIGITS)))
+            },
+            label = { Text(amountInputLabel(metric, custom, group)) },
+            suffix = amountInputSuffix(metric, custom, group)?.let { unit -> { Text(unit) } },
+            singleLine = true,
+            isError = showError,
+            supportingText = if (showError) {
+                { Text(amountRangeError(metric.minPerDay, max)) }
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AmountPresets.presets(metric, period).filter { it <= max }.forEach { preset ->
                 FilterChip(
-                    selected = amount == preset,
+                    selected = amount == preset && parsedInput == preset,
                     onClick = { onEvent(RuleEditorEvent.SetAmount(preset)) },
                     label = { Text(text(preset)) },
                 )
@@ -520,6 +615,59 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
         )
     }
 }
+
+private fun amountInputLabel(metric: RuleMetric, custom: RuleTarget.Custom?, group: ActivityGroup?): String =
+    when (metric) {
+        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> "Minutes"
+
+        RuleMetric.STEPS -> "Steps"
+
+        RuleMetric.ACTIVITY_SESSIONS -> when (group) {
+            ActivityGroup.CYCLING -> "Rides"
+            ActivityGroup.WALKING_HIKING -> "Walks"
+            null -> "Activities"
+        }
+
+        RuleMetric.CUSTOM_COUNT -> if (custom?.kind == CustomKind.CHECK) "Times" else "Amount"
+
+        RuleMetric.COMBINED -> "Percent"
+    }
+
+private fun amountInputSuffix(metric: RuleMetric, custom: RuleTarget.Custom?, group: ActivityGroup?): String? =
+    when (metric) {
+        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> "min"
+
+        RuleMetric.STEPS -> "steps"
+
+        RuleMetric.ACTIVITY_SESSIONS -> when (group) {
+            ActivityGroup.CYCLING -> "rides"
+            ActivityGroup.WALKING_HIKING -> "walks"
+            null -> "activities"
+        }
+
+        RuleMetric.CUSTOM_COUNT ->
+            if (custom?.kind == CustomKind.CHECK) "times" else custom?.unit?.trim()?.takeIf { it.isNotEmpty() }
+
+        RuleMetric.COMBINED -> "%"
+    }
+
+private fun amountRangeError(min: Int, max: Int): String =
+    "Enter a number from ${Amounts.number(min.toLong())} to ${Amounts.number(max.toLong())}"
+
+private fun Modifier.trackProblem(
+    problem: RuleProblem,
+    coords: MutableMap<RuleProblem, LayoutCoordinates>,
+): Modifier = onGloballyPositioned { coords[problem] = it }
+
+private val PROBLEM_ORDER = listOf(
+    RuleProblem.NO_NAME,
+    RuleProblem.INVALID_UNIT,
+    RuleProblem.NO_TARGET,
+    RuleProblem.INVALID_DATES,
+    RuleProblem.AMOUNT_OUT_OF_RANGE,
+    RuleProblem.NO_ACTIVE_DAYS,
+    RuleProblem.INVALID_REMINDER,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -588,6 +736,7 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
 
 private const val WORKDAYS = 5
 private const val MINUTE_MS = 60_000L
+private const val MAX_AMOUNT_DIGITS = 8
 
 @Preview
 @Composable

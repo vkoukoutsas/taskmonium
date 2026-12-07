@@ -122,6 +122,8 @@ sealed interface RuleEditorUiState {
         val isArchived: Boolean = false,
         /** UX-13: the form differs from what was opened, so closing asks before discarding. */
         val isDirty: Boolean = false,
+        /** REV-21: raw text in the direct numeric amount field; stays in sync with [form.amount] when valid. */
+        val amountInput: String = form.amount.toString(),
     ) : RuleEditorUiState {
         val fitnessChoice: FitnessChoice?
             get() = (form.target as? RuleTarget.Fitness)?.let { target ->
@@ -142,6 +144,9 @@ sealed interface RuleEditorEvent {
 
     /** The amount in the target's unit (minutes, steps, sessions). */
     data class SetAmount(val amount: Int) : RuleEditorEvent
+
+    /** REV-21: direct numeric entry in the amount field; validated without clamping while typing. */
+    data class SetAmountInput(val text: String) : RuleEditorEvent
     data class ToggleDay(val day: DayOfWeek) : RuleEditorEvent
     data class SetDays(val days: Set<DayOfWeek>) : RuleEditorEvent
     data class SetEnabled(val enabled: Boolean) : RuleEditorEvent
@@ -204,6 +209,7 @@ class RuleEditorViewModel @Inject constructor(
     /** The form as opened, to tell whether there is anything to lose (UX-13). */
     private var openedForm: RuleForm? = null
     private val kind = MutableStateFlow<TargetKind?>(null)
+    private val amountInput = MutableStateFlow<String?>(null)
     private val showProblems = MutableStateFlow(false)
     private val notFound = MutableStateFlow(false)
     private val entryCount = MutableStateFlow(0)
@@ -259,10 +265,11 @@ class RuleEditorViewModel @Inject constructor(
 
     private val flags = combine(showProblems, notFound, entryCount, ::Triple)
 
-    val uiState: StateFlow<RuleEditorUiState> = combine(form, kind, flags, lists) {
+    val uiState: StateFlow<RuleEditorUiState> = combine(form, kind, flags, amountInput, lists) {
             current,
             currentKind,
             (show, missing, entries),
+            rawInput,
             (apps, categories),
         ->
         when {
@@ -280,10 +287,11 @@ class RuleEditorViewModel @Inject constructor(
                 categories = categories,
                 target = describeTarget(current, apps, categories),
                 draftLabel = original?.takeIf { it.target == RuleTarget.NoTarget }?.targetLabel,
-                problems = problems(current),
+                problems = problems(current, rawInput),
                 showProblems = show,
                 kind = currentKind,
-                isDirty = openedForm != null && current != openedForm,
+                isDirty = isDirty(current, rawInput),
+                amountInput = rawInput ?: current.amount.toString(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RuleEditorUiState.Loading)
@@ -291,9 +299,27 @@ class RuleEditorViewModel @Inject constructor(
     fun onEvent(event: RuleEditorEvent) {
         when (event) {
             is RuleEditorEvent.SelectKind -> selectKind(event.kind)
+            is RuleEditorEvent.SetAmountInput -> setAmountInput(event.text)
             RuleEditorEvent.Save -> save()
             RuleEditorEvent.Delete -> delete()
             RuleEditorEvent.Archive -> archive()
+            else -> applyFormEvent(event)
+        }
+    }
+
+    private fun applyFormEvent(event: RuleEditorEvent) {
+        when (event) {
+            is RuleEditorEvent.SetPeriod, is RuleEditorEvent.SetRepeat -> editPeriodOrRepeat(event)
+
+            is RuleEditorEvent.SetAmount,
+            is RuleEditorEvent.SelectFitness,
+            is RuleEditorEvent.SetActivityMeasure,
+            is RuleEditorEvent.SetCustomKind,
+            -> {
+                amountInput.value = null
+                edit { it.applying(event) }
+            }
+
             else -> edit { it.applying(event) }
         }
     }
@@ -370,9 +396,41 @@ class RuleEditorViewModel @Inject constructor(
 
     private fun edit(block: (RuleForm) -> RuleForm) = form.update { it?.let(block) }
 
+    private fun setAmountInput(text: String) {
+        val current = form.value ?: return
+        amountInput.value = text
+        val parsed = text.toIntOrNull() ?: return
+        if (parsed in current.metric.minPerDay..current.maxAmount(current.amountPeriod)) {
+            form.value = current.copy(amount = parsed)
+        }
+    }
+
+    private fun editPeriodOrRepeat(event: RuleEditorEvent) {
+        val previous = form.value ?: return
+        val updated = previous.applying(event)
+        val raw = amountInput.value
+        val parsed = raw?.toIntOrNull()
+        val inRange = parsed != null && parsed in updated.metric.minPerDay..updated.maxAmount(updated.amountPeriod)
+        form.value = when {
+            updated.amount != previous.amount -> {
+                amountInput.value = null
+                updated
+            }
+
+            raw != null && inRange -> updated.copy(amount = parsed)
+
+            else -> updated
+        }
+    }
+
+    private fun isDirty(current: RuleForm, rawInput: String?): Boolean {
+        val opened = openedForm ?: return false
+        return current != opened || (rawInput != null && rawInput.toIntOrNull() != opened.amount)
+    }
+
     private fun save() {
         val current = form.value ?: return
-        if (problems(current).isNotEmpty()) {
+        if (problems(current, amountInput.value).isNotEmpty()) {
             showProblems.value = true
             return
         }
@@ -398,10 +456,18 @@ class RuleEditorViewModel @Inject constructor(
             )
         }
 
-    /** The model's checks, plus "choose a target" while none is chosen. */
-    private fun problems(form: RuleForm): Set<RuleProblem> {
-        val target = form.target ?: return rule(form, RuleTarget.NoTarget).copy(enabled = true).problems()
-        return rule(form, target).problems()
+    /** The model's checks, plus "choose a target" while none is chosen and out-of-range raw numeric input. */
+    private fun problems(form: RuleForm, rawInput: String? = amountInput.value): Set<RuleProblem> {
+        val target = form.target
+        val base = if (target == null) {
+            rule(form, RuleTarget.NoTarget).copy(enabled = true).problems()
+        } else {
+            rule(form, target).problems()
+        }
+        if (rawInput == null) return base
+        val parsed = rawInput.toIntOrNull()
+        val inRange = parsed != null && parsed in form.metric.minPerDay..form.maxAmount(form.amountPeriod)
+        return if (inRange) base else base + RuleProblem.AMOUNT_OUT_OF_RANGE
     }
 
     private fun rule(form: RuleForm, target: RuleTarget) = UsageRule(

@@ -282,7 +282,7 @@ sealed interface GoalsMessage {
 class GoalsViewModel @Inject constructor(
     private val usageRepository: UsageRepository,
     observeRuleProgress: ObserveRuleProgressUseCase,
-    observeClock: ObserveClockUseCase,
+    private val observeClock: ObserveClockUseCase,
     private val fitnessRepository: FitnessRepository,
     private val ruleRepository: UsageRuleRepository,
     private val logCustomGoal: LogCustomGoalUseCase,
@@ -388,7 +388,9 @@ class GoalsViewModel @Inject constructor(
 
             is GoalsEvent.ShowLogSheet -> logSheetRuleId.value = event.ruleId
 
-            is GoalsEvent.Log -> write { logCustomGoal.log(event.ruleId, event.amount, daysAgo(event.daysAgo)) }
+            is GoalsEvent.Log -> if (event.amount > 0 && event.daysAgo >= 0) {
+                write { logCustomGoal.log(event.ruleId, event.amount, daysAgo(event.daysAgo)) }
+            }
 
             is GoalsEvent.RemoveLatest -> write { logCustomGoal.removeLatest(event.ruleId) }
 
@@ -448,8 +450,11 @@ class GoalsViewModel @Inject constructor(
         }
     }
 
-    private fun daysAgo(days: Long): LocalDate? =
-        (uiState.value as? GoalsUiState.Success)?.today?.minusDays(days)?.takeIf { days > 0 }
+    private fun daysAgo(days: Long): LocalDate? {
+        if (days <= 0) return null
+        val today = (uiState.value as? GoalsUiState.Success)?.today ?: observeClock.snapshot().today
+        return today.minusDays(days)
+    }
 
     /** ARCH-07: no tick after a write; Room re-emits the changed tables to the open queries on its own. */
     private fun write(block: suspend () -> Unit) {

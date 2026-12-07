@@ -2,6 +2,8 @@ package com.vkoukoutsas.taskmonium.feature.goals
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
 import com.vkoukoutsas.taskmonium.core.model.GoalHistory
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
@@ -130,6 +134,7 @@ private fun Header(item: RuleProgressItem, target: RuleTarget.Custom, today: Loc
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LogControls(
     item: RuleProgressItem,
@@ -141,6 +146,7 @@ private fun LogControls(
     val rule = item.rule
     val progress = item.progress
     val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
+    var yesterdayAdded by remember(rule.id) { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -165,16 +171,37 @@ private fun LogControls(
                 Icon(Icons.Filled.Add, contentDescription = "Log ${rule.formatAmount(target.quickAmount.toLong())}")
             }
         }
-        Row(Modifier.padding(horizontal = 8.dp)) {
+        FlowRow(Modifier.padding(horizontal = 8.dp)) {
             TextButton(onClick = onSetAmount, enabled = canLog) { Text("Set today's amount…") }
-            // Only when yesterday counts for the current window (not on its first day).
-            if (canLog && progress.window?.first?.isBefore(today) == true) {
-                TextButton(onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount, daysAgo = 1)) }) {
+            if (canLogYesterday(item, today)) {
+                TextButton(
+                    onClick = {
+                        onEvent(GoalsEvent.Log(rule.id, target.quickAmount, daysAgo = 1))
+                        if (progress.window?.contains(today.minusDays(1)) != true) {
+                            yesterdayAdded += target.quickAmount
+                        }
+                    },
+                ) {
                     Text("Log for yesterday")
                 }
             }
         }
+        if (yesterdayAdded > 0) {
+            Text(
+                "Logged ${rule.formatAmount(yesterdayAdded.toLong())} for yesterday",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
     }
+}
+
+/** Daily goals and open multi-day windows beyond their first day can backfill yesterday's entry. */
+internal fun canLogYesterday(item: RuleProgressItem, today: LocalDate): Boolean {
+    val progress = item.progress
+    val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
+    return canLog && (item.rule.period == RulePeriod.Daily || progress.window?.first?.isBefore(today) == true)
 }
 
 @Suppress("LongParameterList") // the list, its undo row and their callbacks

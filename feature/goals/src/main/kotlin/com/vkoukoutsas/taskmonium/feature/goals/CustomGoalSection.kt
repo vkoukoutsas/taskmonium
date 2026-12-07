@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -38,6 +39,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.ui.label
@@ -51,11 +53,16 @@ import java.util.Locale
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit) {
+internal fun CustomGoalSection(
+    state: RuleEditorUiState.Editing,
+    onEvent: (RuleEditorEvent) -> Unit,
+    nameModifier: Modifier = Modifier,
+    unitModifier: Modifier = Modifier,
+) {
     val form = state.form
     val custom = form.custom ?: return
     val missingName = state.showProblems && RuleProblem.NO_NAME in state.problems
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = nameModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Goal", inset = false)
         OutlinedTextField(
             value = form.name,
@@ -90,7 +97,7 @@ internal fun CustomGoalSection(state: RuleEditorUiState.Editing, onEvent: (RuleE
             selected = custom.kind,
             onSelect = { onEvent(RuleEditorEvent.SetCustomKind(it)) },
         )
-        if (custom.kind == CustomKind.AMOUNT) UnitFields(custom.unit, onEvent)
+        if (custom.kind == CustomKind.AMOUNT) UnitFields(custom.unit, onEvent, unitModifier)
     }
 }
 
@@ -112,14 +119,14 @@ internal fun CustomMoreOptions(form: RuleForm, onEvent: (RuleEditorEvent) -> Uni
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit) {
+private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit, modifier: Modifier = Modifier) {
     OutlinedTextField(
         value = unit.orEmpty(),
         onValueChange = { onEvent(RuleEditorEvent.SetUnit(it)) },
         label = { Text("Unit (optional)") },
         placeholder = { Text("glasses") },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         UNITS.forEach { suggestion ->
@@ -140,7 +147,10 @@ private fun StepField(step: Int, onEvent: (RuleEditorEvent) -> Unit) {
             Icon(Icons.Filled.Remove, contentDescription = "Smaller step")
         }
         Text("$step", style = MaterialTheme.typography.titleLarge)
-        FilledTonalIconButton(onClick = { onEvent(RuleEditorEvent.SetStep(step + 1)) }) {
+        FilledTonalIconButton(
+            onClick = { onEvent(RuleEditorEvent.SetStep(step + 1)) },
+            enabled = step < RuleTarget.Custom.MAX_STEP,
+        ) {
             Icon(Icons.Filled.Add, contentDescription = "Bigger step")
         }
     }
@@ -211,7 +221,14 @@ private fun ReminderTimeDialog(initialMinute: Int, is24Hour: Boolean, onPick: (I
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Remind me at") },
-        text = { TimePicker(state = state) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TimePicker(state = state)
+            }
+        },
         confirmButton = {
             TextButton(onClick = { onPick(state.hour * MINUTES_PER_HOUR + state.minute) }) { Text("OK") }
         },

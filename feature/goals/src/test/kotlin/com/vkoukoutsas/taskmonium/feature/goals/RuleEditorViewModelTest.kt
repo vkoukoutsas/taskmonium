@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
@@ -310,5 +311,141 @@ class RuleEditorViewModelTest {
         assertThat(form.kind).isEqualTo(TargetKind.TOTAL)
         assertThat(form.form.type).isEqualTo(RuleType.LIMIT)
         assertThat(form.form.amount).isEqualTo(180)
+    }
+
+    @Test
+    fun `direct numeric entry reaches non-preset screen time targets like 40 and 50 minutes`() = runTest {
+        val vm = viewModel(packageName = "com.duolingo")
+        assertThat(vm.editing().amountInput).isEqualTo("60")
+
+        vm.onEvent(RuleEditorEvent.SetAmountInput("40"))
+        var state = vm.editing()
+        assertThat(state.amountInput).isEqualTo("40")
+        assertThat(state.form.amount).isEqualTo(40)
+        assertThat(state.problems).isEmpty()
+        assertThat(state.isDirty).isTrue()
+
+        vm.onEvent(RuleEditorEvent.SetAmountInput("50"))
+        state = vm.editing()
+        assertThat(state.amountInput).isEqualTo("50")
+        assertThat(state.form.amount).isEqualTo(50)
+
+        vm.onEvent(RuleEditorEvent.Save)
+        assertThat(vm.closed.first()).isEqualTo("Goal saved")
+        assertThat(rules.current().single().amount).isEqualTo(50)
+    }
+
+    @Test
+    fun `direct numeric entry types 10,500 steps without premature clamping and works for sessions and custom`() =
+        runTest {
+            val stepsVm = viewModel(domain = TrackingDomain.FITNESS.name)
+            stepsVm.editing()
+            for (partial in listOf("", "1", "10")) {
+                stepsVm.onEvent(RuleEditorEvent.SetAmountInput(partial))
+                val partialState = stepsVm.editing()
+                assertThat(partialState.amountInput).isEqualTo(partial)
+                assertThat(partialState.form.amount).isEqualTo(8_000)
+                assertThat(partialState.problems).contains(RuleProblem.AMOUNT_OUT_OF_RANGE)
+            }
+            stepsVm.onEvent(RuleEditorEvent.SetAmountInput("105"))
+            assertThat(stepsVm.editing().form.amount).isEqualTo(105)
+            assertThat(stepsVm.editing().problems).isEmpty()
+
+            stepsVm.onEvent(RuleEditorEvent.SetAmountInput("10500"))
+            assertThat(stepsVm.editing().form.amount).isEqualTo(10_500)
+            assertThat(stepsVm.editing().amountInput).isEqualTo("10500")
+            stepsVm.onEvent(RuleEditorEvent.Save)
+            stepsVm.closed.first()
+            assertThat(rules.current().single().amount).isEqualTo(10_500)
+
+            val sessionsVm = viewModel(domain = TrackingDomain.FITNESS.name)
+            sessionsVm.editing()
+            sessionsVm.onEvent(RuleEditorEvent.SelectFitness(FitnessChoice.CYCLING))
+            sessionsVm.onEvent(RuleEditorEvent.SetActivityMeasure(RuleMetric.ACTIVITY_SESSIONS))
+            sessionsVm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Weekly))
+            sessionsVm.onEvent(RuleEditorEvent.SetAmountInput("4"))
+            sessionsVm.onEvent(RuleEditorEvent.Save)
+            sessionsVm.closed.first()
+            assertThat(rules.current().last().amount).isEqualTo(4)
+
+            val customVm = viewModel(domain = TrackingDomain.CUSTOM.name)
+            customVm.editing()
+            customVm.onEvent(RuleEditorEvent.SetName("Water"))
+            customVm.onEvent(RuleEditorEvent.SetCustomKind(CustomKind.AMOUNT))
+            customVm.onEvent(RuleEditorEvent.SetAmountInput("12"))
+            customVm.onEvent(RuleEditorEvent.Save)
+            customVm.closed.first()
+            assertThat(rules.current().last().amount).isEqualTo(12)
+        }
+
+    @Test
+    fun `invalid or out-of-range numeric input blocks save and clears once fixed`() = runTest {
+        val vm = viewModel(packageName = "com.duolingo")
+        vm.editing()
+
+        for (invalid in listOf("", "0", "-5", "abc", "1441")) {
+            vm.onEvent(RuleEditorEvent.SetAmountInput(invalid))
+            val state = vm.editing()
+            assertThat(state.problems).containsExactly(RuleProblem.AMOUNT_OUT_OF_RANGE)
+            assertThat(state.isDirty).isTrue()
+        }
+
+        vm.onEvent(RuleEditorEvent.Save)
+        val afterSaveAttempt = vm.editing()
+        assertThat(afterSaveAttempt.showProblems).isTrue()
+        assertThat(afterSaveAttempt.problems).containsExactly(RuleProblem.AMOUNT_OUT_OF_RANGE)
+        assertThat(rules.current()).isEmpty()
+
+        vm.onEvent(RuleEditorEvent.SetAmountInput("45"))
+        assertThat(vm.editing().problems).isEmpty()
+        vm.onEvent(RuleEditorEvent.Save)
+        vm.closed.first()
+        assertThat(rules.current().single().amount).isEqualTo(45)
+    }
+
+    @Test
+    fun `steppers, presets, metric switches and period changes stay synced with direct numeric input`() = runTest {
+        val vm = viewModel(packageName = "com.duolingo")
+        vm.editing()
+
+        // Valid input + stepper
+        vm.onEvent(RuleEditorEvent.SetAmountInput("40"))
+        vm.onEvent(RuleEditorEvent.SetAmount(55))
+        assertThat(vm.editing().amountInput).isEqualTo("55")
+        assertThat(vm.editing().form.amount).isEqualTo(55)
+
+        // Out-of-range for Daily (2000 > 1440) becomes valid when switching to Weekly (max 10,080)
+        vm.onEvent(RuleEditorEvent.SetAmountInput("2000"))
+        assertThat(vm.editing().problems).contains(RuleProblem.AMOUNT_OUT_OF_RANGE)
+        vm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Weekly))
+        assertThat(vm.editing().form.amount).isEqualTo(2_000)
+        assertThat(vm.editing().amountInput).isEqualTo("2000")
+        assertThat(vm.editing().problems).isEmpty()
+
+        // Switching back to Daily clamps 5000 -> 1440 and updates amountInput
+        vm.onEvent(RuleEditorEvent.SetAmountInput("5000"))
+        vm.onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Daily))
+        assertThat(vm.editing().form.amount).isEqualTo(1_440)
+        assertThat(vm.editing().amountInput).isEqualTo("1440")
+        assertThat(vm.editing().problems).isEmpty()
+
+        // Switching fitness metric resets amountInput to the new metric's default
+        val fitnessVm = viewModel(domain = TrackingDomain.FITNESS.name)
+        fitnessVm.editing()
+        fitnessVm.onEvent(RuleEditorEvent.SetAmountInput("99"))
+        assertThat(fitnessVm.editing().problems).contains(RuleProblem.AMOUNT_OUT_OF_RANGE)
+        fitnessVm.onEvent(RuleEditorEvent.SelectFitness(FitnessChoice.CYCLING))
+        assertThat(fitnessVm.editing().form.amount).isEqualTo(30)
+        assertThat(fitnessVm.editing().amountInput).isEqualTo("30")
+        assertThat(fitnessVm.editing().problems).isEmpty()
+    }
+
+    @Test
+    fun `custom goal step is capped at MAX_STEP`() = runTest {
+        val vm = viewModel(domain = TrackingDomain.CUSTOM.name)
+        vm.editing()
+        vm.onEvent(RuleEditorEvent.SetCustomKind(CustomKind.AMOUNT))
+        vm.onEvent(RuleEditorEvent.SetStep(RuleTarget.Custom.MAX_STEP + 50))
+        assertThat(vm.editing().form.custom?.step).isEqualTo(RuleTarget.Custom.MAX_STEP)
     }
 }
