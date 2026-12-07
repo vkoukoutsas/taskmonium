@@ -43,6 +43,8 @@ import com.vkoukoutsas.taskmonium.core.data.repository.TrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.data.retention.UsageHistoryCleanup
+import com.vkoukoutsas.taskmonium.core.data.retention.UsageRetentionCleaner
 import com.vkoukoutsas.taskmonium.core.healthconnect.HealthDataSource
 import dagger.Binds
 import dagger.Module
@@ -65,6 +67,8 @@ internal abstract class DataModule {
     @Binds abstract fun bindsUsageRuleRepository(impl: DefaultUsageRuleRepository): UsageRuleRepository
 
     @Binds abstract fun bindsUserDataRepository(impl: DefaultUserDataRepository): UserDataRepository
+
+    @Binds abstract fun bindsUsageHistoryCleanup(impl: UsageRetentionCleaner): UsageHistoryCleanup
 
     @Binds abstract fun bindsFitnessRepository(impl: DefaultFitnessRepository): FitnessRepository
 

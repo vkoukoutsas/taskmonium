@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.UsageRetention
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
@@ -57,6 +58,8 @@ class SettingsViewModelTest {
         vm.onEvent(SettingsEvent.SetWeekStart(WeekStart.LOCALE))
         assertThat(prefs.userPreferences.value.useDynamicColor).isFalse()
         assertThat(prefs.userPreferences.value.weekStart).isEqualTo(WeekStart.LOCALE)
+        vm.onEvent(SettingsEvent.SetUsageRetention(UsageRetention.DAYS_90)) // DATA-02
+        assertThat(prefs.userPreferences.value.usageRetention).isEqualTo(UsageRetention.DAYS_90)
     }
 
     @Test

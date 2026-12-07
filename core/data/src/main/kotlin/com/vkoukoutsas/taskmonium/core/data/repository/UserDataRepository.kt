@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UsageRetention
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ interface UserDataRepository {
     suspend fun setDefaultPeriodKind(kind: PeriodKind)
     suspend fun setFitnessEnabled(enabled: Boolean)
     suspend fun setCelebrateFitnessGoals(enabled: Boolean)
+    suspend fun setUsageRetention(retention: UsageRetention)
 
     /** UX-22: the notification permission was requested at least once (survives restarts). */
     val notificationPermissionAsked: Flow<Boolean>
@@ -33,6 +35,7 @@ internal class DefaultUserDataRepository @Inject constructor(private val dataSou
     override suspend fun setDefaultPeriodKind(kind: PeriodKind) = dataSource.setDefaultPeriodKind(kind)
     override suspend fun setFitnessEnabled(enabled: Boolean) = dataSource.setFitnessEnabled(enabled)
     override suspend fun setCelebrateFitnessGoals(enabled: Boolean) = dataSource.setCelebrateFitnessGoals(enabled)
+    override suspend fun setUsageRetention(retention: UsageRetention) = dataSource.setUsageRetention(retention)
     override val notificationPermissionAsked: Flow<Boolean> = dataSource.notificationPermissionAsked
     override suspend fun setNotificationPermissionAsked() = dataSource.setNotificationPermissionAsked()
 }

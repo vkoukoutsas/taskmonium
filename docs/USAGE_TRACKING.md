@@ -119,6 +119,7 @@ checkpoint = now; if untrusted: protectedUntil = max(protectedUntil, replaceFrom
   new phone's log for the time they cover, and the new phone only fills in after them, also on later refreshes.
   Losing the checkpoint after a session write behaves the same way (no double count; an open session can end up as
   two rows split at the old end). Write order: metadata, sessions, then checkpoint.
+- **Retention (DATA-02):** the only deletion of old usage is the user's "Keep history" choice (forever by default; 1 year or 90 days). After each hourly run, under the ingestion lock and after goal history is stored, rows of days before the kept window are removed: sessions of every device, kept "Other" totals and unlocks. Goals, goal history, achievements and fitness data stay.
 - **When it runs:** whenever Today, Onboarding or a refresh needs it, plus hourly via WorkManager
   (`UsageIngestionWorker`), so the OS log is always copied long before the OS purges it.
 

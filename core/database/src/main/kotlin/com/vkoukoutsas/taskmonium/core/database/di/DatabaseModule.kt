@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
+import com.vkoukoutsas.taskmonium.core.database.dao.RetentionDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
@@ -100,4 +101,6 @@ internal object DatabaseModule {
     @Provides fun providesPrivacyDao(db: TaskmoniumDatabase): PrivacyDao = db.privacyDao()
 
     @Provides fun providesUnlockEventDao(db: TaskmoniumDatabase): UnlockEventDao = db.unlockEventDao()
+
+    @Provides fun providesRetentionDao(db: TaskmoniumDatabase): RetentionDao = db.retentionDao()
 }

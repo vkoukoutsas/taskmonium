@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.UserPrefs
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UsageRetention
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ import javax.inject.Inject
 /**
  * Reads/writes user preferences. Enums are stored by NAME; an unknown/renamed value falls back to the default.
  */
+@Suppress("TooManyFunctions") // one getter/setter pair per preference
 class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataStore: DataStore<Preferences>) {
     private val defaults = UserPreferences()
 
@@ -35,6 +37,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
                 defaultPeriodKind = p[Keys.DEFAULT_PERIOD].toEnumOr(defaults.defaultPeriodKind),
                 fitnessEnabled = p[Keys.FITNESS_ENABLED] ?: defaults.fitnessEnabled,
                 celebrateFitnessGoals = p[Keys.CELEBRATE_FITNESS] ?: defaults.celebrateFitnessGoals,
+                usageRetention = p[Keys.USAGE_RETENTION].toEnumOr(defaults.usageRetention),
             )
         }
 
@@ -75,6 +78,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
     suspend fun setDefaultPeriodKind(kind: PeriodKind) = set { it[Keys.DEFAULT_PERIOD] = kind.name }
     suspend fun setFitnessEnabled(enabled: Boolean) = set { it[Keys.FITNESS_ENABLED] = enabled }
     suspend fun setCelebrateFitnessGoals(enabled: Boolean) = set { it[Keys.CELEBRATE_FITNESS] = enabled }
+    suspend fun setUsageRetention(retention: UsageRetention) = set { it[Keys.USAGE_RETENTION] = retention.name }
 
     private suspend fun set(block: (MutablePreferences) -> Unit) {
         dataStore.edit { block(it) }
@@ -91,6 +95,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val CELEBRATE_FITNESS = booleanPreferencesKey("celebrate_fitness_goals")
         val RULE_ORDER = stringPreferencesKey("rule_order")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notification_permission_asked")
+        val USAGE_RETENTION = stringPreferencesKey("usage_retention")
     }
 }
 

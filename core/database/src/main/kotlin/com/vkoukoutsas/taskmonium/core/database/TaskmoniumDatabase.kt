@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
+import com.vkoukoutsas.taskmonium.core.database.dao.RetentionDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
@@ -121,4 +122,5 @@ abstract class TaskmoniumDatabase : RoomDatabase() {
     abstract fun goalGroupDao(): GoalGroupDao
     abstract fun privacyDao(): PrivacyDao
     abstract fun unlockEventDao(): UnlockEventDao
+    abstract fun retentionDao(): RetentionDao
 }

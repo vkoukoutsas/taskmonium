@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.testing.repository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UsageRetention
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,9 @@ class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : Use
     override suspend fun setFitnessEnabled(enabled: Boolean) = prefs.update { it.copy(fitnessEnabled = enabled) }
     override suspend fun setCelebrateFitnessGoals(enabled: Boolean) =
         prefs.update { it.copy(celebrateFitnessGoals = enabled) }
+
+    override suspend fun setUsageRetention(retention: UsageRetention) =
+        prefs.update { it.copy(usageRetention = retention) }
 
     private val asked = MutableStateFlow(false)
     override val notificationPermissionAsked: StateFlow<Boolean> = asked

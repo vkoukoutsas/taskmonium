@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
+import com.vkoukoutsas.taskmonium.core.data.retention.UsageHistoryCleanup
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementCelebrator
 import dagger.assisted.Assisted
@@ -23,6 +24,7 @@ import java.time.Duration
  *
  * GOAL-20: after each copy, goal windows that became final are stored ([FinalizeRuleResultsUseCase]); the first run
  * after installing schema 11 works out the goal history once (GOAL-18). Recorded as its own job in Diagnostics.
+ * DATA-02: then history older than the chosen retention is removed (also its own job).
  */
 @HiltWorker
 internal class UsageIngestionWorker @AssistedInject constructor(
@@ -32,6 +34,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     private val diagnostics: DiagnosticsRepository,
     private val finalizeResults: FinalizeRuleResultsUseCase,
     private val celebrateAchievements: AchievementCelebrator,
+    private val cleanUpHistory: UsageHistoryCleanup,
 ) : CoroutineWorker(appContext, params) {
 
     // Cancellation propagates from refresh(): WorkManager stopped us (constraints no longer met) and reschedules.
@@ -52,6 +55,11 @@ internal class UsageIngestionWorker @AssistedInject constructor(
             celebrateAchievements() // ACH-04: what that run earned
             RunResult.Done
         }
+        // DATA-02: after goal history, so finished goal windows are stored before their sessions go.
+        diagnostics.recordRun(RETENTION, runAttemptCount, maxAttempts = 0) {
+            cleanUpHistory()
+            RunResult.Done
+        }
         return result
     }
 
@@ -59,6 +67,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
         const val UNIQUE_PERIODIC = "usage-ingestion-periodic"
         const val NAME = "Usage copy"
         const val GOAL_HISTORY = "Goal history"
+        const val RETENTION = "History cleanup"
         private const val MAX_ATTEMPTS = 3
         private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
 

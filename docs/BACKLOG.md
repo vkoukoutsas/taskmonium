@@ -365,7 +365,7 @@ DATA-01, DATA-08, DATA-09a, DATA-14, DATA-18), automation after (phase B: DATA-0
 **Retention**
 | ID | Item | Pri | Size | M | Status |
 |----|------|-----|------|---|--------|
-| DATA-02 | Retention setting (keep forever / 1 year / 90 days) + cleanup in worker; never deletes data not yet mirrored/exported if a mirror is configured | P3 | S | — | ☐ |
+| DATA-02 | Retention setting (keep forever / 1 year / 90 days) + cleanup in worker; never deletes data not yet mirrored/exported if a mirror is configured | P3 | S | — | ✓ (no mirror yet: DATA-07; JVM tested) |
 
 ## REL: Release & distribution
 | ID | Item | Pri | Size | M | Status |

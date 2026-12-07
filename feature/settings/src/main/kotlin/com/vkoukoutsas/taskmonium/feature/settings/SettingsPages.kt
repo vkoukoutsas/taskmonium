@@ -108,6 +108,7 @@ private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent
             }
         }
     }
+    RetentionRow(state.preferences.usageRetention) { onEvent(SettingsEvent.SetUsageRetention(it)) }
 }
 
 /** One notification channel as Settings › Notifications shows it. */

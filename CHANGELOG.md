@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Keep history:** Settings › Tracking lets you keep screen-time history forever (default), for 1 year or for
+  90 days; older days are deleted after asking (DATA-02).
 - **Hide an activity:** open a ride and hide it from totals and goals, for example one that is wrong in Health
   Connect. The Fitness tab lists hidden rides so you can show them again (FIT-19).
 - **Unlocks:** the usage header counts how often you unlocked the phone in the chosen period, from this version on

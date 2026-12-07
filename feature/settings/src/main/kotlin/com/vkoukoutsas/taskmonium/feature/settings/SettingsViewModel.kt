@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
+import com.vkoukoutsas.taskmonium.core.model.UsageRetention
 import com.vkoukoutsas.taskmonium.core.model.UserPreferences
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +42,7 @@ sealed interface SettingsEvent {
     data class SetThemeMode(val mode: ThemeMode) : SettingsEvent
     data class SetDynamicColor(val enabled: Boolean) : SettingsEvent
     data class SetWeekStart(val weekStart: WeekStart) : SettingsEvent
+    data class SetUsageRetention(val retention: UsageRetention) : SettingsEvent
     data object Resumed : SettingsEvent
 
     /** FIT-10 "Show fitness". */
@@ -101,6 +103,10 @@ class SettingsViewModel @Inject constructor(
             }
 
             is SettingsEvent.SetWeekStart -> viewModelScope.launch { userDataRepository.setWeekStart(event.weekStart) }
+
+            is SettingsEvent.SetUsageRetention -> viewModelScope.launch {
+                userDataRepository.setUsageRetention(event.retention)
+            }
 
             SettingsEvent.Resumed -> {
                 hasAccess.value = usageRepository.hasUsageAccess()

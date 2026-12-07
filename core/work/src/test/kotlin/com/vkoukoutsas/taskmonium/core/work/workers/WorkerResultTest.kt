@@ -52,6 +52,7 @@ class WorkerResultTest {
         override fun zone(): ZoneId = ZoneId.of("Europe/Berlin")
     }
     private val achievements = TestAchievementRepository()
+    private var cleanups = 0
     private val finalize = FinalizeRuleResultsUseCase(
         EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
         EvaluateFitnessRulesUseCase(fitness, rules, userData),
@@ -75,6 +76,7 @@ class WorkerResultTest {
                 diagnostics,
                 finalize,
                 AchievementCelebrator(achievements, AchievementNotifier(appContext, RuleNotifier(appContext))),
+                { cleanups++ },
             )
 
             FitnessSyncWorker::class.java.name -> FitnessSyncWorker(
@@ -104,6 +106,7 @@ class WorkerResultTest {
             assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
         }
         assertThat(usage.refreshCount).isEqualTo(3)
+        assertThat(cleanups).isEqualTo(3) // DATA-02: history cleanup after each copy
     }
 
     @Test
