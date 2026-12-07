@@ -34,11 +34,12 @@ class NotTrackedAppsViewModelTest {
 
         vm.onEvent(NotTrackedAppsEvent.EraseAndExclude(vm.apps().last()))
         assertThat(vm.apps { list -> list.all { it.mode == TrackingMode.EXCLUDE } }).hasSize(2)
-        assertThat(vm.messages.first()).isEqualTo("com.example.zebra's daily totals were deleted")
+        assertThat(vm.messages.first()).isEqualTo(NotTrackedMessage(NotTrackedMessage.Kind.ERASED, "com.example.zebra"))
 
         vm.onEvent(NotTrackedAppsEvent.TrackAgain(vm.apps().first()))
         assertThat(vm.apps { it.size == 1 }.single().packageName).isEqualTo("com.example.zebra")
-        assertThat(vm.messages.first()).isEqualTo("com.example.alpha is tracked again from now on")
+        assertThat(vm.messages.first())
+            .isEqualTo(NotTrackedMessage(NotTrackedMessage.Kind.TRACKED_AGAIN, "com.example.alpha"))
     }
 
     @Test
@@ -47,18 +48,7 @@ class NotTrackedAppsViewModelTest {
         policies.failure = IllegalStateException("busy")
         val vm = NotTrackedAppsViewModel(policies)
         vm.onEvent(NotTrackedAppsEvent.EraseAndExclude(vm.apps().single()))
-        assertThat(vm.messages.first()).isEqualTo("Couldn't change com.example.chat. Nothing was changed.")
+        assertThat(vm.messages.first()).isEqualTo(NotTrackedMessage(NotTrackedMessage.Kind.FAILED, "com.example.chat"))
         assertThat(vm.apps().single().mode).isEqualTo(TrackingMode.DAILY_TOTALS)
-    }
-
-    @Test
-    fun `row text names the mode, the day and a missing app`() {
-        val day = LocalDate.of(2026, 12, 7).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
-        val installed = TrackingPolicy("com.example.chat", TrackingMode.DAILY_TOTALS, day, label = "Chat")
-        assertThat(policyText(installed, ZoneOffset.UTC)).startsWith("Daily totals kept · since ")
-        assertThat(policyText(installed, ZoneOffset.UTC)).doesNotContain("not installed")
-        val gone = installed.copy(mode = TrackingMode.EXCLUDE, label = null)
-        assertThat(policyText(gone, ZoneOffset.UTC)).endsWith("· not installed")
-        assertThat(gone.displayName).isEqualTo("com.example.chat")
     }
 }

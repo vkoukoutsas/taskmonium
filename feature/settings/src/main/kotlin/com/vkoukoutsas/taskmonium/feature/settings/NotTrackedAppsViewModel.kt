@@ -29,13 +29,18 @@ sealed interface NotTrackedAppsEvent {
     data class EraseAndExclude(val app: TrackingPolicy) : NotTrackedAppsEvent
 }
 
+/** I18N-01: what the snackbar reports; the screen words it. */
+data class NotTrackedMessage(val kind: Kind, val appName: String) {
+    enum class Kind { FAILED, TRACKED_AGAIN, ERASED }
+}
+
 @HiltViewModel
 class NotTrackedAppsViewModel @Inject constructor(private val policies: TrackingPolicyRepository) : ViewModel() {
     val uiState: StateFlow<NotTrackedAppsUiState> = policies.observePolicies().map { list ->
         NotTrackedAppsUiState.Success(list.filter { it.isNotTracked }.sortedBy { it.displayName.lowercase() })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotTrackedAppsUiState.Loading)
 
-    private val _messages = Channel<String>(Channel.BUFFERED)
+    private val _messages = Channel<NotTrackedMessage>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     fun onEvent(event: NotTrackedAppsEvent) {
@@ -50,13 +55,12 @@ class NotTrackedAppsViewModel @Inject constructor(private val policies: Tracking
                 is NotTrackedAppsEvent.TrackAgain -> event.app.displayName
                 is NotTrackedAppsEvent.EraseAndExclude -> event.app.displayName
             }
-            _messages.send(
-                when {
-                    result.isFailure -> "Couldn't change $name. Nothing was changed."
-                    event is NotTrackedAppsEvent.TrackAgain -> "$name is tracked again from now on"
-                    else -> "$name's daily totals were deleted"
-                },
-            )
+            val kind = when {
+                result.isFailure -> NotTrackedMessage.Kind.FAILED
+                event is NotTrackedAppsEvent.TrackAgain -> NotTrackedMessage.Kind.TRACKED_AGAIN
+                else -> NotTrackedMessage.Kind.ERASED
+            }
+            _messages.send(NotTrackedMessage(kind, name))
         }
     }
 }

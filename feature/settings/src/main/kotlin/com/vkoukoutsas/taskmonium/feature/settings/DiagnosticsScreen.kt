@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
 import android.content.Intent
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,6 +48,7 @@ import java.time.format.FormatStyle
 internal fun DiagnosticsScreen(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val res = LocalResources.current
     LifecycleResumeEffect(Unit) {
         viewModel.reload()
         onPauseOrDispose { }
@@ -56,9 +60,9 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, viewModel: DiagnosticsViewMod
             viewModel.shareText()?.let { text ->
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "Taskmonium diagnostics")
+                    .putExtra(Intent.EXTRA_SUBJECT, res.getString(R.string.settings_diag_subject))
                     .putExtra(Intent.EXTRA_TEXT, text)
-                context.startActivity(Intent.createChooser(send, "Share report"))
+                context.startActivity(Intent.createChooser(send, res.getString(R.string.settings_share_report)))
             }
         },
         onClear = viewModel::clear,
@@ -78,15 +82,18 @@ internal fun DiagnosticsContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Diagnostics") },
+                title = { Text(stringResource(R.string.settings_diagnostics)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = onShare, enabled = uiState is DiagnosticsUiState.Ready) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share report")
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.settings_share_report))
                     }
                 },
             )
@@ -104,64 +111,76 @@ internal fun DiagnosticsContent(
 
 @Composable
 private fun ReportList(report: DiagnosticsReport, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    val res = LocalResources.current
     LazyColumn(modifier.fillMaxSize()) {
         item {
             Text(
-                "Problems Taskmonium noticed on this phone. Nothing leaves the phone unless you share the report; " +
-                    "it holds no usage, goals or health data, only app and job states and code locations.",
+                stringResource(R.string.settings_diag_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        item { SectionHeader("This phone") }
-        item { ListItem(content = { Text("App version") }, supportingContent = { Text(report.appVersion) }) }
+        item { SectionHeader(stringResource(R.string.settings_this_phone)) }
         item {
             ListItem(
-                content = { Text("Android") },
-                supportingContent = { Text("${report.androidRelease} (API ${report.sdkInt}) · ${report.device}") },
+                content = { Text(stringResource(R.string.settings_app_version)) },
+                supportingContent = { Text(report.appVersion) },
             )
         }
         item {
             ListItem(
-                content = { Text("Usage last copied") },
-                supportingContent = { Text(time(report.lastIngestedAtMillis)) },
+                content = { Text(stringResource(R.string.settings_android)) },
+                supportingContent = {
+                    val sdk = report.sdkInt
+                    Text(stringResource(R.string.settings_android_value, report.androidRelease, sdk, report.device))
+                },
             )
         }
         item {
             ListItem(
-                content = { Text("Background activity") },
-                supportingContent = { Text(bucketText(report.standbyBucket)) },
+                content = { Text(stringResource(R.string.settings_usage_copied)) },
+                supportingContent = { Text(time(res, report.lastIngestedAtMillis)) },
             )
         }
         item {
             ListItem(
-                content = { Text("Database size") },
+                content = { Text(stringResource(R.string.settings_background_activity)) },
+                supportingContent = { Text(bucketText(res, report.standbyBucket)) },
+            )
+        }
+        item {
+            ListItem(
+                content = { Text(stringResource(R.string.settings_db_size)) },
                 supportingContent = { Text(formatBytes(report.databaseSizeBytes)) },
             )
         }
         item { HorizontalDivider() }
-        item { SectionHeader("Background jobs") }
-        if (report.workers.isEmpty()) item { ListItem(content = { Text("No runs recorded yet") }) }
+        item { SectionHeader(stringResource(R.string.settings_background_jobs)) }
+        if (report.workers.isEmpty()) item { ListItem(content = { Text(stringResource(R.string.settings_no_runs)) }) }
         items(report.workers, key = { it.name }) { WorkerRow(it) }
         item { HorizontalDivider() }
-        item { SectionHeader("Crashes") }
-        if (report.crashes.isEmpty()) item { ListItem(content = { Text("None recorded") }) }
+        item { SectionHeader(stringResource(R.string.settings_crashes)) }
+        if (report.crashes.isEmpty()) {
+            item { ListItem(content = { Text(stringResource(R.string.settings_none_recorded)) }) }
+        }
         items(report.crashes, key = { "crash-${it.timeMillis}" }) { crash ->
             ListItem(
                 content = { Text(crash.trace.lineSequence().firstOrNull().orEmpty().substringAfterLast('.')) },
-                supportingContent = { Text("${time(crash.timeMillis)} · ${crash.thread}") },
+                supportingContent = { Text("${time(res, crash.timeMillis)} · ${crash.thread}") },
             )
         }
         item { HorizontalDivider() }
-        item { SectionHeader("Stopped by Android") }
-        if (report.exits.isEmpty()) item { ListItem(content = { Text("Nothing recorded") }) }
+        item { SectionHeader(stringResource(R.string.settings_stopped_by_android)) }
+        if (report.exits.isEmpty()) {
+            item { ListItem(content = { Text(stringResource(R.string.settings_nothing_recorded)) }) }
+        }
         items(report.exits, key = { "exit-${it.timeMillis}-${it.reason}" }) { exit ->
-            ListItem(content = { Text(exit.reason) }, supportingContent = { Text(time(exit.timeMillis)) })
+            ListItem(content = { Text(exit.reason) }, supportingContent = { Text(time(res, exit.timeMillis)) })
         }
         item {
             TextButton(onClick = onClear, modifier = Modifier.padding(8.dp)) {
-                Text("Clear crashes and job results")
+                Text(stringResource(R.string.settings_clear_diag))
             }
         }
     }
@@ -169,37 +188,36 @@ private fun ReportList(report: DiagnosticsReport, onClear: () -> Unit, modifier:
 
 @Composable
 private fun WorkerRow(status: WorkerStatus) {
-    val outcome = when (status.lastOutcome) {
-        WorkOutcome.SUCCESS -> "OK"
-        WorkOutcome.RETRY -> "failed, will retry"
-        WorkOutcome.FAILURE -> "failed"
-        null -> "not run"
-    }
     ListItem(
         content = { Text(status.name) },
-        supportingContent = {
-            Text(
-                "Last run ${time(status.lastRunMillis)}: $outcome" +
-                    (status.lastFailureMillis?.let { "\nLast failure ${time(it)} (${status.lastError})" } ?: ""),
-            )
-        },
+        supportingContent = { Text(workerText(LocalResources.current, status)) },
     )
 }
 
-/** RES-05: what the standby bucket means for history. */
-private fun bucketText(bucket: String?): String = when (bucket) {
-    null -> "Unknown"
-
-    "Rare", "Restricted" ->
-        "$bucket: Android runs Taskmonium's background work about once a day or less. Open the app now and then " +
-            "so no usage is lost."
-
-    else -> "$bucket: background work runs normally"
+internal fun workerText(res: Resources, status: WorkerStatus): String {
+    val outcome = res.getString(
+        when (status.lastOutcome) {
+            WorkOutcome.SUCCESS -> R.string.settings_outcome_ok
+            WorkOutcome.RETRY -> R.string.settings_outcome_retry
+            WorkOutcome.FAILURE -> R.string.settings_outcome_failed
+            null -> R.string.settings_outcome_not_run
+        },
+    )
+    val run = res.getString(R.string.settings_last_run, time(res, status.lastRunMillis), outcome)
+    val failure = status.lastFailureMillis ?: return run
+    return res.getString(R.string.settings_last_failure, run, time(res, failure), status.lastError)
 }
 
-private fun time(millis: Long?): String = millis?.let {
-    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(TIME)
-} ?: "never"
+/** RES-05: what the standby bucket means for history. */
+private fun bucketText(res: Resources, bucket: String?): String = when (bucket) {
+    null -> res.getString(R.string.settings_bucket_unknown)
+    "Rare", "Restricted" -> res.getString(R.string.settings_bucket_rare, bucket)
+    else -> res.getString(R.string.settings_bucket_normal, bucket)
+}
+
+private fun time(res: Resources, millis: Long?): String = millis?.let {
+    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(TIME.withLocale(res.configuration.locales[0]))
+} ?: res.getString(R.string.settings_never)
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 

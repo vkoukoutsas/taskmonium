@@ -284,4 +284,61 @@
         <item quantity="one">%1$s entry</item>
         <item quantity="other">%1$s entries</item>
     </plurals>
+
+    <string name="settings_hidden_apps_empty_body">Hide an app from its detail screen to leave it out of totals. Its history is kept.</string>
+    <string name="settings_hidden_intro">Hidden apps are left out of totals and lists. Their history is kept: showing an app again brings back all of it.</string>
+    <string name="settings_hidden_by_you">Hidden by you</string>
+    <string name="settings_hidden_by_default">Hidden by default</string>
+    <string name="settings_shown_by_you">Shown by you</string>
+    <string name="settings_launcher_system">Launcher or system component</string>
+    <string name="settings_show">Show</string>
+    <string name="settings_hide_again">Hide again</string>
+    <string name="settings_not_installed">Not installed</string>
+    <string name="settings_undo">Undo</string>
+    <string name="settings_msg_counts_again">%1$s counts again</string>
+    <string name="settings_msg_hidden_again">%1$s is hidden again</string>
+    <string name="settings_msg_reset">%1$s reset</string>
+
+    <string name="settings_every_app_tracked">Every app is tracked</string>
+    <string name="settings_every_app_tracked_body">To stop tracking an app, open it and choose Stop tracking from the menu.</string>
+    <string name="settings_not_tracked_intro">Taskmonium stores no sessions, opens or category for these apps. Daily totals, where kept, are shown under Other. Tracking again starts now: earlier detail does not come back.</string>
+    <string name="settings_erase_title">Erase %1$s\'s daily totals?</string>
+    <string name="settings_erase_body">The time per day kept for this app is deleted from this phone and nothing more is stored until you track it again. Exports you made earlier and backups are not changed.</string>
+    <string name="settings_erase">Erase</string>
+    <string name="settings_track_again">Track again</string>
+    <string name="settings_mode_daily_totals">Daily totals kept</string>
+    <string name="settings_mode_exclude">Nothing stored</string>
+    <string name="settings_mode_tracked">Tracked</string>
+    <string name="settings_policy">%1$s · since %2$s</string>
+    <string name="settings_policy_not_installed">%1$s · since %2$s · not installed</string>
+    <string name="settings_msg_change_failed">Couldn\'t change %1$s. Nothing was changed.</string>
+    <string name="settings_msg_tracked_again">%1$s is tracked again from now on</string>
+    <string name="settings_msg_erased">%1$s\'s daily totals were deleted</string>
+
+    <string name="settings_share_report">Share report</string>
+    <string name="settings_diag_subject">Taskmonium diagnostics</string>
+    <string name="settings_diag_intro">Problems Taskmonium noticed on this phone. Nothing leaves the phone unless you share the report; it holds no usage, goals or health data, only app and job states and code locations.</string>
+    <string name="settings_this_phone">This phone</string>
+    <string name="settings_app_version">App version</string>
+    <string name="settings_android">Android</string>
+    <string name="settings_android_value">%1$s (API %2$d) · %3$s</string>
+    <string name="settings_usage_copied">Usage last copied</string>
+    <string name="settings_background_activity">Background activity</string>
+    <string name="settings_background_jobs">Background jobs</string>
+    <string name="settings_no_runs">No runs recorded yet</string>
+    <string name="settings_crashes">Crashes</string>
+    <string name="settings_none_recorded">None recorded</string>
+    <string name="settings_stopped_by_android">Stopped by Android</string>
+    <string name="settings_nothing_recorded">Nothing recorded</string>
+    <string name="settings_clear_diag">Clear crashes and job results</string>
+    <string name="settings_outcome_ok">OK</string>
+    <string name="settings_outcome_retry">failed, will retry</string>
+    <string name="settings_outcome_failed">failed</string>
+    <string name="settings_outcome_not_run">not run</string>
+    <string name="settings_last_run">Last run %1$s: %2$s</string>
+    <string name="settings_last_failure">%1$s\nLast failure %2$s (%3$s)</string>
+    <string name="settings_bucket_unknown">Unknown</string>
+    <string name="settings_bucket_rare">%1$s: Android runs Taskmonium\'s background work about once a day or less. Open the app now and then so no usage is lost.</string>
+    <string name="settings_bucket_normal">%1$s: background work runs normally</string>
+    <string name="settings_never">never</string>
 </resources>

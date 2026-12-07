@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,7 +49,10 @@ import java.time.format.FormatStyle
 internal fun NotTrackedAppsScreen(onBack: () -> Unit, viewModel: NotTrackedAppsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
+    val res = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbar.showSnackbar(notTrackedMessageText(res, it), withDismissAction = true) }
+    }
     NotTrackedAppsContent(uiState, viewModel::onEvent, onBack, snackbar)
 }
 
@@ -63,10 +69,13 @@ internal fun NotTrackedAppsContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Not tracked apps") },
+                title = { Text(stringResource(R.string.settings_not_tracked_apps)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                        )
                     }
                 },
             )
@@ -81,15 +90,15 @@ internal fun NotTrackedAppsContent(
             is NotTrackedAppsUiState.Success -> if (uiState.apps.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.Block,
-                    title = "Every app is tracked",
-                    body = "To stop tracking an app, open it and choose Stop tracking from the menu.",
+                    title = stringResource(R.string.settings_every_app_tracked),
+                    body = stringResource(R.string.settings_every_app_tracked_body),
                     modifier = Modifier.padding(padding),
                 )
             } else {
                 LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                     item {
                         Text(
-                            NOT_TRACKED_INTRO,
+                            stringResource(R.string.settings_not_tracked_intro),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -105,17 +114,19 @@ internal fun NotTrackedAppsContent(
     confirmErase?.let { app ->
         AlertDialog(
             onDismissRequest = { confirmErase = null },
-            title = { Text("Erase ${app.displayName}'s daily totals?") },
-            text = { Text(ERASE_CONFIRM_TEXT) },
+            title = { Text(stringResource(R.string.settings_erase_title, app.displayName)) },
+            text = { Text(stringResource(R.string.settings_erase_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmErase = null
                         onEvent(NotTrackedAppsEvent.EraseAndExclude(app))
                     },
-                ) { Text("Erase") }
+                ) { Text(stringResource(R.string.settings_erase)) }
             },
-            dismissButton = { TextButton(onClick = { confirmErase = null }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmErase = null }) { Text(stringResource(R.string.settings_cancel)) }
+            },
         )
     }
 }
@@ -124,34 +135,41 @@ internal fun NotTrackedAppsContent(
 private fun PolicyRow(app: TrackingPolicy, onEvent: (NotTrackedAppsEvent) -> Unit, onErase: () -> Unit) {
     ListItem(
         content = { Text(app.displayName) },
-        supportingContent = { Text(policyText(app)) },
+        supportingContent = { Text(policyText(LocalResources.current, app)) },
         leadingContent = { AppIcon(packageName = app.packageName, modifier = Modifier.padding(4.dp)) },
         trailingContent = {
             Row {
-                if (app.mode == TrackingMode.DAILY_TOTALS) TextButton(onClick = onErase) { Text("Erase") }
-                TextButton(onClick = { onEvent(NotTrackedAppsEvent.TrackAgain(app)) }) { Text("Track again") }
+                if (app.mode == TrackingMode.DAILY_TOTALS) {
+                    TextButton(onClick = onErase) { Text(stringResource(R.string.settings_erase)) }
+                }
+                TextButton(onClick = { onEvent(NotTrackedAppsEvent.TrackAgain(app)) }) {
+                    Text(stringResource(R.string.settings_track_again))
+                }
             }
         },
     )
 }
 
-/** "Daily totals kept · since 7 Dec 2026"; the package is added when the app is not installed. */
-internal fun policyText(app: TrackingPolicy, zone: ZoneId = ZoneId.systemDefault()): String {
-    val mode = when (app.mode) {
-        TrackingMode.DAILY_TOTALS -> "Daily totals kept"
-        TrackingMode.EXCLUDE -> "Nothing stored"
-        TrackingMode.TRACKED -> "Tracked"
-    }
+/** "Daily totals kept · since 7 Dec 2026"; "not installed" is added when the app is gone. */
+internal fun policyText(res: Resources, app: TrackingPolicy, zone: ZoneId = ZoneId.systemDefault()): String {
+    val mode = res.getString(
+        when (app.mode) {
+            TrackingMode.DAILY_TOTALS -> R.string.settings_mode_daily_totals
+            TrackingMode.EXCLUDE -> R.string.settings_mode_exclude
+            TrackingMode.TRACKED -> R.string.settings_mode_tracked
+        },
+    )
     val since = Instant.ofEpochMilli(app.effectiveMs).atZone(zone).toLocalDate()
-        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-    val notInstalled = if (app.label == null) " · not installed" else ""
-    return "$mode · since $since$notInstalled"
+        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(res.configuration.locales[0]))
+    val id = if (app.label == null) R.string.settings_policy_not_installed else R.string.settings_policy
+    return res.getString(id, mode, since)
 }
 
-internal const val NOT_TRACKED_INTRO =
-    "Taskmonium stores no sessions, opens or category for these apps. Daily totals, where kept, are shown under " +
-        "Other. Tracking again starts now: earlier detail does not come back."
-
-internal const val ERASE_CONFIRM_TEXT =
-    "The time per day kept for this app is deleted from this phone and nothing more is stored until you track it " +
-        "again. Exports you made earlier and backups are not changed."
+internal fun notTrackedMessageText(res: Resources, message: NotTrackedMessage): String = res.getString(
+    when (message.kind) {
+        NotTrackedMessage.Kind.FAILED -> R.string.settings_msg_change_failed
+        NotTrackedMessage.Kind.TRACKED_AGAIN -> R.string.settings_msg_tracked_again
+        NotTrackedMessage.Kind.ERASED -> R.string.settings_msg_erased
+    },
+    message.appName,
+)

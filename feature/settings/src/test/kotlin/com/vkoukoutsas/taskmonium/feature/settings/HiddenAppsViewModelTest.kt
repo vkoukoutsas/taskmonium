@@ -72,7 +72,8 @@ class HiddenAppsViewModelTest {
         vm.messages.test {
             vm.onEvent(HiddenAppsEvent.Show(game))
             val message = awaitItem()
-            assertThat(message.text).contains("Game")
+            assertThat(message.appLabel).isEqualTo("Game")
+            assertThat(message.change).isEqualTo(HiddenAppsMessage.Change.COUNTS_AGAIN)
             assertThat(message.undo).isEqualTo(HiddenAppsEvent.Undo("game", previousChoice = true))
 
             vm.onEvent(message.undo)

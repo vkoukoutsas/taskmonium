@@ -44,8 +44,10 @@ sealed interface HiddenAppsEvent {
     data class Undo(val packageName: String, val previousChoice: Boolean?) : HiddenAppsEvent
 }
 
-/** One-off message for the snackbar, with the event that undoes the change. */
-data class HiddenAppsMessage(val text: String, val undo: HiddenAppsEvent.Undo)
+/** One-off message for the snackbar, with the event that undoes the change; the screen words it (I18N-01). */
+data class HiddenAppsMessage(val change: Change, val appLabel: String, val undo: HiddenAppsEvent.Undo) {
+    enum class Change { COUNTS_AGAIN, HIDDEN_AGAIN, RESET }
+}
 
 @HiltViewModel
 class HiddenAppsViewModel @Inject constructor(private val appRepository: AppRepository) : ViewModel() {
@@ -67,14 +69,18 @@ class HiddenAppsViewModel @Inject constructor(private val appRepository: AppRepo
             is HiddenAppsEvent.Show -> change(
                 event.app,
                 newChoice = if (event.app.isExcludedByDefault) false else null,
-                text = "${event.app.label} counts again",
+                change = HiddenAppsMessage.Change.COUNTS_AGAIN,
             )
 
-            is HiddenAppsEvent.ResetToDefault -> {
-                val label = event.app.label
-                val text = if (event.app.isExcludedByDefault) "$label is hidden again" else "$label reset"
-                change(event.app, newChoice = null, text = text)
-            }
+            is HiddenAppsEvent.ResetToDefault -> change(
+                event.app,
+                newChoice = null,
+                change = if (event.app.isExcludedByDefault) {
+                    HiddenAppsMessage.Change.HIDDEN_AGAIN
+                } else {
+                    HiddenAppsMessage.Change.RESET
+                },
+            )
 
             is HiddenAppsEvent.Undo -> viewModelScope.launch {
                 appRepository.setExcluded(event.packageName, event.previousChoice)
@@ -82,11 +88,11 @@ class HiddenAppsViewModel @Inject constructor(private val appRepository: AppRepo
         }
     }
 
-    private fun change(app: TrackedApp, newChoice: Boolean?, text: String) {
+    private fun change(app: TrackedApp, newChoice: Boolean?, change: HiddenAppsMessage.Change) {
         val previousChoice = if (app.hasUserChoice) app.isExcluded else null
         viewModelScope.launch {
             appRepository.setExcluded(app.packageName, newChoice)
-            _messages.send(HiddenAppsMessage(text, HiddenAppsEvent.Undo(app.packageName, previousChoice)))
+            _messages.send(HiddenAppsMessage(change, app.label, HiddenAppsEvent.Undo(app.packageName, previousChoice)))
         }
     }
 }

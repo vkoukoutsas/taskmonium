@@ -284,4 +284,61 @@
         <item quantity="one">%1$s καταχώριση</item>
         <item quantity="other">%1$s καταχωρίσεις</item>
     </plurals>
+
+    <string name="settings_hidden_apps_empty_body">Κρύψτε μια εφαρμογή από τη σελίδα της για να μη μετρά στα σύνολα. Το ιστορικό της διατηρείται.</string>
+    <string name="settings_hidden_intro">Οι κρυφές εφαρμογές δεν μετρούν στα σύνολα και τις λίστες. Το ιστορικό τους διατηρείται: αν εμφανίσετε ξανά μια εφαρμογή, επιστρέφει ολόκληρο.</string>
+    <string name="settings_hidden_by_you">Κρυμμένες από εσάς</string>
+    <string name="settings_hidden_by_default">Κρυφές από προεπιλογή</string>
+    <string name="settings_shown_by_you">Εμφανίζονται από εσάς</string>
+    <string name="settings_launcher_system">Launcher ή στοιχείο συστήματος</string>
+    <string name="settings_show">Εμφάνιση</string>
+    <string name="settings_hide_again">Ξανά απόκρυψη</string>
+    <string name="settings_not_installed">Δεν είναι εγκατεστημένη</string>
+    <string name="settings_undo">Αναίρεση</string>
+    <string name="settings_msg_counts_again">Το %1$s μετρά ξανά</string>
+    <string name="settings_msg_hidden_again">Το %1$s είναι ξανά κρυφό</string>
+    <string name="settings_msg_reset">Το %1$s επανήλθε</string>
+
+    <string name="settings_every_app_tracked">Όλες οι εφαρμογές καταγράφονται</string>
+    <string name="settings_every_app_tracked_body">Για να σταματήσει η καταγραφή μιας εφαρμογής, ανοίξτε τη και επιλέξτε Διακοπή καταγραφής από το μενού.</string>
+    <string name="settings_not_tracked_intro">Το Taskmonium δεν αποθηκεύει συνεδρίες, ανοίγματα ή κατηγορία για αυτές τις εφαρμογές. Τα ημερήσια σύνολα, όπου κρατιούνται, εμφανίζονται στο Άλλα. Η νέα καταγραφή ξεκινά από τώρα: η παλαιότερη λεπτομέρεια δεν επιστρέφει.</string>
+    <string name="settings_erase_title">Διαγραφή των ημερήσιων συνόλων του %1$s;</string>
+    <string name="settings_erase_body">Ο χρόνος ανά ημέρα που κρατιέται για αυτή την εφαρμογή διαγράφεται από το τηλέφωνο και δεν αποθηκεύεται τίποτα άλλο μέχρι να την καταγράψετε ξανά. Οι παλαιότερες εξαγωγές και τα αντίγραφα δεν αλλάζουν.</string>
+    <string name="settings_erase">Διαγραφή</string>
+    <string name="settings_track_again">Ξανά καταγραφή</string>
+    <string name="settings_mode_daily_totals">Κρατιούνται ημερήσια σύνολα</string>
+    <string name="settings_mode_exclude">Δεν αποθηκεύεται τίποτα</string>
+    <string name="settings_mode_tracked">Καταγράφεται</string>
+    <string name="settings_policy">%1$s · από %2$s</string>
+    <string name="settings_policy_not_installed">%1$s · από %2$s · δεν είναι εγκατεστημένη</string>
+    <string name="settings_msg_change_failed">Δεν ήταν δυνατή η αλλαγή του %1$s. Δεν άλλαξε τίποτα.</string>
+    <string name="settings_msg_tracked_again">Το %1$s καταγράφεται ξανά από τώρα</string>
+    <string name="settings_msg_erased">Τα ημερήσια σύνολα του %1$s διαγράφηκαν</string>
+
+    <string name="settings_share_report">Κοινοποίηση αναφοράς</string>
+    <string name="settings_diag_subject">Διαγνωστικά Taskmonium</string>
+    <string name="settings_diag_intro">Προβλήματα που εντόπισε το Taskmonium σε αυτό το τηλέφωνο. Τίποτα δεν φεύγει από το τηλέφωνο αν δεν κοινοποιήσετε την αναφορά· δεν περιέχει χρήση, στόχους ή δεδομένα υγείας, μόνο καταστάσεις εφαρμογής και εργασιών και θέσεις κώδικα.</string>
+    <string name="settings_this_phone">Αυτό το τηλέφωνο</string>
+    <string name="settings_app_version">Έκδοση εφαρμογής</string>
+    <string name="settings_android">Android</string>
+    <string name="settings_android_value">%1$s (API %2$d) · %3$s</string>
+    <string name="settings_usage_copied">Τελευταία αντιγραφή χρήσης</string>
+    <string name="settings_background_activity">Δραστηριότητα παρασκηνίου</string>
+    <string name="settings_background_jobs">Εργασίες παρασκηνίου</string>
+    <string name="settings_no_runs">Δεν έχουν καταγραφεί εκτελέσεις ακόμη</string>
+    <string name="settings_crashes">Σφάλματα</string>
+    <string name="settings_none_recorded">Δεν καταγράφηκε κανένα</string>
+    <string name="settings_stopped_by_android">Τερματισμοί από το Android</string>
+    <string name="settings_nothing_recorded">Δεν καταγράφηκε τίποτα</string>
+    <string name="settings_clear_diag">Εκκαθάριση σφαλμάτων και αποτελεσμάτων εργασιών</string>
+    <string name="settings_outcome_ok">OK</string>
+    <string name="settings_outcome_retry">απέτυχε, θα ξαναδοκιμάσει</string>
+    <string name="settings_outcome_failed">απέτυχε</string>
+    <string name="settings_outcome_not_run">δεν εκτελέστηκε</string>
+    <string name="settings_last_run">Τελευταία εκτέλεση %1$s: %2$s</string>
+    <string name="settings_last_failure">%1$s\nΤελευταία αποτυχία %2$s (%3$s)</string>
+    <string name="settings_bucket_unknown">Άγνωστη</string>
+    <string name="settings_bucket_rare">%1$s: το Android εκτελεί τις εργασίες παρασκηνίου του Taskmonium περίπου μία φορά την ημέρα ή λιγότερο. Ανοίγετε την εφαρμογή πού και πού ώστε να μη χαθεί χρήση.</string>
+    <string name="settings_bucket_normal">%1$s: οι εργασίες παρασκηνίου εκτελούνται κανονικά</string>
+    <string name="settings_never">ποτέ</string>
 </resources>
