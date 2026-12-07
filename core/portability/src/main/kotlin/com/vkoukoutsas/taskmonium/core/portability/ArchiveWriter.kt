@@ -16,7 +16,8 @@ import java.util.zip.ZipOutputStream
  * bounded however long the history is. Each file's SHA-256, size and row count is recorded as it is written, and
  * [finish] writes the manifest last. Closing [out] stays the caller's job.
  *
- * Entries get a fixed timestamp, so the same data always gives the same archive bytes.
+ * Entries get a fixed timestamp, so the same data always gives the same archive bytes. Free-text CSV columns carry
+ * the formula guard of §4.1 ([Csv.guard]); [ArchiveReader] takes it off again.
  */
 @Suppress("TooManyFunctions") // one writer per file of the format
 class ArchiveWriter(out: OutputStream) : Closeable {
@@ -53,7 +54,8 @@ class ArchiveWriter(out: OutputStream) : Closeable {
     fun writeGoalEntries(rows: List<GoalEntryRow>) {
         val sorted = rows.sortedWith(compareBy({ it.day }, { it.loggedAtMs }, { it.uid }))
         writeCsv(ExportFormat.GOAL_ENTRIES, ExportFormat.GOAL_ENTRY_COLUMNS, sorted) {
-            listOf(it.uid, it.ruleUid, it.day.toString(), it.loggedAtMs.toString(), it.amount.toString(), it.note)
+            val note = Csv.guard(it.note)
+            listOf(it.uid, it.ruleUid, it.day.toString(), it.loggedAtMs.toString(), it.amount.toString(), note)
         }
     }
 
@@ -72,7 +74,7 @@ class ArchiveWriter(out: OutputStream) : Closeable {
                 it.metByPartUid,
                 it.source,
                 it.computedAtMs.toString(),
-                it.definition,
+                Csv.guard(it.definition),
             )
         }
     }
@@ -132,12 +134,12 @@ class ArchiveWriter(out: OutputStream) : Closeable {
         endZoneOffsetSeconds?.toString(),
         hcType.toString(),
         activity,
-        title,
+        Csv.guard(title),
         sourcePackage,
         recordingMethod?.toString(),
         activeMs.toString(),
         lastModifiedMs.toString(),
-        notes,
+        Csv.guard(notes),
         deviceType?.toString(),
         if (hasRoute) "1" else "0",
         plannedSessionId,
@@ -152,19 +154,20 @@ class ArchiveWriter(out: OutputStream) : Closeable {
             listOf(
                 it.hcId, it.recordType, it.startMs.toString(), it.endMs.toString(),
                 it.startZoneOffsetSeconds?.toString(), it.endZoneOffsetSeconds?.toString(), it.sourcePackage,
-                it.recordingMethod?.toString(), it.deviceType?.toString(), it.title, it.notes, it.payload,
+                it.recordingMethod?.toString(), it.deviceType?.toString(), Csv.guard(it.title), Csv.guard(it.notes),
+                Csv.guard(it.payload),
                 it.lastModifiedMs.toString(), it.deletedInHcMs?.toString(),
             )
         }
         val values = tables.values.sortedWith(compareBy({ it.hcId }, { it.field }))
         writeIfAny(ExportFormat.HEALTH_VALUES, ExportFormat.HEALTH_VALUE_COLUMNS, values) {
-            listOf(it.hcId, it.field, it.numValue?.toString(), it.textValue)
+            listOf(it.hcId, it.field, it.numValue?.toString(), Csv.guard(it.textValue))
         }
         val sleep = tables.sleep.sortedWith(compareBy({ it.startMs }, { it.hcId }))
         writeIfAny(ExportFormat.SLEEP_SESSIONS, ExportFormat.SLEEP_SESSION_COLUMNS, sleep) {
             listOf(
                 it.hcId, it.startMs.toString(), it.endMs.toString(), it.startZoneOffsetSeconds?.toString(),
-                it.endZoneOffsetSeconds?.toString(), it.title, it.notes, it.sourcePackage,
+                it.endZoneOffsetSeconds?.toString(), Csv.guard(it.title), Csv.guard(it.notes), it.sourcePackage,
                 it.recordingMethod?.toString(), it.deviceType?.toString(), it.lastModifiedMs.toString(),
                 it.deletedInHcMs?.toString(),
             )

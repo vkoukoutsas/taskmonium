@@ -140,6 +140,31 @@ device_id,package_name,start_ms,end_ms,day
   treat a row that starts exactly where a row of the same device and app ends as a continuation.
 - Hidden apps **are** included (with their hidden flag in `apps.json`); readers decide whether to filter.
 
+### 4.1 Free text and the formula guard (REV-14, SEC-05)
+
+Spreadsheets run a cell as a formula when it starts with `=`, `+`, `-` or `@`, and some also after a leading tab or
+carriage return (CSV injection). So that opening an export can't run anything, **free-text columns** carry a guard:
+
+| File | Free-text columns |
+|------|-------------------|
+| `goal_entries.csv` | `note` |
+| `rule_results.csv` | `definition` |
+| `activity_sessions.csv` | `title`, `notes` |
+| `health_records.csv` | `title`, `notes`, `payload` |
+| `health_record_values.csv` | `text_value` |
+| `sleep_sessions.csv` | `title`, `notes` |
+
+- **Writing:** a value whose first character, after any leading `'`s, is one of `=` `+` `-` `@` TAB (U+0009) or CR
+  (U+000D) is written with one more `'` in front (`=SUM(A1)` → `'=SUM(A1)`, `'=x` → `''=x`). Every other value is
+  written unchanged (`plain`, `'quoted'`, `a=b`, `{"kg":72.5}`). Then the usual RFC 4180 quoting applies.
+- **Reading:** a value that starts with `'` and whose first character after its leading `'`s is one of those six loses
+  its first `'`; every other value is read unchanged. Reading undoes writing exactly, so a value round-trips byte for
+  byte. Empty still means none.
+- Only the columns above are guarded. Ids, keys, package names, days and numbers (`-3600` in a zone offset) are never
+  changed. Other tools reading these columns should apply the reading rule to get the original text.
+- Files written before REV-14 have no guard; a free-text value there that starts with `'` followed by one of the six
+  characters loses its first `'` when read by a newer reader.
+
 ## 5. `apps.json`, `categories.json`, `rules.json`
 
 ```json
@@ -200,7 +225,7 @@ e0000000-0000-4000-8000-000000000001,a1f0c9e2-0000-4000-8000-000000000002,2026-1
 | `day` | Local day the entry counts for (may be backdated) |
 | `logged_at_ms` | When it was recorded (epoch ms) |
 | `amount` | Integer in the goal's unit (1 for a check) |
-| `note` | Optional text; empty = none |
+| `note` | Optional text; empty = none. Free text with the formula guard (§4.1) |
 
 ### `rule_results.csv` (additive, 2026-12)
 
@@ -221,7 +246,7 @@ a1f0c9e2-0000-4000-8000-000000000002,PERIOD,2026-11-30,2026-11-30,MET,2,2,,BACKF
 | `met_by_part_uid` | For a combined "any" goal, the part that reached it; empty otherwise |
 | `source` | `FINAL`, `BACKFILL` (worked out from history) or `RECALC` (recalculated on request) |
 | `computed_at_ms` | When it was worked out (epoch ms) |
-| `definition` | The goal's definition when it was worked out, as JSON |
+| `definition` | The goal's definition when it was worked out, as JSON. Formula guard as free text (§4.1) |
 
 ### `achievements.json` and `goal_groups.json` (additive, 2026-12)
 
@@ -253,16 +278,26 @@ a1f0c9e2-0000-4000-8000-000000000002,PERIOD,2026-11-30,2026-11-30,MET,2,2,,BACKF
 
 A reader checks the whole archive before using any of it (`ArchiveReader`), and refuses it on the first problem:
 
-- **Bounds:** at most 2,000 entries and 256 MB unpacked (defaults); entry names must be relative, without `..`, `.`,
-  `\` or `:`, and unique.
+- **Bounds:** at most 2,000 entries and 256 MB unpacked (defaults); folder entries count toward the 2,000 too. Entry
+  names must be relative, without `..`, `.`, `\` or `:`, and unique.
+- **Memory:** the zip is read once, as a stream. Each entry is hashed, counted and parsed while it is unpacked, and
+  only its parsed rows are kept, never its bytes or decoded text. As the manifest comes last, the hashes, sizes, row
+  counts and any error in a file are checked once it has been read, and nothing is returned before that.
 - **Manifest:** present, `format` = `taskmonium-export`, `formatVersion` between 1 and the reader's version,
   `encryption` `null`, `exportedAt` an instant, device ids unique, `sourceDevice` listed in `devices`, every coverage
   window for a listed device and not empty.
-- **Files:** every listed file present with its size, SHA-256 and row count. Unlisted files are ignored.
+- **Files:** every listed file present with its size and SHA-256; every CSV it reads (`goal_entries.csv` included)
+  with the manifest's `rows`. Unlisted files are ignored, even if they don't parse.
+- **CSV syntax:** RFC 4180 as in §4; a quoted field must be followed by a comma, a line end or the end of the file
+  (`"a"b` is refused), and a quote may not appear inside an unquoted field.
 - **Rows:** required CSV columns present (extra columns ignored, by name); sessions have a package, `end_ms > start_ms`,
-  a `day` in their month file and a listed device; identity keys unique; numbers, days and instants parse.
-- **References:** an app's category, a rule's category and an entry's goal exist in the archive; colors are
-  `#AARRGGBB`.
+  a `day` in their month file and a listed device; identity keys unique; numbers, days and instants parse. Integer
+  columns (`amount`, zone offsets, `hc_type`, `recording_method`, `device_type`, `stage`) must fit a 32-bit signed
+  integer and are refused, never truncated, when they don't. Activity sessions, health records, sleep sessions and
+  sleep stages have `end_ms >= start_ms`; a goal window or a rule's `period` has its start day on or before its end
+  day.
+- **References:** an app's category, a rule's category, a combined goal's `parts` and an entry's goal exist in the
+  archive; colors are `#AARRGGBB`.
 
 ### 6.2 Importing (Android, DATA-08)
 
