@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.vkoukoutsas.taskmonium.core.database.SensitiveHealthDatabase
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
@@ -47,18 +48,18 @@ internal object DatabaseModule {
 
     @Provides
     @Singleton
-    fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase {
-        // RES-02: an older file is copied before Room migrates it, so a failed migration can be redone.
-        DatabaseFiles.copyBeforeUpgrade(context)
-        return Room.databaseBuilder(context, TaskmoniumDatabase::class.java, DatabaseFiles.NAME)
+    fun providesDatabase(@ApplicationContext context: Context): TaskmoniumDatabase =
+        Room.databaseBuilder(context, TaskmoniumDatabase::class.java, DatabaseFiles.NAME)
             .addMigrations(*ALL_MIGRATIONS)
-            // RES-01: a damaged file is moved aside, never deleted.
-            .openHelperFactory(KeepDamagedOpenHelperFactory(context))
+            // RES-02 + RES-01: copy older DB before Room migrates it (off main thread on first open),
+            // and move damaged files aside instead of deleting them.
+            .openHelperFactory(
+                CopyBeforeUpgradeOpenHelperFactory(context, KeepDamagedOpenHelperFactory(context)),
+            )
             // DNT-05: deleted rows are overwritten in the file, not only unlinked.
             .addCallback(SecureDeleteCallback)
             // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
             .build()
-    }
 
     /**
      * HCD-09: the second database for cycle tracking and sexual activity. No RES-01/02 copies: those land in folders
@@ -103,4 +104,50 @@ internal object DatabaseModule {
     @Provides fun providesUnlockEventDao(db: TaskmoniumDatabase): UnlockEventDao = db.unlockEventDao()
 
     @Provides fun providesRetentionDao(db: TaskmoniumDatabase): RetentionDao = db.retentionDao()
+}
+
+/**
+ * REV-17 / RES-02: defers [DatabaseFiles.copyBeforeUpgrade] until Room opens the SQLite file for the first time,
+ * instead of doing synchronous disk/SQLite I/O during Hilt graph creation on the main thread.
+ */
+internal class CopyBeforeUpgradeOpenHelperFactory(
+    private val context: Context,
+    private val delegate: SupportSQLiteOpenHelper.Factory,
+) : SupportSQLiteOpenHelper.Factory {
+
+    override fun create(configuration: SupportSQLiteOpenHelper.Configuration): SupportSQLiteOpenHelper =
+        CopyBeforeUpgradeOpenHelper(context, delegate.create(configuration))
+}
+
+private class CopyBeforeUpgradeOpenHelper(
+    private val context: Context,
+    private val delegate: SupportSQLiteOpenHelper,
+) : SupportSQLiteOpenHelper by delegate {
+
+    private val lock = Any()
+
+    @Volatile
+    private var checked = false
+
+    override val writableDatabase: SupportSQLiteDatabase
+        get() {
+            ensureCopiedBeforeUpgrade()
+            return delegate.writableDatabase
+        }
+
+    override val readableDatabase: SupportSQLiteDatabase
+        get() {
+            ensureCopiedBeforeUpgrade()
+            return delegate.readableDatabase
+        }
+
+    private fun ensureCopiedBeforeUpgrade() {
+        if (checked) return
+        synchronized(lock) {
+            if (!checked) {
+                DatabaseFiles.copyBeforeUpgrade(context)
+                checked = true
+            }
+        }
+    }
 }

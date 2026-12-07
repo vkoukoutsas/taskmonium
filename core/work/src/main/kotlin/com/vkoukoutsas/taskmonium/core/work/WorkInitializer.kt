@@ -28,14 +28,16 @@ import javax.inject.Inject
 class WorkInitializer @Inject constructor(
     @ApplicationContext private val context: Context,
     private val notifier: RuleNotifier,
-    private val ruleCheck: RuleCheckScheduler,
+    private val ruleCheck: dagger.Lazy<RuleCheckScheduler>,
     @ApplicationScope private val scope: CoroutineScope,
     @Dispatcher(AppDispatchers.IO) private val io: CoroutineDispatcher,
 ) {
     fun initialize() {
-        scope.launch(io) { scheduleIfChanged() }
-        // D-6: the 15-minute rule check follows the rules (only while one can notify).
-        scope.launch(io) { runCatching { ruleCheck.follow() } }
+        scope.launch(io) {
+            runCatching { scheduleIfChanged() }
+            // D-6: the 15-minute rule check follows the rules (only while one can notify).
+            runCatching { ruleCheck.get().follow() }
+        }
     }
 
     /** Enqueues the periodic work unless this app version already did. Returns whether it enqueued. */
@@ -44,7 +46,10 @@ class WorkInitializer @Inject constructor(
         val stamp = "$SCHEDULE_VERSION:${appVersionCode()}"
         if (prefs.getString(KEY_STAMP, null) == stamp) return false
         schedule()
-        prefs.edit().putString(KEY_STAMP, stamp).apply()
+        prefs.edit()
+            .putString(KEY_STAMP, stamp)
+            .remove(RuleCheckScheduler.KEY_NEEDED)
+            .apply()
         return true
     }
 
@@ -77,7 +82,7 @@ class WorkInitializer @Inject constructor(
     private fun appVersionCode(): Long =
         PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
 
-    private companion object {
+    internal companion object {
         /** Bump when a request or channel changes without an app version change (rare: debug builds). */
         const val SCHEDULE_VERSION = 3 // 3: automatic backup check (D-2)
         const val PREFS = "work_schedule"

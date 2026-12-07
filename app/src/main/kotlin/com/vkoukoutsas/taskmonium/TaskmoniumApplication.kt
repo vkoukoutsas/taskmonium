@@ -5,12 +5,18 @@ import android.content.pm.ApplicationInfo
 import android.os.StrictMode
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.ApplicationScope
+import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.common.log.AppLog
 import com.vkoukoutsas.taskmonium.core.common.log.LogLevel
 import com.vkoukoutsas.taskmonium.core.common.log.LogcatSink
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.work.WorkInitializer
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -24,9 +30,17 @@ class TaskmoniumApplication :
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
-    @Inject lateinit var workInitializer: WorkInitializer
+    @Inject lateinit var workInitializer: dagger.Lazy<WorkInitializer>
 
     @Inject lateinit var diagnostics: DiagnosticsRepository
+
+    @Inject
+    @field:ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
+    @Inject
+    @field:Dispatcher(AppDispatchers.IO)
+    lateinit var ioDispatcher: CoroutineDispatcher
 
     /** Lets WorkManager construct @HiltWorker classes (UsageIngestionWorker) with injected dependencies. */
     override val workManagerConfiguration: Configuration
@@ -38,8 +52,13 @@ class TaskmoniumApplication :
         AppLog.install(LogcatSink(if (debuggable) LogLevel.DEBUG else LogLevel.WARN))
         if (debuggable) enableStrictMode()
         super.onCreate()
+        startBackgroundInit()
+    }
+
+    internal fun startBackgroundInit() {
         diagnostics.install() // D-4: crashes are kept on this phone for Settings → Diagnostics
-        workInitializer.initialize() // periodic work and channels, off the main thread and once per version
+        // REV-17: resolve WorkInitializer (and RuleCheckScheduler / Room DB) off the main thread.
+        applicationScope.launch(ioDispatcher) { workInitializer.get().initialize() }
     }
 
     /** INFRA-10 / ARCH-10: debug builds log main-thread disk or network access and leaked closeables (no crash). */

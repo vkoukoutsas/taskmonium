@@ -26,6 +26,8 @@ class RuleCheckScheduler @Inject constructor(
         rules.observeRules().map { list -> list.any { it.canNotify } }.distinctUntilChanged()
 
     internal fun apply(needed: Boolean) {
+        val prefs = context.getSharedPreferences(WorkInitializer.PREFS, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_NEEDED) && prefs.getBoolean(KEY_NEEDED, !needed) == needed) return
         val workManager = WorkManager.getInstance(context)
         if (needed) {
             workManager.enqueueUniquePeriodicWork(
@@ -37,10 +39,15 @@ class RuleCheckScheduler @Inject constructor(
             workManager.cancelUniqueWork(RuleCheckWorker.UNIQUE_PERIODIC)
             workManager.cancelUniqueWork(RuleCheckWorker.UNIQUE_PREDICTED) // GOAL-06b
         }
+        prefs.edit().putBoolean(KEY_NEEDED, needed).apply()
     }
 
     /** Follows the rules for as long as the collecting scope lives. */
     internal suspend fun follow() {
         needed().collect { apply(it) }
+    }
+
+    internal companion object {
+        const val KEY_NEEDED = "rule_check_needed"
     }
 }
