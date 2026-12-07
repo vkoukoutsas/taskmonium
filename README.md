@@ -64,6 +64,7 @@ or create a Pixel 9 + "API 37 Google Play" virtual device in Android Studio's De
 ./gradlew spotlessApply                   # auto-format Kotlin + Gradle files (ktlint); CI runs spotlessCheck
 ./gradlew detekt                          # Kotlin static analysis (config/detekt/detekt.yml)
 ./gradlew :app:assembleRelease            # R8-minified release build (unsigned without keystore.properties)
+./gradlew assembleRelease -Ptaskmonium.composeReports=true   # Compose stability reports -> <module>/build/compose-*/
 ./gradlew pixel9Api37DebugAndroidTest     # instrumented tests on the managed Pixel 9 emulator
 ./gradlew connectedDebugAndroidTest       # instrumented tests on the connected phone
 ```
