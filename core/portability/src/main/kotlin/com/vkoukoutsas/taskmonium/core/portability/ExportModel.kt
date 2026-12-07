@@ -246,6 +246,56 @@ data class FitnessTables(
     val isEmpty: Boolean get() = hours.isEmpty() && sessions.isEmpty() && values.isEmpty()
 }
 
+/** HCD-16: a Health Connect record (weight, heart rate, ...); [payload] is its JSON detail. */
+data class HealthRecordExportRow(
+    val hcId: String,
+    val recordType: String,
+    val startMs: Long,
+    val endMs: Long,
+    val startZoneOffsetSeconds: Int?,
+    val endZoneOffsetSeconds: Int?,
+    val sourcePackage: String,
+    val recordingMethod: Int?,
+    val deviceType: Int?,
+    val title: String?,
+    val notes: String?,
+    val payload: String?,
+    val lastModifiedMs: Long,
+    val deletedInHcMs: Long?,
+)
+
+/** HCD-16: a field of a health record, a number or a text. */
+data class HealthValueRow(val hcId: String, val field: String, val numValue: Double?, val textValue: String?)
+
+/** HCD-16: a sleep session. */
+data class SleepSessionExportRow(
+    val hcId: String,
+    val startMs: Long,
+    val endMs: Long,
+    val startZoneOffsetSeconds: Int?,
+    val endZoneOffsetSeconds: Int?,
+    val title: String?,
+    val notes: String?,
+    val sourcePackage: String,
+    val recordingMethod: Int?,
+    val deviceType: Int?,
+    val lastModifiedMs: Long,
+    val deletedInHcMs: Long?,
+)
+
+/** HCD-16: a stage of a sleep session (Health Connect's stage number). */
+data class SleepStageRow(val hcId: String, val startMs: Long, val endMs: Long, val stage: Int)
+
+/** HCD-16: the health files of an archive (empty when it has none). */
+data class HealthTables(
+    val records: List<HealthRecordExportRow> = emptyList(),
+    val values: List<HealthValueRow> = emptyList(),
+    val sleep: List<SleepSessionExportRow> = emptyList(),
+    val stages: List<SleepStageRow> = emptyList(),
+) {
+    val isEmpty: Boolean get() = records.isEmpty() && values.isEmpty() && sleep.isEmpty() && stages.isEmpty()
+}
+
 /** Everything a valid archive holds, after [ArchiveReader] has checked it. */
 data class ExportArchive(
     val manifest: Manifest,
@@ -260,4 +310,5 @@ data class ExportArchive(
     val untracked: List<ExportedTrackingPolicy> = emptyList(),
     val untrackedDaily: List<UntrackedDayRow> = emptyList(),
     val fitness: FitnessTables = FitnessTables(),
+    val health: HealthTables = HealthTables(),
 )

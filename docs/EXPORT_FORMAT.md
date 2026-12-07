@@ -11,8 +11,8 @@
 > the reader still reads it.
 >
 > **What version 1 holds:** screen time sessions, apps, categories, goals and limits, the custom-goal log, and (since
-> FIT-16) fitness hours and activity sessions. Other Health Connect records are not part of it yet (HCD-16). Cycle
-> tracking and sexual activity are never exported (HCD-09, H4).
+> FIT-16) fitness hours and activity sessions, and (since HCD-16) health records and sleep. Exercise routes, laps and
+> segments are not part of it yet. Cycle tracking and sexual activity are never exported (HCD-09, H4).
 
 ## 1. Goals
 - **Open and boring:** JSON for metadata, CSV for the large table, ZIP for single-file transport. Readable by
@@ -45,6 +45,10 @@ goal_groups.json       # goal groups and their goals (ACH-07), since 2026-12
 fitness_hourly.csv     # Health Connect hourly totals (FIT-16), only when there are any
 activity_sessions.csv  # Health Connect activity sessions (FIT-16), only when there are any
 activity_session_values.csv # per-session values such as steps (FIT-16)
+health_records.csv     # other Health Connect records (HCD-16), only when there are any
+health_record_values.csv # their fields (HCD-16)
+sleep_sessions.csv     # sleep (HCD-16), only when there is any
+sleep_stages.csv       # its stages (HCD-16)
 sessions/
   2026-11.csv          # all sessions whose local day is in Nov 2026
   2026-12.csv
@@ -350,6 +354,22 @@ of Health Connect, which stays the source: after a reinstall, re-importing from 
 Import adds them only when the file was made on **this phone** (the tables have no device, so another phone's steps
 would add up with this phone's). What this phone already has wins: an hour, session or value already stored stays as
 synced; a hidden mark is added.
+
+## Health records and sleep (HCD-16, additive in version 1)
+
+Written only when the phone has such data, like the fitness files; empty means null.
+
+- `health_records.csv`: `hc_id,record_type,start_ms,end_ms,start_zone_offset_s,end_zone_offset_s,source_package,
+  recording_method,device_type,title,notes,payload,last_modified_ms,deleted_in_hc_ms`, sorted by start. `hc_id` is
+  unique; `record_type` is Taskmonium's key (`weight`, `heart_rate`, ...); `payload` is the record's JSON detail.
+- `health_record_values.csv`: `hc_id,field,num_value,text_value`; every `hc_id` is in `health_records.csv`.
+- `sleep_sessions.csv`: `hc_id,start_ms,end_ms,start_zone_offset_s,end_zone_offset_s,title,notes,source_package,
+  recording_method,device_type,last_modified_ms,deleted_in_hc_ms`.
+- `sleep_stages.csv`: `hc_id,start_ms,end_ms,stage` (Health Connect's stage number); every `hc_id` is in
+  `sleep_sessions.csv`.
+
+The sensitive database (cycle tracking, sexual activity: HCD-09) is never written, with no option to include it.
+Import treats these files like the fitness files: from this phone's archive only, and what is stored here wins.
 
 ## Open questions
 - Store the UTC offset per session (exact local time-of-day across time-zone travel)? It would be an appended CSV

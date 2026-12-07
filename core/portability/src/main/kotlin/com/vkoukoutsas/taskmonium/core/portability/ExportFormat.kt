@@ -56,6 +56,44 @@ object ExportFormat {
     )
     val ACTIVITY_VALUE_COLUMNS = listOf("hc_id", "metric", "value")
 
+    /** Additive in v1 (§7, HCD-16): other Health Connect records and sleep; never the sensitive database (H4). */
+    const val HEALTH_RECORDS = "health_records.csv"
+    const val HEALTH_VALUES = "health_record_values.csv"
+    const val SLEEP_SESSIONS = "sleep_sessions.csv"
+    const val SLEEP_STAGES = "sleep_stages.csv"
+    val HEALTH_RECORD_COLUMNS = listOf(
+        "hc_id",
+        "record_type",
+        "start_ms",
+        "end_ms",
+        "start_zone_offset_s",
+        "end_zone_offset_s",
+        "source_package",
+        "recording_method",
+        "device_type",
+        "title",
+        "notes",
+        "payload",
+        "last_modified_ms",
+        "deleted_in_hc_ms",
+    )
+    val HEALTH_VALUE_COLUMNS = listOf("hc_id", "field", "num_value", "text_value")
+    val SLEEP_SESSION_COLUMNS = listOf(
+        "hc_id",
+        "start_ms",
+        "end_ms",
+        "start_zone_offset_s",
+        "end_zone_offset_s",
+        "title",
+        "notes",
+        "source_package",
+        "recording_method",
+        "device_type",
+        "last_modified_ms",
+        "deleted_in_hc_ms",
+    )
+    val SLEEP_STAGE_COLUMNS = listOf("hc_id", "start_ms", "end_ms", "stage")
+
     val SESSION_COLUMNS = listOf("device_id", "package_name", "start_ms", "end_ms", "day")
     val GOAL_ENTRY_COLUMNS = listOf("uid", "rule_uid", "day", "logged_at_ms", "amount", "note")
     val RULE_RESULT_COLUMNS = listOf(

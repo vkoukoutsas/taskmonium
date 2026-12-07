@@ -145,6 +145,40 @@ class ArchiveWriter(out: OutputStream) : Closeable {
         hiddenAtMs?.toString(),
     )
 
+    /** HCD-16: each health file that has rows, sorted by their keys. */
+    fun writeHealth(tables: HealthTables) {
+        val records = tables.records.sortedWith(compareBy({ it.startMs }, { it.hcId }))
+        writeIfAny(ExportFormat.HEALTH_RECORDS, ExportFormat.HEALTH_RECORD_COLUMNS, records) {
+            listOf(
+                it.hcId, it.recordType, it.startMs.toString(), it.endMs.toString(),
+                it.startZoneOffsetSeconds?.toString(), it.endZoneOffsetSeconds?.toString(), it.sourcePackage,
+                it.recordingMethod?.toString(), it.deviceType?.toString(), it.title, it.notes, it.payload,
+                it.lastModifiedMs.toString(), it.deletedInHcMs?.toString(),
+            )
+        }
+        val values = tables.values.sortedWith(compareBy({ it.hcId }, { it.field }))
+        writeIfAny(ExportFormat.HEALTH_VALUES, ExportFormat.HEALTH_VALUE_COLUMNS, values) {
+            listOf(it.hcId, it.field, it.numValue?.toString(), it.textValue)
+        }
+        val sleep = tables.sleep.sortedWith(compareBy({ it.startMs }, { it.hcId }))
+        writeIfAny(ExportFormat.SLEEP_SESSIONS, ExportFormat.SLEEP_SESSION_COLUMNS, sleep) {
+            listOf(
+                it.hcId, it.startMs.toString(), it.endMs.toString(), it.startZoneOffsetSeconds?.toString(),
+                it.endZoneOffsetSeconds?.toString(), it.title, it.notes, it.sourcePackage,
+                it.recordingMethod?.toString(), it.deviceType?.toString(), it.lastModifiedMs.toString(),
+                it.deletedInHcMs?.toString(),
+            )
+        }
+        val stages = tables.stages.sortedWith(compareBy({ it.hcId }, { it.startMs }))
+        writeIfAny(ExportFormat.SLEEP_STAGES, ExportFormat.SLEEP_STAGE_COLUMNS, stages) {
+            listOf(it.hcId, it.startMs.toString(), it.endMs.toString(), it.stage.toString())
+        }
+    }
+
+    private fun <T> writeIfAny(name: String, header: List<String>, rows: List<T>, fields: (T) -> List<String?>) {
+        if (rows.isNotEmpty()) writeCsv(name, header, rows, fields)
+    }
+
     /** Writes the manifest, listing every file written before, and ends the zip. Returns the manifest written. */
     fun finish(manifest: Manifest): Manifest {
         check(!finished) { "Archive already finished" }

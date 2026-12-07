@@ -15,9 +15,13 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
@@ -165,7 +169,26 @@ interface ImportDao {
         val ids = batch.activitySessions.map { it.hcId }.toSet()
         insertActivityValues(batch.activityValues.filter { it.sessionId in ids })
         insertHiddenActivities(batch.hiddenActivities)
+        // HCD-16: children only of parents stored after the insert, so the foreign keys always hold.
+        insertHealthRecords(batch.healthRecords)
+        val records = batch.healthRecords.map { it.hcId }.toSet()
+        insertHealthValues(batch.healthValues.filter { it.recordId in records })
+        insertSleepSessions(batch.sleepSessions)
+        val sleep = batch.sleepSessions.map { it.hcId }.toSet()
+        insertSleepStages(batch.sleepStages.filter { it.sessionId in sleep })
     }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHealthRecords(rows: List<HealthRecordEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHealthValues(rows: List<HealthRecordValueEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSleepSessions(rows: List<SleepSessionEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSleepStages(rows: List<SleepStageEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFitnessHours(rows: List<FitnessHourEntity>): List<Long>

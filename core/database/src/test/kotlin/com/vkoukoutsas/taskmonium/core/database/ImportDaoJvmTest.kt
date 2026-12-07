@@ -15,10 +15,14 @@ import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
@@ -89,6 +93,28 @@ class ImportDaoJvmTest {
             .containsExactly("a", "synced", "b", "imported")
         assertThat(fitness.allSessionValues().map { it.sessionId }).containsExactly("b")
         assertThat(fitness.allHidden().map { it.hcId }).containsExactly("b")
+    }
+
+    @Test
+    fun `HCD-16 health rows are added once, children of missing parents are skipped`() = runTest {
+        val record = HealthRecordEntity(
+            "w1", "weight", 1, 1, null, null, "scale", null, null, lastModifiedMs = 0, syncedAtMs = 0,
+        )
+        val sleep = SleepSessionEntity("s1", 0, 10, null, null, null, null, "watch", null, null, 0, 0)
+        val batch = ImportBatch(
+            healthRecords = listOf(record),
+            healthValues = listOf(HealthRecordValueEntity("w1", "kg", 70.0), HealthRecordValueEntity("x", "kg", 1.0)),
+            sleepSessions = listOf(sleep),
+            sleepStages = listOf(SleepStageEntity("s1", 0, 10, 4), SleepStageEntity("y", 0, 10, 4)),
+        )
+        db.importDao().apply(batch)
+        db.importDao().apply(batch)
+
+        val health = db.healthRecordDao()
+        assertThat(health.allRecords().map { it.hcId }).containsExactly("w1")
+        assertThat(health.allValues().map { it.recordId }).containsExactly("w1")
+        assertThat(health.allSleep().map { it.hcId }).containsExactly("s1")
+        assertThat(health.allStages().map { it.sessionId }).containsExactly("s1")
     }
 
     @Test

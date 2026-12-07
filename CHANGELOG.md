@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Health in backups:** Export backup also includes health records and sleep; cycle tracking and sexual activity
+  never leave the phone (HCD-16).
 - **Fitness in backups:** Export backup now includes your steps and activity sessions, and importing your own backup
   brings them back (FIT-16).
 - **Faster limit alerts:** while an app with a limit is open, the 80 % and 100 % notifications arrive close to the

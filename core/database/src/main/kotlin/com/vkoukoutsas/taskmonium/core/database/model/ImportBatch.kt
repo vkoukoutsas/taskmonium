@@ -10,10 +10,14 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 
@@ -68,6 +72,11 @@ data class ImportBatch(
     val activitySessions: List<ActivitySessionEntity> = emptyList(),
     val activityValues: List<ActivitySessionValueEntity> = emptyList(),
     val hiddenActivities: List<HiddenActivitySessionEntity> = emptyList(),
+    /** HCD-16: health records and sleep; ones this phone already has are kept. */
+    val healthRecords: List<HealthRecordEntity> = emptyList(),
+    val healthValues: List<HealthRecordValueEntity> = emptyList(),
+    val sleepSessions: List<SleepSessionEntity> = emptyList(),
+    val sleepStages: List<SleepStageEntity> = emptyList(),
 )
 
 /** What [ImportDao.apply] actually wrote. */

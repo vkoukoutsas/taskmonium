@@ -103,6 +103,7 @@ internal class ZipImportRepository @Inject constructor(
                 val plan = ImportPlanner(archive, local, source).plan()
                 val batch = plan.batch.copy(retainedTotals = retainedTotals(archive))
                     .withFitness(archive.fitness, source == ImportSource.THIS_PHONE, time.nowMillis())
+                    .withHealth(archive.health, source == ImportSource.THIS_PHONE, time.nowMillis())
                 val outcome = importDao.apply(batch)
                 staged = null
                 plan.counts.copy(

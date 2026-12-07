@@ -55,6 +55,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val untracked = decode(ExportFormat.UNTRACKED, listed[ExportFormat.UNTRACKED], UNTRACKED).orEmpty()
         val untrackedDaily = listed[ExportFormat.UNTRACKED_DAILY]?.let { untrackedDaily(it, manifest) }.orEmpty()
         val fitness = fitness(listed, manifest)
+        val health = HealthReader(strings).read(listed, manifest)
 
         val archive = ExportArchive(
             manifest,
@@ -69,6 +70,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             untracked,
             untrackedDaily,
             fitness,
+            health,
         )
         checkReferences(archive)
         return archive
@@ -153,7 +155,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
     private fun sessions(name: String, month: YearMonth, bytes: ByteArray, manifest: Manifest): List<SessionRow> {
         val devices = manifest.devices.map { it.id }.toSet()
-        val rows = table(name, bytes, ExportFormat.SESSION_COLUMNS, manifest.files.getValue(name).rows) { get ->
+        val rows = csvTable(name, bytes, ExportFormat.SESSION_COLUMNS, manifest.files.getValue(name).rows) { get ->
             SessionRow(
                 // Years of history repeat a few hundred package names: one String each, not one per row.
                 deviceId = strings.intern(get("device_id")),
@@ -174,7 +176,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
     private fun goalEntries(bytes: ByteArray): List<GoalEntryRow> {
         val name = ExportFormat.GOAL_ENTRIES
-        return table(name, bytes, ExportFormat.GOAL_ENTRY_COLUMNS, null) { get ->
+        return csvTable(name, bytes, ExportFormat.GOAL_ENTRY_COLUMNS, null) { get ->
             GoalEntryRow(
                 uid = get("uid"),
                 ruleUid = get("rule_uid"),
@@ -189,7 +191,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
     private fun untrackedDaily(bytes: ByteArray, manifest: Manifest): List<UntrackedDayRow> {
         val name = ExportFormat.UNTRACKED_DAILY
         val expected = manifest.files.getValue(name).rows
-        return table(name, bytes, ExportFormat.UNTRACKED_DAILY_COLUMNS, expected) { get ->
+        return csvTable(name, bytes, ExportFormat.UNTRACKED_DAILY_COLUMNS, expected) { get ->
             UntrackedDayRow(
                 deviceId = strings.intern(get("device_id")),
                 packageName = strings.intern(get("package_name")),
@@ -202,7 +204,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
     /** FIT-16: the fitness files; sessions end after they start, values name an exported session. */
     private fun fitness(listed: Map<String, ByteArray>, manifest: Manifest): FitnessTables {
         fun <T> read(name: String, columns: List<String>, row: ((String) -> String) -> T): List<T> =
-            listed[name]?.let { table(name, it, columns, manifest.files.getValue(name).rows, row) }.orEmpty()
+            listed[name]?.let { csvTable(name, it, columns, manifest.files.getValue(name).rows, row) }.orEmpty()
         val hourly = ExportFormat.FITNESS_HOURLY
         val hours = read(hourly, ExportFormat.FITNESS_HOURLY_COLUMNS) { get ->
             FitnessHourRow(strings.intern(get("metric")), long(hourly, get("start_ms")), double(hourly, get("value")))
@@ -249,7 +251,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
     private fun ruleResults(bytes: ByteArray, manifest: Manifest): List<RuleResultRow> {
         val name = ExportFormat.RULE_RESULTS
         val expected = manifest.files.getValue(name).rows
-        return table(name, bytes, ExportFormat.RULE_RESULT_COLUMNS, expected) { get ->
+        return csvTable(name, bytes, ExportFormat.RULE_RESULT_COLUMNS, expected) { get ->
             RuleResultRow(
                 ruleUid = strings.intern(get("rule_uid")),
                 unit = strings.intern(get("unit")),
@@ -264,27 +266,6 @@ class ArchiveReader(private val limits: Limits = Limits()) {
                 definition = get("definition"),
             )
         }.onEach { ensure(it.firstDay <= it.lastDay) { "$name: a window ends before it starts" } }
-    }
-
-    /** Rows by column name: missing required columns fail, extra ones are ignored. */
-    private fun <T> table(
-        name: String,
-        bytes: ByteArray,
-        columns: List<String>,
-        expectedRows: Int?,
-        row: ((String) -> String) -> T,
-    ): List<T> {
-        val records = Csv.parse(bytes.decodeToString())
-        val header = records.firstOrNull() ?: fail("$name has no header row")
-        val index = columns.associateWith { column ->
-            header.indexOf(column).takeIf { it >= 0 } ?: fail("$name has no $column column")
-        }
-        val data = records.drop(1)
-        ensure(expectedRows == null || expectedRows == data.size) { "$name has the wrong rows" }
-        return data.map { record ->
-            ensure(record.size >= header.size) { "$name has a short row" }
-            row { column -> record[index.getValue(column)] }
-        }
     }
 
     private fun checkReferences(archive: ExportArchive) {
@@ -351,6 +332,97 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val UNTRACKED = ListSerializer(ExportedTrackingPolicy.serializer())
         val POLICY_MODES = setOf("DAILY_TOTALS", "EXCLUDE", "TRACKED")
         const val DAY_MS = 25L * 60 * 60 * 1000 // a 25-hour day at a DST change
+    }
+}
+
+/** HCD-16: reads and checks the health files; values and stages name an exported record or sleep session. */
+private class HealthReader(private val strings: HashMap<String, String>) {
+    fun read(listed: Map<String, ByteArray>, manifest: Manifest): HealthTables {
+        fun <T> rows(name: String, columns: List<String>, row: (Row) -> T): List<T> = listed[name]?.let { bytes ->
+            csvTable(name, bytes, columns, manifest.files.getValue(name).rows) { get -> row(Row(name, get)) }
+        }.orEmpty()
+        val records = rows(ExportFormat.HEALTH_RECORDS, ExportFormat.HEALTH_RECORD_COLUMNS) { record(it) }
+        val values = rows(ExportFormat.HEALTH_VALUES, ExportFormat.HEALTH_VALUE_COLUMNS) {
+            HealthValueRow(it.text("hc_id"), it.interned("field"), it.optDouble("num_value"), it.optText("text_value"))
+        }
+        val sleep = rows(ExportFormat.SLEEP_SESSIONS, ExportFormat.SLEEP_SESSION_COLUMNS) { sleep(it) }
+        val stages = rows(ExportFormat.SLEEP_STAGES, ExportFormat.SLEEP_STAGE_COLUMNS) {
+            SleepStageRow(it.text("hc_id"), it.long("start_ms"), it.long("end_ms"), it.long("stage").toInt())
+        }
+        val recordIds = unique("health record", records.map { it.hcId })
+        val sleepIds = unique("sleep session", sleep.map { it.hcId })
+        unique("health value", values.map { it.hcId to it.field })
+        unique("sleep stage", stages.map { it.hcId to it.startMs })
+        ensure(values.all { it.hcId in recordIds }) { "A health value's record isn't exported" }
+        ensure(stages.all { it.hcId in sleepIds }) { "A sleep stage's session isn't exported" }
+        ensure(records.all { it.endMs >= it.startMs } && sleep.all { it.endMs >= it.startMs }) {
+            "A health record or sleep session ends before it starts"
+        }
+        return HealthTables(records, values, sleep, stages)
+    }
+
+    private fun record(row: Row) = HealthRecordExportRow(
+        hcId = row.id(),
+        recordType = row.interned("record_type"),
+        startMs = row.long("start_ms"),
+        endMs = row.long("end_ms"),
+        startZoneOffsetSeconds = row.optInt("start_zone_offset_s"),
+        endZoneOffsetSeconds = row.optInt("end_zone_offset_s"),
+        sourcePackage = row.interned("source_package"),
+        recordingMethod = row.optInt("recording_method"),
+        deviceType = row.optInt("device_type"),
+        title = row.optText("title"),
+        notes = row.optText("notes"),
+        payload = row.optText("payload"),
+        lastModifiedMs = row.long("last_modified_ms"),
+        deletedInHcMs = row.optLong("deleted_in_hc_ms"),
+    )
+
+    private fun sleep(row: Row) = SleepSessionExportRow(
+        hcId = row.id(),
+        startMs = row.long("start_ms"),
+        endMs = row.long("end_ms"),
+        startZoneOffsetSeconds = row.optInt("start_zone_offset_s"),
+        endZoneOffsetSeconds = row.optInt("end_zone_offset_s"),
+        title = row.optText("title"),
+        notes = row.optText("notes"),
+        sourcePackage = row.interned("source_package"),
+        recordingMethod = row.optInt("recording_method"),
+        deviceType = row.optInt("device_type"),
+        lastModifiedMs = row.long("last_modified_ms"),
+        deletedInHcMs = row.optLong("deleted_in_hc_ms"),
+    )
+
+    private inner class Row(val file: String, val get: (String) -> String) {
+        fun text(column: String) = get(column)
+        fun id() = get("hc_id").also { ensure(it.isNotEmpty()) { "$file: a row has no id" } }
+        fun interned(column: String) = strings.intern(get(column))
+        fun optText(column: String) = get(column).ifEmpty { null }
+        fun long(column: String) = long(file, get(column))
+        fun optLong(column: String) = optText(column)?.let { long(file, it) }
+        fun optInt(column: String) = optLong(column)?.toInt()
+        fun optDouble(column: String) = optText(column)?.let { double(file, it) }
+    }
+}
+
+/** Rows by column name: missing required columns fail, extra ones are ignored. */
+private fun <T> csvTable(
+    name: String,
+    bytes: ByteArray,
+    columns: List<String>,
+    expectedRows: Int?,
+    row: ((String) -> String) -> T,
+): List<T> {
+    val records = Csv.parse(bytes.decodeToString())
+    val header = records.firstOrNull() ?: fail("$name has no header row")
+    val index = columns.associateWith { column ->
+        header.indexOf(column).takeIf { it >= 0 } ?: fail("$name has no $column column")
+    }
+    val data = records.drop(1)
+    ensure(expectedRows == null || expectedRows == data.size) { "$name has the wrong rows" }
+    return data.map { record ->
+        ensure(record.size >= header.size) { "$name has a short row" }
+        row { column -> record[index.getValue(column)] }
     }
 }
 

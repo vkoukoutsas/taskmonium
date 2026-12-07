@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
+import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
@@ -40,6 +41,7 @@ import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
 import com.vkoukoutsas.taskmonium.core.portability.ExportedTrackingPolicy
 import com.vkoukoutsas.taskmonium.core.portability.FitnessTables
 import com.vkoukoutsas.taskmonium.core.portability.GoalEntryRow
+import com.vkoukoutsas.taskmonium.core.portability.HealthTables
 import com.vkoukoutsas.taskmonium.core.portability.Manifest
 import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
 import com.vkoukoutsas.taskmonium.core.portability.RuleResultRow
@@ -76,6 +78,9 @@ internal interface ExportSource {
 
     /** FIT-16. */
     suspend fun fitness(): FitnessTables = FitnessTables()
+
+    /** HCD-16. */
+    suspend fun health(): HealthTables = HealthTables()
 }
 
 @Suppress("TooManyFunctions") // one read per table the export holds
@@ -91,6 +96,7 @@ internal class RoomExportSource @Inject constructor(
     private val groupDao: GoalGroupDao,
     private val privacyDao: PrivacyDao,
     private val fitnessDao: FitnessDao,
+    private val healthDao: HealthRecordDao,
 ) : ExportSource {
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
@@ -113,6 +119,8 @@ internal class RoomExportSource @Inject constructor(
         fitnessDao.allSessionValues(),
         fitnessDao.allHidden(),
     )
+    override suspend fun health() =
+        healthTables(healthDao.allRecords(), healthDao.allValues(), healthDao.allSleep(), healthDao.allStages())
 }
 
 /** Who wrote the export: this phone and app. */
@@ -129,8 +137,7 @@ internal data class ExportOrigin(
  * one month of sessions at a time (bounded memory however long the history), the manifest last.
  *
  * v1 holds screen time, apps, categories, goals and limits, the custom-goal log, goal results, achievements and goal
- * groups (ACH-06), and fitness data (FIT-16). Health records are not part of it yet (HCD-16); the sensitive database
- * never is (H4).
+ * groups (ACH-06), fitness data (FIT-16) and health records and sleep (HCD-16). The sensitive database never is (H4).
  */
 internal class ArchiveExporter @Inject constructor(private val source: ExportSource) {
 
@@ -179,6 +186,7 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         val totals = policies.totals(source.retainedTotals())
         if (totals.isNotEmpty()) writer.writeUntrackedDaily(totals.map { it.toRow(deviceId) })
         writer.writeFitness(source.fitness()) // FIT-16: only the files that have rows
+        writer.writeHealth(source.health()) // HCD-16: likewise; never the sensitive database (H4)
         val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
         val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
         writer.finish(

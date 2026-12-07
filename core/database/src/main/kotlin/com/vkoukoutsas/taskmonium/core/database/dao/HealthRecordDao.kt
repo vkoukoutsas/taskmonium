@@ -133,6 +133,19 @@ interface HealthRecordDao {
     @Query("SELECT MAX(end_ms) FROM sleep_sessions")
     suspend fun latestSleepEnd(): Long?
 
+    /** HCD-16: everything an export holds. */
+    @Query("SELECT * FROM health_records")
+    suspend fun allRecords(): List<HealthRecordEntity>
+
+    @Query("SELECT * FROM health_record_values")
+    suspend fun allValues(): List<HealthRecordValueEntity>
+
+    @Query("SELECT * FROM sleep_sessions")
+    suspend fun allSleep(): List<SleepSessionEntity>
+
+    @Query("SELECT * FROM sleep_stages")
+    suspend fun allStages(): List<SleepStageEntity>
+
     @Query("SELECT COUNT(*) FROM sleep_sessions")
     suspend fun sleepCount(): Int
 
