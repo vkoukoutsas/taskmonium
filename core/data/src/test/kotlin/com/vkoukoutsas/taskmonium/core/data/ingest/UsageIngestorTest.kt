@@ -550,6 +550,70 @@ class UsageIngestorTest {
             assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 13, 30))
         }
 
+    // ---- TRK-11: quick lock/unlock and system-surface / uninstall regressions ----
+
+    @Test
+    fun `TRK-11 quick lock and unlock within merge gap stores two sessions and records unlock`() = runTest {
+        os.resume("chat", at(today, 9, 0))
+        os.events += RawUsageEvent(at(today, 9, 10), RawEventType.KEYGUARD_SHOWN)
+        os.events += RawUsageEvent(at(today, 9, 10) + 500L, RawEventType.KEYGUARD_HIDDEN)
+        os.resume("chat", at(today, 9, 10) + 1_000L)
+        os.pause("chat", at(today, 9, 20))
+
+        val result = ingestor().ingest()
+
+        assertThat(result).isEqualTo(IngestResult.Success(2))
+        assertThat(sessionDao.rows.map { it.endMillis - it.startMillis })
+            .containsExactly(10L * 60_000L, 10L * 60_000L - 1_000L)
+            .inOrder()
+        assertThat(unlocks.stored).containsExactly(at(today, 9, 10) + 500L)
+    }
+
+    @Test
+    fun `TRK-11 system-surface defaults and cached labels survive refresh and uninstall`() = runTest {
+        os.launchers += "com.android.launcher"
+        os.invisible += listOf("com.android.systemui", "com.android.permissioncontroller")
+        os.categories["chat"] = SystemAppCategory.SOCIAL
+        os.use("com.android.launcher", from = at(today, 8, 55), to = at(today, 9, 0))
+        os.use("com.android.systemui", from = at(today, 9, 0), to = at(today, 9, 1))
+        os.use("com.android.permissioncontroller", from = at(today, 9, 1), to = at(today, 9, 2))
+        os.use("chat", from = at(today, 9, 2), to = at(today, 9, 32))
+        val ingestor = ingestor()
+
+        ingestor.ingest()
+
+        assertThat(appDao.rows.mapValues { it.value.excludedByDefault })
+            .containsExactly(
+                "com.android.launcher",
+                true,
+                "com.android.systemui",
+                true,
+                "com.android.permissioncontroller",
+                true,
+                "chat",
+                false,
+            )
+        assertThat(appDao.rows.getValue("com.android.systemui").label).isEqualTo("com.android.systemui")
+
+        appDao.setUserExcluded("com.android.systemui", false)
+        appDao.setCategory("chat", 42L)
+        os.uninstalled += "chat"
+        clock.now = at(today, 19, 0)
+        ingestor.ingest()
+
+        val systemUi = appDao.rows.getValue("com.android.systemui")
+        assertThat(systemUi.userExcluded).isFalse()
+        assertThat(systemUi.excludedByDefault).isTrue()
+
+        val chat = appDao.rows.getValue("chat")
+        assertThat(chat.isInstalled).isFalse()
+        assertThat(chat.label).isEqualTo("Chat")
+        assertThat(chat.systemCategory).isEqualTo(SystemAppCategory.SOCIAL.name)
+        assertThat(chat.excludedByDefault).isFalse()
+        assertThat(chat.categoryId).isEqualTo(42L)
+        assertThat(sessionDao.minutesPerPackage()["chat"]).isEqualTo(30L)
+    }
+
     // ---- helpers & fakes ----
 
     private fun at(date: LocalDate, hour: Int, minute: Int): Long =

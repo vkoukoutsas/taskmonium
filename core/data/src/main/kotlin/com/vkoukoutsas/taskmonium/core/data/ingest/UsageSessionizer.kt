@@ -18,7 +18,8 @@ import java.time.ZoneId
  *  3. A PAUSE/STOP for a package we haven't seen yet in the window means it was already in the foreground at
  *     [windowStart]: the session starts at windowStart (ends no later than the first screen-off in the window).
  *  4. Sessions still open at [windowEnd] are closed there (they'll be recomputed on the next run).
- *  5. Same-package sessions separated by <= [MERGE_GAP_MILLIS] are merged (activity switches inside one app).
+ *  5. Same-package sessions separated by <= [MERGE_GAP_MILLIS] are merged (activity switches inside one app),
+ *     unless a device-close boundary (screen off, keyguard, shutdown, startup) occurred between them.
  *  6. Sessions are split at local midnight in [zone], so each belongs to exactly one day.
  */
 object UsageSessionizer {
@@ -30,17 +31,17 @@ object UsageSessionizer {
             .filter { it.timestampMillis in windowStart..windowEnd }
             .sortedBy { it.timestampMillis }
         val intervals = buildIntervals(sorted, windowStart, windowEnd)
-        return merge(intervals)
+        return mergeClose(intervals)
             .mapNotNull { it.clip(windowStart, windowEnd) }
             .flatMap { it.splitAtMidnights(zone) }
             .sortedWith(compareBy({ it.startMillis }, { it.packageName }))
     }
 
-    private data class Interval(val packageName: String, val start: Long, val end: Long) {
+    private data class Interval(val packageName: String, val start: Long, val end: Long, val deviceEra: Int = 0) {
         fun clip(from: Long, to: Long): Interval? {
             val s = maxOf(start, from)
             val e = minOf(end, to)
-            return if (e > s) Interval(packageName, s, e) else null
+            return if (e > s) copy(start = s, end = e) else null
         }
 
         fun splitAtMidnights(zone: ZoneId): List<UsageSession> {
@@ -60,7 +61,7 @@ object UsageSessionizer {
         }
     }
 
-    private class OpenSession(val start: Long) {
+    private class OpenSession(val start: Long, val deviceEra: Int) {
         val activities = mutableSetOf<String?>()
     }
 
@@ -103,6 +104,7 @@ object UsageSessionizer {
         private val seenPackages = HashSet<String>()
         private val result = mutableListOf<Interval>()
         private var firstDeviceCloseAt: Long? = null
+        private var deviceEra = 0
         private var screenInteractive = initialScreenInteractive
         private var keyguardShown = initialKeyguardShown
 
@@ -141,7 +143,7 @@ object UsageSessionizer {
         private fun onResumed(e: RawUsageEvent) {
             seenPackages += e.packageName
             if (screenInteractive && !keyguardShown) {
-                open.getOrPut(e.packageName) { OpenSession(e.timestampMillis) }.activities += e.className
+                open.getOrPut(e.packageName) { OpenSession(e.timestampMillis, deviceEra) }.activities += e.className
             }
         }
 
@@ -156,32 +158,34 @@ object UsageSessionizer {
                 // Rule 3: first event of this package is a pause -> it was in front when the window started.
                 seenPackages.add(e.packageName) -> {
                     val end = minOf(e.timestampMillis, firstDeviceCloseAt ?: e.timestampMillis)
-                    if (end > windowStart) result += Interval(e.packageName, windowStart, end)
+                    if (end > windowStart) result += Interval(e.packageName, windowStart, end, deviceEra = 0)
                 }
             }
         }
 
-        // Rule 2: screen off / keyguard / shutdown / startup close everything.
+        // Rule 2: screen off / keyguard / shutdown / startup close everything, and advance deviceEra so sessions
+        // before and after a device-close boundary never merge even when separated by <= MERGE_GAP_MILLIS.
         private fun onDeviceClosed(at: Long) {
             closeAll(at)
             if (firstDeviceCloseAt == null) firstDeviceCloseAt = at
+            deviceEra++
         }
 
         private fun close(pkg: String, at: Long) {
             val session = open.remove(pkg) ?: return
-            if (at > session.start) result += Interval(pkg, session.start, at)
+            if (at > session.start) result += Interval(pkg, session.start, at, session.deviceEra)
         }
 
         private fun closeAll(at: Long) = open.keys.toList().forEach { close(it, at) }
     }
 
-    private fun merge(intervals: List<Interval>): List<Interval> =
+    private fun mergeClose(intervals: List<Interval>): List<Interval> =
         intervals.groupBy { it.packageName }.flatMap { (_, list) ->
             val sorted = list.sortedBy { it.start }
             val merged = mutableListOf<Interval>()
             for (i in sorted) {
                 val last = merged.lastOrNull()
-                if (last != null && i.start - last.end <= MERGE_GAP_MILLIS) {
+                if (last != null && last.deviceEra == i.deviceEra && i.start - last.end <= MERGE_GAP_MILLIS) {
                     merged[merged.lastIndex] = last.copy(end = maxOf(last.end, i.end))
                 } else {
                     merged += i

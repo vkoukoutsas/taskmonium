@@ -244,6 +244,288 @@ class UsageSessionizerTest {
         assertThat(sessions).isEmpty()
     }
 
+    // ---- TRK-11: device-close merge boundaries, PiP, travel, stale resumes, switching, split screen ----
+
+    @Test
+    fun `TRK-11 quick lock and unlock within merge gap across keyguard does not merge sessions`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat"),
+            ev(10, 5, KEYGUARD_SHOWN),
+            ev(10, 5, KEYGUARD_HIDDEN, plusMillis = 800),
+            ev(10, 5, ACTIVITY_RESUMED, "chat", plusMillis = 1_200),
+            ev(10, 10, ACTIVITY_PAUSED, "chat"),
+        )
+        assertThat(sessions.map { it.durationMillis })
+            .containsExactly(5 * MIN, 5 * MIN - 1_200L)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 quick screen off and on within merge gap does not merge sessions`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat"),
+            ev(10, 5, SCREEN_NON_INTERACTIVE),
+            ev(10, 5, SCREEN_INTERACTIVE, plusMillis = 500),
+            ev(10, 5, ACTIVITY_RESUMED, "chat", plusMillis = 1_000),
+            ev(10, 10, ACTIVITY_PAUSED, "chat"),
+        )
+        assertThat(sessions.map { it.durationMillis })
+            .containsExactly(5 * MIN, 5 * MIN - 1_000L)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 pause shortly before device close and resume shortly after unlock does not merge`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat"),
+            ev(10, 5, ACTIVITY_PAUSED, "chat"),
+            ev(10, 5, SCREEN_NON_INTERACTIVE, plusMillis = 300),
+            ev(10, 5, KEYGUARD_SHOWN, plusMillis = 400),
+            ev(10, 5, SCREEN_INTERACTIVE, plusMillis = 900),
+            ev(10, 5, KEYGUARD_HIDDEN, plusMillis = 1_100),
+            ev(10, 5, ACTIVITY_RESUMED, "chat", plusMillis = 1_500),
+            ev(10, 10, ACTIVITY_PAUSED, "chat"),
+        )
+        assertThat(sessions.map { it.durationMillis })
+            .containsExactly(5 * MIN, 5 * MIN - 1_500L)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 device shutdown and startup within merge gap does not merge sessions`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat"),
+            ev(10, 5, ACTIVITY_PAUSED, "chat"),
+            ev(10, 5, DEVICE_SHUTDOWN, plusMillis = 200),
+            ev(10, 5, DEVICE_STARTUP, plusMillis = 800),
+            ev(10, 5, ACTIVITY_RESUMED, "chat", plusMillis = 1_500),
+            ev(10, 10, ACTIVITY_PAUSED, "chat"),
+        )
+        assertThat(sessions.map { it.durationMillis })
+            .containsExactly(5 * MIN, 5 * MIN - 1_500L)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 intra-app activity switch within merge gap after an unlock still merges`() {
+        val sessions = sessionize(
+            ev(9, 59, KEYGUARD_SHOWN),
+            ev(9, 59, KEYGUARD_HIDDEN, plusMillis = 30_000),
+            ev(10, 0, ACTIVITY_RESUMED, "chat", "List"),
+            ev(10, 2, ACTIVITY_PAUSED, "chat", "List"),
+            ev(10, 2, ACTIVITY_RESUMED, "chat", "Conversation", plusMillis = 1_500),
+            ev(10, 5, ACTIVITY_PAUSED, "chat", "Conversation"),
+        )
+        assertThat(sessions).hasSize(1)
+        assertThat(sessions.single().durationMillis).isEqualTo(5 * MIN)
+    }
+
+    @Test
+    fun `TRK-11 intra-app activity switch respects exact merge gap boundary`() {
+        val atBoundary = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat", "List"),
+            ev(10, 2, ACTIVITY_PAUSED, "chat", "List"),
+            ev(10, 2, ACTIVITY_RESUMED, "chat", "Detail", plusMillis = UsageSessionizer.MERGE_GAP_MILLIS),
+            ev(10, 5, ACTIVITY_PAUSED, "chat", "Detail"),
+        )
+        assertThat(atBoundary.map { it.durationMillis }).containsExactly(5 * MIN)
+
+        val pastBoundary = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat", "List"),
+            ev(10, 2, ACTIVITY_PAUSED, "chat", "List"),
+            ev(10, 2, ACTIVITY_RESUMED, "chat", "Detail", plusMillis = UsageSessionizer.MERGE_GAP_MILLIS + 1),
+            ev(10, 5, ACTIVITY_PAUSED, "chat", "Detail"),
+        )
+        assertThat(pastBoundary.map { it.durationMillis })
+            .containsExactly(2 * MIN, 3 * MIN - (UsageSessionizer.MERGE_GAP_MILLIS + 1))
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 picture-in-picture pauses the video activity so PiP time is not counted`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "video", "Player"),
+            ev(10, 10, ACTIVITY_PAUSED, "video", "Player"),
+            ev(10, 10, ACTIVITY_RESUMED, "chat", "Main", plusMillis = 500),
+            ev(10, 25, ACTIVITY_PAUSED, "chat", "Main"),
+            ev(10, 25, ACTIVITY_RESUMED, "video", "Player", plusMillis = 500),
+            ev(10, 35, ACTIVITY_PAUSED, "video", "Player"),
+            ev(10, 36, ACTIVITY_STOPPED, "video", "Player"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly(
+                "video" to 10 * MIN,
+                "chat" to 15 * MIN - 500L,
+                "video" to 10 * MIN - 500L,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 timezone travel splits the same UTC interval at midnight of the viewing zone`() {
+        val utc = ZoneId.of("UTC")
+        val athens = ZoneId.of("Europe/Athens")
+        val newYork = ZoneId.of("America/New_York")
+        val spanStart = LocalDateTime.of(2026, 11, 30, 0, 0).atZone(utc).toInstant().toEpochMilli()
+        val spanEnd = LocalDateTime.of(2026, 12, 1, 12, 0).atZone(utc).toInstant().toEpochMilli()
+
+        val eastboundEvents = listOf(
+            RawUsageEvent(
+                LocalDateTime.of(2026, 11, 30, 21, 30).atZone(utc).toInstant().toEpochMilli(),
+                ACTIVITY_RESUMED,
+                "reader",
+            ),
+            RawUsageEvent(
+                LocalDateTime.of(2026, 11, 30, 22, 30).atZone(utc).toInstant().toEpochMilli(),
+                ACTIVITY_PAUSED,
+                "reader",
+            ),
+        )
+        assertThat(
+            UsageSessionizer.sessionize(eastboundEvents, spanStart, spanEnd, utc)
+                .map { it.day to it.durationMillis },
+        ).containsExactly(day to 60 * MIN)
+        assertThat(
+            UsageSessionizer.sessionize(eastboundEvents, spanStart, spanEnd, athens)
+                .map { it.day to it.durationMillis },
+        ).containsExactly(day to 30 * MIN, day.plusDays(1) to 30 * MIN).inOrder()
+
+        val westboundEvents = listOf(
+            RawUsageEvent(
+                LocalDateTime.of(2026, 12, 1, 4, 40).atZone(utc).toInstant().toEpochMilli(),
+                ACTIVITY_RESUMED,
+                "late",
+            ),
+            RawUsageEvent(
+                LocalDateTime.of(2026, 12, 1, 5, 15).atZone(utc).toInstant().toEpochMilli(),
+                ACTIVITY_PAUSED,
+                "late",
+            ),
+        )
+        assertThat(
+            UsageSessionizer.sessionize(westboundEvents, spanStart, spanEnd, utc)
+                .map { it.day to it.durationMillis },
+        ).containsExactly(day.plusDays(1) to 35 * MIN)
+        assertThat(
+            UsageSessionizer.sessionize(westboundEvents, spanStart, spanEnd, newYork)
+                .map { it.day to it.durationMillis },
+        ).containsExactly(day to 20 * MIN, day.plusDays(1) to 15 * MIN).inOrder()
+    }
+
+    @Test
+    fun `TRK-11 stale resume without matching pause closes at screen-off and ignores later orphan stop`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "news", "Article"),
+            ev(10, 5, ACTIVITY_RESUMED, "chat", "Main"),
+            ev(10, 8, ACTIVITY_PAUSED, "chat", "Main"),
+            ev(10, 15, SCREEN_NON_INTERACTIVE),
+            ev(10, 16, ACTIVITY_STOPPED, "news", "Article"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("news" to 15 * MIN, "chat" to 3 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 stale resume across activities closes at shutdown and startup boundaries`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat", "List"),
+            ev(10, 2, ACTIVITY_RESUMED, "chat", "Thread"),
+            ev(10, 5, ACTIVITY_PAUSED, "chat", "Thread"),
+            ev(10, 12, DEVICE_SHUTDOWN),
+            ev(14, 0, ACTIVITY_RESUMED, "maps", "Nav"),
+            ev(14, 20, DEVICE_STARTUP),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("chat" to 12 * MIN, "maps" to 20 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 stale resume without pause or power event closes at windowEnd`() {
+        val sessions = sessionize(
+            ev(22, 45, ACTIVITY_RESUMED, "game", "Play"),
+        )
+        assertThat(sessions).hasSize(1)
+        assertThat(sessions.single().packageName).isEqualTo("game")
+        assertThat(sessions.single().endMillis).isEqualTo(windowEnd)
+        assertThat(sessions.single().durationMillis).isEqualTo(15 * MIN)
+    }
+
+    @Test
+    fun `TRK-11 rapid interleaved app switching keeps A separate when B exceeds merge gap`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "a"),
+            ev(10, 1, ACTIVITY_PAUSED, "a"),
+            ev(10, 1, ACTIVITY_RESUMED, "b", plusMillis = 200),
+            ev(10, 1, ACTIVITY_PAUSED, "b", plusMillis = 5_000),
+            ev(10, 1, ACTIVITY_RESUMED, "a", plusMillis = 5_200),
+            ev(10, 2, ACTIVITY_PAUSED, "a"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly(
+                "a" to MIN,
+                "b" to 4_800L,
+                "a" to MIN - 5_200L,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 very short app switch within merge gap merges A while keeping B counted`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "a"),
+            ev(10, 1, ACTIVITY_PAUSED, "a"),
+            ev(10, 1, ACTIVITY_RESUMED, "b", plusMillis = 200),
+            ev(10, 1, ACTIVITY_PAUSED, "b", plusMillis = 1_000),
+            ev(10, 1, ACTIVITY_RESUMED, "a", plusMillis = 1_400),
+            ev(10, 2, ACTIVITY_PAUSED, "a"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly(
+                "a" to 2 * MIN,
+                "b" to 800L,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 split screen counts two concurrent resumed packages independently`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "video", "Player"),
+            ev(10, 5, ACTIVITY_RESUMED, "notes", "Editor"),
+            ev(10, 15, ACTIVITY_PAUSED, "notes", "Editor"),
+            ev(10, 20, ACTIVITY_PAUSED, "video", "Player"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("video" to 20 * MIN, "notes" to 10 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 split screen closes all concurrent resumed packages on screen-off`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "video", "Player"),
+            ev(10, 5, ACTIVITY_RESUMED, "notes", "Editor"),
+            ev(10, 12, SCREEN_NON_INTERACTIVE),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("video" to 12 * MIN, "notes" to 7 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `TRK-11 two concurrent resumed activities of the same package count as one session`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat", "List"),
+            ev(10, 2, ACTIVITY_RESUMED, "chat", "Thread"),
+            ev(10, 5, ACTIVITY_PAUSED, "chat", "List"),
+            ev(10, 10, ACTIVITY_PAUSED, "chat", "Thread"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("chat" to 10 * MIN)
+    }
+
     // ---- helpers ----
 
     private fun sessionize(vararg events: RawUsageEvent) =
