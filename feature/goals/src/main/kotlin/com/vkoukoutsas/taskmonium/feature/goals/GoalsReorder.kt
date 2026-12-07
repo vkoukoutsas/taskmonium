@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -44,14 +46,14 @@ internal fun ReorderList(items: List<RuleProgressItem>, onSave: (List<Long>) -> 
     val state = remember { ReorderState(items) }
     val save by rememberUpdatedState(onSave)
     val listState = rememberLazyListState()
+    val res = LocalResources.current
     // New progress or names from the view model, but never in the middle of a drag.
     LaunchedEffect(items) { state.update(items) }
 
     LazyColumn(modifier.fillMaxSize(), state = listState) {
         item(key = "hint") {
             Text(
-                "Drag to put your goals in order. The first one that's running today gets the ring, " +
-                    "and the tiles follow this order.",
+                stringResource(R.string.goals_reorder_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
@@ -101,12 +103,12 @@ internal fun ReorderList(items: List<RuleProgressItem>, onSave: (List<Long>) -> 
                     .then(if (dragging) Modifier.shadow(DRAG_ELEVATION.dp) else Modifier.animateItem())
                     .semantics {
                         customActions = listOfNotNull(
-                            CustomAccessibilityAction("Move up") {
+                            CustomAccessibilityAction(res.getString(R.string.goals_move_up)) {
                                 state.move(index, index - 1)
                                 state.finish(save)
                                 true
                             }.takeIf { index > 0 },
-                            CustomAccessibilityAction("Move down") {
+                            CustomAccessibilityAction(res.getString(R.string.goals_move_down)) {
                                 state.move(index, index + 1)
                                 state.finish(save)
                                 true

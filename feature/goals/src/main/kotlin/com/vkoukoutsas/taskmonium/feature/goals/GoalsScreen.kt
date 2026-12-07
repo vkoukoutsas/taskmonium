@@ -67,6 +67,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -117,6 +119,7 @@ internal fun GoalsScreen(
     val logHistory by viewModel.logHistory.collectAsStateWithLifecycle()
     val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val res = LocalResources.current
     EditorMessageEffect(editorMessages, snackbar)
     LaunchedEffect(openCombined) { if (openCombined) viewModel.onEvent(GoalsEvent.SelectTab(GoalsTab.COMBINED)) }
     LifecycleResumeEffect(Unit) {
@@ -124,13 +127,13 @@ internal fun GoalsScreen(
         onPauseOrDispose { viewModel.onEvent(GoalsEvent.Left) }
     }
     // CUS-06 / UX-31: "Done: Vitamin D · Undo" after a quick log, "Restored …" and "Added … again" likewise.
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, res) {
         viewModel.messages.collect { message ->
             snackbar.currentSnackbarData?.dismiss()
             // ACH-04: a celebration offers "See" (the Achievements page) instead of Undo.
-            val action = if (message is GoalsMessage.Earned) "See" else "Undo"
+            val action = res.getString(if (message is GoalsMessage.Earned) R.string.goals_see else R.string.goals_undo)
             val duration = if (message is GoalsMessage.Earned) SnackbarDuration.Long else SnackbarDuration.Short
-            val result = snackbar.showSnackbar(message.text, action, duration = duration)
+            val result = snackbar.showSnackbar(goalsMessageText(res, message), action, duration = duration)
             if (result == SnackbarResult.ActionPerformed) {
                 message.undo?.let(viewModel::onEvent) ?: onOpenAchievements()
             }
@@ -208,17 +211,22 @@ internal fun GoalsContent(
                     scrollBehavior = scrollBehavior,
                     title = {
                         Text(
-                            when {
-                                reordering -> "Order"
-                                archivedShown -> "Archived goals"
-                                else -> "Goals"
-                            },
+                            stringResource(
+                                when {
+                                    reordering -> R.string.goals_title_order
+                                    archivedShown -> R.string.goals_title_archived
+                                    else -> R.string.goals_title
+                                },
+                            ),
                         )
                     },
                     navigationIcon = {
                         if (archivedShown) {
                             IconButton(onClick = { onEvent(GoalsEvent.ShowArchived(false)) }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.goals_back),
+                                )
                             }
                         }
                     },
@@ -235,7 +243,7 @@ internal fun GoalsContent(
                     // C9: on the Combined tab "Add" combines two goals.
                     onClick = { if (combinedTab) actions.onAddRule(TrackingDomain.COMBINED) else adding = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Add") },
+                    text = { Text(stringResource(R.string.goals_add)) },
                 )
             }
         },
@@ -299,7 +307,13 @@ private fun GoalsTabs(selected: GoalsTab, onEvent: (GoalsEvent) -> Unit) {
             Tab(
                 selected = tab == selected,
                 onClick = { onEvent(GoalsEvent.SelectTab(tab)) },
-                text = { Text(if (tab == GoalsTab.GOALS) "Goals" else "Combined") },
+                text = {
+                    Text(
+                        stringResource(
+                            if (tab == GoalsTab.GOALS) R.string.goals_tab_goals else R.string.goals_tab_combined,
+                        ),
+                    )
+                },
             )
         }
     }
@@ -310,9 +324,8 @@ private fun GoalsTabs(selected: GoalsTab, onEvent: (GoalsEvent) -> Unit) {
 private fun EmptyCombined(modifier: Modifier) {
     EmptyState(
         icon = Icons.AutoMirrored.Outlined.AltRoute,
-        title = "No combined goals yet",
-        body = "Combine two goals so that either one counts, like “5,000 steps or a ride today”. " +
-            "Tap Add to choose them.",
+        title = stringResource(R.string.goals_empty_combined_title),
+        body = stringResource(R.string.goals_empty_combined_body),
         modifier = modifier,
     )
 }
@@ -324,42 +337,45 @@ private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) ->
     when {
         state == null || state.showsArchived -> Unit
 
-        state.reordering -> TextButton(onClick = { onEvent(GoalsEvent.SetReordering(false)) }) { Text("Done") }
+        state.reordering ->
+            TextButton(onClick = { onEvent(GoalsEvent.SetReordering(false)) }) {
+                Text(stringResource(R.string.goals_done))
+            }
 
         else -> {
             if (state.items.size >= 2) {
                 IconButton(onClick = { onEvent(GoalsEvent.SetReordering(true)) }) {
-                    Icon(Icons.Outlined.SwapVert, contentDescription = "Change order")
+                    Icon(Icons.Outlined.SwapVert, contentDescription = stringResource(R.string.goals_change_order))
                 }
             }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.goals_more_options))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Combine two goals") },
+                        text = { Text(stringResource(R.string.goals_menu_combine)) },
                         onClick = {
                             menu = false
                             actions.onAddRule(TrackingDomain.COMBINED)
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Achievements") },
+                        text = { Text(stringResource(R.string.goals_menu_achievements)) },
                         onClick = {
                             menu = false
                             actions.onOpenAchievements()
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Goal groups") },
+                        text = { Text(stringResource(R.string.goals_menu_groups)) },
                         onClick = {
                             menu = false
                             actions.onOpenGroups()
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Archived goals (${state.archived.size})") },
+                        text = { Text(stringResource(R.string.goals_menu_archived, state.archived.size)) },
                         onClick = {
                             menu = false
                             onEvent(GoalsEvent.ShowArchived(true))
@@ -376,10 +392,8 @@ private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) ->
 private fun EmptyGoals(state: GoalsUiState.Success, actions: GoalsActions, modifier: Modifier) {
     EmptyState(
         icon = Icons.Outlined.Flag,
-        title = "No goals yet",
-        body = "Aim for at least some of what you want more of, like “German learning: at least 2 hours”, " +
-            "or at most some of what you want less of, like “Entertainment: at most 1 hour”. " +
-            "Steps and rides, vitamins or glasses of water work the same way.",
+        title = stringResource(R.string.goals_empty_title),
+        body = stringResource(R.string.goals_empty_body),
         content = { TemplateChips(GoalTemplate.shownFor(state.domains), actions.onUseTemplate) },
         modifier = modifier,
     )
@@ -391,7 +405,7 @@ private fun EmptyGoals(state: GoalsUiState.Success, actions: GoalsActions, modif
 private fun TemplateChips(templates: List<GoalTemplate>, onUse: (GoalTemplate) -> Unit) {
     if (templates.isEmpty()) return
     Text(
-        "Or start from an example",
+        stringResource(R.string.goals_or_example),
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.padding(top = 8.dp),
     )
@@ -400,7 +414,7 @@ private fun TemplateChips(templates: List<GoalTemplate>, onUse: (GoalTemplate) -
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         templates.forEach { template ->
-            SuggestionChip(onClick = { onUse(template) }, label = { Text(template.label) })
+            SuggestionChip(onClick = { onUse(template) }, label = { Text(stringResource(template.labelRes)) })
         }
     }
 }
@@ -428,11 +442,12 @@ private fun RuleList(
         },
         onQuickLog = { onEvent(GoalsEvent.QuickLog(it)) },
     )
+    val res = LocalResources.current
     var showInactive by rememberSaveable { mutableStateOf(false) }
     var showCompleted by rememberSaveable { mutableStateOf(false) }
     LazyColumn(modifier.fillMaxSize()) {
-        if (state.has(TrackingDomain.SCREEN_TIME)) screenTimeBanners(state, onEvent, actions.onGrantAccessClick)
-        if (state.has(TrackingDomain.FITNESS)) fitnessBanners(state, actions.onOpenFitness)
+        if (state.has(TrackingDomain.SCREEN_TIME)) screenTimeBanners(res, state, onEvent, actions.onGrantAccessClick)
+        if (state.has(TrackingDomain.FITNESS)) fitnessBanners(res, state, actions.onOpenFitness)
         val remindsSomething = state.items.any {
             it.rule.enabled && (it.domain != TrackingDomain.CUSTOM || it.rule.reminderMinute != null)
         }
@@ -440,8 +455,8 @@ private fun RuleList(
             item {
                 Banner(
                     icon = Icons.Outlined.NotificationsOff,
-                    text = "Notifications are off: no alerts or reminders.",
-                    action = "Allow",
+                    text = stringResource(R.string.goals_banner_notifications_off),
+                    action = stringResource(R.string.goals_allow),
                     onAction = notifications.request,
                 )
             }
@@ -452,12 +467,19 @@ private fun RuleList(
         // Nothing runs today: the group is the whole list, so it is open.
         val inactiveOpen = showInactive || state.hero == null
         collapsedSection(
-            "Not today & paused",
+            "inactive",
+            res.getString(R.string.goals_section_inactive),
             state.inactive,
             inactiveOpen,
             { showInactive = !inactiveOpen },
         ) { item -> InactiveRow(item, state.measured(item.domain), clicks) }
-        collapsedSection("Completed", state.completed, showCompleted, { showCompleted = !showCompleted }) { item ->
+        collapsedSection(
+            "completed",
+            res.getString(R.string.goals_section_completed),
+            state.completed,
+            showCompleted,
+            { showCompleted = !showCompleted },
+        ) { item ->
             RuleProgressRow(
                 modifier = Modifier.animateItem(),
                 progress = item.progress,
@@ -467,14 +489,15 @@ private fun RuleList(
                 isMissing = false,
                 onClick = { clicks.onOpen(item) },
                 trailing = {
-                    TextButton(onClick = { onEvent(GoalsEvent.DoAgain(item.rule.id)) }) { Text("Do again") }
+                    TextButton(onClick = { onEvent(GoalsEvent.DoAgain(item.rule.id)) }) {
+                        Text(stringResource(R.string.goals_do_again))
+                    }
                 },
             )
         }
         item {
             Text(
-                "Screen time counts apps that aren't hidden; fitness comes from Health Connect; personal goals are " +
-                    "logged by you. Everything stays on this phone.",
+                stringResource(R.string.goals_footnote),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
@@ -498,7 +521,9 @@ private fun LazyItemScope.InactiveRow(item: RuleProgressItem, measured: Boolean,
 }
 
 /** A heading with the count that opens and closes its rows: "Not today & paused (2)", "Completed (3)". */
+@Suppress("LongParameterList")
 private fun LazyListScope.collapsedSection(
+    sectionKey: String,
     title: String,
     rows: List<RuleProgressItem>,
     expanded: Boolean,
@@ -506,9 +531,10 @@ private fun LazyListScope.collapsedSection(
     row: @Composable LazyItemScope.(RuleProgressItem) -> Unit,
 ) {
     if (rows.isEmpty()) return
-    item(key = "header-$title") {
+    item(key = "header-$sectionKey") {
+        val actionLabel = stringResource(if (expanded) R.string.goals_collapse else R.string.goals_expand)
         ListItem(
-            content = { Text("$title (${rows.size})") },
+            content = { Text(stringResource(R.string.goals_section_count, title, rows.size)) },
             trailingContent = {
                 Icon(
                     if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -516,12 +542,12 @@ private fun LazyListScope.collapsedSection(
                 )
             },
             modifier = Modifier
-                .clickable(onClickLabel = if (expanded) "Collapse" else "Expand", onClick = onToggle)
+                .clickable(onClickLabel = actionLabel, onClick = onToggle)
                 .semantics { heading() },
         )
     }
     if (!expanded) return
-    items(rows, key = { "$title-${it.rule.id}" }) { row(it) }
+    items(rows, key = { "$sectionKey-${it.rule.id}" }) { row(it) }
 }
 
 /** CUS-10: archived goals with Restore; a tap opens the editor (Delete is there). */
@@ -535,20 +561,30 @@ private fun ArchivedList(
     if (archived.isEmpty()) {
         EmptyState(
             icon = Icons.Outlined.Archive,
-            title = "No archived goals",
-            body = "Archive a personal goal from its editor to hide it and keep what you logged.",
+            title = stringResource(R.string.goals_archived_empty_title),
+            body = stringResource(R.string.goals_archived_empty_body),
             modifier = modifier,
         )
         return
     }
+    val res = LocalResources.current
     LazyColumn(modifier.fillMaxSize()) {
         items(archived, key = { it.id }) { rule ->
             ListItem(
                 leadingContent = { RuleTargetIcon(null, null, false, rule.target) },
-                content = { Text(if (rule.target is RuleTarget.Combined) combinedName(rule) else rule.customName) },
+                content = {
+                    val label = if (rule.target is RuleTarget.Combined) {
+                        combinedName(res, rule)
+                    } else {
+                        rule.customName
+                    }
+                    Text(label)
+                },
                 supportingContent = { Text(ruleAmountText(rule)) },
                 trailingContent = {
-                    TextButton(onClick = { onEvent(GoalsEvent.Restore(rule.id)) }) { Text("Restore") }
+                    TextButton(onClick = { onEvent(GoalsEvent.Restore(rule.id)) }) {
+                        Text(stringResource(R.string.goals_restore))
+                    }
                 },
                 modifier = Modifier.animateItem().clickable { actions.edit(rule) },
             )
@@ -556,9 +592,11 @@ private fun ArchivedList(
     }
 }
 
-private fun combinedName(rule: UsageRule): String = rule.targetLabel?.takeIf { it.isNotBlank() } ?: "Combined goal"
+private fun combinedName(res: android.content.res.Resources, rule: UsageRule): String =
+    rule.targetLabel?.takeIf { it.isNotBlank() } ?: res.getString(R.string.goals_combined_default_name)
 
 private fun LazyListScope.screenTimeBanners(
+    res: android.content.res.Resources,
     state: GoalsUiState.Success,
     onEvent: (GoalsEvent) -> Unit,
     onGrantAccessClick: () -> Unit,
@@ -567,18 +605,20 @@ private fun LazyListScope.screenTimeBanners(
         !state.hasUsageAccess -> item {
             Banner(
                 icon = Icons.Outlined.Lock,
-                text = "Usage access is off, so today's progress can't be measured.",
-                action = "Allow",
+                text = res.getString(R.string.goals_banner_no_usage_access),
+                action = res.getString(R.string.goals_allow),
                 onAction = onGrantAccessClick,
             )
         }
 
         state.isStale -> item {
-            val since = state.lastRefreshedAt?.let { " Showing usage up to ${formatTimeOfDay(it)}." }.orEmpty()
+            val text = state.lastRefreshedAt?.let {
+                res.getString(R.string.goals_banner_stale_since, formatTimeOfDay(it))
+            } ?: res.getString(R.string.goals_banner_stale)
             Banner(
                 icon = Icons.Outlined.Schedule,
-                text = "Not updated recently.$since",
-                action = "Retry",
+                text = text,
+                action = res.getString(R.string.goals_retry),
                 onAction = { onEvent(GoalsEvent.Refresh) },
             )
         }
@@ -586,24 +626,36 @@ private fun LazyListScope.screenTimeBanners(
 }
 
 /** FIT-13: Health Connect not connected, no background access, a failed sync, the history import. */
-private fun LazyListScope.fitnessBanners(state: GoalsUiState.Success, onOpenFitness: () -> Unit) {
+private fun LazyListScope.fitnessBanners(
+    res: android.content.res.Resources,
+    state: GoalsUiState.Success,
+    onOpenFitness: () -> Unit,
+) {
     val fitness = state.fitness ?: return
     val permissions = fitness.permissions
     val banner: Triple<ImageVector, String, String>? = when {
-        !fitness.connected -> Triple(Icons.Outlined.LinkOff, "Health Connect isn't connected.", "Connect")
+        !fitness.connected -> Triple(
+            Icons.Outlined.LinkOff,
+            res.getString(R.string.goals_banner_hc_disconnected),
+            res.getString(R.string.goals_connect),
+        )
 
         permissions.backgroundAvailable && !permissions.background -> Triple(
             Icons.Outlined.Schedule,
-            "No background access: progress updates when you open the app, and there are no fitness reminders.",
-            "Fix",
+            res.getString(R.string.goals_banner_hc_no_background),
+            res.getString(R.string.goals_fix),
         )
 
-        fitness.lastSyncFailed -> Triple(Icons.Outlined.ErrorOutline, "Couldn't read Health Connect.", "Open")
+        fitness.lastSyncFailed -> Triple(
+            Icons.Outlined.ErrorOutline,
+            res.getString(R.string.goals_banner_hc_failed),
+            res.getString(R.string.goals_open),
+        )
 
         fitness.import.running -> Triple(
             Icons.Outlined.Schedule,
-            "Importing history from Health Connect. Weekly and monthly progress fills in as it goes.",
-            "Open",
+            res.getString(R.string.goals_banner_hc_importing),
+            res.getString(R.string.goals_open),
         )
 
         else -> null
@@ -621,8 +673,12 @@ private fun HistoryBanner(progress: ResultsProgress) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
-            val verb = if (progress.source == ResultSource.RECALC) "Recalculating" else "Working out"
-            Text("$verb your goal history… ${progress.percent} %", style = MaterialTheme.typography.bodyMedium)
+            val textRes = if (progress.source == ResultSource.RECALC) {
+                R.string.goals_history_recalculating
+            } else {
+                R.string.goals_history_working_out
+            }
+            Text(stringResource(textRes, progress.percent), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(
                 progress = { progress.percent / 100f },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

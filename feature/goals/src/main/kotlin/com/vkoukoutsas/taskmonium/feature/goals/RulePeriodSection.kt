@@ -20,14 +20,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.shortDate
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+
 /** Amount presets in minutes, by period. */
 internal fun presetsFor(period: RulePeriod): List<Int> = when (period) {
     RulePeriod.Daily -> DAILY_PRESETS
@@ -61,20 +63,21 @@ internal fun PeriodSection(
     var pickDue by rememberSaveable { mutableStateOf(false) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
+    val locale = currentLocale()
     val dated = (period as? RulePeriod.Once)?.takeIf { allowDated }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("How often", inset = false)
+        SectionHeader(stringResource(R.string.goals_period_section), inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (allowDated) {
                 FilterChip(
                     selected = dated != null && dated.start == today,
                     onClick = { onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(today, today))) },
-                    label = { Text("Today only") },
+                    label = { Text(stringResource(R.string.goals_period_today_only)) },
                 )
                 FilterChip(
                     selected = dated != null && dated.start != today,
                     onClick = { pickDay = true },
-                    label = { Text("On a day") },
+                    label = { Text(stringResource(R.string.goals_period_on_a_day)) },
                 )
             }
             if (allowOnce) {
@@ -82,55 +85,57 @@ internal fun PeriodSection(
                     selected = period is RulePeriod.Once,
                     onClick = {
                         if (period !is RulePeriod.Once) {
-                            onEvent(
-                                RuleEditorEvent.SetPeriod(RulePeriod.Once(LocalDate.now())),
-                            )
+                            onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(LocalDate.now())))
                         }
                     },
-                    label = { Text("Once") },
+                    label = { Text(stringResource(R.string.goals_period_once)) },
                 )
             }
             listOf(
-                RulePeriod.Daily to "Every day",
-                RulePeriod.Weekly to "Each week",
-                RulePeriod.Monthly to "Each month",
-                RulePeriod.Yearly to "Each year",
-            )
-                .forEach { (option, label) ->
-                    FilterChip(
-                        selected = period == option,
-                        onClick = { onEvent(RuleEditorEvent.SetPeriod(option)) },
-                        label = { Text(label) },
-                    )
-                }
+                RulePeriod.Daily to R.string.goals_every_day,
+                RulePeriod.Weekly to R.string.goals_period_each_week,
+                RulePeriod.Monthly to R.string.goals_period_each_month,
+                RulePeriod.Yearly to R.string.goals_period_each_year,
+            ).forEach { (option, labelRes) ->
+                FilterChip(
+                    selected = period == option,
+                    onClick = { onEvent(RuleEditorEvent.SetPeriod(option)) },
+                    label = { Text(stringResource(labelRes)) },
+                )
+            }
             FilterChip(
                 selected = period is RulePeriod.Custom,
                 onClick = { pickDates = true },
-                label = { Text("Dates") },
+                label = { Text(stringResource(R.string.goals_period_dates)) },
             )
         }
         Text(
             when (period) {
-                RulePeriod.Daily -> "Counts each day on its own."
+                RulePeriod.Daily -> stringResource(R.string.goals_period_desc_daily)
 
-                RulePeriod.Weekly ->
-                    "Counts the whole week, so a busy day can be made up later. Weeks follow " +
-                        "the week setting."
+                RulePeriod.Weekly -> stringResource(R.string.goals_period_desc_weekly)
 
-                RulePeriod.Monthly -> "Counts the whole calendar month."
+                RulePeriod.Monthly -> stringResource(R.string.goals_period_desc_monthly)
 
-                RulePeriod.Yearly -> "Counts the whole calendar year."
+                RulePeriod.Yearly -> stringResource(R.string.goals_period_desc_yearly)
 
-                is RulePeriod.Custom -> "From ${shortDate(period.start)} to ${shortDate(period.end)}. " +
-                    "Tap Dates to change them."
+                is RulePeriod.Custom -> stringResource(
+                    R.string.goals_period_desc_custom,
+                    shortDate(period.start, locale),
+                    shortDate(period.end, locale),
+                )
 
                 is RulePeriod.Once -> when {
-                    allowDated && period.start == today -> "Only today."
+                    allowDated && period.start == today -> stringResource(R.string.goals_period_desc_today_only)
 
-                    allowDated -> "Only on ${shortDate(period.start)}."
+                    allowDated -> stringResource(
+                        R.string.goals_period_desc_on_date,
+                        shortDate(period.start, locale),
+                    )
 
-                    else -> period.due?.let { "Done once, by ${shortDate(it)}. Overdue after that." }
-                        ?: "Done once, whenever you get to it."
+                    else -> period.due?.let {
+                        stringResource(R.string.goals_period_desc_once_due, shortDate(it, locale))
+                    } ?: stringResource(R.string.goals_period_desc_once)
                 }
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -139,22 +144,32 @@ internal fun PeriodSection(
         if (period is RulePeriod.Once && !allowDated) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { pickDue = true }) {
-                    Text(if (period.due == null) "Add a due date" else "Change due date")
+                    Text(
+                        stringResource(
+                            if (period.due == null) {
+                                R.string.goals_period_add_due
+                            } else {
+                                R.string.goals_period_change_due
+                            },
+                        ),
+                    )
                 }
                 if (period.due != null) {
                     TextButton(onClick = { onEvent(RuleEditorEvent.SetPeriod(period.copy(due = null))) }) {
-                        Text("No due date")
+                        Text(stringResource(R.string.goals_period_no_due))
                     }
                 }
             }
         }
         if (showError) {
             Text(
-                if (period is RulePeriod.Once) {
-                    "Choose a due date on or after the start"
-                } else {
-                    "Choose an end date after the start, within a year"
-                },
+                stringResource(
+                    if (period is RulePeriod.Once) {
+                        R.string.goals_period_error_due
+                    } else {
+                        R.string.goals_period_error_dates
+                    },
+                ),
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -217,10 +232,10 @@ private fun DateRangeDialog(
                     onPick(start, end)
                 }
             }, enabled = start != null && end != null) {
-                Text("OK")
+                Text(stringResource(R.string.goals_ok))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     ) {
         DateRangePicker(state = state, modifier = Modifier.weight(1f))
     }
@@ -235,9 +250,11 @@ private fun DueDateDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDis
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { picked?.let(onPick) }, enabled = picked != null) { Text("OK") }
+            TextButton(onClick = { picked?.let(onPick) }, enabled = picked != null) {
+                Text(stringResource(R.string.goals_ok))
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     ) {
         DatePicker(state = state)
     }

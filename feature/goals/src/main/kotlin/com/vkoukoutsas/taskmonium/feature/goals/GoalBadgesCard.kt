@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,11 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.AchievementScope
 import com.vkoukoutsas.taskmonium.core.model.Milestones
-import com.vkoukoutsas.taskmonium.core.model.title
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -46,11 +49,12 @@ data class GoalBadges(
 
 @Composable
 internal fun GoalBadgesCard(badges: GoalBadges, modifier: Modifier = Modifier) {
-    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val res = LocalResources.current
+    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(currentLocale())
     Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(badgesTitle(badges), style = MaterialTheme.typography.titleSmall)
-            Text(badgesNextText(badges), style = MaterialTheme.typography.bodyMedium)
+            Text(badgesTitle(res, badges), style = MaterialTheme.typography.titleSmall)
+            Text(badgesNextText(res, badges), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(
                 progress = { badges.completions.toFloat() / badges.next },
                 modifier = Modifier.fillMaxWidth(),
@@ -62,7 +66,7 @@ internal fun GoalBadgesCard(badges: GoalBadges, modifier: Modifier = Modifier) {
                 ) {
                     Icon(Icons.Outlined.EmojiEvents, contentDescription = null)
                     Column {
-                        Text(achievement.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(achievementTitle(res, achievement), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             dates.format(achievement.earnedDay),
                             style = MaterialTheme.typography.bodySmall,
@@ -72,8 +76,9 @@ internal fun GoalBadgesCard(badges: GoalBadges, modifier: Modifier = Modifier) {
                 }
             }
             if (badges.earned.size > SHOWN) {
+                val extra = badges.earned.size - SHOWN
                 Text(
-                    "${badges.earned.size - SHOWN} more on the Achievements page",
+                    pluralStringResource(R.plurals.goals_badges_more_on_page, extra, extra),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -82,14 +87,23 @@ internal fun GoalBadgesCard(badges: GoalBadges, modifier: Modifier = Modifier) {
 }
 
 /** "Achievements · 3"; "Achievements". */
-internal fun badgesTitle(badges: GoalBadges): String =
-    if (badges.earned.isEmpty()) "Achievements" else "Achievements · ${badges.earned.size}"
+internal fun badgesTitle(res: Resources, badges: GoalBadges): String = if (badges.earned.isEmpty()) {
+    res.getString(R.string.goals_badges_title)
+} else {
+    res.getString(R.string.goals_badges_title_count, badges.earned.size)
+}
 
 /** "3 more for 10 · 7 so far"; "Reach it once for its first achievement". */
-internal fun badgesNextText(badges: GoalBadges): String = when {
-    badges.completions == 0 -> "Reach it once for its first achievement"
-    badges.left == 1 -> "1 more for ${badges.next} · ${badges.completions} so far"
-    else -> "${badges.left} more for ${badges.next} · ${badges.completions} so far"
+internal fun badgesNextText(res: Resources, badges: GoalBadges): String = when (badges.completions) {
+    0 -> res.getString(R.string.goals_badges_reach_once)
+
+    else -> res.getQuantityString(
+        R.plurals.goals_ach_more_for,
+        badges.left,
+        badges.left,
+        badges.next,
+        badges.completions,
+    )
 }
 
 private const val SHOWN = 5

@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- REV-19 / I18N-01: Goals texts. Greek in values-el. -->
+<resources>
+    <!-- Common -->
+    <string name="goals_title">Goals</string>
+    <string name="goals_back">Back</string>
+    <string name="goals_close">Close</string>
+    <string name="goals_save">Save</string>
+    <string name="goals_cancel">Cancel</string>
+    <string name="goals_ok">OK</string>
+    <string name="goals_delete">Delete</string>
+    <string name="goals_archive">Archive</string>
+    <string name="goals_edit">Edit</string>
+    <string name="goals_done">Done</string>
+    <string name="goals_undo">Undo</string>
+    <string name="goals_see">See</string>
+    <string name="goals_more_options">More options</string>
+    <string name="goals_name">Name</string>
+    <string name="goals_on">On</string>
+    <string name="goals_set">Set</string>
+
+    <!-- Goals tab -->
+    <string name="goals_title_order">Order</string>
+    <string name="goals_title_archived">Archived goals</string>
+    <string name="goals_add">Add</string>
+    <string name="goals_tab_goals">Goals</string>
+    <string name="goals_tab_combined">Combined</string>
+    <string name="goals_empty_combined_title">No combined goals yet</string>
+    <string name="goals_empty_combined_body">Combine two goals so that either one counts, like “5,000 steps or a ride today”. Tap Add to choose them.</string>
+    <string name="goals_change_order">Change order</string>
+    <string name="goals_menu_combine">Combine two goals</string>
+    <string name="goals_menu_achievements">Achievements</string>
+    <string name="goals_menu_groups">Goal groups</string>
+    <string name="goals_menu_archived">Archived goals (%1$d)</string>
+    <string name="goals_empty_title">No goals yet</string>
+    <string name="goals_empty_body">Aim for at least some of what you want more of, like “German learning: at least 2 hours”, or at most some of what you want less of, like “Entertainment: at most 1 hour”. Steps and rides, vitamins or glasses of water work the same way.</string>
+    <string name="goals_or_example">Or start from an example</string>
+    <string name="goals_banner_notifications_off">Notifications are off: no alerts or reminders.</string>
+    <string name="goals_allow">Allow</string>
+    <string name="goals_section_inactive">Not today &amp; paused</string>
+    <string name="goals_section_completed">Completed</string>
+    <string name="goals_do_again">Do again</string>
+    <string name="goals_footnote">Screen time counts apps that aren\'t hidden; fitness comes from Health Connect; personal goals are logged by you. Everything stays on this phone.</string>
+    <string name="goals_section_count">%1$s (%2$d)</string>
+    <string name="goals_collapse">Collapse</string>
+    <string name="goals_expand">Expand</string>
+    <string name="goals_archived_empty_title">No archived goals</string>
+    <string name="goals_archived_empty_body">Archive a personal goal from its editor to hide it and keep what you logged.</string>
+    <string name="goals_restore">Restore</string>
+    <string name="goals_combined_default_name">Combined goal</string>
+    <string name="goals_banner_no_usage_access">Usage access is off, so today\'s progress can\'t be measured.</string>
+    <string name="goals_banner_stale">Not updated recently.</string>
+    <string name="goals_banner_stale_since">Not updated recently. Showing usage up to %1$s.</string>
+    <string name="goals_retry">Retry</string>
+    <string name="goals_banner_hc_disconnected">Health Connect isn\'t connected.</string>
+    <string name="goals_connect">Connect</string>
+    <string name="goals_banner_hc_no_background">No background access: progress updates when you open the app, and there are no fitness reminders.</string>
+    <string name="goals_fix">Fix</string>
+    <string name="goals_banner_hc_failed">Couldn\'t read Health Connect.</string>
+    <string name="goals_open">Open</string>
+    <string name="goals_banner_hc_importing">Importing history from Health Connect. Weekly and monthly progress fills in as it goes.</string>
+    <string name="goals_history_recalculating">Recalculating your goal history… %1$d %%</string>
+    <string name="goals_history_working_out">Working out your goal history… %1$d %%</string>
+
+    <!-- Snackbar messages -->
+    <string name="goals_msg_saved">Goal saved</string>
+    <string name="goals_msg_deleted">Goal deleted</string>
+    <string name="goals_msg_archived">Goal archived</string>
+    <string name="goals_msg_added_again">Added %1$s again</string>
+    <string name="goals_msg_restored">Restored %1$s</string>
+    <string name="goals_msg_logged_done">Done: %1$s</string>
+    <string name="goals_msg_logged_amount">Logged %1$s</string>
+    <string name="goals_msg_logged_unchecked">Unchecked %1$s</string>
+    <string name="goals_msg_logged_removed">Removed %1$s</string>
+
+    <!-- Reorder -->
+    <string name="goals_reorder_hint">Drag to put your goals in order. The first one that\'s running today gets the ring, and the tiles follow this order.</string>
+    <string name="goals_move_up">Move up</string>
+    <string name="goals_move_down">Move down</string>
+
+    <!-- Add sheet & templates -->
+    <string name="goals_area_screen_time">Screen time</string>
+    <string name="goals_area_fitness">Fitness</string>
+    <string name="goals_area_personal">Personal</string>
+    <string name="goals_area_combined">Combined</string>
+    <string name="goals_blank_screen_time">Your own screen time goal</string>
+    <string name="goals_blank_fitness">Your own fitness goal</string>
+    <string name="goals_blank_personal">Your own personal goal</string>
+    <string name="goals_template_screen_time">Screen time under 3 h a day</string>
+    <string name="goals_template_steps">8,000 steps a day</string>
+    <string name="goals_template_rides">3 rides a week</string>
+    <string name="goals_template_vitamins">Take vitamins daily</string>
+    <string name="goals_template_vitamins_name">Take vitamins</string>
+    <string name="goals_template_water">8 glasses of water a day</string>
+    <string name="goals_template_water_name">Drink water</string>
+    <string name="goals_template_water_unit">glasses</string>
+    <string name="goals_template_reading">Read 20 pages a day</string>
+    <string name="goals_template_reading_name">Read</string>
+    <string name="goals_template_reading_unit">pages</string>
+
+    <!-- Rule editor -->
+    <string name="goals_not_found_title">This goal no longer exists</string>
+    <string name="goals_not_found_body">It was deleted.</string>
+    <string name="goals_editor_edit">Edit goal</string>
+    <string name="goals_editor_new_fitness">New fitness goal</string>
+    <string name="goals_editor_new_personal">New personal goal</string>
+    <string name="goals_editor_new_screen_time">New screen time goal</string>
+    <string name="goals_delete_title">Delete this goal?</string>
+    <string name="goals_delete_usage_note">Usage history is not affected.</string>
+    <string name="goals_delete_custom_zero">Nothing has been logged for it yet.</string>
+    <plurals name="goals_delete_custom_entries">
+        <item quantity="one">This also deletes the %d entry you logged. Archive instead keeps it.</item>
+        <item quantity="other">This also deletes the %d entries you logged. Archive instead keeps them.</item>
+    </plurals>
+    <string name="goals_discard_title">Discard changes?</string>
+    <string name="goals_discard_body">Your edits will be lost.</string>
+    <string name="goals_discard">Discard</string>
+    <string name="goals_keep_editing">Keep editing</string>
+    <string name="goals_deleted_category_draft">Its category \"%1$s\" was deleted, so this goal is paused. Choose what it is for to use it again.</string>
+    <string name="goals_summary_only_days">only %1$s</string>
+    <string name="goals_summary_alerts">alerts at 80 % and 100 %</string>
+    <string name="goals_summary_daily_reminder">daily reminder</string>
+    <string name="goals_summary_paused">paused</string>
+    <string name="goals_more_options">More options</string>
+    <string name="goals_hide_more_options">Hide more options</string>
+    <string name="goals_show_more_options">Show more options</string>
+    <string name="goals_more_hint_custom">Days, at least or at most, + step, reminder, pause</string>
+    <string name="goals_more_hint_default">Days, pause</string>
+    <string name="goals_paused">Paused</string>
+    <string name="goals_paused_summary">Kept as it is, but not tracked, never due and never alerting</string>
+    <string name="goals_section_for">For</string>
+    <string name="goals_target_app">An app</string>
+    <string name="goals_target_category">A category</string>
+    <string name="goals_target_total">All screen time</string>
+    <string name="goals_choose_app">Choose an app</string>
+    <string name="goals_tap_to_choose">Tap to choose</string>
+    <string name="goals_tap_to_change">Tap to change</string>
+    <string name="goals_total_note">Every app that counts in your screen time (hidden apps don\'t).</string>
+    <string name="goals_error_no_target">Choose what this goal is for</string>
+    <string name="goals_no_categories">No categories yet. Create one under Screen time → Categories.</string>
+    <string name="goals_section_aim">Aim</string>
+    <string name="goals_aim_at_least">At least</string>
+    <string name="goals_aim_at_most">At most</string>
+    <string name="goals_alert_close">Alert me when I get close</string>
+    <string name="goals_alert_close_summary">A notification at 80 % and when it\'s reached</string>
+    <string name="goals_amount_how_often">How often, %1$s</string>
+    <string name="goals_amount_at_least">At least, %1$s</string>
+    <string name="goals_amount_at_most">At most, %1$s</string>
+    <string name="goals_less">Less</string>
+    <string name="goals_more">More</string>
+    <string name="goals_per_day">per day</string>
+    <string name="goals_per_week">per week</string>
+    <string name="goals_per_month">per month</string>
+    <string name="goals_per_year">per year</string>
+    <string name="goals_per_dates">in total for these dates</string>
+    <string name="goals_per_total">in total</string>
+    <string name="goals_label_minutes">Minutes</string>
+    <string name="goals_label_steps">Steps</string>
+    <string name="goals_label_rides">Rides</string>
+    <string name="goals_label_walks">Walks</string>
+    <string name="goals_label_activities">Activities</string>
+    <string name="goals_label_times">Times</string>
+    <string name="goals_label_amount">Amount</string>
+    <string name="goals_label_percent">Percent</string>
+    <string name="goals_suffix_min">min</string>
+    <string name="goals_suffix_steps">steps</string>
+    <string name="goals_suffix_rides">rides</string>
+    <string name="goals_suffix_walks">walks</string>
+    <string name="goals_suffix_activities">activities</string>
+    <string name="goals_suffix_times">times</string>
+    <string name="goals_amount_range_error">Enter a number from %1$s to %2$s</string>
+    <string name="goals_section_days">Days</string>
+    <string name="goals_every_day">Every day</string>
+    <string name="goals_weekdays">Weekdays</string>
+    <string name="goals_weekends">Weekends</string>
+    <string name="goals_error_no_days">Choose at least one day</string>
+    <string name="goals_search_apps">Search apps</string>
+    <string name="goals_not_installed">Not installed</string>
+    <string name="goals_no_matching_app">No matching app</string>
+    <string name="goals_no_matching_app_hint">Apps appear here once they were used. Hidden apps can\'t be chosen.</string>
+
+    <!-- Custom goal section -->
+    <string name="goals_custom_section">Goal</string>
+    <string name="goals_custom_name_placeholder">Take vitamin D</string>
+    <string name="goals_custom_name_error">Give the goal a name</string>
+    <string name="goals_custom_no_icon">No icon</string>
+    <string name="goals_custom_track_as">Track it as</string>
+    <string name="goals_custom_check">Done / not done</string>
+    <string name="goals_custom_amount">An amount</string>
+    <string name="goals_custom_at_most_hint">For something to keep low, like coffees. Sends no reminders.</string>
+    <string name="goals_custom_unit_label">Unit (optional)</string>
+    <string name="goals_custom_unit_placeholder">glasses</string>
+    <string name="goals_unit_times">times</string>
+    <string name="goals_unit_glasses">glasses</string>
+    <string name="goals_unit_pages">pages</string>
+    <string name="goals_unit_minutes">minutes</string>
+    <string name="goals_unit_km">km</string>
+    <string name="goals_custom_step_label">The + button adds</string>
+    <string name="goals_custom_step_smaller">Smaller step</string>
+    <string name="goals_custom_step_bigger">Bigger step</string>
+    <string name="goals_reminder_section">Reminder</string>
+    <string name="goals_reminder_switch">Remind me</string>
+    <string name="goals_reminder_summary_on">Once a day while it isn\'t done</string>
+    <string name="goals_reminder_summary_off">\"At most\" goals send no reminders</string>
+    <string name="goals_reminder_any_time">Any time %1$s–%2$s</string>
+    <string name="goals_reminder_at">At %1$s</string>
+    <string name="goals_reminder_pick_time">At a time…</string>
+    <string name="goals_reminder_late_hint">Reminders can arrive up to 15 minutes late.</string>
+    <string name="goals_reminder_dialog_title">Remind me at</string>
+
+    <!-- Fitness section -->
+    <string name="goals_fitness_steps">Steps</string>
+    <string name="goals_fitness_walking_hiking">Walking &amp; hiking</string>
+    <string name="goals_fitness_cycling">Cycling</string>
+    <string name="goals_fitness_any">Any activity</string>
+    <string name="goals_fitness_what">What</string>
+    <string name="goals_fitness_count">Count</string>
+    <string name="goals_fitness_sessions">Sessions</string>
+    <string name="goals_fitness_desc_steps">Steps from Health Connect, counted once even when phone and watch both count.</string>
+    <string name="goals_fitness_desc_walking">Walks and hikes recorded in Health Connect.</string>
+    <string name="goals_fitness_desc_cycling">Bike, e-bike and static bike rides recorded in Health Connect.</string>
+    <string name="goals_fitness_desc_any">Every walk, hike and ride. One activity recorded by two apps counts once.</string>
+
+    <!-- Period & repeat sections -->
+    <string name="goals_period_section">How often</string>
+    <string name="goals_period_today_only">Today only</string>
+    <string name="goals_period_on_a_day">On a day</string>
+    <string name="goals_period_once">Once</string>
+    <string name="goals_period_each_week">Each week</string>
+    <string name="goals_period_each_month">Each month</string>
+    <string name="goals_period_each_year">Each year</string>
+    <string name="goals_period_dates">Dates</string>
+    <string name="goals_period_desc_daily">Counts each day on its own.</string>
+    <string name="goals_period_desc_weekly">Counts the whole week, so a busy day can be made up later. Weeks follow the week setting.</string>
+    <string name="goals_period_desc_monthly">Counts the whole calendar month.</string>
+    <string name="goals_period_desc_yearly">Counts the whole calendar year.</string>
+    <string name="goals_period_desc_custom">From %1$s to %2$s. Tap Dates to change them.</string>
+    <string name="goals_period_desc_today_only">Only today.</string>
+    <string name="goals_period_desc_on_date">Only on %1$s.</string>
+    <string name="goals_period_desc_once_due">Done once, by %1$s. Overdue after that.</string>
+    <string name="goals_period_desc_once">Done once, whenever you get to it.</string>
+    <string name="goals_period_add_due">Add a due date</string>
+    <string name="goals_period_change_due">Change due date</string>
+    <string name="goals_period_no_due">No due date</string>
+    <string name="goals_period_error_due">Choose a due date on or after the start</string>
+    <string name="goals_period_error_dates">Choose an end date after the start, within a year</string>
+    <string name="goals_repeat_section">Counts</string>
+    <string name="goals_repeat_whole_week">Over the whole week</string>
+    <string name="goals_repeat_whole_month">Over the whole month</string>
+    <string name="goals_repeat_whole_year">Over the whole year</string>
+    <string name="goals_repeat_some_days">On some days</string>
+    <string name="goals_repeat_some_weeks">In some weeks</string>
+    <string name="goals_repeat_fewer">Fewer</string>
+    <string name="goals_repeat_more">More</string>
+    <string name="goals_repeat_hint_week">The amount is for the whole week.</string>
+    <string name="goals_repeat_hint_month">The amount is for the whole month.</string>
+    <string name="goals_repeat_hint_year">The amount is for the whole year.</string>
+    <string name="goals_repeat_hint_days">The amount is for each day. Only the goal\'s days count.</string>
+    <string name="goals_repeat_hint_weeks">The amount is for each week. A week counts in the month or year it ends in.</string>
+
+    <!-- Combined editor -->
+    <string name="goals_combined_edit_title">Edit combined goal</string>
+    <string name="goals_combined_new_title">New combined goal</string>
+    <string name="goals_combined_delete_title">Delete this combined goal?</string>
+    <string name="goals_combined_delete_body">Its two goals stay as they are.</string>
+    <string name="goals_combined_lost_part">One of its goals was deleted, so it is paused. Choose another goal and turn it on again.</string>
+    <string name="goals_combined_name_label">Name (optional)</string>
+    <string name="goals_combined_name_hint">Without a name it is called after its goals.</string>
+    <string name="goals_combined_either_or">Either … or …</string>
+    <string name="goals_combined_either_or_hint">Met when either goal is met, each over this goal\'s days with its own amount. Editing a goal here changes this one too. Their own reminders pause while this goal is on.</string>
+    <string name="goals_combined_need_two">Add at least two “at least” goals first, such as 5,000 steps a day and a ride a day.</string>
+    <string name="goals_combined_first">Either</string>
+    <string name="goals_combined_second">or</string>
+    <string name="goals_combined_error_parts">Choose two different goals</string>
+    <string name="goals_combined_preview">Either %1$s</string>
+
+    <!-- Log sheet -->
+    <string name="goals_log_remove_last">Remove the last entry</string>
+    <string name="goals_log_done">Done</string>
+    <string name="goals_log_not_done">Not done yet</string>
+    <string name="goals_log_add_amount">Log %1$s</string>
+    <string name="goals_log_set_today">Set today\'s amount…</string>
+    <string name="goals_log_for_yesterday">Log for yesterday</string>
+    <string name="goals_log_logged_yesterday">Logged %1$s for yesterday</string>
+    <string name="goals_log_empty">Nothing logged in this period yet.</string>
+    <string name="goals_log_entries_header">Logged in this period</string>
+    <string name="goals_log_deleted_entry">Deleted +%1$s</string>
+    <string name="goals_log_delete_entry_desc">Delete %1$s, %2$s</string>
+    <string name="goals_log_logged_at">%1$s (logged %2$s)</string>
+    <string name="goals_log_set_title">Today\'s amount</string>
+    <string name="goals_log_set_hint">Replaces what you logged today</string>
+
+    <!-- History & month calendar -->
+    <string name="goals_history_title">History</string>
+    <string name="goals_history_hide_month">Hide month</string>
+    <string name="goals_history_show_month">Show month</string>
+    <string name="goals_history_no_streak">No streak yet</string>
+    <string name="goals_history_streak_best">%1$d in a row · your best</string>
+    <string name="goals_history_streak_with_best">%1$d in a row · best %2$d</string>
+    <string name="goals_history_nothing_counted">Nothing counted yet</string>
+    <plurals name="goals_history_reached">
+        <item quantity="one">Reached %1$d of %2$d time</item>
+        <item quantity="other">Reached %1$d of %2$d times</item>
+    </plurals>
+    <string name="goals_history_strip_description">Last %1$d: %2$d reached, %3$d missed, %4$d not counted</string>
+    <string name="goals_calendar_previous_month">Previous month</string>
+    <string name="goals_calendar_next_month">Next month</string>
+    <string name="goals_calendar_nothing_counted">Nothing counted this month</string>
+    <plurals name="goals_calendar_summary">
+        <item quantity="one">%1$d of %2$d day reached</item>
+        <item quantity="other">%1$d of %2$d days reached</item>
+    </plurals>
+    <string name="goals_calendar_day_description">%1$d: %2$s</string>
+    <string name="goals_calendar_reached">reached</string>
+    <string name="goals_calendar_missed">missed</string>
+    <string name="goals_calendar_not_counted">not counted</string>
+    <string name="goals_calendar_no_result">no result</string>
+
+    <!-- Achievements & badges -->
+    <string name="goals_ach_title">Achievements</string>
+    <string name="goals_ach_empty_title">No achievements yet</string>
+    <string name="goals_ach_empty_body">Reach a goal, or keep under a limit, and its first achievement is yours. Days on which you reach every goal count as perfect days.</string>
+    <plurals name="goals_ach_total">
+        <item quantity="one">%d achievement</item>
+        <item quantity="other">%d achievements</item>
+    </plurals>
+    <string name="goals_ach_next_up">Next up</string>
+    <string name="goals_ach_section_goals">Goals</string>
+    <string name="goals_ach_section_perfect_days">Perfect days</string>
+    <string name="goals_ach_section_perfect_weeks_months">Perfect weeks and months</string>
+    <string name="goals_ach_section_runs">Runs</string>
+    <plurals name="goals_ach_more_for">
+        <item quantity="one">%1$d more for %2$d · %3$d so far</item>
+        <item quantity="other">%1$d more for %2$d · %3$d so far</item>
+    </plurals>
+    <string name="goals_ach_from_history">from your history</string>
+    <string name="goals_badges_title">Achievements</string>
+    <string name="goals_badges_title_count">Achievements · %1$d</string>
+    <string name="goals_badges_reach_once">Reach it once for its first achievement</string>
+    <plurals name="goals_badges_more_on_page">
+        <item quantity="one">%d more on the Achievements page</item>
+        <item quantity="other">%d more on the Achievements page</item>
+    </plurals>
+    <string name="goals_ach_default_goal">A goal</string>
+    <string name="goals_ach_default_category">A category</string>
+    <string name="goals_ach_default_group">A group</string>
+    <string name="goals_ach_once">once</string>
+    <string name="goals_ach_twice">twice</string>
+    <string name="goals_ach_times">%1$d times</string>
+    <string name="goals_ach_completions">%1$s: %2$s</string>
+    <string name="goals_ach_streak">%1$s: %2$d in a row</string>
+    <plurals name="goals_ach_perfect_days">
+        <item quantity="one">%d perfect day</item>
+        <item quantity="other">%d perfect days</item>
+    </plurals>
+    <plurals name="goals_ach_perfect_weeks">
+        <item quantity="one">%d perfect week</item>
+        <item quantity="other">%d perfect weeks</item>
+    </plurals>
+    <plurals name="goals_ach_perfect_months">
+        <item quantity="one">%d perfect month</item>
+        <item quantity="other">%d perfect months</item>
+    </plurals>
+    <string name="goals_ach_perfect_run">%1$d perfect days in a row</string>
+    <string name="goals_ach_all_goals">All goals</string>
+    <string name="goals_ach_headline_scope">%1$s · %2$s</string>
+    <string name="goals_ach_earned_one">Achievement earned: %1$s</string>
+    <plurals name="goals_ach_earned_many">
+        <item quantity="one">You earned %d achievement</item>
+        <item quantity="other">You earned %d achievements</item>
+    </plurals>
+    <plurals name="goals_ach_earned_many_history">
+        <item quantity="one">You earned %d achievement from your history</item>
+        <item quantity="other">You earned %d achievements from your history</item>
+    </plurals>
+
+    <!-- Goal groups -->
+    <string name="goals_groups_title">Goal groups</string>
+    <string name="goals_groups_new">New group</string>
+    <string name="goals_groups_edit">Edit group</string>
+    <string name="goals_groups_empty_title">No groups yet</string>
+    <string name="goals_groups_empty_body">Put goals from any area together, like a “Morning routine” of steps, reading and vitamins. A day on which every goal of a group is reached is a perfect day for it.</string>
+    <string name="goals_groups_add_first">Add goals first, then put them in groups.</string>
+    <string name="goals_groups_no_goals">No goals yet</string>
+    <string name="goals_groups_members_more">%1$s and %2$d more</string>
+</resources>

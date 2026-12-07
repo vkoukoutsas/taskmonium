@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,8 +34,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase.GoalMilestone
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
-import com.vkoukoutsas.taskmonium.core.model.scopeLabel
-import com.vkoukoutsas.taskmonium.core.model.title
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -48,10 +51,13 @@ internal fun AchievementsContent(uiState: AchievementsUiState, onBack: () -> Uni
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Achievements") },
+                title = { Text(stringResource(R.string.goals_ach_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.goals_back),
+                        )
                     }
                 },
             )
@@ -65,9 +71,8 @@ internal fun AchievementsContent(uiState: AchievementsUiState, onBack: () -> Uni
             is AchievementsUiState.Success -> if (uiState.total == 0 && uiState.next.isEmpty()) {
                 EmptyState(
                     icon = Icons.Outlined.EmojiEvents,
-                    title = "No achievements yet",
-                    body = "Reach a goal, or keep under a limit, and its first achievement is yours. " +
-                        "Days on which you reach every goal count as perfect days.",
+                    title = stringResource(R.string.goals_ach_empty_title),
+                    body = stringResource(R.string.goals_ach_empty_body),
                     modifier = Modifier.padding(padding),
                 )
             } else {
@@ -79,23 +84,24 @@ internal fun AchievementsContent(uiState: AchievementsUiState, onBack: () -> Uni
 
 @Composable
 private fun AchievementList(state: AchievementsUiState.Success, modifier: Modifier) {
-    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val res = LocalResources.current
+    val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(currentLocale())
     LazyColumn(modifier.fillMaxSize()) {
         item(key = "total") {
             Text(
-                text = if (state.total == 1) "1 achievement" else "${state.total} achievements",
+                text = pluralStringResource(R.plurals.goals_ach_total, state.total, state.total),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
         if (state.next.isNotEmpty()) {
-            item(key = "next-title") { SectionTitle("Next up") }
-            items(state.next, key = { "next-${it.ruleUid}" }) { NextRow(it) }
+            item(key = "next-title") { SectionTitle(stringResource(R.string.goals_ach_next_up)) }
+            items(state.next, key = { "next-${it.ruleUid}" }) { NextRow(res, it) }
         }
         state.sections.forEach { section ->
-            item(key = "title-${section.title}") { SectionTitle(section.title) }
+            item(key = "title-${section.titleRes}") { SectionTitle(stringResource(section.titleRes)) }
             items(section.achievements, key = { it.uid.ifEmpty { it.key } }) { achievement ->
-                AchievementRow(achievement, dates)
+                AchievementRow(res, achievement, dates)
             }
         }
     }
@@ -112,12 +118,12 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun NextRow(milestone: GoalMilestone) {
+private fun NextRow(res: Resources, milestone: GoalMilestone) {
     ListItem(
         content = { Text(milestone.name) },
         supportingContent = {
             Column {
-                Text(nextText(milestone))
+                Text(nextText(res, milestone))
                 LinearProgressIndicator(
                     progress = { milestone.completions.toFloat() / milestone.next },
                     modifier = Modifier.padding(top = 4.dp),
@@ -128,23 +134,26 @@ private fun NextRow(milestone: GoalMilestone) {
 }
 
 @Composable
-private fun AchievementRow(achievement: Achievement, dates: DateTimeFormatter) {
+private fun AchievementRow(res: Resources, achievement: Achievement, dates: DateTimeFormatter) {
     ListItem(
         leadingContent = { Icon(Icons.Outlined.EmojiEvents, contentDescription = null) },
-        content = { Text(achievement.title) },
-        supportingContent = { Text(earnedText(achievement, dates)) },
+        content = { Text(achievementTitle(res, achievement)) },
+        supportingContent = { Text(earnedText(res, achievement, dates)) },
     )
 }
 
 /** "3 more for 10 · 7 so far". */
-internal fun nextText(milestone: GoalMilestone): String {
-    val more = if (milestone.left == 1) "1 more" else "${milestone.left} more"
-    return "$more for ${milestone.next} · ${milestone.completions} so far"
-}
+internal fun nextText(res: Resources, milestone: GoalMilestone): String = res.getQuantityString(
+    R.plurals.goals_ach_more_for,
+    milestone.left,
+    milestone.left,
+    milestone.next,
+    milestone.completions,
+)
 
 /** "Fitness · 5 Dec 2026 · from your history". */
-internal fun earnedText(achievement: Achievement, dates: DateTimeFormatter): String = listOfNotNull(
-    achievement.scopeLabel,
+internal fun earnedText(res: Resources, achievement: Achievement, dates: DateTimeFormatter): String = listOfNotNull(
+    achievementScopeLabel(res, achievement),
     dates.format(achievement.earnedDay),
-    "from your history".takeIf { achievement.source == ResultSource.BACKFILL },
+    res.getString(R.string.goals_ach_from_history).takeIf { achievement.source == ResultSource.BACKFILL },
 ).joinToString(" · ")

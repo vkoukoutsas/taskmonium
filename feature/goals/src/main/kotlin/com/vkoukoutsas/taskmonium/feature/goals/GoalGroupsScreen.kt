@@ -32,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,10 +53,13 @@ internal fun GoalGroupsContent(uiState: GoalGroupsUiState, onEvent: (GoalGroupsE
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Goal groups") },
+                title = { Text(stringResource(R.string.goals_groups_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.goals_back),
+                        )
                     }
                 },
             )
@@ -64,7 +69,7 @@ internal fun GoalGroupsContent(uiState: GoalGroupsUiState, onEvent: (GoalGroupsE
                 ExtendedFloatingActionButton(
                     onClick = { onEvent(GoalGroupsEvent.New) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("New group") },
+                    text = { Text(stringResource(R.string.goals_groups_new)) },
                 )
             }
         },
@@ -78,9 +83,8 @@ internal fun GoalGroupsContent(uiState: GoalGroupsUiState, onEvent: (GoalGroupsE
                 if (uiState.groups.isEmpty()) {
                     EmptyState(
                         icon = Icons.Outlined.Folder,
-                        title = "No groups yet",
-                        body = "Put goals from any area together, like a “Morning routine” of steps, reading and " +
-                            "vitamins. A day on which every goal of a group is reached is a perfect day for it.",
+                        title = stringResource(R.string.goals_groups_empty_title),
+                        body = stringResource(R.string.goals_groups_empty_body),
                         modifier = Modifier.padding(padding),
                     )
                 } else {
@@ -94,12 +98,13 @@ internal fun GoalGroupsContent(uiState: GoalGroupsUiState, onEvent: (GoalGroupsE
 
 @Composable
 private fun GroupList(state: GoalGroupsUiState.Success, onEvent: (GoalGroupsEvent) -> Unit, modifier: Modifier) {
+    val res = LocalResources.current
     LazyColumn(modifier.fillMaxSize()) {
         items(state.groups, key = GoalGroup::uid) { group ->
             ListItem(
                 leadingContent = { Icon(Icons.Outlined.Folder, contentDescription = null) },
                 content = { Text(group.name) },
-                supportingContent = { Text(state.membersText(group)) },
+                supportingContent = { Text(state.membersText(res, group)) },
                 modifier = Modifier.clickable { onEvent(GoalGroupsEvent.Edit(group.uid)) },
             )
         }
@@ -111,22 +116,24 @@ private fun GroupList(state: GoalGroupsUiState.Success, onEvent: (GoalGroupsEven
 private fun GroupDialog(draft: GroupDraft, goals: List<GoalChoice>, onEvent: (GoalGroupsEvent) -> Unit) {
     AlertDialog(
         onDismissRequest = { onEvent(GoalGroupsEvent.Cancel) },
-        title = { Text(if (draft.uid.isEmpty()) "New group" else "Edit group") },
+        title = {
+            Text(stringResource(if (draft.uid.isEmpty()) R.string.goals_groups_new else R.string.goals_groups_edit))
+        },
         text = {
             Column {
                 OutlinedTextField(
                     value = draft.name,
                     onValueChange = { onEvent(GoalGroupsEvent.SetName(it)) },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.goals_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Goals",
+                    text = stringResource(R.string.goals_title),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                 )
-                if (goals.isEmpty()) Text("Add goals first, then put them in groups.")
+                if (goals.isEmpty()) Text(stringResource(R.string.goals_groups_add_first))
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(goals, key = GoalChoice::uid) { goal ->
                         ListItem(
@@ -144,14 +151,20 @@ private fun GroupDialog(draft: GroupDraft, goals: List<GoalChoice>, onEvent: (Go
             }
         },
         confirmButton = {
-            TextButton(onClick = { onEvent(GoalGroupsEvent.Save) }, enabled = draft.canSave) { Text("Save") }
+            TextButton(onClick = { onEvent(GoalGroupsEvent.Save) }, enabled = draft.canSave) {
+                Text(stringResource(R.string.goals_save))
+            }
         },
         dismissButton = {
             Row {
                 if (draft.uid.isNotEmpty()) {
-                    TextButton(onClick = { onEvent(GoalGroupsEvent.Delete(draft.uid)) }) { Text("Delete") }
+                    TextButton(onClick = { onEvent(GoalGroupsEvent.Delete(draft.uid)) }) {
+                        Text(stringResource(R.string.goals_delete))
+                    }
                 }
-                TextButton(onClick = { onEvent(GoalGroupsEvent.Cancel) }) { Text("Cancel") }
+                TextButton(onClick = { onEvent(GoalGroupsEvent.Cancel) }) {
+                    Text(stringResource(R.string.goals_cancel))
+                }
             }
         },
     )

@@ -144,4 +144,150 @@
     <string name="ui_health_cervical_mucus">Cervical mucus</string>
     <string name="ui_health_ovulation_test">Ovulation test</string>
     <string name="ui_health_sexual_activity">Sexual activity</string>
+
+    <!-- Rules, goals and progress (REV-19) -->
+    <string name="ui_rule_at_most">At most</string>
+    <string name="ui_rule_at_least">At least</string>
+    <string name="ui_rule_amount_at_most">At most %1$s %2$s</string>
+    <string name="ui_rule_amount_at_least">At least %1$s %2$s</string>
+    <string name="ui_rule_either_of">Either of %1$d goals, %2$s</string>
+
+    <string name="ui_percent">%1$s %%</string>
+    <plurals name="ui_steps">
+        <item quantity="one">%s step</item>
+        <item quantity="other">%s steps</item>
+    </plurals>
+    <plurals name="ui_rides">
+        <item quantity="one">%s ride</item>
+        <item quantity="other">%s rides</item>
+    </plurals>
+    <plurals name="ui_walks">
+        <item quantity="one">%s walk</item>
+        <item quantity="other">%s walks</item>
+    </plurals>
+    <plurals name="ui_activities">
+        <item quantity="one">%s activity</item>
+        <item quantity="other">%s activities</item>
+    </plurals>
+    <plurals name="ui_times">
+        <item quantity="one">%s time</item>
+        <item quantity="other">%s times</item>
+    </plurals>
+
+    <string name="ui_suffix_day">a day</string>
+    <string name="ui_suffix_week">a week</string>
+    <string name="ui_suffix_month">a month</string>
+    <string name="ui_suffix_year">a year</string>
+    <string name="ui_suffix_custom">from %1$s to %2$s</string>
+    <string name="ui_suffix_by_date">by %1$s</string>
+    <string name="ui_suffix_in_total">in total</string>
+    <string name="ui_combined_each_day">each day</string>
+    <string name="ui_combined_each_week">each week</string>
+    <string name="ui_combined_each_month">each month</string>
+    <string name="ui_combined_each_year">each year</string>
+    <string name="ui_combined_on_date">on %1$s</string>
+    <string name="ui_window_today">today</string>
+    <string name="ui_window_this_week">this week</string>
+    <string name="ui_window_this_month">this month</string>
+    <string name="ui_window_this_year">this year</string>
+    <string name="ui_window_so_far">so far</string>
+
+    <string name="ui_custom_every_day">Every day</string>
+    <string name="ui_custom_once_week">Once a week</string>
+    <string name="ui_custom_once_month">Once a month</string>
+    <string name="ui_custom_once_year">Once a year</string>
+    <string name="ui_custom_once_custom">Once %1$s</string>
+    <string name="ui_custom_by_date">By %1$s</string>
+    <string name="ui_custom_once">Once</string>
+
+    <plurals name="ui_repeat_on_days">
+        <item quantity="one">on %1$d day %2$s</item>
+        <item quantity="other">on %1$d days %2$s</item>
+    </plurals>
+    <plurals name="ui_repeat_in_weeks">
+        <item quantity="one">in %1$d week %2$s</item>
+        <item quantity="other">in %1$d weeks %2$s</item>
+    </plurals>
+    <plurals name="ui_repeat_done_days">
+        <item quantity="one">Done: %1$d of %2$d day</item>
+        <item quantity="other">Done: %1$d of %2$d days</item>
+    </plurals>
+    <plurals name="ui_repeat_done_weeks">
+        <item quantity="one">Done: %1$d of %2$d week</item>
+        <item quantity="other">Done: %1$d of %2$d weeks</item>
+    </plurals>
+    <string name="ui_repeat_impossible">No longer possible %1$s</string>
+    <plurals name="ui_days_left">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <plurals name="ui_weeks_left">
+        <item quantity="one">%d week left</item>
+        <item quantity="other">%d weeks left</item>
+    </plurals>
+    <plurals name="ui_repeat_progress_days">
+        <item quantity="one">%1$d of %2$d day · %3$s</item>
+        <item quantity="other">%1$d of %2$d days · %3$s</item>
+    </plurals>
+    <plurals name="ui_repeat_progress_weeks">
+        <item quantity="one">%1$d of %2$d week · %3$s</item>
+        <item quantity="other">%1$d of %2$d weeks · %3$s</item>
+    </plurals>
+
+    <string name="ui_weekends">Weekends</string>
+    <string name="ui_amount_of_target">%1$s of %2$s</string>
+    <string name="ui_status_paused">Paused</string>
+    <string name="ui_status_starts">Starts %1$s</string>
+    <string name="ui_status_ended">Ended</string>
+    <string name="ui_status_missed">Missed</string>
+    <string name="ui_status_not_today">Not today</string>
+    <string name="ui_status_left">%1$s left</string>
+    <string name="ui_status_over_by">Over by %1$s</string>
+    <string name="ui_status_done">Done</string>
+    <string name="ui_status_reached">Reached</string>
+    <string name="ui_status_either_one">Either one counts</string>
+    <string name="ui_status_no_data">No data yet</string>
+    <string name="ui_status_due">Due %1$s</string>
+    <string name="ui_status_not_done">Not done yet</string>
+    <string name="ui_status_to_go">%1$s to go</string>
+    <string name="ui_status_to_go_due">%1$s to go · due %2$s</string>
+    <plurals name="ui_status_to_go_pace">
+        <item quantity="one">%1$s to go · about %2$s a day for %3$d day</item>
+        <item quantity="other">%1$s to go · about %2$s a day for %3$d days</item>
+    </plurals>
+    <string name="ui_status_overdue">Overdue</string>
+    <string name="ui_status_overdue_yesterday">Overdue since yesterday</string>
+    <plurals name="ui_status_overdue_days">
+        <item quantity="one">Overdue by %d day</item>
+        <item quantity="other">Overdue by %d days</item>
+    </plurals>
+
+    <string name="ui_part_no_data">%1$s: no data yet</string>
+    <string name="ui_part_done">%1$s, done</string>
+    <string name="ui_part_spoken_no_data">%1$s, no data yet</string>
+    <string name="ui_reached_with">Reached with %1$s</string>
+    <string name="ui_to_do">To do</string>
+    <string name="ui_ring_of_target">of %1$s</string>
+    <string name="ui_mark_done">Mark %1$s as done</string>
+    <string name="ui_mark_not_done">Mark %1$s as not done</string>
+    <string name="ui_add_step_to">Add %1$s to %2$s</string>
+    <string name="ui_named_goal">%1$s goal</string>
+    <string name="ui_named_limit">%1$s limit</string>
+    <string name="ui_either">either</string>
+    <string name="ui_or">or</string>
+    <string name="ui_either_prefix">%1$s %2$s</string>
+    <string name="ui_gain_since_last_looked">+%1$s since you last looked</string>
+    <string name="ui_rule_period_this_week">This week</string>
+    <string name="ui_rule_period_this_month">This month</string>
+    <string name="ui_rule_period_this_year">This year</string>
+    <string name="ui_rule_period_until">Until %1$s</string>
+    <string name="ui_rule_period_in_total">In total</string>
+    <string name="ui_not_measured">Not measured</string>
+    <string name="ui_used_amount">used %1$s</string>
+    <string name="ui_combined_one_ride">a ride</string>
+    <string name="ui_combined_one_walk">a walk</string>
+    <string name="ui_combined_one_activity">an activity</string>
+    <string name="ui_combined_custom_part">%1$s: %2$s</string>
+    <string name="ui_combined_time_part">%1$s of %2$s</string>
+    <string name="ui_combined_goal">%1$s %2$s</string>
 </resources>

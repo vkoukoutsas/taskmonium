@@ -138,4 +138,149 @@
     <string name="ui_health_cervical_mucus">Τραχηλική βλέννα</string>
     <string name="ui_health_ovulation_test">Τεστ ωορρηξίας</string>
     <string name="ui_health_sexual_activity">Σεξουαλική δραστηριότητα</string>
+
+    <string name="ui_rule_at_most">Το πολύ</string>
+    <string name="ui_rule_at_least">Τουλάχιστον</string>
+    <string name="ui_rule_amount_at_most">Το πολύ %1$s %2$s</string>
+    <string name="ui_rule_amount_at_least">Τουλάχιστον %1$s %2$s</string>
+    <string name="ui_rule_either_of">Οποιοσδήποτε από %1$d στόχους, %2$s</string>
+
+    <string name="ui_percent">%1$s %%</string>
+    <plurals name="ui_steps">
+        <item quantity="one">%s βήμα</item>
+        <item quantity="other">%s βήματα</item>
+    </plurals>
+    <plurals name="ui_rides">
+        <item quantity="one">%s διαδρομή</item>
+        <item quantity="other">%s διαδρομές</item>
+    </plurals>
+    <plurals name="ui_walks">
+        <item quantity="one">%s περίπατος</item>
+        <item quantity="other">%s περίπατοι</item>
+    </plurals>
+    <plurals name="ui_activities">
+        <item quantity="one">%s δραστηριότητα</item>
+        <item quantity="other">%s δραστηριότητες</item>
+    </plurals>
+    <plurals name="ui_times">
+        <item quantity="one">%s φορά</item>
+        <item quantity="other">%s φορές</item>
+    </plurals>
+
+    <string name="ui_suffix_day">την ημέρα</string>
+    <string name="ui_suffix_week">την εβδομάδα</string>
+    <string name="ui_suffix_month">τον μήνα</string>
+    <string name="ui_suffix_year">το έτος</string>
+    <string name="ui_suffix_custom">από %1$s έως %2$s</string>
+    <string name="ui_suffix_by_date">έως %1$s</string>
+    <string name="ui_suffix_in_total">συνολικά</string>
+    <string name="ui_combined_each_day">κάθε ημέρα</string>
+    <string name="ui_combined_each_week">κάθε εβδομάδα</string>
+    <string name="ui_combined_each_month">κάθε μήνα</string>
+    <string name="ui_combined_each_year">κάθε έτος</string>
+    <string name="ui_combined_on_date">στις %1$s</string>
+    <string name="ui_window_today">σήμερα</string>
+    <string name="ui_window_this_week">αυτή την εβδομάδα</string>
+    <string name="ui_window_this_month">αυτόν τον μήνα</string>
+    <string name="ui_window_this_year">αυτό το έτος</string>
+    <string name="ui_window_so_far">μέχρι τώρα</string>
+
+    <string name="ui_custom_every_day">Κάθε ημέρα</string>
+    <string name="ui_custom_once_week">Μία φορά την εβδομάδα</string>
+    <string name="ui_custom_once_month">Μία φορά τον μήνα</string>
+    <string name="ui_custom_once_year">Μία φορά το έτος</string>
+    <string name="ui_custom_once_custom">Μία φορά %1$s</string>
+    <string name="ui_custom_by_date">Έως %1$s</string>
+    <string name="ui_custom_once">Μία φορά</string>
+
+    <plurals name="ui_repeat_on_days">
+        <item quantity="one">σε %1$d ημέρα %2$s</item>
+        <item quantity="other">σε %1$d ημέρες %2$s</item>
+    </plurals>
+    <plurals name="ui_repeat_in_weeks">
+        <item quantity="one">σε %1$d εβδομάδα %2$s</item>
+        <item quantity="other">σε %1$d εβδομάδες %2$s</item>
+    </plurals>
+    <plurals name="ui_repeat_done_days">
+        <item quantity="one">Ολοκληρώθηκε: %1$d από %2$d ημέρα</item>
+        <item quantity="other">Ολοκληρώθηκε: %1$d από %2$d ημέρες</item>
+    </plurals>
+    <plurals name="ui_repeat_done_weeks">
+        <item quantity="one">Ολοκληρώθηκε: %1$d από %2$d εβδομάδα</item>
+        <item quantity="other">Ολοκληρώθηκε: %1$d από %2$d εβδομάδες</item>
+    </plurals>
+    <string name="ui_repeat_impossible">Δεν είναι πλέον εφικτό %1$s</string>
+    <plurals name="ui_days_left">
+        <item quantity="one">απομένει %d ημέρα</item>
+        <item quantity="other">απομένουν %d ημέρες</item>
+    </plurals>
+    <plurals name="ui_weeks_left">
+        <item quantity="one">απομένει %d εβδομάδα</item>
+        <item quantity="other">απομένουν %d εβδομάδες</item>
+    </plurals>
+    <plurals name="ui_repeat_progress_days">
+        <item quantity="one">%1$d από %2$d ημέρα · %3$s</item>
+        <item quantity="other">%1$d από %2$d ημέρες · %3$s</item>
+    </plurals>
+    <plurals name="ui_repeat_progress_weeks">
+        <item quantity="one">%1$d από %2$d εβδομάδα · %3$s</item>
+        <item quantity="other">%1$d από %2$d εβδομάδες · %3$s</item>
+    </plurals>
+
+    <string name="ui_weekends">Σαββατοκύριακα</string>
+    <string name="ui_amount_of_target">%1$s από %2$s</string>
+    <string name="ui_status_paused">Σε παύση</string>
+    <string name="ui_status_starts">Ξεκινά %1$s</string>
+    <string name="ui_status_ended">Έληξε</string>
+    <string name="ui_status_missed">Χάθηκε</string>
+    <string name="ui_status_not_today">Όχι σήμερα</string>
+    <string name="ui_status_left">Υπόλοιπο %1$s</string>
+    <string name="ui_status_over_by">Υπέρβαση κατά %1$s</string>
+    <string name="ui_status_done">Ολοκληρώθηκε</string>
+    <string name="ui_status_reached">Επιτεύχθηκε</string>
+    <string name="ui_status_either_one">Μετράει οποιοδήποτε</string>
+    <string name="ui_status_no_data">Δεν υπάρχουν δεδομένα ακόμη</string>
+    <string name="ui_status_due">Έως %1$s</string>
+    <string name="ui_status_not_done">Δεν έχει γίνει ακόμη</string>
+    <string name="ui_status_to_go">Απομένουν %1$s</string>
+    <string name="ui_status_to_go_due">Απομένουν %1$s · έως %2$s</string>
+    <plurals name="ui_status_to_go_pace">
+        <item quantity="one">Απομένουν %1$s · περίπου %2$s την ημέρα για %3$d ημέρα</item>
+        <item quantity="other">Απομένουν %1$s · περίπου %2$s την ημέρα για %3$d ημέρες</item>
+    </plurals>
+    <string name="ui_status_overdue">Εκπρόθεσμο</string>
+    <string name="ui_status_overdue_yesterday">Εκπρόθεσμο από χθες</string>
+    <plurals name="ui_status_overdue_days">
+        <item quantity="one">Εκπρόθεσμο κατά %d ημέρα</item>
+        <item quantity="other">Εκπρόθεσμο κατά %d ημέρες</item>
+    </plurals>
+
+    <string name="ui_part_no_data">%1$s: δεν υπάρχουν δεδομένα ακόμη</string>
+    <string name="ui_part_done">%1$s, ολοκληρώθηκε</string>
+    <string name="ui_part_spoken_no_data">%1$s, δεν υπάρχουν δεδομένα ακόμη</string>
+    <string name="ui_reached_with">Επιτεύχθηκε με %1$s</string>
+    <string name="ui_to_do">Εκκρεμεί</string>
+    <string name="ui_ring_of_target">από %1$s</string>
+    <string name="ui_mark_done">Σήμανση %1$s ως ολοκληρωμένο</string>
+    <string name="ui_mark_not_done">Σήμανση %1$s ως μη ολοκληρωμένο</string>
+    <string name="ui_add_step_to">Προσθήκη %1$s στο %2$s</string>
+    <string name="ui_named_goal">Στόχος %1$s</string>
+    <string name="ui_named_limit">Όριο %1$s</string>
+    <string name="ui_either">είτε</string>
+    <string name="ui_or">ή</string>
+    <string name="ui_either_prefix">%1$s %2$s</string>
+    <string name="ui_gain_since_last_looked">+%1$s από την τελευταία φορά</string>
+    <string name="ui_rule_period_this_week">Αυτή την εβδομάδα</string>
+    <string name="ui_rule_period_this_month">Αυτόν τον μήνα</string>
+    <string name="ui_rule_period_this_year">Αυτό το έτος</string>
+    <string name="ui_rule_period_until">Έως %1$s</string>
+    <string name="ui_rule_period_in_total">Συνολικά</string>
+    <string name="ui_not_measured">Δεν μετρήθηκε</string>
+    <string name="ui_used_amount">χρησιμοποιήθηκαν %1$s</string>
+    <string name="ui_combined_one_ride">μια διαδρομή</string>
+    <string name="ui_combined_one_walk">έναν περίπατο</string>
+    <string name="ui_combined_one_activity">μια δραστηριότητα</string>
+    <string name="ui_combined_custom_part">%1$s: %2$s</string>
+    <string name="ui_combined_time_part">%1$s %2$s</string>
+    <string name="ui_combined_goal">%1$s %2$s</string>
 </resources>

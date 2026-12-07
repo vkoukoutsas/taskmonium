@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.content.res.Resources
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,7 +41,6 @@ import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
-import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import java.time.DayOfWeek
 
 /** Bar and status color: green when reached or on track, amber at 80 %, red over a cap; grey when not measured. */
@@ -79,15 +80,17 @@ fun RuleProgressRow(
     /** CUS-06: e.g. the quick log button of a custom goal. */
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val status = if (measured) statusText(progress) else "Not measured"
+    val res = LocalResources.current
+    val status = if (measured) statusText(res, progress) else res.getString(R.string.ui_not_measured)
     ListItem(
         modifier = modifier
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = listOfNotNull(
                     targetName,
-                    ruleAmountText(progress.rule),
-                    "used ${spokenAmount(progress)}".takeIf { measured && progress.hasData },
+                    ruleAmountText(res, progress.rule),
+                    res.getString(R.string.ui_used_amount, spokenAmount(res, progress))
+                        .takeIf { measured && progress.hasData },
                     status,
                     note,
                 ).joinToString(", ")
@@ -142,18 +145,19 @@ fun fitnessIcon(target: RuleTarget.Fitness): ImageVector = when {
 
 private const val EMOJI_SIZE = 20
 
-private fun spokenAmount(progress: RuleProgress): String = if (progress.rule.metric.isTime) {
-    formatDurationForAccessibility(progress.used)
+private fun spokenAmount(res: Resources, progress: RuleProgress): String = if (progress.rule.metric.isTime) {
+    formatDurationForAccessibility(res, progress.used)
 } else {
-    progress.rule.formatAmount(progress.used)
+    formatAmount(res, progress.rule, progress.used)
 }
 
 @Composable
 private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, status: String?, note: String?) {
+    val res = LocalResources.current
     val rule = progress.rule
     val days = rule.activeDays
         .takeIf { rule.period == RulePeriod.Daily && it.size < DayOfWeek.entries.size }
-        ?.let { " · ${activeDaysText(it)}" }
+        ?.let { " · ${activeDaysText(res, it)}" }
         .orEmpty()
     val dimmed = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
     val showProgress = measured && !dimmed
@@ -162,7 +166,7 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
     val showNumbers = showProgress && !rule.isSingleCheck && rule.target !is RuleTarget.Combined
     val color = ruleStatusColor(progress)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(ruleAmountText(rule) + days)
+        Text(ruleAmountText(res, rule) + days)
         if (showNumbers) {
             val fraction by animateFloatAsState(progress.fraction.coerceIn(0f, 1f), label = "ruleBar")
             LinearProgressIndicator(
@@ -174,7 +178,7 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
         }
         if (showNumbers && progress.hasData) {
             // DES-02: tabular figures for the numbers.
-            Text(progressText(progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+            Text(progressText(res, progress), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
         }
         // The status ("765 steps to go", "Reached") goes on its own line under the numbers, full width.
         status?.let { Text(it, color = if (showProgress) color else Color.Unspecified) }

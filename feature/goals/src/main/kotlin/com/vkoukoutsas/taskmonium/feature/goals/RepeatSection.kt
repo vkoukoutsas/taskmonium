@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -19,7 +21,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
-import com.vkoukoutsas.taskmonium.core.model.phrase
+import com.vkoukoutsas.taskmonium.core.ui.phrase
 import java.time.DayOfWeek
 
 /**
@@ -36,19 +38,32 @@ internal fun RepeatSection(
 ) {
     val units = RepeatUnit.entries.filter { RuleRepeat.maxCount(it, period, days) != null }
     if (units.isEmpty()) return
+    val res = LocalResources.current
+    val fewerDesc = stringResource(R.string.goals_repeat_fewer)
+    val moreDesc = stringResource(R.string.goals_repeat_more)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Counts", inset = false)
+        SectionHeader(stringResource(R.string.goals_repeat_section), inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = repeat == null,
                 onClick = { onEvent(RuleEditorEvent.SetRepeat(null, 0)) },
-                label = { Text("Over the whole ${periodNoun(period)}") },
+                label = { Text(stringResource(wholePeriodRes(period))) },
             )
             units.forEach { unit ->
                 FilterChip(
                     selected = repeat?.unit == unit,
                     onClick = { onEvent(RuleEditorEvent.SetRepeat(unit, defaultCount(unit, period, days))) },
-                    label = { Text(if (unit == RepeatUnit.DAY) "On some days" else "In some weeks") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (unit == RepeatUnit.DAY) {
+                                    R.string.goals_repeat_some_days
+                                } else {
+                                    R.string.goals_repeat_some_weeks
+                                },
+                            ),
+                        )
+                    },
                 )
             }
         }
@@ -58,33 +73,40 @@ internal fun RepeatSection(
                 OutlinedButton(
                     onClick = { onEvent(RuleEditorEvent.SetRepeat(repeat.unit, repeat.count - 1)) },
                     enabled = repeat.count > 1,
-                    modifier = Modifier.semantics { contentDescription = "Fewer" },
+                    modifier = Modifier.semantics { contentDescription = fewerDesc },
                 ) { Text("−") }
-                Text(repeat.phrase(period), style = MaterialTheme.typography.titleMedium)
+                Text(repeat.phrase(res, period), style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(
                     onClick = { onEvent(RuleEditorEvent.SetRepeat(repeat.unit, repeat.count + 1)) },
                     enabled = repeat.count < most,
-                    modifier = Modifier.semantics { contentDescription = "More" },
+                    modifier = Modifier.semantics { contentDescription = moreDesc },
                 ) { Text("+") }
             }
         }
         Text(
-            when (repeat?.unit) {
-                null -> "The amount is for the whole ${periodNoun(period)}."
-                RepeatUnit.DAY -> "The amount is for each day. Only the goal's days count."
-                RepeatUnit.WEEK -> "The amount is for each week. A week counts in the month or year it ends in."
-            },
+            stringResource(
+                when (repeat?.unit) {
+                    null -> wholePeriodHintRes(period)
+                    RepeatUnit.DAY -> R.string.goals_repeat_hint_days
+                    RepeatUnit.WEEK -> R.string.goals_repeat_hint_weeks
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-private fun periodNoun(period: RulePeriod): String = when (period) {
-    RulePeriod.Weekly -> "week"
-    RulePeriod.Monthly -> "month"
-    RulePeriod.Yearly -> "year"
-    else -> "period"
+private fun wholePeriodRes(period: RulePeriod): Int = when (period) {
+    RulePeriod.Weekly -> R.string.goals_repeat_whole_week
+    RulePeriod.Monthly -> R.string.goals_repeat_whole_month
+    else -> R.string.goals_repeat_whole_year
+}
+
+private fun wholePeriodHintRes(period: RulePeriod): Int = when (period) {
+    RulePeriod.Weekly -> R.string.goals_repeat_hint_week
+    RulePeriod.Monthly -> R.string.goals_repeat_hint_month
+    else -> R.string.goals_repeat_hint_year
 }
 
 /** A starting count: 5 days a week (fewer with fewer days), 20 days a month, 3 weeks a month… */

@@ -13,7 +13,6 @@ import java.time.format.FormatStyle
 
 /**
  * "2h 05m", "45m", "<1m". Compact, fixed style used everywhere a duration is shown.
- * TODO(I18N-01): localized units via plurals/MeasureFormat when translations are added.
  */
 fun formatDuration(millis: Long): String = Durations.format(millis)
 
@@ -34,17 +33,6 @@ fun formatDurationForAccessibility(res: Resources, millis: Long): String {
     return buildList {
         if (hours > 0) add(res.getQuantityString(R.plurals.ui_hours_spoken, hours, hours))
         if (minutes > 0 || hours == 0) add(res.getQuantityString(R.plurals.ui_minutes_spoken, minutes, minutes))
-    }.joinToString(" ")
-}
-
-/** Spoken form in English, for texts not yet in resources (I18N-01: the rule texts). */
-fun formatDurationForAccessibility(millis: Long): String {
-    val totalMinutes = millis / 60_000
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return buildList {
-        if (hours > 0) add(if (hours == 1L) "1 hour" else "$hours hours")
-        if (minutes > 0 || hours == 0L) add(if (minutes == 1L) "1 minute" else "$minutes minutes")
     }.joinToString(" ")
 }
 

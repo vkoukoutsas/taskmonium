@@ -43,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +55,7 @@ import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
+import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
 
 @Composable
 internal fun CombinedEditorScreen(
@@ -60,7 +63,8 @@ internal fun CombinedEditorScreen(
     viewModel: CombinedEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(viewModel) { viewModel.closed.collect { onClose(it) } }
+    val res = LocalResources.current
+    LaunchedEffect(viewModel, res) { viewModel.closed.collect { msgRes -> onClose(res.getString(msgRes)) } }
     CombinedEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) })
 }
 
@@ -80,13 +84,27 @@ internal fun CombinedEditorContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (editing?.isNew == false) "Edit combined goal" else "New combined goal") },
+                title = {
+                    Text(
+                        stringResource(
+                            if (editing?.isNew == false) {
+                                R.string.goals_combined_edit_title
+                            } else {
+                                R.string.goals_combined_new_title
+                            },
+                        ),
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = close) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.goals_close))
+                    }
                 },
                 actions = {
                     if (editing != null) {
-                        TextButton(onClick = { onEvent(CombinedEditorEvent.Save) }) { Text("Save") }
+                        TextButton(onClick = { onEvent(CombinedEditorEvent.Save) }) {
+                            Text(stringResource(R.string.goals_save))
+                        }
                         if (!editing.isNew) CombinedMenu(editing, onEvent, onDelete = { confirmDelete = true })
                     }
                 },
@@ -100,8 +118,8 @@ internal fun CombinedEditorContent(
 
             CombinedEditorUiState.NotFound -> EmptyState(
                 icon = Icons.Outlined.Delete,
-                title = "This goal no longer exists",
-                body = "It was deleted.",
+                title = stringResource(R.string.goals_not_found_title),
+                body = stringResource(R.string.goals_not_found_body),
                 modifier = Modifier.padding(padding),
             )
 
@@ -111,29 +129,35 @@ internal fun CombinedEditorContent(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this combined goal?") },
-            text = { Text("Its two goals stay as they are.") },
+            title = { Text(stringResource(R.string.goals_combined_delete_title)) },
+            text = { Text(stringResource(R.string.goals_combined_delete_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     onEvent(CombinedEditorEvent.Delete)
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.goals_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.goals_cancel)) }
+            },
         )
     }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("Your edits will be lost.") },
+            title = { Text(stringResource(R.string.goals_discard_title)) },
+            text = { Text(stringResource(R.string.goals_discard_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     onClose()
-                }) { Text("Discard") }
+                }) { Text(stringResource(R.string.goals_discard)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) {
+                    Text(stringResource(R.string.goals_keep_editing))
+                }
+            },
         )
     }
 }
@@ -146,11 +170,13 @@ private fun CombinedMenu(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.goals_more_options))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (!state.isArchived) {
                 DropdownMenuItem(
-                    text = { Text("Archive") },
+                    text = { Text(stringResource(R.string.goals_archive)) },
                     leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
                     onClick = {
                         open = false
@@ -159,7 +185,7 @@ private fun CombinedMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Delete") },
+                text = { Text(stringResource(R.string.goals_delete)) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                 onClick = {
                     open = false
@@ -178,15 +204,14 @@ private fun CombinedForm(
 ) {
     val form = state.form
     val show = state.showProblems
+    val res = LocalResources.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (state.lostPart) {
-            Note("One of its goals was deleted, so it is paused. Choose another goal and turn it on again.")
-        }
+        if (state.lostPart) Note(stringResource(R.string.goals_combined_lost_part))
         PartsSection(state, onEvent, showError = show && RuleProblem.INVALID_PARTS in state.problems)
-        state.preview?.let { Note(it) }
+        state.preview(res)?.let { Note(it) }
         PeriodSection(
             period = form.period,
             showError = show && RuleProblem.INVALID_DATES in state.problems,
@@ -202,8 +227,8 @@ private fun CombinedForm(
         OutlinedTextField(
             value = form.name,
             onValueChange = { onEvent(CombinedEditorEvent.SetName(it)) },
-            label = { Text("Name (optional)") },
-            supportingText = { Text("Without a name it is called after its goals.") },
+            label = { Text(stringResource(R.string.goals_combined_name_label)) },
+            supportingText = { Text(stringResource(R.string.goals_combined_name_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -215,7 +240,11 @@ private fun CombinedForm(
                 onValueChange = { onEvent(CombinedEditorEvent.SetEnabled(it)) },
             ),
         ) {
-            Text("On", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.goals_on),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
             Switch(checked = form.enabled, onCheckedChange = null)
         }
     }
@@ -229,18 +258,14 @@ private fun PartsSection(
     showError: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionHeader("Either … or …", inset = false)
+        SectionHeader(stringResource(R.string.goals_combined_either_or), inset = false)
         Text(
-            "Met when either goal is met, each over this goal's days with its own amount. " +
-                "Editing a goal here changes this one too. Their own reminders pause while this goal is on.",
+            stringResource(R.string.goals_combined_either_or_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (state.choices.size < 2) {
-            Text(
-                "Add at least two “at least” goals first, such as 5,000 steps a day and a ride a day.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text(stringResource(R.string.goals_combined_need_two), style = MaterialTheme.typography.bodyMedium)
         }
         state.choices.forEach { choice ->
             val position = state.form.partUids.indexOf(choice.rule.uid)
@@ -254,10 +279,20 @@ private fun PartsSection(
                     )
                 },
                 content = { Text(choice.target.name) },
-                supportingContent = { Text(choice.amountText) },
+                supportingContent = { Text(ruleAmountText(choice.rule)) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (position >= 0) Text(if (position == 0) "Either" else "or")
+                        if (position >= 0) {
+                            Text(
+                                stringResource(
+                                    if (position == 0) {
+                                        R.string.goals_combined_first
+                                    } else {
+                                        R.string.goals_combined_second
+                                    },
+                                ),
+                            )
+                        }
                         Checkbox(checked = position >= 0, onCheckedChange = null)
                     }
                 },
@@ -268,7 +303,9 @@ private fun PartsSection(
                 ),
             )
         }
-        if (showError) Text("Choose two different goals", color = MaterialTheme.colorScheme.error)
+        if (showError) {
+            Text(stringResource(R.string.goals_combined_error_parts), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

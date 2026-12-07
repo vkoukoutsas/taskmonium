@@ -41,12 +41,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.ZoneId
 
 /** CUS-05 … CUS-10: the Personal tab, quick log with undo, completed and archived goals, the custom editor. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class PersonalGoalsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val res get() = RuntimeEnvironment.getApplication().resources
 
     private val zone = ZoneId.of("Europe/Berlin")
     private val today = LocalDate.of(2026, 12, 2)
@@ -135,7 +143,7 @@ class PersonalGoalsViewModelTest {
         vm.success { it.items.isNotEmpty() }
         vm.onEvent(GoalsEvent.QuickLog(id))
         val message = vm.messages.first() as GoalsMessage.Logged
-        assertThat(message.text).isEqualTo("Done: Vitamin D")
+        assertThat(goalsMessageText(res, message)).isEqualTo("Done: Vitamin D")
         assertThat(vm.success { s -> s.items.single().progress.status == RuleStatus.REACHED }).isNotNull()
 
         vm.onEvent(GoalsEvent.Undo(message.result))
@@ -159,7 +167,7 @@ class PersonalGoalsViewModelTest {
 
         // UX-31: Undo removes the copy again.
         val message = vm.messages.first()
-        assertThat(message.text).isEqualTo("Added Vitamin D again")
+        assertThat(goalsMessageText(res, message)).isEqualTo("Added Vitamin D again")
         vm.onEvent(message.undo!!)
         assertThat(rules.observeRules().first { it.size == 1 }.single().id).isEqualTo(id)
     }
@@ -179,7 +187,7 @@ class PersonalGoalsViewModelTest {
 
         // UX-31: Undo archives it again, at the old time.
         val message = vm.messages.first()
-        assertThat(message.text).isEqualTo("Restored Vitamin D")
+        assertThat(goalsMessageText(res, message)).isEqualTo("Restored Vitamin D")
         vm.onEvent(message.undo!!)
         assertThat(rules.observeRules().first { it.single().isArchived }.single().archivedAt).isEqualTo(1L)
     }
@@ -244,10 +252,36 @@ class PersonalGoalsViewModelTest {
     fun `snackbar texts name what happened`() {
         val water = vitamin.copy(target = RuleTarget.Custom(CustomKind.AMOUNT, unit = "glasses"), amount = 8)
         val entry = com.vkoukoutsas.taskmonium.core.model.GoalEntry("e", "u", today, 0, 2)
-        assertThat(loggedText(water, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Added(entry)))
+        assertThat(loggedText(res, water, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Added(entry)))
             .isEqualTo("Logged 2 glasses")
-        assertThat(loggedText(vitamin, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Removed(entry)))
+        assertThat(loggedText(res, vitamin, com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Removed(entry)))
             .isEqualTo("Unchecked Vitamin D")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `snackbar and celebration texts use Greek resources in Greek locale`() {
+        val water = vitamin.copy(target = RuleTarget.Custom(CustomKind.AMOUNT, unit = "ποτήρια"), amount = 8)
+        val entry = com.vkoukoutsas.taskmonium.core.model.GoalEntry("e", "u", today, 0, 2)
+        val added = com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Added(entry)
+        val removed = com.vkoukoutsas.taskmonium.core.domain.QuickLogResult.Removed(entry)
+        assertThat(loggedText(res, water, added)).isEqualTo("Καταχωρίστηκαν 2 ποτήρια")
+        assertThat(loggedText(res, vitamin, removed)).isEqualTo("Αφαιρέθηκε η σήμανση: Vitamin D")
+        assertThat(goalsMessageText(res, GoalsMessage.AddedAgain("Βιταμίνη", GoalsEvent.Resumed)))
+            .isEqualTo("Προστέθηκε ξανά: Βιταμίνη")
+        assertThat(goalsMessageText(res, GoalsMessage.Restored("Βιταμίνη", GoalsEvent.Resumed)))
+            .isEqualTo("Επαναφέρθηκε: Βιταμίνη")
+        val earned = Achievement(
+            AchievementKind.COMPLETIONS,
+            AchievementScope.RULE,
+            5,
+            today,
+            ResultSource.FINAL,
+            "u",
+            "Περπάτημα",
+        )
+        assertThat(goalsMessageText(res, GoalsMessage.Earned(listOf(earned))))
+            .isEqualTo("Νέο επίτευγμα: Περπάτημα: 5 φορές")
     }
 
     // ---- Editor ----
@@ -259,6 +293,7 @@ class PersonalGoalsViewModelTest {
         TestCategoryRepository(),
         entries,
         time,
+        RuntimeEnvironment.getApplication(),
     )
 
     private suspend fun RuleEditorViewModel.editing() =
@@ -325,7 +360,7 @@ class PersonalGoalsViewModelTest {
         vm.onEvent(GoalsEvent.Resumed)
 
         val message = vm.messages.first() as GoalsMessage.Earned
-        assertThat(message.text).isEqualTo("Achievement earned: Walk: 5 times")
+        assertThat(goalsMessageText(res, message)).isEqualTo("Achievement earned: Walk: 5 times")
         assertThat(message.undo).isNull()
         assertThat(achievements.uncelebrated()).isEmpty()
     }

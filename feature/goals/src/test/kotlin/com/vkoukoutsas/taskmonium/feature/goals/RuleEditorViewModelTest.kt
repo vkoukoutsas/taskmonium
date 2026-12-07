@@ -25,9 +25,15 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.DayOfWeek
 import java.time.ZoneId
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class RuleEditorViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
@@ -74,6 +80,7 @@ class RuleEditorViewModelTest {
             override fun nowMillis() = archivedAt
             override fun zone(): ZoneId = ZoneId.of("Europe/Berlin")
         },
+        RuntimeEnvironment.getApplication(),
     )
 
     private suspend fun RuleEditorViewModel.editing(): RuleEditorUiState.Editing =
@@ -95,7 +102,7 @@ class RuleEditorViewModelTest {
         }
         assertThat(vm.editing().target?.name).isEqualTo("German learning")
         vm.onEvent(RuleEditorEvent.Save)
-        assertThat(vm.closed.first()).isEqualTo("Goal saved") // UX-31: shown on the screen underneath
+        assertThat(vm.closed.first()).isEqualTo(R.string.goals_msg_saved) // UX-31: shown on the screen underneath
         val saved = rules.current().single()
         assertThat(saved.target).isEqualTo(RuleTarget.CategoryTarget(2))
         assertThat(saved.type).isEqualTo(RuleType.MIN_GOAL)
@@ -301,8 +308,21 @@ class RuleEditorViewModelTest {
         assertThat(rules.current()).isEmpty()
 
         vm.onEvent(RuleEditorEvent.Save)
-        assertThat(vm.closed.first()).isEqualTo("Goal saved")
+        assertThat(vm.closed.first()).isEqualTo(R.string.goals_msg_saved)
         assertThat(rules.current().single().targetLabel).isEqualTo("Drink water")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `an example opens prefilled in Greek when locale is Greek`() = runTest {
+        val vm = viewModel(template = GoalTemplate.WATER.name)
+        val state = vm.editing()
+        assertThat(state.form.name).isEqualTo("Νερό")
+        assertThat(state.form.custom?.unit).isEqualTo("ποτήρια")
+
+        vm.onEvent(RuleEditorEvent.Save)
+        assertThat(vm.closed.first()).isEqualTo(R.string.goals_msg_saved)
+        assertThat(rules.current().single().targetLabel).isEqualTo("Νερό")
     }
 
     @Test
@@ -331,7 +351,7 @@ class RuleEditorViewModelTest {
         assertThat(state.form.amount).isEqualTo(50)
 
         vm.onEvent(RuleEditorEvent.Save)
-        assertThat(vm.closed.first()).isEqualTo("Goal saved")
+        assertThat(vm.closed.first()).isEqualTo(R.string.goals_msg_saved)
         assertThat(rules.current().single().amount).isEqualTo(50)
     }
 

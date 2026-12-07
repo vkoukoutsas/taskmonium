@@ -2,6 +2,7 @@
 
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -95,18 +98,14 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
-import com.vkoukoutsas.taskmonium.core.model.amountSuffix
-import com.vkoukoutsas.taskmonium.core.model.shortDate
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.alerts
+import com.vkoukoutsas.taskmonium.core.ui.amountSuffix
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
-import com.vkoukoutsas.taskmonium.core.ui.formatDuration
+import com.vkoukoutsas.taskmonium.core.ui.formatAmount
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
@@ -119,8 +118,9 @@ internal fun RuleEditorScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val history by historyViewModel.history.collectAsStateWithLifecycle()
     val badges by historyViewModel.badges.collectAsStateWithLifecycle()
+    val res = LocalResources.current
     // UX-31: saved, archived or deleted closes with a confirmation on the previous screen; ✕ closes quietly.
-    LaunchedEffect(viewModel) { viewModel.closed.collect { message -> onClose(message) } }
+    LaunchedEffect(viewModel, res) { viewModel.closed.collect { msgRes -> onClose(res.getString(msgRes)) } }
     RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) }, history = history, badges = badges)
 }
 
@@ -151,9 +151,11 @@ internal fun RuleEditorContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(editorTitle(editing)) },
+                title = { Text(stringResource(editorTitleRes(editing))) },
                 navigationIcon = {
-                    IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = close) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.goals_close))
+                    }
                 },
                 actions = {
                     if (editing != null) {
@@ -162,7 +164,7 @@ internal fun RuleEditorContent(
                                 onEvent(RuleEditorEvent.Save)
                                 if (editing.problems.isNotEmpty()) saveAttempts++
                             },
-                        ) { Text("Save") }
+                        ) { Text(stringResource(R.string.goals_save)) }
                         if (!editing.isNew) EditorMenu(editing, onEvent, onDelete = { confirmDelete = true })
                     }
                 },
@@ -176,8 +178,8 @@ internal fun RuleEditorContent(
 
             RuleEditorUiState.NotFound -> EmptyState(
                 icon = Icons.Outlined.Delete,
-                title = "This goal no longer exists",
-                body = "It was deleted.",
+                title = stringResource(R.string.goals_not_found_title),
+                body = stringResource(R.string.goals_not_found_body),
                 modifier = Modifier.padding(padding),
             )
 
@@ -212,21 +214,27 @@ internal fun RuleEditorContent(
     }
 }
 
-private fun editorTitle(editing: RuleEditorUiState.Editing?): String = when {
-    editing?.isNew == false -> "Edit goal"
-    editing?.domain == TrackingDomain.FITNESS -> "New fitness goal"
-    editing?.domain == TrackingDomain.CUSTOM -> "New personal goal"
-    else -> "New screen time goal"
+private fun editorTitleRes(editing: RuleEditorUiState.Editing?): Int = when {
+    editing?.isNew == false -> R.string.goals_editor_edit
+    editing?.domain == TrackingDomain.FITNESS -> R.string.goals_editor_new_fitness
+    editing?.domain == TrackingDomain.CUSTOM -> R.string.goals_editor_new_personal
+    else -> R.string.goals_editor_new_screen_time
 }
 
 @Composable
 private fun DeleteDialog(custom: RuleEditorUiState.Editing?, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val res = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete this goal?") },
-        text = { Text(custom?.let { deleteCustomText(it.entryCount) } ?: "Usage history is not affected.") },
-        confirmButton = { TextButton(onClick = onDelete) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.goals_delete_title)) },
+        text = {
+            Text(
+                custom?.let { deleteCustomText(res, it.entryCount) }
+                    ?: stringResource(R.string.goals_delete_usage_note),
+            )
+        },
+        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.goals_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     )
 }
 
@@ -235,10 +243,10 @@ private fun DeleteDialog(custom: RuleEditorUiState.Editing?, onDelete: () -> Uni
 private fun DiscardDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Discard changes?") },
-        text = { Text("Your edits will be lost.") },
-        confirmButton = { TextButton(onClick = onDiscard) { Text("Discard") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Keep editing") } },
+        title = { Text(stringResource(R.string.goals_discard_title)) },
+        text = { Text(stringResource(R.string.goals_discard_body)) },
+        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.goals_discard)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_keep_editing)) } },
     )
 }
 
@@ -247,12 +255,14 @@ private fun DiscardDialog(onDiscard: () -> Unit, onDismiss: () -> Unit) {
 private fun EditorMenu(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit, onDelete: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.goals_more_options))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (state.domain == TrackingDomain.CUSTOM && !state.isArchived) {
                 // CUS-10: hides the goal and keeps what was logged; restore it from Goals ⋮ Archived goals.
                 DropdownMenuItem(
-                    text = { Text("Archive") },
+                    text = { Text(stringResource(R.string.goals_archive)) },
                     leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
                     onClick = {
                         open = false
@@ -261,7 +271,7 @@ private fun EditorMenu(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
                 )
             }
             DropdownMenuItem(
-                text = { Text("Delete") },
+                text = { Text(stringResource(R.string.goals_delete)) },
                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                 onClick = {
                     open = false
@@ -273,10 +283,9 @@ private fun EditorMenu(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
 }
 
 /** D8: names what a delete removes and points to Archive (⋮), which keeps it. */
-internal fun deleteCustomText(entries: Int): String = when (entries) {
-    0 -> "Nothing has been logged for it yet."
-    1 -> "This also deletes the 1 entry you logged. Archive instead keeps it."
-    else -> "This also deletes the $entries entries you logged. Archive instead keeps them."
+internal fun deleteCustomText(res: Resources, entries: Int): String = when (entries) {
+    0 -> res.getString(R.string.goals_delete_custom_zero)
+    else -> res.getQuantityString(R.plurals.goals_delete_custom_entries, entries, entries)
 }
 
 @Composable
@@ -317,16 +326,16 @@ private fun EditorForm(
             state.draftLabel?.let { name ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Text(
-                        "Its category \"$name\" was deleted, so this goal is paused. " +
-                            "Choose what it is for to use it again.",
+                        stringResource(R.string.goals_deleted_category_draft, name),
                         modifier = Modifier.padding(16.dp),
                     )
                 }
             }
             val custom = state.domain == TrackingDomain.CUSTOM
+            val res = LocalResources.current
             // Direction C: one line naming every setting, also the folded ones.
             Text(
-                editorSummary(form),
+                editorSummary(res, form),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -393,8 +402,8 @@ private fun MoreOptions(
     val expanded = open || daysError
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         ListItem(
-            content = { Text("More options") },
-            supportingContent = { if (!expanded) Text(moreOptionsHint(state.domain)) },
+            content = { Text(stringResource(R.string.goals_more_options)) },
+            supportingContent = { if (!expanded) Text(stringResource(moreOptionsHintRes(state.domain))) },
             trailingContent = {
                 Icon(
                     if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -402,7 +411,9 @@ private fun MoreOptions(
                 )
             },
             modifier = Modifier.clickable(
-                onClickLabel = if (expanded) "Hide more options" else "Show more options",
+                onClickLabel = stringResource(
+                    if (expanded) R.string.goals_hide_more_options else R.string.goals_show_more_options,
+                ),
                 onClick = { open = !expanded },
             ),
         )
@@ -417,8 +428,8 @@ private fun MoreOptions(
             }
             // UX-11: one word for the state, "Paused", as on the Goals tab.
             SwitchListItem(
-                title = "Paused",
-                supportingText = "Kept as it is, but not tracked, never due and never alerting",
+                title = stringResource(R.string.goals_paused),
+                supportingText = stringResource(R.string.goals_paused_summary),
                 checked = !form.enabled,
                 onCheckedChange = { onEvent(RuleEditorEvent.SetEnabled(!it)) },
             )
@@ -426,9 +437,9 @@ private fun MoreOptions(
     }
 }
 
-private fun moreOptionsHint(domain: TrackingDomain): String = when (domain) {
-    TrackingDomain.CUSTOM -> "Days, at least or at most, + step, reminder, pause"
-    else -> "Days, pause"
+private fun moreOptionsHintRes(domain: TrackingDomain): Int = when (domain) {
+    TrackingDomain.CUSTOM -> R.string.goals_more_hint_custom
+    else -> R.string.goals_more_hint_default
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -441,12 +452,12 @@ private fun TargetSection(
     var pickApp by rememberSaveable { mutableStateOf(false) }
     val missingTarget = state.showProblems && RuleProblem.NO_TARGET in state.problems
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("For", inset = false)
+        SectionHeader(stringResource(R.string.goals_section_for), inset = false)
         ChoiceRow(
             listOf(
-                TargetKind.APP to "An app",
-                TargetKind.CATEGORY to "A category",
-                TargetKind.TOTAL to "All screen time",
+                TargetKind.APP to stringResource(R.string.goals_target_app),
+                TargetKind.CATEGORY to stringResource(R.string.goals_target_category),
+                TargetKind.TOTAL to stringResource(R.string.goals_target_total),
             ),
             selected = state.kind,
             onSelect = { onEvent(RuleEditorEvent.SelectKind(it)) },
@@ -456,8 +467,14 @@ private fun TargetSection(
                 val target = state.form.target as? RuleTarget.App
                 ListItem(
                     leadingContent = { target?.let { AppIcon(it.packageName) } },
-                    content = { Text(state.target?.name ?: "Choose an app") },
-                    supportingContent = { Text(if (target == null) "Tap to choose" else "Tap to change") },
+                    content = { Text(state.target?.name ?: stringResource(R.string.goals_choose_app)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                if (target == null) R.string.goals_tap_to_choose else R.string.goals_tap_to_change,
+                            ),
+                        )
+                    },
                     modifier = Modifier.clickable { pickApp = true },
                 )
             }
@@ -465,13 +482,13 @@ private fun TargetSection(
             TargetKind.CATEGORY -> CategoryChoices(state.categories, state.form.target, onEvent)
 
             TargetKind.TOTAL -> Text(
-                "Every app that counts in your screen time (hidden apps don't).",
+                stringResource(R.string.goals_total_note),
                 style = MaterialTheme.typography.bodyMedium,
             )
 
             null -> Unit
         }
-        if (missingTarget) Text("Choose what this goal is for", color = MaterialTheme.colorScheme.error)
+        if (missingTarget) Text(stringResource(R.string.goals_error_no_target), color = MaterialTheme.colorScheme.error)
     }
     if (pickApp) {
         AppPickerSheet(
@@ -489,7 +506,7 @@ private fun TargetSection(
 private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onEvent: (RuleEditorEvent) -> Unit) {
     if (categories.isEmpty()) {
         Text(
-            "No categories yet. Create one under Screen time → Categories.",
+            stringResource(R.string.goals_no_categories),
             style = MaterialTheme.typography.bodyMedium,
         )
         return
@@ -518,9 +535,12 @@ private fun CategoryChoices(categories: List<Category>, target: RuleTarget?, onE
 @Composable
 private fun AimSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Aim", inset = false)
+        SectionHeader(stringResource(R.string.goals_section_aim), inset = false)
         ChoiceRow(
-            listOf(true to "At least", false to "At most"),
+            listOf(
+                true to stringResource(R.string.goals_aim_at_least),
+                false to stringResource(R.string.goals_aim_at_most),
+            ),
             selected = type == RuleType.MIN_GOAL,
             onSelect = { atLeast ->
                 when {
@@ -532,8 +552,8 @@ private fun AimSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
         )
         if (type != RuleType.MIN_GOAL) {
             SwitchListItem(
-                title = "Alert me when I get close",
-                supportingText = "A notification at 80 % and when it's reached",
+                title = stringResource(R.string.goals_alert_close),
+                supportingText = stringResource(R.string.goals_alert_close_summary),
                 checked = type.alerts,
                 onCheckedChange = { onEvent(RuleEditorEvent.SetType(if (it) RuleType.LIMIT else RuleType.MAX_GOAL)) },
             )
@@ -550,6 +570,8 @@ private fun AmountSection(
     onEvent: (RuleEditorEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val res = LocalResources.current
+    val locale = currentLocale()
     val metric = form.metric
     val amount = form.amount
     val period = form.amountPeriod // CMB-07: a repeat count's amount is for each day or week
@@ -557,41 +579,47 @@ private fun AmountSection(
     val max = metric.maxPerDay * period.maxDays
     val group = (form.target as? RuleTarget.Fitness)?.group
     val custom = form.custom
-    fun text(value: Int) = custom?.let { Amounts.custom(value.toLong(), it) }
-        ?: Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
-    val per = perText(period)
+    fun text(value: Int) = if (custom != null) {
+        formatAmount(res, UsageRule(0, custom, form.type, value), value.toLong())
+    } else {
+        formatAmount(res, metric, value * metric.baseUnitsPerAmount, group)
+    }
+    val per = perText(res, period)
     val parsedInput = amountInput.toIntOrNull()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
-            when {
-                custom?.kind == CustomKind.CHECK -> "How often, $per"
-                form.type == RuleType.MIN_GOAL -> "At least, $per"
-                else -> "At most, $per"
-            },
+            res.getString(
+                when {
+                    custom?.kind == CustomKind.CHECK -> R.string.goals_amount_how_often
+                    form.type == RuleType.MIN_GOAL -> R.string.goals_amount_at_least
+                    else -> R.string.goals_amount_at_most
+                },
+                per,
+            ),
             inset = false,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FilledTonalIconButton(
                 onClick = { onEvent(RuleEditorEvent.SetAmount(amount - step)) },
                 enabled = amount > metric.minPerDay,
-            ) { Icon(Icons.Filled.Remove, contentDescription = "Less") }
+            ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.goals_less)) }
             Text(text(amount), style = MaterialTheme.typography.headlineMedium)
             FilledTonalIconButton(
                 onClick = { onEvent(RuleEditorEvent.SetAmount(amount + step)) },
                 enabled = amount < max,
-            ) { Icon(Icons.Filled.Add, contentDescription = "More") }
+            ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.goals_more)) }
         }
         OutlinedTextField(
             value = amountInput,
             onValueChange = { new ->
                 onEvent(RuleEditorEvent.SetAmountInput(new.filter(Char::isDigit).take(MAX_AMOUNT_DIGITS)))
             },
-            label = { Text(amountInputLabel(metric, custom, group)) },
-            suffix = amountInputSuffix(metric, custom, group)?.let { unit -> { Text(unit) } },
+            label = { Text(stringResource(amountInputLabelRes(metric, custom, group))) },
+            suffix = amountInputSuffix(res, metric, custom, group)?.let { unit -> { Text(unit) } },
             singleLine = true,
             isError = showError,
             supportingText = if (showError) {
-                { Text(amountRangeError(metric.minPerDay, max)) }
+                { Text(amountRangeError(res, metric.minPerDay, max, locale)) }
             } else {
                 null
             },
@@ -608,51 +636,64 @@ private fun AmountSection(
             }
         }
         Text(
-            (if (metric.isTime) formatDurationForAccessibility(amount * MINUTE_MS) else text(amount)) + " " +
-                period.amountSuffix(),
+            (if (metric.isTime) formatDurationForAccessibility(res, amount * MINUTE_MS) else text(amount)) + " " +
+                period.amountSuffix(res),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-private fun amountInputLabel(metric: RuleMetric, custom: RuleTarget.Custom?, group: ActivityGroup?): String =
+private fun amountInputLabelRes(metric: RuleMetric, custom: RuleTarget.Custom?, group: ActivityGroup?): Int =
     when (metric) {
-        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> "Minutes"
+        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> R.string.goals_label_minutes
 
-        RuleMetric.STEPS -> "Steps"
+        RuleMetric.STEPS -> R.string.goals_label_steps
 
         RuleMetric.ACTIVITY_SESSIONS -> when (group) {
-            ActivityGroup.CYCLING -> "Rides"
-            ActivityGroup.WALKING_HIKING -> "Walks"
-            null -> "Activities"
-        }
-
-        RuleMetric.CUSTOM_COUNT -> if (custom?.kind == CustomKind.CHECK) "Times" else "Amount"
-
-        RuleMetric.COMBINED -> "Percent"
-    }
-
-private fun amountInputSuffix(metric: RuleMetric, custom: RuleTarget.Custom?, group: ActivityGroup?): String? =
-    when (metric) {
-        RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> "min"
-
-        RuleMetric.STEPS -> "steps"
-
-        RuleMetric.ACTIVITY_SESSIONS -> when (group) {
-            ActivityGroup.CYCLING -> "rides"
-            ActivityGroup.WALKING_HIKING -> "walks"
-            null -> "activities"
+            ActivityGroup.CYCLING -> R.string.goals_label_rides
+            ActivityGroup.WALKING_HIKING -> R.string.goals_label_walks
+            null -> R.string.goals_label_activities
         }
 
         RuleMetric.CUSTOM_COUNT ->
-            if (custom?.kind == CustomKind.CHECK) "times" else custom?.unit?.trim()?.takeIf { it.isNotEmpty() }
+            if (custom?.kind == CustomKind.CHECK) R.string.goals_label_times else R.string.goals_label_amount
 
-        RuleMetric.COMBINED -> "%"
+        RuleMetric.COMBINED -> R.string.goals_label_percent
     }
 
-private fun amountRangeError(min: Int, max: Int): String =
-    "Enter a number from ${Amounts.number(min.toLong())} to ${Amounts.number(max.toLong())}"
+private fun amountInputSuffix(
+    res: Resources,
+    metric: RuleMetric,
+    custom: RuleTarget.Custom?,
+    group: ActivityGroup?,
+): String? = when (metric) {
+    RuleMetric.SCREEN_TIME, RuleMetric.ACTIVITY_MINUTES -> res.getString(R.string.goals_suffix_min)
+
+    RuleMetric.STEPS -> res.getString(R.string.goals_suffix_steps)
+
+    RuleMetric.ACTIVITY_SESSIONS -> res.getString(
+        when (group) {
+            ActivityGroup.CYCLING -> R.string.goals_suffix_rides
+            ActivityGroup.WALKING_HIKING -> R.string.goals_suffix_walks
+            null -> R.string.goals_suffix_activities
+        },
+    )
+
+    RuleMetric.CUSTOM_COUNT -> if (custom?.kind == CustomKind.CHECK) {
+        res.getString(R.string.goals_suffix_times)
+    } else {
+        custom?.unit?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    RuleMetric.COMBINED -> "%"
+}
+
+private fun amountRangeError(res: Resources, min: Int, max: Int, locale: java.util.Locale): String = res.getString(
+    R.string.goals_amount_range_error,
+    Amounts.number(min.toLong(), locale),
+    Amounts.number(max.toLong(), locale),
+)
 
 private fun Modifier.trackProblem(
     problem: RuleProblem,
@@ -674,7 +715,7 @@ private val PROBLEM_ORDER = listOf(
 internal fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
     val locale = currentLocale()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Days", inset = false)
+        SectionHeader(stringResource(R.string.goals_section_days), inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DayOfWeek.entries.forEach { day ->
                 FilterChip(
@@ -685,15 +726,17 @@ internal fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (Rul
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.toSet())) }) { Text("Every day") }
+            TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.toSet())) }) {
+                Text(stringResource(R.string.goals_every_day))
+            }
             TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.take(WORKDAYS).toSet())) }) {
-                Text("Weekdays")
+                Text(stringResource(R.string.goals_weekdays))
             }
             TextButton(onClick = { onEvent(RuleEditorEvent.SetDays(DayOfWeek.entries.drop(WORKDAYS).toSet())) }) {
-                Text("Weekends")
+                Text(stringResource(R.string.goals_weekends))
             }
         }
-        if (showError) Text("Choose at least one day", color = MaterialTheme.colorScheme.error)
+        if (showError) Text(stringResource(R.string.goals_error_no_days), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -706,7 +749,7 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search apps") },
+            label = { Text(stringResource(R.string.goals_search_apps)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
@@ -715,7 +758,7 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
                 ListItem(
                     leadingContent = { AppIcon(app.packageName) },
                     content = { Text(app.label) },
-                    supportingContent = { if (!app.isInstalled) Text("Not installed") },
+                    supportingContent = { if (!app.isInstalled) Text(stringResource(R.string.goals_not_installed)) },
                     modifier = Modifier.clickable { onPick(app.packageName) },
                 )
             }
@@ -723,10 +766,8 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
                 item {
                     ListItem(
                         leadingContent = { Icon(Icons.Outlined.Smartphone, contentDescription = null) },
-                        content = { Text("No matching app") },
-                        supportingContent = {
-                            Text("Apps appear here once they were used. Hidden apps can't be chosen.")
-                        },
+                        content = { Text(stringResource(R.string.goals_no_matching_app)) },
+                        supportingContent = { Text(stringResource(R.string.goals_no_matching_app_hint)) },
                     )
                 }
             }
@@ -762,11 +803,13 @@ private fun RuleEditorPreview() {
 }
 
 /** What the amount is for: "per day", "per year", "in total"… */
-private fun perText(period: RulePeriod): String = when (period) {
-    RulePeriod.Daily -> "per day"
-    RulePeriod.Weekly -> "per week"
-    RulePeriod.Monthly -> "per month"
-    RulePeriod.Yearly -> "per year"
-    is RulePeriod.Custom -> "in total for these dates"
-    is RulePeriod.Once -> "in total"
-}
+private fun perText(res: Resources, period: RulePeriod): String = res.getString(
+    when (period) {
+        RulePeriod.Daily -> R.string.goals_per_day
+        RulePeriod.Weekly -> R.string.goals_per_week
+        RulePeriod.Monthly -> R.string.goals_per_month
+        RulePeriod.Yearly -> R.string.goals_per_year
+        is RulePeriod.Custom -> R.string.goals_per_dates
+        is RulePeriod.Once -> R.string.goals_per_total
+    },
+)

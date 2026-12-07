@@ -1,5 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
@@ -13,15 +15,21 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
  * editor prefilled; nothing is saved until Save. The names travel in the editor route: rename with care.
  */
 @Suppress("MagicNumber") // the example amounts themselves
-enum class GoalTemplate(val label: String, val domain: TrackingDomain, val form: RuleForm) {
+enum class GoalTemplate(
+    @param:StringRes val labelRes: Int,
+    val domain: TrackingDomain,
+    private val baseForm: RuleForm,
+    @param:StringRes private val nameRes: Int? = null,
+    @param:StringRes private val unitRes: Int? = null,
+) {
     SCREEN_TIME_CAP(
-        "Screen time under 3 h a day",
+        R.string.goals_template_screen_time,
         TrackingDomain.SCREEN_TIME,
         RuleForm(RuleTarget.TotalScreenTime, RuleType.LIMIT, amount = 180),
     ),
-    STEPS("8,000 steps a day", TrackingDomain.FITNESS, RuleForm.NEW_FITNESS),
+    STEPS(R.string.goals_template_steps, TrackingDomain.FITNESS, RuleForm.NEW_FITNESS),
     RIDES(
-        "3 rides a week",
+        R.string.goals_template_rides,
         TrackingDomain.FITNESS,
         RuleForm(
             RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING),
@@ -31,31 +39,41 @@ enum class GoalTemplate(val label: String, val domain: TrackingDomain, val form:
         ),
     ),
     VITAMINS(
-        "Take vitamins daily",
+        R.string.goals_template_vitamins,
         TrackingDomain.CUSTOM,
-        RuleForm(RuleTarget.Custom(icon = "💊"), RuleType.MIN_GOAL, amount = 1, name = "Take vitamins"),
+        RuleForm(RuleTarget.Custom(icon = "💊"), RuleType.MIN_GOAL, amount = 1),
+        nameRes = R.string.goals_template_vitamins_name,
     ),
     WATER(
-        "8 glasses of water a day",
+        R.string.goals_template_water,
         TrackingDomain.CUSTOM,
         RuleForm(
-            RuleTarget.Custom(CustomKind.AMOUNT, unit = "glasses", icon = "💧"),
+            RuleTarget.Custom(CustomKind.AMOUNT, icon = "💧"),
             RuleType.MIN_GOAL,
             amount = 8,
-            name = "Drink water",
         ),
+        nameRes = R.string.goals_template_water_name,
+        unitRes = R.string.goals_template_water_unit,
     ),
     READING(
-        "Read 20 pages a day",
+        R.string.goals_template_reading,
         TrackingDomain.CUSTOM,
         RuleForm(
-            RuleTarget.Custom(CustomKind.AMOUNT, unit = "pages", step = 5, icon = "📖"),
+            RuleTarget.Custom(CustomKind.AMOUNT, step = 5, icon = "📖"),
             RuleType.MIN_GOAL,
             amount = 20,
-            name = "Read",
         ),
+        nameRes = R.string.goals_template_reading_name,
+        unitRes = R.string.goals_template_reading_unit,
     ),
     ;
+
+    fun form(res: Resources): RuleForm {
+        val localizedName = nameRes?.let(res::getString) ?: baseForm.name
+        val localizedUnit = unitRes?.let(res::getString) ?: baseForm.custom?.unit
+        val target = baseForm.custom?.copy(unit = localizedUnit) ?: baseForm.target
+        return baseForm.copy(name = localizedName, target = target)
+    }
 
     companion object {
         /** The examples for the areas shown (Fitness only when turned on), in area order. */

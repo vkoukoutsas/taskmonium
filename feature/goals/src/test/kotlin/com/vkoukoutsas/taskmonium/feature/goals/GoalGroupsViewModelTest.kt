@@ -15,11 +15,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.ZoneId
 
 /** ACH-07: making, changing and deleting goal groups. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class GoalGroupsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val res get() = RuntimeEnvironment.getApplication().resources
 
     private val rules = TestUsageRuleRepository()
     private val groups = TestGoalGroupRepository()
@@ -57,7 +65,7 @@ class GoalGroupsViewModelTest {
         assertThat(group.name).isEqualTo("Morning")
         assertThat(group.ruleUids).containsExactly("uid-$walk")
         assertThat(group.createdAtMs).isEqualTo(1_000L)
-        assertThat(state.membersText(group)).isEqualTo("Walk")
+        assertThat(state.membersText(res, group)).isEqualTo("Walk")
     }
 
     @Test
@@ -88,7 +96,19 @@ class GoalGroupsViewModelTest {
         val goals = (1..5).map { GoalChoice("g$it", "Goal $it") }
         val state = GoalGroupsUiState.Success(emptyList(), goals)
         val group = GoalGroup("x", "All", ruleUids = goals.map { it.uid }.toSet())
-        assertThat(state.membersText(group)).isEqualTo("Goal 1, Goal 2, Goal 3 and 2 more")
-        assertThat(state.membersText(group.copy(ruleUids = emptySet()))).isEqualTo("No goals yet")
+        assertThat(state.membersText(res, group)).isEqualTo("Goal 1, Goal 2, Goal 3 and 2 more")
+        assertThat(state.membersText(res, group.copy(ruleUids = emptySet()))).isEqualTo("No goals yet")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `Greek members text names three and counts the rest`() {
+        val goals = (1..5).map { GoalChoice("g$it", "Στόχος $it") }
+        val state = GoalGroupsUiState.Success(emptyList(), goals)
+        val group = GoalGroup("x", "Όλοι", ruleUids = goals.map { it.uid }.toSet())
+        assertThat(state.membersText(res, group))
+            .isEqualTo("Στόχος 1, Στόχος 2, Στόχος 3 και 2 ακόμη")
+        assertThat(state.membersText(res, group.copy(ruleUids = emptySet())))
+            .isEqualTo("Δεν υπάρχουν στόχοι ακόμη")
     }
 }

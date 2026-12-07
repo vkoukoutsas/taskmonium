@@ -2,6 +2,7 @@
 
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.content.res.Resources
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -39,6 +40,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +60,6 @@ import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
-import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import com.vkoukoutsas.taskmonium.core.model.shortDate
 
 /** What a tile or the ring needs besides the progress: the target's name and icon. */
@@ -76,27 +78,30 @@ data class RuleTileTarget(
  */
 data class RuleTilePart(val label: String, val numbers: String?, val met: Boolean) {
     /** The line on the tile: "✓ a ride", "3,200 / 5,000 steps", "5,000 steps: no data yet". */
-    val line: String
-        get() = when {
-            met -> "✓ $label"
-            numbers != null -> numbers
-            else -> "$label: no data yet"
-        }
+    fun line(res: Resources): String = when {
+        met -> "✓ $label"
+        numbers != null -> numbers
+        else -> res.getString(R.string.ui_part_no_data, label)
+    }
 
     /** What TalkBack reads for it: "5,000 steps, 3,200 / 5,000 steps", "a ride, done". */
-    val spoken: String
-        get() = when {
-            met -> "$label, done"
-            numbers != null -> "$label, $numbers"
-            else -> "$label, no data yet"
-        }
+    fun spoken(res: Resources): String = when {
+        met -> res.getString(R.string.ui_part_done, label)
+        numbers != null -> "$label, $numbers"
+        else -> res.getString(R.string.ui_part_spoken_no_data, label)
+    }
 }
 
 /** CMB-05: "Reached with a ride", "Either one counts"; null for other goals or other statuses. */
-fun combinedStatusText(progress: RuleProgress, parts: List<RuleTilePart>): String? = when {
+fun combinedStatusText(res: Resources, progress: RuleProgress, parts: List<RuleTilePart>): String? = when {
     parts.isEmpty() -> null
-    progress.status == RuleStatus.REACHED -> parts.firstOrNull { it.met }?.let { "Reached with ${it.label}" }
-    progress.status == RuleStatus.ON_TRACK -> "Either one counts"
+
+    progress.status == RuleStatus.REACHED -> parts.firstOrNull { it.met }?.let {
+        res.getString(R.string.ui_reached_with, it.label)
+    }
+
+    progress.status == RuleStatus.ON_TRACK -> res.getString(R.string.ui_status_either_one)
+
     else -> null
 }
 
@@ -114,8 +119,9 @@ fun RuleTile(
     /** CUS-06: custom goals get a ✓ / + button that logs without opening anything. */
     onQuickLog: (() -> Unit)? = null,
 ) {
+    val res = LocalResources.current
     val look = tileLook(progress)
-    val description = tileDescription(progress, target.name, target.parts)
+    val description = tileDescription(res, progress, target.name, target.parts)
     val content: @Composable () -> Unit = {
         TileContent(
             progress,
@@ -170,6 +176,7 @@ private fun TileContent(
     onQuickLog: (() -> Unit)?,
     modifier: Modifier,
 ) {
+    val res = LocalResources.current
     val dimmed = !look.filled
     val textColor = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -204,7 +211,7 @@ private fun TileContent(
             // CMB-05: both parts, the one that met the goal checked.
             target.parts.forEach { part ->
                 Text(
-                    part.line,
+                    part.line(res),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = if (part.met) UsageColors.OnTrack else textColor,
                     maxLines = 1,
@@ -214,13 +221,13 @@ private fun TileContent(
         } else if (look.showsNumbers && !progress.rule.isSingleCheck) {
             Row(verticalAlignment = Alignment.Bottom) {
                 FittingNumber(
-                    bigNumber(progress, progress.used),
+                    bigNumber(res, progress, progress.used),
                     MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                     textColor,
                     Modifier.weight(1f, fill = false),
                 )
                 Text(
-                    " / ${bigNumber(progress, progress.targetAmount)}",
+                    " / ${bigNumber(res, progress, progress.targetAmount)}",
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -230,7 +237,7 @@ private fun TileContent(
             }
         }
         Text(
-            combinedStatusText(progress, target.parts) ?: tileStatusText(progress),
+            combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress),
             style = MaterialTheme.typography.bodySmall,
             color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -253,9 +260,10 @@ fun RuleHeroRing(
     /** GOAL-17: what was added since the tab was last left; drawn as a highlighted end of the arc with "+N". */
     gain: Long? = null,
 ) {
+    val res = LocalResources.current
     val look = tileLook(progress)
-    val description = tileDescription(progress, target.name, target.parts) +
-        (gain?.let { ". ${gainText(progress, it)}" } ?: "")
+    val description = tileDescription(res, progress, target.name, target.parts) +
+        (gain?.let { ". ${gainText(res, progress, it)}" } ?: "")
     // CMB-04: a combined goal shows its part closest to done.
     val shown = progress.closestPart ?: progress
     val combined = target.parts.isNotEmpty()
@@ -287,8 +295,8 @@ fun RuleHeroRing(
                 onQuickLog?.let { QuickLogButton(progress, target.name, it) }
             }
             Text(
-                "${periodTitle(progress.rule.period)} · " +
-                    (combinedStatusText(progress, target.parts) ?: tileStatusText(progress)),
+                "${periodTitle(res, progress.rule.period)} · " +
+                    (combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress)),
                 style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
                 color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -302,6 +310,7 @@ fun RuleHeroRing(
 /** GOAL-14 / GOAL-17: the ring with the number in the middle; [gain] is a highlighted end of the arc and "+N". */
 @Composable
 private fun HeroRingBody(progress: RuleProgress, shown: RuleProgress, look: TileLook, single: Boolean, gain: Long?) {
+    val res = LocalResources.current
     Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
         val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
         val fullSweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
@@ -338,21 +347,25 @@ private fun HeroRingBody(progress: RuleProgress, shown: RuleProgress, look: Tile
             FittingNumber(
                 when {
                     !look.showsNumbers -> "–"
-                    single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
-                    else -> bigNumber(shown, shown.used)
+                    single -> if (progress.status == RuleStatus.REACHED) "✓" else stringResource(R.string.ui_to_do)
+                    else -> bigNumber(res, shown, shown.used)
                 },
                 MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 LocalContentColor.current,
             )
             if (!single) {
                 FittingNumber(
-                    "of ${bigNumber(shown, shown.targetAmount)}",
+                    stringResource(R.string.ui_ring_of_target, bigNumber(res, shown, shown.targetAmount)),
                     MaterialTheme.typography.bodySmall,
                     MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (gain != null && look.showsNumbers && !single) {
-                FittingNumber("+${bigNumber(progress, gain)}", MaterialTheme.typography.labelMedium, highlight)
+                FittingNumber(
+                    "+${bigNumber(res, progress, gain)}",
+                    MaterialTheme.typography.labelMedium,
+                    highlight,
+                )
             }
         }
     }
@@ -395,24 +408,23 @@ private val COLORED_STATUSES = setOf(RuleStatus.REACHED, RuleStatus.WARNING, Rul
 @Composable
 fun QuickLogButton(progress: RuleProgress, name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val target = progress.rule.target as? RuleTarget.Custom ?: return
+    val res = LocalResources.current
     val enabled = progress.status != RuleStatus.PAUSED && progress.status != RuleStatus.NOT_ACTIVE_TODAY
     if (target.kind == CustomKind.CHECK) {
         val done = progress.status == RuleStatus.REACHED
+        val desc = res.getString(if (done) R.string.ui_mark_not_done else R.string.ui_mark_done, name)
         FilledIconToggleButton(
             checked = done,
             onCheckedChange = { onClick() },
             enabled = enabled,
-            modifier = modifier.semantics {
-                contentDescription = if (done) "Mark $name as not done" else "Mark $name as done"
-            },
+            modifier = modifier.semantics { contentDescription = desc },
         ) { Icon(Icons.Filled.Check, contentDescription = null) }
     } else {
+        val desc = res.getString(R.string.ui_add_step_to, formatAmount(res, progress.rule, target.step.toLong()), name)
         FilledTonalIconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.semantics {
-                contentDescription = "Add ${Amounts.custom(target.step.toLong(), target)} to $name"
-            },
+            modifier = modifier.semantics { contentDescription = desc },
         ) { Icon(Icons.Filled.Add, contentDescription = null) }
     }
 }
@@ -432,47 +444,67 @@ private fun targetAccent(target: RuleTarget): Color = when (target) {
 }
 
 /** Line under the number: the status, or what's left before a limit while it's fine. */
-fun tileStatusText(progress: RuleProgress): String = when {
+fun tileStatusText(res: Resources, progress: RuleProgress): String = when {
     // CMB-07: the count of days or weeks met is what matters: "3 of 5 days · 4 days left".
-    progress.repeat != null -> statusText(progress) ?: ""
+    progress.repeat != null -> statusText(res, progress) ?: ""
 
-    progress.status == RuleStatus.ON_TRACK && !progress.hasData -> "No data yet"
+    progress.status == RuleStatus.ON_TRACK && !progress.hasData -> res.getString(R.string.ui_status_no_data)
 
     // Custom goals: "Not done yet", "3 glasses to go · due 5 Dec" (CUS-01).
     progress.status == RuleStatus.ON_TRACK && progress.rule.target is RuleTarget.Custom &&
-        !progress.rule.type.isCap -> statusText(progress) ?: ""
+        !progress.rule.type.isCap -> statusText(res, progress) ?: ""
 
     progress.status == RuleStatus.ON_TRACK && progress.rule.type.isCap ->
-        "${progress.rule.formatAmount(progress.remaining)} left"
+        res.getString(R.string.ui_status_left, formatAmount(res, progress.rule, progress.remaining))
 
-    progress.status == RuleStatus.ON_TRACK -> "${progress.rule.formatAmount(progress.remaining)} to go"
+    progress.status == RuleStatus.ON_TRACK ->
+        res.getString(R.string.ui_status_to_go, formatAmount(res, progress.rule, progress.remaining))
 
-    else -> statusText(progress) ?: ""
+    else -> statusText(res, progress) ?: ""
 }
 
 /**
  * One spoken summary: "Steps, 4,235 steps of 5,000 steps, 765 steps to go". CMB-05: a combined goal reads both parts
  * and which one is done: "Steps or Cycling goal, either 5,000 steps, 3,200 / 5,000 steps, or a ride, done, Reached…".
  */
-fun tileDescription(progress: RuleProgress, name: String, parts: List<RuleTilePart> = emptyList()): String {
+fun tileDescription(
+    res: Resources,
+    progress: RuleProgress,
+    name: String,
+    parts: List<RuleTilePart> = emptyList(),
+): String {
     val inactive = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
     if (parts.isNotEmpty()) {
+        val orSep = ", ${res.getString(R.string.ui_or)} "
+        val partsText = res.getString(
+            R.string.ui_either_prefix,
+            res.getString(R.string.ui_either),
+            parts.joinToString(orSep) { it.spoken(res) },
+        )
         return listOfNotNull(
-            "$name goal",
-            ("either " + parts.joinToString(", or ") { it.spoken }).takeIf { !inactive },
-            (combinedStatusText(progress, parts) ?: tileStatusText(progress)).takeIf { it.isNotEmpty() },
+            res.getString(R.string.ui_named_goal, name),
+            partsText.takeIf { !inactive },
+            (combinedStatusText(res, progress, parts) ?: tileStatusText(res, progress)).takeIf { it.isNotEmpty() },
         ).joinToString(", ")
     }
     val amounts = if (progress.rule.metric.isTime) {
-        "${formatDurationForAccessibility(progress.used)} of ${formatDurationForAccessibility(progress.targetAmount)}"
+        res.getString(
+            R.string.ui_amount_of_target,
+            formatDurationForAccessibility(res, progress.used),
+            formatDurationForAccessibility(res, progress.targetAmount),
+        )
     } else {
-        "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
+        res.getString(
+            R.string.ui_amount_of_target,
+            formatAmount(res, progress.rule, progress.used),
+            formatAmount(res, progress.rule, progress.targetAmount),
+        )
     }
-    val kind = if (progress.rule.type.alerts) "limit" else "goal" // UX-11: "limit" only for alerting ones
+    val kindRes = if (progress.rule.type.alerts) R.string.ui_named_limit else R.string.ui_named_goal
     return listOfNotNull(
-        "$name $kind",
+        res.getString(kindRes, name),
         amounts.takeIf { !inactive && progress.hasData },
-        tileStatusText(progress).takeIf { it.isNotEmpty() },
+        tileStatusText(res, progress).takeIf { it.isNotEmpty() },
     ).joinToString(", ")
 }
 
@@ -487,20 +519,23 @@ internal fun gainSweep(progress: RuleProgress, gain: Long?): Float {
 }
 
 /** GOAL-17: "+1,200 since you last looked" for TalkBack. */
-fun gainText(progress: RuleProgress, gain: Long): String = "+${bigNumber(progress, gain)} since you last looked"
+fun gainText(res: Resources, progress: RuleProgress, gain: Long): String =
+    res.getString(R.string.ui_gain_since_last_looked, bigNumber(res, progress, gain))
 
 /** "4,235" for counts, "1h 05m" for time: the unit is in the name and the line under it. */
-private fun bigNumber(progress: RuleProgress, value: Long): String =
-    if (progress.rule.metric.isTime) Durations.format(value) else Amounts.number(value)
+private fun bigNumber(res: Resources, progress: RuleProgress, value: Long): String =
+    if (progress.rule.metric.isTime) Durations.format(value) else Amounts.number(value, res.locale)
 
 /** "Today", "This week", "This month", "Until 14 Dec". */
-private fun periodTitle(period: RulePeriod): String = when (period) {
-    RulePeriod.Daily -> "Today"
-    RulePeriod.Weekly -> "This week"
-    RulePeriod.Monthly -> "This month"
-    RulePeriod.Yearly -> "This year"
-    is RulePeriod.Custom -> "Until ${shortDate(period.end)}"
-    is RulePeriod.Once -> period.due?.let { "Due ${shortDate(it)}" } ?: "In total"
+private fun periodTitle(res: Resources, period: RulePeriod): String = when (period) {
+    RulePeriod.Daily -> res.getString(R.string.ui_period_today)
+    RulePeriod.Weekly -> res.getString(R.string.ui_rule_period_this_week)
+    RulePeriod.Monthly -> res.getString(R.string.ui_rule_period_this_month)
+    RulePeriod.Yearly -> res.getString(R.string.ui_rule_period_this_year)
+    is RulePeriod.Custom -> res.getString(R.string.ui_rule_period_until, shortDate(period.end, res.locale))
+    is RulePeriod.Once -> period.due?.let {
+        res.getString(R.string.ui_status_due, shortDate(it, res.locale))
+    } ?: res.getString(R.string.ui_rule_period_in_total)
 }
 
 private fun Color.compositeOn(background: Color): Color {

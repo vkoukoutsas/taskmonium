@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
@@ -29,7 +30,7 @@ sealed interface AchievementsUiState {
 }
 
 /** A titled list of achievements, newest first. */
-data class AchievementSection(val title: String, val achievements: List<Achievement>)
+data class AchievementSection(@param:StringRes val titleRes: Int, val achievements: List<Achievement>)
 
 @HiltViewModel
 class AchievementsViewModel @Inject constructor(
@@ -61,13 +62,17 @@ class AchievementsViewModel @Inject constructor(
         /** Goals, perfect periods and runs; newest first, the bigger milestone first on the same day. */
         fun sections(all: List<Achievement>): List<AchievementSection> {
             val order = compareByDescending<Achievement> { it.earnedDay }.thenByDescending { it.threshold }
-            fun section(title: String, vararg kinds: AchievementKind) =
-                AchievementSection(title, all.filter { it.kind in kinds }.sortedWith(order))
+            fun section(@StringRes titleRes: Int, vararg kinds: AchievementKind) =
+                AchievementSection(titleRes, all.filter { it.kind in kinds }.sortedWith(order))
             return listOf(
-                section("Goals", AchievementKind.COMPLETIONS, AchievementKind.STREAK),
-                section("Perfect days", AchievementKind.PERFECT_DAYS),
-                section("Perfect weeks and months", AchievementKind.PERFECT_WEEKS, AchievementKind.PERFECT_MONTHS),
-                section("Runs", AchievementKind.PERFECT_RUN),
+                section(R.string.goals_ach_section_goals, AchievementKind.COMPLETIONS, AchievementKind.STREAK),
+                section(R.string.goals_ach_section_perfect_days, AchievementKind.PERFECT_DAYS),
+                section(
+                    R.string.goals_ach_section_perfect_weeks_months,
+                    AchievementKind.PERFECT_WEEKS,
+                    AchievementKind.PERFECT_MONTHS,
+                ),
+                section(R.string.goals_ach_section_runs, AchievementKind.PERFECT_RUN),
             ).filter { it.achievements.isNotEmpty() }
         }
     }

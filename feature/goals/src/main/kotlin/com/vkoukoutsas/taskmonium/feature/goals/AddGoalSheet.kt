@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
@@ -38,18 +40,18 @@ internal fun AddGoalSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn {
             domains.forEach { domain ->
-                item(key = "header-$domain") { SectionHeader(domain.areaName) }
+                item(key = "header-$domain") { SectionHeader(stringResource(domain.areaNameRes)) }
                 item(key = "blank-$domain") {
                     ListItem(
                         leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        content = { Text(domain.blankLabel) },
+                        content = { Text(stringResource(domain.blankLabelRes)) },
                         modifier = Modifier.clickable { onBlank(domain) },
                     )
                 }
                 items(GoalTemplate.entries.filter { it.domain == domain }, key = { it.name }) { template ->
                     ListItem(
                         leadingContent = { Icon(domain.icon, contentDescription = null) },
-                        content = { Text(template.label) },
+                        content = { Text(stringResource(template.labelRes)) },
                         modifier = Modifier.clickable { onTemplate(template) },
                     )
                 }
@@ -59,20 +61,22 @@ internal fun AddGoalSheet(
     }
 }
 
-private val TrackingDomain.areaName: String
+@get:StringRes
+private val TrackingDomain.areaNameRes: Int
     get() = when (this) {
-        TrackingDomain.SCREEN_TIME -> "Screen time"
-        TrackingDomain.FITNESS -> "Fitness"
-        TrackingDomain.CUSTOM -> "Personal"
-        TrackingDomain.COMBINED -> "Combined"
+        TrackingDomain.SCREEN_TIME -> R.string.goals_area_screen_time
+        TrackingDomain.FITNESS -> R.string.goals_area_fitness
+        TrackingDomain.CUSTOM -> R.string.goals_area_personal
+        TrackingDomain.COMBINED -> R.string.goals_area_combined
     }
 
-private val TrackingDomain.blankLabel: String
+@get:StringRes
+private val TrackingDomain.blankLabelRes: Int
     get() = when (this) {
-        TrackingDomain.SCREEN_TIME -> "Your own screen time goal"
-        TrackingDomain.FITNESS -> "Your own fitness goal"
-        TrackingDomain.CUSTOM -> "Your own personal goal"
-        TrackingDomain.COMBINED -> "Combine two goals"
+        TrackingDomain.SCREEN_TIME -> R.string.goals_blank_screen_time
+        TrackingDomain.FITNESS -> R.string.goals_blank_fitness
+        TrackingDomain.CUSTOM -> R.string.goals_blank_personal
+        TrackingDomain.COMBINED -> R.string.goals_menu_combine
     }
 
 private val TrackingDomain.icon: ImageVector

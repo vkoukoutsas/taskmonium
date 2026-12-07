@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
@@ -42,7 +43,8 @@ import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
-import com.vkoukoutsas.taskmonium.core.ui.label
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
+import com.vkoukoutsas.taskmonium.core.ui.labelRes
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -63,15 +65,15 @@ internal fun CustomGoalSection(
     val custom = form.custom ?: return
     val missingName = state.showProblems && RuleProblem.NO_NAME in state.problems
     Column(modifier = nameModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Goal", inset = false)
+        SectionHeader(stringResource(R.string.goals_custom_section), inset = false)
         OutlinedTextField(
             value = form.name,
             onValueChange = { onEvent(RuleEditorEvent.SetName(it)) },
-            label = { Text("Name") },
-            placeholder = { Text("Take vitamin D") },
+            label = { Text(stringResource(R.string.goals_name)) },
+            placeholder = { Text(stringResource(R.string.goals_custom_name_placeholder)) },
             singleLine = true,
             isError = missingName,
-            supportingText = if (missingName) ({ Text("Give the goal a name") }) else null,
+            supportingText = if (missingName) ({ Text(stringResource(R.string.goals_custom_name_error)) }) else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -79,7 +81,7 @@ internal fun CustomGoalSection(
             FilterChip(
                 selected = custom.icon == null,
                 onClick = { onEvent(RuleEditorEvent.SetIcon(null)) },
-                label = { Text("No icon") },
+                label = { Text(stringResource(R.string.goals_custom_no_icon)) },
             )
             ICONS.forEach { emoji ->
                 FilterChip(
@@ -91,9 +93,12 @@ internal fun CustomGoalSection(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Track it as", inset = false)
+        SectionHeader(stringResource(R.string.goals_custom_track_as), inset = false)
         ChoiceRow(
-            listOf(CustomKind.CHECK to "Done / not done", CustomKind.AMOUNT to "An amount"),
+            listOf(
+                CustomKind.CHECK to stringResource(R.string.goals_custom_check),
+                CustomKind.AMOUNT to stringResource(R.string.goals_custom_amount),
+            ),
             selected = custom.kind,
             onSelect = { onEvent(RuleEditorEvent.SetCustomKind(it)) },
         )
@@ -106,13 +111,13 @@ internal fun CustomGoalSection(
 internal fun CustomMoreOptions(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
     val custom = form.custom ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Aim", inset = false)
+        SectionHeader(stringResource(R.string.goals_section_aim), inset = false)
         ChoiceRow(
-            listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).map { it to it.label },
+            listOf(RuleType.MIN_GOAL, RuleType.MAX_GOAL).map { it to stringResource(it.labelRes) },
             selected = form.type,
             onSelect = { onEvent(RuleEditorEvent.SetType(it)) },
         )
-        if (form.type == RuleType.MAX_GOAL) Hint("For something to keep low, like coffees. Sends no reminders.")
+        if (form.type == RuleType.MAX_GOAL) Hint(stringResource(R.string.goals_custom_at_most_hint))
     }
     if (custom.kind == CustomKind.AMOUNT) StepField(custom.step, onEvent)
 }
@@ -123,13 +128,14 @@ private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit, modifi
     OutlinedTextField(
         value = unit.orEmpty(),
         onValueChange = { onEvent(RuleEditorEvent.SetUnit(it)) },
-        label = { Text("Unit (optional)") },
-        placeholder = { Text("glasses") },
+        label = { Text(stringResource(R.string.goals_custom_unit_label)) },
+        placeholder = { Text(stringResource(R.string.goals_custom_unit_placeholder)) },
         singleLine = true,
         modifier = modifier.fillMaxWidth(),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        UNITS.forEach { suggestion ->
+        UNIT_RES.forEach { suggestionRes ->
+            val suggestion = stringResource(suggestionRes)
             FilterChip(
                 selected = unit == suggestion,
                 onClick = { onEvent(RuleEditorEvent.SetUnit(suggestion)) },
@@ -142,16 +148,16 @@ private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit, modifi
 @Composable
 private fun StepField(step: Int, onEvent: (RuleEditorEvent) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("The + button adds", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.goals_custom_step_label), style = MaterialTheme.typography.bodyLarge)
         FilledTonalIconButton(onClick = { onEvent(RuleEditorEvent.SetStep(step - 1)) }, enabled = step > 1) {
-            Icon(Icons.Filled.Remove, contentDescription = "Smaller step")
+            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.goals_custom_step_smaller))
         }
         Text("$step", style = MaterialTheme.typography.titleLarge)
         FilledTonalIconButton(
             onClick = { onEvent(RuleEditorEvent.SetStep(step + 1)) },
             enabled = step < RuleTarget.Custom.MAX_STEP,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Bigger step")
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.goals_custom_step_bigger))
         }
     }
 }
@@ -164,15 +170,14 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
     val minute = form.reminderMinute
     val canRemind = form.type == RuleType.MIN_GOAL
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val locale = currentLocale()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Reminder", inset = false)
+        SectionHeader(stringResource(R.string.goals_reminder_section), inset = false)
         SwitchListItem(
-            title = "Remind me",
-            supportingText = if (canRemind) {
-                "Once a day while it isn't done"
-            } else {
-                "\"At most\" goals send no reminders"
-            },
+            title = stringResource(R.string.goals_reminder_switch),
+            supportingText = stringResource(
+                if (canRemind) R.string.goals_reminder_summary_on else R.string.goals_reminder_summary_off,
+            ),
             checked = minute != null,
             enabled = canRemind,
             onCheckedChange = { on ->
@@ -185,16 +190,30 @@ internal fun ReminderSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit)
                     selected = minute == UsageRule.REMINDER_ANY_TIME,
                     onClick = { onEvent(RuleEditorEvent.SetReminder(UsageRule.REMINDER_ANY_TIME)) },
                     label = {
-                        Text("Any time ${clockText(ANY_TIME_FROM, is24Hour)}–${clockText(ANY_TIME_UNTIL, is24Hour)}")
+                        Text(
+                            stringResource(
+                                R.string.goals_reminder_any_time,
+                                clockText(ANY_TIME_FROM, is24Hour, locale),
+                                clockText(ANY_TIME_UNTIL, is24Hour, locale),
+                            ),
+                        )
                     },
                 )
                 FilterChip(
                     selected = minute >= 0,
                     onClick = { pickTime = true },
-                    label = { Text(if (minute >= 0) "At ${clockText(minute, is24Hour)}" else "At a time…") },
+                    label = {
+                        Text(
+                            if (minute >= 0) {
+                                stringResource(R.string.goals_reminder_at, clockText(minute, is24Hour, locale))
+                            } else {
+                                stringResource(R.string.goals_reminder_pick_time)
+                            },
+                        )
+                    },
                 )
             }
-            Hint("Reminders can arrive up to 15 minutes late.")
+            Hint(stringResource(R.string.goals_reminder_late_hint))
         }
     }
     if (pickTime) {
@@ -220,7 +239,7 @@ private fun ReminderTimeDialog(initialMinute: Int, is24Hour: Boolean, onPick: (I
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remind me at") },
+        title = { Text(stringResource(R.string.goals_reminder_dialog_title)) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -230,9 +249,11 @@ private fun ReminderTimeDialog(initialMinute: Int, is24Hour: Boolean, onPick: (I
             }
         },
         confirmButton = {
-            TextButton(onClick = { onPick(state.hour * MINUTES_PER_HOUR + state.minute) }) { Text("OK") }
+            TextButton(onClick = { onPick(state.hour * MINUTES_PER_HOUR + state.minute) }) {
+                Text(stringResource(R.string.goals_ok))
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     )
 }
 
@@ -254,5 +275,14 @@ private const val ANY_TIME_FROM = 10 * MINUTES_PER_HOUR + 30
 private const val ANY_TIME_UNTIL = 18 * MINUTES_PER_HOUR + 30
 private const val DEFAULT_REMINDER_MINUTE = 8 * MINUTES_PER_HOUR
 
-private val ICONS = listOf("💊", "💧", "📖", "🏃", "🧘", "🦷", "🥗", "😴", "📞", "💰", "🧹", "🌱", "✍️", "☕")
-private val UNITS = listOf("times", "glasses", "pages", "minutes", "km")
+private val ICONS = listOf(
+    "💊", "💧", "📖", "🏃", "🧘", "🦷", "🥗",
+    "😴", "📞", "💰", "🧹", "🌱", "✍️", "☕",
+)
+private val UNIT_RES = listOf(
+    R.string.goals_unit_times,
+    R.string.goals_unit_glasses,
+    R.string.goals_unit_pages,
+    R.string.goals_unit_minutes,
+    R.string.goals_unit_km,
+)

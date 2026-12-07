@@ -6,21 +6,25 @@ import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase.GoalMilest
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.AchievementKind
 import com.vkoukoutsas.taskmonium.core.model.AchievementScope
-import com.vkoukoutsas.taskmonium.core.model.Celebrations
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
-import com.vkoukoutsas.taskmonium.core.model.headline
-import com.vkoukoutsas.taskmonium.core.model.title
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** ACH-04: texts, celebrations, sections and "next up". */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class AchievementsPageTest {
+    private val res get() = RuntimeEnvironment.getApplication().resources
     private val dec5 = LocalDate.of(2026, 12, 5)
 
     private fun achievement(
@@ -34,30 +38,33 @@ class AchievementsPageTest {
     ) = Achievement(kind, scope, threshold, day, source, ruleName = name, scopeName = scopeName)
 
     @Test
-    fun `titles and headlines read naturally`() {
+    fun `localized titles and headlines read naturally`() {
         val walk = achievement(AchievementKind.COMPLETIONS, 1, AchievementScope.RULE, name = "Walk")
-        assertThat(walk.headline).isEqualTo("Walk: once")
-        assertThat(walk.copy(threshold = 10).title).isEqualTo("Walk: 10 times")
-        assertThat(achievement(AchievementKind.PERFECT_DAYS, 1).headline).isEqualTo("1 perfect day · All goals")
-        assertThat(achievement(AchievementKind.PERFECT_WEEKS, 5, AchievementScope.FITNESS).headline)
+        assertThat(achievementHeadline(res, walk)).isEqualTo("Walk: once")
+        assertThat(achievementTitle(res, walk.copy(threshold = 10))).isEqualTo("Walk: 10 times")
+        assertThat(achievementHeadline(res, achievement(AchievementKind.PERFECT_DAYS, 1)))
+            .isEqualTo("1 perfect day · All goals")
+        assertThat(achievementHeadline(res, achievement(AchievementKind.PERFECT_WEEKS, 5, AchievementScope.FITNESS)))
             .isEqualTo("5 perfect weeks · Fitness")
-        assertThat(achievement(AchievementKind.PERFECT_RUN, 7, AchievementScope.GROUP, scopeName = "Morning").headline)
-            .isEqualTo("7 perfect days in a row · Morning")
+        assertThat(
+            achievementHeadline(
+                res,
+                achievement(AchievementKind.PERFECT_RUN, 7, AchievementScope.GROUP, scopeName = "Morning"),
+            ),
+        ).isEqualTo("7 perfect days in a row · Morning")
     }
 
     @Test
-    fun `one achievement is celebrated by name, several as a summary, history said so`() {
+    fun `celebration message names one achievement or summarizes many`() {
         val one = achievement(AchievementKind.PERFECT_DAYS, 10, AchievementScope.PERSONAL)
-        assertThat(Celebrations.of(listOf(one))?.text).isEqualTo("10 perfect days · Personal")
-        assertThat(Celebrations.of(emptyList())).isNull()
+        assertThat(celebrationMessageText(res, listOf(one)))
+            .isEqualTo("Achievement earned: 10 perfect days · Personal")
+        assertThat(celebrationMessageText(res, emptyList())).isEmpty()
 
         val history = (1..5).map { achievement(AchievementKind.PERFECT_DAYS, it, source = ResultSource.BACKFILL) }
-        val summary = Celebrations.of(history)!!
-        assertThat(summary.title).isEqualTo("You earned 5 achievements from your history")
-        assertThat(summary.text).isEqualTo(
-            "5 perfect days · All goals, 4 perfect days · All goals, 3 perfect days · All goals and 2 more",
-        )
-        assertThat(Celebrations.of(history + one)!!.title).isEqualTo("You earned 6 achievements")
+        assertThat(celebrationMessageText(res, history))
+            .isEqualTo("You earned 5 achievements from your history")
+        assertThat(celebrationMessageText(res, history + one)).isEqualTo("You earned 6 achievements")
     }
 
     @Test
@@ -69,7 +76,14 @@ class AchievementsPageTest {
 
         val sections = AchievementsViewModel.sections(listOf(old, month, new, run))
 
-        assertThat(sections.map { it.title }).containsExactly("Goals", "Perfect weeks and months", "Runs").inOrder()
+        assertThat(sections.map { it.titleRes }).containsExactly(
+            R.string.goals_ach_section_goals,
+            R.string.goals_ach_section_perfect_weeks_months,
+            R.string.goals_ach_section_runs,
+        ).inOrder()
+        assertThat(sections.map { res.getString(it.titleRes) })
+            .containsExactly("Goals", "Perfect weeks and months", "Runs")
+            .inOrder()
         assertThat(sections.first().achievements).containsExactly(new, old).inOrder()
     }
 
@@ -93,10 +107,27 @@ class AchievementsPageTest {
 
         assertThat(next.map { it.name }).containsExactly("New", "Read", "Walk").inOrder()
         assertThat(next.single { it.name == "Walk" }.next).isEqualTo(10)
-        assertThat(nextText(GoalMilestone("w", "Walk", 8, 10))).isEqualTo("2 more for 10 · 8 so far")
+        assertThat(nextText(res, GoalMilestone("w", "Walk", 8, 10))).isEqualTo("2 more for 10 · 8 so far")
         val dates = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK)
         val fromHistory =
             achievement(AchievementKind.PERFECT_DAYS, 1, AchievementScope.FITNESS, source = ResultSource.BACKFILL)
-        assertThat(earnedText(fromHistory, dates)).isEqualTo("Fitness · 5 Dec 2026 · from your history")
+        assertThat(earnedText(res, fromHistory, dates)).isEqualTo("Fitness · 5 Dec 2026 · from your history")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `Greek achievement headlines, sections and celebrations use Greek strings`() {
+        val walk = achievement(AchievementKind.COMPLETIONS, 1, AchievementScope.RULE, name = "Περπάτημα")
+        assertThat(achievementHeadline(res, walk)).isEqualTo("Περπάτημα: μία φορά")
+        assertThat(achievementHeadline(res, achievement(AchievementKind.PERFECT_WEEKS, 5, AchievementScope.FITNESS)))
+            .isEqualTo("5 τέλειες εβδομάδες · Άσκηση")
+
+        val history = (1..2).map { achievement(AchievementKind.PERFECT_DAYS, it, source = ResultSource.BACKFILL) }
+        assertThat(celebrationMessageText(res, history))
+            .isEqualTo("Κερδίσατε 2 επιτεύγματα από το ιστορικό σας")
+        assertThat(nextText(res, GoalMilestone("w", "Περπάτημα", 8, 10)))
+            .isEqualTo("2 ακόμη για 10 · 8 μέχρι τώρα")
+        assertThat(res.getString(R.string.goals_ach_section_perfect_weeks_months))
+            .isEqualTo("Τέλειες εβδομάδες και μήνες")
     }
 }

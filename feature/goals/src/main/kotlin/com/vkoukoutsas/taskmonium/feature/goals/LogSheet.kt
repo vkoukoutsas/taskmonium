@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,15 +50,17 @@ import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
-import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import com.vkoukoutsas.taskmonium.core.model.quickAmount
 import com.vkoukoutsas.taskmonium.core.model.shortDate
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
+import com.vkoukoutsas.taskmonium.core.ui.formatAmount
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.isSingleCheck
 import com.vkoukoutsas.taskmonium.core.ui.progressText
 import com.vkoukoutsas.taskmonium.core.ui.statusText
 import java.time.LocalDate
+import java.util.Locale
 
 /**
  * CUS-07: log a custom goal: −/+, set today's amount, log for yesterday, and the entries of the current window with
@@ -73,6 +78,8 @@ internal fun LogSheet(
 ) {
     val rule = item.rule
     val target = rule.target as? RuleTarget.Custom ?: return
+    val res = LocalResources.current
+    val locale = currentLocale()
     var setAmount by rememberSaveable { mutableStateOf(false) }
     // UX-16: the last deleted entry, offered back with "Undo" inside the sheet (a snackbar would sit behind it).
     var deleted by remember(rule.id) { mutableStateOf<GoalEntry?>(null) }
@@ -84,10 +91,12 @@ internal fun LogSheet(
             // CUS-11: streak and the last windows.
             history?.let { item { GoalHistoryCard(it, Modifier.padding(horizontal = 16.dp)) } }
             entries(
+                res = res,
+                locale = locale,
                 entries = entries,
                 deleted = deleted,
                 today = today,
-                format = { rule.formatAmount(it.toLong()) },
+                format = { formatAmount(res, rule, it.toLong()) },
                 onDelete = { entry ->
                     deleted = entry
                     onEvent(GoalsEvent.DeleteEntry(entry.uid))
@@ -113,6 +122,7 @@ internal fun LogSheet(
 
 @Composable
 private fun Header(item: RuleProgressItem, target: RuleTarget.Custom, today: LocalDate, onEdit: () -> Unit) {
+    val res = LocalResources.current
     ListItem(
         leadingContent = { RuleTargetIcon(null, null, false, target) },
         content = {
@@ -124,11 +134,11 @@ private fun Header(item: RuleProgressItem, target: RuleTarget.Custom, today: Loc
                 },
             )
         },
-        supportingContent = { statusText(item.progress, today)?.let { Text(it) } },
+        supportingContent = { statusText(res, item.progress, today)?.let { Text(it) } },
         trailingContent = {
             TextButton(onClick = onEdit) {
                 Icon(Icons.Outlined.Edit, contentDescription = null)
-                Text("Edit", Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.goals_edit), Modifier.padding(start = 8.dp))
             }
         },
     )
@@ -143,6 +153,7 @@ private fun LogControls(
     onEvent: (GoalsEvent) -> Unit,
     onSetAmount: () -> Unit,
 ) {
+    val res = LocalResources.current
     val rule = item.rule
     val progress = item.progress
     val canLog = progress.window != null && progress.status != RuleStatus.PAUSED
@@ -156,11 +167,18 @@ private fun LogControls(
             FilledTonalIconButton(
                 onClick = { onEvent(GoalsEvent.RemoveLatest(rule.id)) },
                 enabled = canLog && progress.used > 0,
-            ) { Icon(Icons.Filled.Remove, contentDescription = "Remove the last entry") }
+            ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.goals_log_remove_last)) }
             Text(
                 when {
-                    rule.isSingleCheck -> if (progress.status == RuleStatus.REACHED) "Done" else "Not done yet"
-                    else -> progressText(progress)
+                    rule.isSingleCheck -> stringResource(
+                        if (progress.status == RuleStatus.REACHED) {
+                            R.string.goals_log_done
+                        } else {
+                            R.string.goals_log_not_done
+                        },
+                    )
+
+                    else -> progressText(res, progress)
                 },
                 style = MaterialTheme.typography.headlineSmall,
             )
@@ -168,11 +186,19 @@ private fun LogControls(
                 onClick = { onEvent(GoalsEvent.Log(rule.id, target.quickAmount)) },
                 enabled = canLog,
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Log ${rule.formatAmount(target.quickAmount.toLong())}")
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(
+                        R.string.goals_log_add_amount,
+                        formatAmount(res, rule, target.quickAmount.toLong()),
+                    ),
+                )
             }
         }
         FlowRow(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(onClick = onSetAmount, enabled = canLog) { Text("Set today's amount…") }
+            TextButton(onClick = onSetAmount, enabled = canLog) {
+                Text(stringResource(R.string.goals_log_set_today))
+            }
             if (canLogYesterday(item, today)) {
                 TextButton(
                     onClick = {
@@ -182,13 +208,16 @@ private fun LogControls(
                         }
                     },
                 ) {
-                    Text("Log for yesterday")
+                    Text(stringResource(R.string.goals_log_for_yesterday))
                 }
             }
         }
         if (yesterdayAdded > 0) {
             Text(
-                "Logged ${rule.formatAmount(yesterdayAdded.toLong())} for yesterday",
+                stringResource(
+                    R.string.goals_log_logged_yesterday,
+                    formatAmount(res, rule, yesterdayAdded.toLong()),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -206,6 +235,8 @@ internal fun canLogYesterday(item: RuleProgressItem, today: LocalDate): Boolean 
 
 @Suppress("LongParameterList") // the list, its undo row and their callbacks
 private fun LazyListScope.entries(
+    res: Resources,
+    locale: Locale,
     entries: List<GoalEntry>,
     deleted: GoalEntry?,
     today: LocalDate,
@@ -215,7 +246,9 @@ private fun LazyListScope.entries(
 ) {
     item {
         Text(
-            if (entries.isEmpty()) "Nothing logged in this period yet." else "Logged in this period",
+            stringResource(
+                if (entries.isEmpty()) R.string.goals_log_empty else R.string.goals_log_entries_header,
+            ),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { heading() },
@@ -224,29 +257,42 @@ private fun LazyListScope.entries(
     if (deleted != null) {
         item(key = "deleted") {
             ListItem(
-                content = { Text("Deleted +${format(deleted.amount)}") },
-                supportingContent = { Text(whenText(deleted, today)) },
-                trailingContent = { TextButton(onClick = { onUndo(deleted) }) { Text("Undo") } },
+                content = { Text(stringResource(R.string.goals_log_deleted_entry, format(deleted.amount))) },
+                supportingContent = { Text(whenText(res, locale, deleted, today)) },
+                trailingContent = {
+                    TextButton(onClick = { onUndo(deleted) }) { Text(stringResource(R.string.goals_undo)) }
+                },
             )
         }
     }
     items(entries.take(MAX_ENTRIES_SHOWN), key = { it.uid }) { entry ->
-        val whenText = whenText(entry, today)
+        val whenText = whenText(res, locale, entry, today)
         ListItem(
             content = { Text("+${format(entry.amount)}") },
             supportingContent = { Text(whenText) },
             trailingContent = {
                 IconButton(onClick = { onDelete(entry) }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Delete ${format(entry.amount)}, $whenText")
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(
+                            R.string.goals_log_delete_entry_desc,
+                            format(entry.amount),
+                            whenText,
+                        ),
+                    )
                 }
             },
         )
     }
 }
 
-private fun whenText(entry: GoalEntry, today: LocalDate): String {
+private fun whenText(res: Resources, locale: Locale, entry: GoalEntry, today: LocalDate): String {
     val time = formatTimeOfDay(entry.loggedAtMillis)
-    return if (entry.day == today) time else "${shortDate(entry.day)} (logged $time)"
+    return if (entry.day == today) {
+        time
+    } else {
+        res.getString(R.string.goals_log_logged_at, shortDate(entry.day, locale), time)
+    }
 }
 
 @Composable
@@ -255,7 +301,7 @@ private fun SetAmountDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: () ->
     val value = text.toIntOrNull()?.takeIf { it in 0..MAX_DAY_TOTAL }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Today's amount") },
+        title = { Text(stringResource(R.string.goals_log_set_title)) },
         text = {
             OutlinedTextField(
                 value = text,
@@ -263,11 +309,15 @@ private fun SetAmountDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: () ->
                 singleLine = true,
                 isError = value == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = { Text("Replaces what you logged today") },
+                supportingText = { Text(stringResource(R.string.goals_log_set_hint)) },
             )
         },
-        confirmButton = { TextButton(onClick = { value?.let(onSet) }, enabled = value != null) { Text("Set") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton(onClick = { value?.let(onSet) }, enabled = value != null) {
+                Text(stringResource(R.string.goals_set))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     )
 }
 

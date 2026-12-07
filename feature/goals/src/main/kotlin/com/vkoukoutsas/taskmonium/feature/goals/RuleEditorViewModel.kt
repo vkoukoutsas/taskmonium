@@ -1,5 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +26,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -87,11 +90,11 @@ data class RuleForm(
 enum class TargetKind { APP, CATEGORY, TOTAL }
 
 /** FIT-13: what a fitness goal counts. */
-enum class FitnessChoice(val metric: RuleMetric?, val group: ActivityGroup?, val label: String) {
-    STEPS(RuleMetric.STEPS, null, "Steps"),
-    WALKING_HIKING(null, ActivityGroup.WALKING_HIKING, "Walking & hiking"),
-    CYCLING(null, ActivityGroup.CYCLING, "Cycling"),
-    ANY(null, null, "Any activity"),
+enum class FitnessChoice(val metric: RuleMetric?, val group: ActivityGroup?, @param:StringRes val labelRes: Int) {
+    STEPS(RuleMetric.STEPS, null, R.string.goals_fitness_steps),
+    WALKING_HIKING(null, ActivityGroup.WALKING_HIKING, R.string.goals_fitness_walking_hiking),
+    CYCLING(null, ActivityGroup.CYCLING, R.string.goals_fitness_cycling),
+    ANY(null, null, R.string.goals_fitness_any),
 }
 
 sealed interface RuleEditorUiState {
@@ -193,6 +196,7 @@ class RuleEditorViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     private val entryRepository: GoalEntryRepository,
     private val timeSource: TimeSource,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val ruleId: Long = savedStateHandle.get<Long>(KEY_RULE) ?: 0L
@@ -214,9 +218,9 @@ class RuleEditorViewModel @Inject constructor(
     private val notFound = MutableStateFlow(false)
     private val entryCount = MutableStateFlow(0)
 
-    private val _closed = Channel<String>(Channel.CONFLATED)
+    private val _closed = Channel<Int>(Channel.CONFLATED)
 
-    /** Emits once the rule was saved, archived or deleted: the screen closes and shows this (UX-31). */
+    /** Emits a string resource id once saved, archived or deleted: the screen closes and shows this (UX-31). */
     val closed = _closed.receiveAsFlow()
 
     init {
@@ -243,8 +247,9 @@ class RuleEditorViewModel @Inject constructor(
                 if (rule.target is RuleTarget.Custom) entryCount.value = entryRepository.countEntries(rule.uid)
             } else if (template != null) {
                 // UX-32: an example from the empty Goals screen, saved only on Save.
-                form.value = template.form
-                kind.value = template.form.target?.kind()
+                val prefilled = template.form(context.resources)
+                form.value = prefilled
+                kind.value = prefilled.target?.kind()
             } else if (presetDomain == TrackingDomain.FITNESS) {
                 form.value = RuleForm.NEW_FITNESS
             } else if (presetDomain == TrackingDomain.CUSTOM) {
@@ -383,14 +388,14 @@ class RuleEditorViewModel @Inject constructor(
     private fun delete() {
         viewModelScope.launch {
             if (ruleId > 0) ruleRepository.deleteRule(ruleId)
-            _closed.send("Goal deleted")
+            _closed.send(R.string.goals_msg_deleted)
         }
     }
 
     private fun archive() {
         viewModelScope.launch {
             if (ruleId > 0) ruleRepository.setArchived(ruleId, timeSource.nowMillis())
-            _closed.send("Goal archived")
+            _closed.send(R.string.goals_msg_archived)
         }
     }
 
@@ -443,7 +448,7 @@ class RuleEditorViewModel @Inject constructor(
                 describeTarget(current, apps, categories)?.name ?: original?.targetLabel
             }
             ruleRepository.saveRule(rule(current, current.target ?: RuleTarget.NoTarget).copy(targetLabel = label))
-            _closed.send("Goal saved")
+            _closed.send(R.string.goals_msg_saved)
         }
     }
 

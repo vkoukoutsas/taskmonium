@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
@@ -43,12 +44,18 @@ sealed interface GoalGroupsUiState {
         private val names = goals.associate { it.uid to it.name }
 
         /** "Walk, Read and 2 more"; goals no longer offered (archived) are left out. */
-        fun membersText(group: GoalGroup): String {
+        fun membersText(res: Resources, group: GoalGroup): String {
             val shown = group.ruleUids.mapNotNull { names[it] }.sorted()
             return when {
-                shown.isEmpty() -> "No goals yet"
+                shown.isEmpty() -> res.getString(R.string.goals_groups_no_goals)
+
                 shown.size <= SHOWN -> shown.joinToString(", ")
-                else -> shown.take(SHOWN).joinToString(", ") + " and ${shown.size - SHOWN} more"
+
+                else -> res.getString(
+                    R.string.goals_groups_members_more,
+                    shown.take(SHOWN).joinToString(", "),
+                    shown.size - SHOWN,
+                )
             }
         }
     }

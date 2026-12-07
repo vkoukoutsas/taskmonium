@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
@@ -16,7 +17,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.QuickLogResult
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
-import com.vkoukoutsas.taskmonium.core.model.Celebrations
+import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
@@ -30,7 +31,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.customName
-import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.ui.formatAmount
 import com.vkoukoutsas.taskmonium.core.ui.isSingleCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -256,19 +257,21 @@ sealed interface GoalsEvent {
 
 /** One-shot messages for the snackbar, with an Undo (UX-31) or, for a celebration, "See". */
 sealed interface GoalsMessage {
-    val text: String
     val undo: GoalsEvent?
 
     /** After a quick log: "Logged 1 glass" with Undo. */
-    data class Logged(override val text: String, val result: QuickLogResult) : GoalsMessage {
+    data class Logged(val rule: UsageRule, val result: QuickLogResult) : GoalsMessage {
         override val undo: GoalsEvent get() = GoalsEvent.Undo(result)
     }
 
-    /** After Restore or Do again: "Restored Vitamin D". */
-    data class Changed(override val text: String, override val undo: GoalsEvent) : GoalsMessage
+    /** After Do again: "Added Vitamin D again". */
+    data class AddedAgain(val name: String, override val undo: GoalsEvent) : GoalsMessage
+
+    /** After Restore: "Restored Vitamin D". */
+    data class Restored(val name: String, override val undo: GoalsEvent) : GoalsMessage
 
     /** ACH-04 (A7): "Achievement earned: Walk: 10 times" with See. */
-    data class Earned(override val text: String) : GoalsMessage {
+    data class Earned(val achievements: List<Achievement>) : GoalsMessage {
         override val undo: GoalsEvent? get() = null
     }
 }
@@ -418,10 +421,10 @@ class GoalsViewModel @Inject constructor(
     }
 
     private fun quickLog(ruleId: Long) {
-        val name = (uiState.value as? GoalsUiState.Success)?.allItems?.firstOrNull { it.rule.id == ruleId }?.rule
+        val rule = (uiState.value as? GoalsUiState.Success)?.allItems?.firstOrNull { it.rule.id == ruleId }?.rule
         viewModelScope.launch {
             val result = logCustomGoal.quickLog(ruleId) ?: return@launch
-            name?.let { messageChannel.send(GoalsMessage.Logged(loggedText(it, result), result)) }
+            rule?.let { messageChannel.send(GoalsMessage.Logged(it, result)) }
         }
     }
 
@@ -436,7 +439,7 @@ class GoalsViewModel @Inject constructor(
             val copy = rule.copy(id = 0, uid = "", period = RulePeriod.Once(state.today, due))
             val copyId = ruleRepository.saveRule(copy)
             val undo = GoalsEvent.DeleteCopy(copyId)
-            messageChannel.send(GoalsMessage.Changed("Added ${rule.customName} again", undo))
+            messageChannel.send(GoalsMessage.AddedAgain(rule.customName, undo))
         }
     }
 
@@ -446,7 +449,7 @@ class GoalsViewModel @Inject constructor(
             ruleRepository.setArchived(ruleId, null)
             val archivedAt = rule?.archivedAt ?: return@launch
             val undo = GoalsEvent.Rearchive(ruleId, archivedAt)
-            messageChannel.send(GoalsMessage.Changed("Restored ${rule.customName}", undo))
+            messageChannel.send(GoalsMessage.Restored(rule.customName, undo))
         }
     }
 
@@ -497,10 +500,9 @@ class GoalsViewModel @Inject constructor(
     /** ACH-04 (A7): what was earned and not celebrated yet, as one snackbar; then it is celebrated. */
     private suspend fun celebrate() {
         val pending = achievements.uncelebrated()
-        val celebration = Celebrations.of(pending) ?: return
+        if (pending.isEmpty()) return
         achievements.markCelebrated(pending.map { it.uid })
-        val text = if (pending.size == 1) "${celebration.title}: ${celebration.text}" else celebration.title
-        messageChannel.send(GoalsMessage.Earned(text))
+        messageChannel.send(GoalsMessage.Earned(pending))
     }
 
     private data class ListState(
@@ -519,20 +521,27 @@ class GoalsViewModel @Inject constructor(
     }
 }
 
+internal fun goalsMessageText(res: Resources, message: GoalsMessage): String = when (message) {
+    is GoalsMessage.Logged -> loggedText(res, message.rule, message.result)
+    is GoalsMessage.AddedAgain -> res.getString(R.string.goals_msg_added_again, message.name)
+    is GoalsMessage.Restored -> res.getString(R.string.goals_msg_restored, message.name)
+    is GoalsMessage.Earned -> celebrationMessageText(res, message.achievements)
+}
+
 /** Snackbar text of a quick log: "Done: Vitamin D", "Logged 2 glasses", "Unchecked Vitamin D". */
-internal fun loggedText(rule: UsageRule, result: QuickLogResult): String {
+internal fun loggedText(res: Resources, rule: UsageRule, result: QuickLogResult): String {
     val check = (rule.target as? RuleTarget.Custom)?.kind == CustomKind.CHECK
     return when (result) {
         is QuickLogResult.Added -> if (check) {
-            "Done: ${rule.customName}"
+            res.getString(R.string.goals_msg_logged_done, rule.customName)
         } else {
-            "Logged ${rule.formatAmount(result.entry.amount.toLong())}"
+            res.getString(R.string.goals_msg_logged_amount, formatAmount(res, rule, result.entry.amount.toLong()))
         }
 
         is QuickLogResult.Removed -> if (check) {
-            "Unchecked ${rule.customName}"
+            res.getString(R.string.goals_msg_logged_unchecked, rule.customName)
         } else {
-            "Removed ${rule.formatAmount(result.entry.amount.toLong())}"
+            res.getString(R.string.goals_msg_logged_removed, formatAmount(res, rule, result.entry.amount.toLong()))
         }
     }
 }

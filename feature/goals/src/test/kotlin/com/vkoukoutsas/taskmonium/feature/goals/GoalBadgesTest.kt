@@ -6,10 +6,17 @@ import com.vkoukoutsas.taskmonium.core.model.AchievementKind
 import com.vkoukoutsas.taskmonium.core.model.AchievementScope
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 /** ACH-04: the card on each goal. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class GoalBadgesTest {
+    private val res get() = RuntimeEnvironment.getApplication().resources
     private val dec1 = LocalDate.of(2026, 12, 1)
 
     private fun earned(uid: String?, threshold: Int, day: LocalDate, scope: AchievementScope = AchievementScope.RULE) =
@@ -29,8 +36,8 @@ class GoalBadgesTest {
         assertThat(badges.earned.map { it.threshold }).containsExactly(5, 1).inOrder()
         assertThat(badges.next).isEqualTo(10)
         assertThat(badges.left).isEqualTo(3)
-        assertThat(badgesTitle(badges)).isEqualTo("Achievements · 2")
-        assertThat(badgesNextText(badges)).isEqualTo("3 more for 10 · 7 so far")
+        assertThat(badgesTitle(res, badges)).isEqualTo("Achievements · 2")
+        assertThat(badgesNextText(res, badges)).isEqualTo("3 more for 10 · 7 so far")
     }
 
     @Test
@@ -41,8 +48,21 @@ class GoalBadgesTest {
     @Test
     fun `texts before the first and one before the next`() {
         val none = GoalBadges(emptyList(), completions = 0)
-        assertThat(badgesTitle(none)).isEqualTo("Achievements")
-        assertThat(badgesNextText(none)).isEqualTo("Reach it once for its first achievement")
-        assertThat(badgesNextText(GoalBadges(emptyList(), completions = 4))).isEqualTo("1 more for 5 · 4 so far")
+        assertThat(badgesTitle(res, none)).isEqualTo("Achievements")
+        assertThat(badgesNextText(res, none))
+            .isEqualTo("Reach it once for its first achievement")
+        assertThat(badgesNextText(res, GoalBadges(emptyList(), completions = 4)))
+            .isEqualTo("1 more for 5 · 4 so far")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `Greek badge texts`() {
+        val none = GoalBadges(emptyList(), completions = 0)
+        assertThat(badgesTitle(res, none)).isEqualTo("Επιτεύγματα")
+        assertThat(badgesNextText(res, none))
+            .isEqualTo("Επιτύχετέ το μία φορά για το πρώτο του επίτευγμα")
+        assertThat(badgesNextText(res, GoalBadges(emptyList(), completions = 4)))
+            .isEqualTo("1 ακόμη για 5 · 4 μέχρι τώρα")
     }
 }

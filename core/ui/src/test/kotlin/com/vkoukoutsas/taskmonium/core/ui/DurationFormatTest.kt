@@ -2,8 +2,16 @@ package com.vkoukoutsas.taskmonium.core.ui
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class DurationFormatTest {
+    private val res get() = RuntimeEnvironment.getApplication().resources
+
     @Test
     fun `formats compact durations`() {
         assertThat(formatDuration(0)).isEqualTo("0m")
@@ -31,9 +39,17 @@ class DurationFormatTest {
     }
 
     @Test
-    fun `formats spoken durations`() {
-        assertThat(formatDurationForAccessibility(61 * 60_000L)).isEqualTo("1 hour 1 minute")
-        assertThat(formatDurationForAccessibility(120 * 60_000L)).isEqualTo("2 hours")
-        assertThat(formatDurationForAccessibility(0)).isEqualTo("0 minutes")
+    fun `formats spoken durations in English`() {
+        assertThat(formatDurationForAccessibility(res, 61 * 60_000L)).isEqualTo("1 hour 1 minute")
+        assertThat(formatDurationForAccessibility(res, 120 * 60_000L)).isEqualTo("2 hours")
+        assertThat(formatDurationForAccessibility(res, 0)).isEqualTo("0 minutes")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `formats spoken durations in Greek`() {
+        assertThat(formatDurationForAccessibility(res, 61 * 60_000L)).isEqualTo("1 ώρα 1 λεπτό")
+        assertThat(formatDurationForAccessibility(res, 120 * 60_000L)).isEqualTo("2 ώρες")
+        assertThat(formatDurationForAccessibility(res, 0)).isEqualTo("0 λεπτά")
     }
 }

@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
+import android.content.res.Resources
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +10,6 @@ import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
-import com.vkoukoutsas.taskmonium.core.model.CombinedGoalTexts
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
@@ -17,7 +17,8 @@ import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.combinedPartProblems
-import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
+import com.vkoukoutsas.taskmonium.core.ui.combinedGoalText
+import com.vkoukoutsas.taskmonium.core.ui.combinedPartText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,11 +44,8 @@ data class CombinedForm(
     val repeat: RuleRepeat? = null,
 )
 
-/** A goal that can be a part: its rule, name and icon, and its amount ("At least 5,000 steps a day"). */
-data class PartChoice(val rule: UsageRule, val target: RuleTargetInfo, val amountText: String) {
-    /** How it reads inside the combined goal: "5,000 steps", "a ride". */
-    val partText: String get() = CombinedGoalTexts.part(rule, target.name)
-}
+/** A goal that can be a part: its rule and target info. */
+data class PartChoice(val rule: UsageRule, val target: RuleTargetInfo)
 
 sealed interface CombinedEditorUiState {
     data object Loading : CombinedEditorUiState
@@ -71,9 +69,12 @@ sealed interface CombinedEditorUiState {
         }
 
         /** "Either 5,000 steps or a ride today", once two goals are chosen. */
-        val preview: String?
-            get() = chosen.takeIf { it.size >= RuleTarget.Combined.MIN_PARTS }?.let { parts ->
-                "Either " + CombinedGoalTexts.goal(parts.map { it.partText }, form.period)
+        fun preview(res: Resources): String? =
+            chosen.takeIf { it.size >= RuleTarget.Combined.MIN_PARTS }?.let { parts ->
+                res.getString(
+                    R.string.goals_combined_preview,
+                    combinedGoalText(res, parts.map { combinedPartText(res, it.rule, it.target.name) }, form.period),
+                )
             }
     }
 }
@@ -109,9 +110,9 @@ class CombinedEditorViewModel @Inject constructor(
     private val form = MutableStateFlow<CombinedForm?>(null)
     private val showProblems = MutableStateFlow(false)
     private val notFound = MutableStateFlow(false)
-    private val _closed = Channel<String>(Channel.CONFLATED)
+    private val _closed = Channel<Int>(Channel.CONFLATED)
 
-    /** Emits once saved, archived or deleted (UX-31). */
+    /** Emits a string resource id once saved, archived or deleted (UX-31). */
     val closed = _closed.receiveAsFlow()
 
     init {
@@ -147,11 +148,7 @@ class CombinedEditorViewModel @Inject constructor(
         val appsByPackage = apps.associateBy { it.packageName }
         val categoriesById = categories.associateBy { it.id }
         rules.filter { isChoosable(it) }.map { rule ->
-            PartChoice(
-                rule,
-                ObserveRuleProgressUseCase.describe(rule, appsByPackage, categoriesById),
-                ruleAmountText(rule),
-            )
+            PartChoice(rule, ObserveRuleProgressUseCase.describe(rule, appsByPackage, categoriesById))
         }
     }
 
@@ -187,9 +184,9 @@ class CombinedEditorViewModel @Inject constructor(
 
             CombinedEditorEvent.Save -> save()
 
-            CombinedEditorEvent.Delete -> close("Goal deleted") { ruleRepository.deleteRule(ruleId) }
+            CombinedEditorEvent.Delete -> close(R.string.goals_msg_deleted) { ruleRepository.deleteRule(ruleId) }
 
-            CombinedEditorEvent.Archive -> close("Goal archived") {
+            CombinedEditorEvent.Archive -> close(R.string.goals_msg_archived) {
                 ruleRepository.setArchived(ruleId, timeSource.nowMillis())
             }
         }
@@ -197,10 +194,10 @@ class CombinedEditorViewModel @Inject constructor(
 
     private fun edit(block: (CombinedForm) -> CombinedForm) = form.update { it?.let(block) }
 
-    private fun close(message: String, action: suspend () -> Unit) {
+    private fun close(messageRes: Int, action: suspend () -> Unit) {
         viewModelScope.launch {
             if (ruleId > 0) action()
-            _closed.send(message)
+            _closed.send(messageRes)
         }
     }
 
@@ -213,7 +210,7 @@ class CombinedEditorViewModel @Inject constructor(
                 return@launch
             }
             ruleRepository.saveRule(rule(current))
-            _closed.send("Goal saved")
+            _closed.send(R.string.goals_msg_saved)
         }
     }
 
