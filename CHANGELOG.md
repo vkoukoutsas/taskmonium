@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Lighter refresh on Android 15+:** usage is read with the system's event filter, so less data is copied each
+  refresh (TRK-08).
 - **Health in backups:** Export backup also includes health records and sleep; cycle tracking and sexual activity
   never leave the phone (HCD-16).
 - **Fitness in backups:** Export backup now includes your steps and activity sessions, and importing your own backup
