@@ -3,11 +3,14 @@ package com.vkoukoutsas.taskmonium.core.datastore
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.IngestionPrefs
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -23,11 +26,14 @@ import javax.inject.Inject
 class IngestionCheckpointDataSource @Inject constructor(
     @IngestionPrefs private val dataStore: DataStore<Preferences>,
 ) {
-    val lastIngestedAt: Flow<Long?> = dataStore.data.map { it[LAST_INGESTED_AT] }
+    private val prefs: Flow<Preferences> = dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+
+    val lastIngestedAt: Flow<Long?> = prefs.map { it[LAST_INGESTED_AT] }
 
     suspend fun lastIngestedAtNow(): Long? = lastIngestedAt.first()
 
-    suspend fun protectedUntilNow(): Long? = dataStore.data.first()[PROTECTED_UNTIL]
+    suspend fun protectedUntilNow(): Long? = prefs.first()[PROTECTED_UNTIL]
 
     suspend fun setLastIngestedAt(millis: Long) {
         dataStore.edit { it[LAST_INGESTED_AT] = millis }

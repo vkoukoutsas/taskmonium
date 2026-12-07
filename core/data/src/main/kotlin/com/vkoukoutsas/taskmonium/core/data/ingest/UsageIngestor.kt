@@ -4,9 +4,11 @@ import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
@@ -18,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,8 +86,15 @@ class UsageIngestor @Inject constructor(
      * DNT-04 / DNT-07: refreshes (best effort) and then runs [block] before any other ingestion, so a change of
      * tracking policy starts from up-to-date data and no run assembled before it can write after it.
      */
+    @Suppress("TooGenericExceptionCaught") // best-effort pre-policy refresh; cancellation must still propagate
     suspend fun <T> afterIngest(block: suspend () -> T): T = mutex.withLock {
-        runCatching { ingestLocked() }
+        try {
+            ingestLocked()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Policy update still proceeds if the pre-refresh failed (e.g. missing usage access or transient OS error).
+        }
         block()
     }
 
@@ -94,8 +104,9 @@ class UsageIngestor @Inject constructor(
         if (!usageAccessChecker.hasUsageAccess()) return IngestResult.NoUsageAccess
         val now = timeSource.nowMillis()
         val zone = timeSource.zone()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val lastIngestedAt = checkpoint.lastIngestedAtNow()
-        val queryFrom = fromDay(lastIngestedAt, timeSource.today(), zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val queryFrom = fromDay(lastIngestedAt, today, zone).atStartOfDay(zone).toInstant().toEpochMilli()
         val events = readEvents(queryFrom, now)
         return when {
             events == null -> IngestResult.NoUsageAccess
@@ -105,7 +116,7 @@ class UsageIngestor @Inject constructor(
             events.isEmpty() ->
                 if (usageAccessChecker.hasUsageAccess()) IngestResult.NothingNew else IngestResult.NoUsageAccess
 
-            else -> store(events, lastIngestedAt, queryFrom, now, zone)
+            else -> store(events, lastIngestedAt, queryFrom, now, today, zone)
         }
     }
 
@@ -121,9 +132,9 @@ class UsageIngestor @Inject constructor(
         lastIngestedAt: Long?,
         queryFrom: Long,
         now: Long,
+        today: LocalDate,
         zone: ZoneId,
     ): IngestResult {
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val plan = plan(
             lastIngestedAt = lastIngestedAt,
             queryFrom = queryFrom,
@@ -139,7 +150,8 @@ class UsageIngestor @Inject constructor(
                 .mapNotNull { it.startingNoEarlierThan(plan.replaceFrom) }
         }
         // DNT-02: the current policies, read under the same lock that every policy change takes.
-        val outcome = TrackingPolicies.apply(computed, policies.current())
+        val (effectivePolicies, clampedCountedUntil) = clampFutureCountedUntil(policies.current(), now)
+        val outcome = TrackingPolicies.apply(computed, effectivePolicies)
         val sessions = outcome.sessions
         // Metadata first: if the session write fails, extra app rows are harmless; the reverse would leave sessions
         // without labels/exclusion flags that no later run refreshes.
@@ -159,12 +171,34 @@ class UsageIngestor @Inject constructor(
         )
         // TRK-06: every unlock in the log; ones already stored are skipped, so overlapping reads count once.
         unlocks.insert(unlockEvents(events))
-        if (outcome.totals.isNotEmpty() || outcome.countedUntil.isNotEmpty()) {
-            policies.addCounted(outcome.totals, outcome.countedUntil)
+        val countedUntil = clampedCountedUntil + outcome.countedUntil
+        if (outcome.totals.isNotEmpty() || countedUntil.isNotEmpty()) {
+            policies.addCounted(outcome.totals, countedUntil)
         }
         // Checkpoint last, after the data is durable.
         checkpoint.recordSuccess(now, protectedUntil = if (plan.trusted) null else plan.replaceFrom)
         return IngestResult.Success(sessions.size)
+    }
+
+    /**
+     * REV-07: if the clock moved backwards past a DAILY_TOTALS policy's counted_until_ms, clamp it back to [now] so
+     * subsequent usage isn't silently dropped until the old clock catches up.
+     */
+    private fun clampFutureCountedUntil(
+        policies: List<TrackingPolicyEntity>,
+        now: Long,
+    ): Pair<List<TrackingPolicyEntity>, Map<String, Long>> {
+        val clamped = policies
+            .filter { it.mode == PrivacyDao.DAILY_TOTALS && it.countedUntilMs > now }
+            .associate { it.packageName to now }
+        val updated = if (clamped.isEmpty()) {
+            policies
+        } else {
+            policies.map { policy ->
+                if (policy.packageName in clamped) policy.copy(countedUntilMs = now) else policy
+            }
+        }
+        return updated to clamped
     }
 
     /**

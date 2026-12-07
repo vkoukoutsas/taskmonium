@@ -28,16 +28,21 @@ import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_RESUMED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -76,7 +81,7 @@ class UsageIngestorTest {
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun ingestor() = UsageIngestor(
+    private fun ingestor(timeSource: TimeSource = clock) = UsageIngestor(
         eventsDataSource = os,
         usageAccessChecker = os,
         installedApps = os,
@@ -85,7 +90,7 @@ class UsageIngestorTest {
         checkpoint = checkpoint,
         policies = policies,
         unlocks = unlocks,
-        timeSource = clock,
+        timeSource = timeSource,
         defaultDispatcher = UnconfinedTestDispatcher(),
     )
 
@@ -462,6 +467,89 @@ class UsageIngestorTest {
         assertThat(row.excludedByDefault).isTrue()
     }
 
+    // ---- REV-07: midnight snapshot, cancellation propagation, backward clock clamp ----
+
+    @Test
+    fun `REV-07 midnight race derives today from the single now snapshot so queryFrom never exceeds now`() = runTest {
+        checkpoint.setLastIngestedAt(at(today.plusDays(1), 12, 0))
+        val beforeMidnight = at(today, 23, 59) + 59_999
+        var calls = 0
+        val midnightCrossingClock = object : TimeSource {
+            override fun nowMillis() = if (calls++ == 0) beforeMidnight else beforeMidnight + 10
+            override fun zone() = zone
+        }
+        os.use("chat", from = at(today, 22, 0), to = at(today, 22, 30))
+
+        val result = ingestor(midnightCrossingClock).ingest()
+
+        assertThat(result).isEqualTo(IngestResult.Success(1))
+        assertThat(os.lastQuery).isEqualTo(at(today, 0, 0) to beforeMidnight)
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+    }
+
+    @Test
+    fun `REV-07 afterIngest rethrows CancellationException without executing block`() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        os.beforeEvents = {
+            entered.complete(Unit)
+            gate.await()
+        }
+        var blockRan = false
+        val job = launch { ingestor().afterIngest { blockRan = true } }
+        entered.await()
+        job.cancelAndJoin()
+
+        assertThat(job.isCancelled).isTrue()
+        assertThat(blockRan).isFalse()
+
+        os.beforeEvents = { throw CancellationException("cancelled") }
+        try {
+            ingestor().afterIngest { blockRan = true }
+            fail("Expected CancellationException")
+        } catch (_: CancellationException) {
+            // expected
+        }
+        assertThat(blockRan).isFalse()
+    }
+
+    @Test
+    fun `REV-07 afterIngest still executes block when pre-refresh fails with non-cancellation error`() = runTest {
+        os.beforeEvents = { error("os read failure") }
+        var blockRan = false
+
+        val result = ingestor().afterIngest {
+            blockRan = true
+            42
+        }
+
+        assertThat(blockRan).isTrue()
+        assertThat(result).isEqualTo(42)
+    }
+
+    @Test
+    fun `REV-07 backward clock jump clamps future countedUntilMs so subsequent DAILY_TOTALS usage counts`() =
+        runTest {
+            policies.rows["chat"] =
+                TrackingPolicyEntity("chat", PrivacyDao.DAILY_TOTALS, 0, countedUntilMs = at(today.plusDays(2), 12, 0))
+            policies.totals["chat" to today.toEpochDay()] = 20L * 60_000
+            os.use("chat", from = at(today, 8, 0), to = at(today, 8, 20))
+            clock.now = at(today, 12, 0)
+            val ingestor = ingestor()
+
+            ingestor.ingest()
+
+            assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 12, 0))
+            assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 20L * 60_000)
+
+            os.use("chat", from = at(today, 13, 0), to = at(today, 13, 30))
+            clock.now = at(today, 14, 0)
+            ingestor.ingest()
+
+            assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 50L * 60_000)
+            assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 13, 30))
+        }
+
     // ---- helpers & fakes ----
 
     private fun at(date: LocalDate, hour: Int, minute: Int): Long =
@@ -510,8 +598,12 @@ class UsageIngestorTest {
         /** The user revokes access while the query runs: the OS answers with an empty log, or throws. */
         var revokeDuringQuery = false
         var throwOnRevoke = false
+        var lastQuery: Pair<Long, Long>? = null
+        var beforeEvents: (suspend () -> Unit)? = null
 
         override suspend fun events(fromMillis: Long, toMillis: Long): List<RawUsageEvent> {
+            lastQuery = fromMillis to toMillis
+            beforeEvents?.invoke()
             if (revokeDuringQuery) {
                 hasAccess = false
                 if (throwOnRevoke) throw SecurityException("usage access revoked")

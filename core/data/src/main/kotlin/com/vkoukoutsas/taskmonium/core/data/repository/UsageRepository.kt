@@ -83,7 +83,8 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     private val unlockDao: UnlockEventDao,
     private val deviceDao: DeviceDao,
 ) : UsageRepository {
-    override fun observeUnlocks(range: TimeRange): Flow<Int> = unlockDao.observeCount(range.fromMillis, range.toMillis)
+    override fun observeUnlocks(range: TimeRange): Flow<Int> =
+        unlockDao.observeCount(range.fromMillis, range.visibleToMillis())
 
     override fun observeAppUsageInRange(
         range: TimeRange,
@@ -154,11 +155,13 @@ internal class OfflineFirstUsageRepository @Inject constructor(
         return minOf(toMillis, endOfToday).coerceAtLeast(fromMillis)
     }
 
-    // One day of margin on both sides: a session's day_epoch was recorded in the zone current at the time, which may
-    // differ from the zone the range was resolved in. The ms condition does the exact filtering.
-    private fun TimeRange.scanFromDay(): Long = firstDay.toEpochDay() - 1
-    private fun TimeRange.scanToDay(): Long = lastDay.toEpochDay() + 1
+    // Two days of margin on both sides: a session's day_epoch was recorded in the zone current at the time, which may
+    // differ from the viewing zone by up to 26 hours (UTC-12 to UTC+14). The ms condition does the exact filtering.
+    private fun TimeRange.scanFromDay(): Long = firstDay.toEpochDay() - DAY_INDEX_MARGIN
+    private fun TimeRange.scanToDay(): Long = lastDay.toEpochDay() + DAY_INDEX_MARGIN
 }
+
+private const val DAY_INDEX_MARGIN = 2L
 
 private fun DeviceFilter.isAll(): Boolean = this == DeviceFilter.AllDevices
 

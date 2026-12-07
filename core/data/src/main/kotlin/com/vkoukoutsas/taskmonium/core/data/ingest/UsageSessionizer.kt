@@ -26,7 +26,10 @@ object UsageSessionizer {
     const val MERGE_GAP_MILLIS = 2_000L
 
     fun sessionize(events: List<RawUsageEvent>, windowStart: Long, windowEnd: Long, zone: ZoneId): List<UsageSession> {
-        val intervals = buildIntervals(events.sortedBy { it.timestampMillis }, windowStart, windowEnd)
+        val sorted = events
+            .filter { it.timestampMillis in windowStart..windowEnd }
+            .sortedBy { it.timestampMillis }
+        val intervals = buildIntervals(sorted, windowStart, windowEnd)
         return merge(intervals)
             .mapNotNull { it.clip(windowStart, windowEnd) }
             .flatMap { it.splitAtMidnights(zone) }
@@ -62,17 +65,46 @@ object UsageSessionizer {
     }
 
     private fun buildIntervals(sorted: List<RawUsageEvent>, windowStart: Long, windowEnd: Long): List<Interval> {
-        val builder = IntervalBuilder(windowStart)
+        // Infer initial screen/keyguard state before the first power event when windowStart starts mid-state,
+        // defaulting to interactive & unlocked when the window has no screen/keyguard events.
+        val initialScreenInteractive = firstTypeBeforePowerEvent(
+            sorted,
+            RawEventType.SCREEN_INTERACTIVE,
+            RawEventType.SCREEN_NON_INTERACTIVE,
+        ) != RawEventType.SCREEN_INTERACTIVE
+        val initialKeyguardShown = firstTypeBeforePowerEvent(
+            sorted,
+            RawEventType.KEYGUARD_HIDDEN,
+            RawEventType.KEYGUARD_SHOWN,
+        ) == RawEventType.KEYGUARD_HIDDEN
+        val builder = IntervalBuilder(windowStart, initialScreenInteractive, initialKeyguardShown)
         sorted.forEach(builder::onEvent)
         return builder.finish(windowEnd) // Rule 4
     }
 
+    private fun firstTypeBeforePowerEvent(
+        sorted: List<RawUsageEvent>,
+        first: RawEventType,
+        second: RawEventType,
+    ): RawEventType? = sorted.firstOrNull {
+        it.type == first ||
+            it.type == second ||
+            it.type == RawEventType.DEVICE_SHUTDOWN ||
+            it.type == RawEventType.DEVICE_STARTUP
+    }?.type
+
     /** The state machine of rules 1–4, one method per kind of event. */
-    private class IntervalBuilder(private val windowStart: Long) {
+    private class IntervalBuilder(
+        private val windowStart: Long,
+        initialScreenInteractive: Boolean,
+        initialKeyguardShown: Boolean,
+    ) {
         private val open = LinkedHashMap<String, OpenSession>()
         private val seenPackages = HashSet<String>()
         private val result = mutableListOf<Interval>()
         private var firstDeviceCloseAt: Long? = null
+        private var screenInteractive = initialScreenInteractive
+        private var keyguardShown = initialKeyguardShown
 
         fun onEvent(e: RawUsageEvent) {
             when (e.type) {
@@ -81,13 +113,21 @@ object UsageSessionizer {
                 RawEventType.ACTIVITY_PAUSED, RawEventType.ACTIVITY_STOPPED ->
                     if (e.packageName.isNotEmpty()) onPausedOrStopped(e)
 
-                RawEventType.SCREEN_NON_INTERACTIVE,
-                RawEventType.KEYGUARD_SHOWN,
-                RawEventType.DEVICE_SHUTDOWN,
-                RawEventType.DEVICE_STARTUP,
-                -> onDeviceClosed(e.timestampMillis)
+                RawEventType.SCREEN_NON_INTERACTIVE -> {
+                    screenInteractive = false
+                    onDeviceClosed(e.timestampMillis)
+                }
 
-                RawEventType.SCREEN_INTERACTIVE, RawEventType.KEYGUARD_HIDDEN -> Unit
+                RawEventType.KEYGUARD_SHOWN -> {
+                    keyguardShown = true
+                    onDeviceClosed(e.timestampMillis)
+                }
+
+                RawEventType.DEVICE_SHUTDOWN, RawEventType.DEVICE_STARTUP -> onDeviceClosed(e.timestampMillis)
+
+                RawEventType.SCREEN_INTERACTIVE -> screenInteractive = true
+
+                RawEventType.KEYGUARD_HIDDEN -> keyguardShown = false
             }
         }
 
@@ -96,10 +136,13 @@ object UsageSessionizer {
             return result
         }
 
-        // Rule 1: in the foreground while at least one activity is resumed.
+        // Rule 1 + Rule 2: in the foreground only while interactive and unlocked; still record seenPackages when
+        // suppressed so a later PAUSE/STOP cannot trigger Rule 3 as an orphan from windowStart.
         private fun onResumed(e: RawUsageEvent) {
-            open.getOrPut(e.packageName) { OpenSession(e.timestampMillis) }.activities += e.className
             seenPackages += e.packageName
+            if (screenInteractive && !keyguardShown) {
+                open.getOrPut(e.packageName) { OpenSession(e.timestampMillis) }.activities += e.className
+            }
         }
 
         private fun onPausedOrStopped(e: RawUsageEvent) {

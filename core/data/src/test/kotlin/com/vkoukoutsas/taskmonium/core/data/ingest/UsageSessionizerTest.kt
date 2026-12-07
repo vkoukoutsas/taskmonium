@@ -5,7 +5,11 @@ import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_PAUSED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_RESUMED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_STOPPED
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.DEVICE_SHUTDOWN
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.DEVICE_STARTUP
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.KEYGUARD_HIDDEN
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.KEYGUARD_SHOWN
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.SCREEN_INTERACTIVE
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.SCREEN_NON_INTERACTIVE
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import org.junit.Test
@@ -142,6 +146,102 @@ class UsageSessionizerTest {
     @Test
     fun `no events gives no sessions`() {
         assertThat(sessionize()).isEmpty()
+    }
+
+    // ---- REV-07: screen/keyguard resume suppression and window bounds ----
+
+    @Test
+    fun `late resume after screen-off does not open a phantom session`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "video"),
+            ev(10, 15, SCREEN_NON_INTERACTIVE),
+            ev(10, 15, ACTIVITY_RESUMED, "launcher", plusMillis = 200),
+        )
+        assertThat(sessions).hasSize(1)
+        assertThat(sessions.single().packageName).isEqualTo("video")
+        assertThat(sessions.single().durationMillis).isEqualTo(15 * MIN)
+    }
+
+    @Test
+    fun `suppressed resume followed by pause does not trigger a Rule-3 orphan session`() {
+        val sessions = sessionize(
+            ev(0, 10, SCREEN_NON_INTERACTIVE),
+            ev(2, 0, ACTIVITY_RESUMED, "alarm"),
+            ev(2, 1, ACTIVITY_PAUSED, "alarm"),
+        )
+        assertThat(sessions).isEmpty()
+    }
+
+    @Test
+    fun `resume while keyguard is shown after screen-on is suppressed until keyguard hides`() {
+        val sessions = sessionize(
+            ev(10, 0, ACTIVITY_RESUMED, "chat"),
+            ev(10, 5, SCREEN_NON_INTERACTIVE),
+            ev(10, 5, KEYGUARD_SHOWN),
+            ev(10, 10, SCREEN_INTERACTIVE),
+            ev(10, 10, ACTIVITY_RESUMED, "dialer", plusMillis = 100),
+            ev(10, 12, ACTIVITY_PAUSED, "dialer"),
+            ev(10, 13, SCREEN_NON_INTERACTIVE),
+            ev(10, 20, SCREEN_INTERACTIVE),
+            ev(10, 21, KEYGUARD_HIDDEN),
+            ev(10, 22, ACTIVITY_RESUMED, "chat"),
+            ev(10, 25, ACTIVITY_PAUSED, "chat"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("chat" to 5 * MIN, "chat" to 3 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `initial screen-off or locked state before first screen or keyguard event blocks overnight phantoms`() {
+        val sessions = sessionize(
+            ev(2, 0, ACTIVITY_RESUMED, "alarm"),
+            ev(7, 0, SCREEN_INTERACTIVE),
+            ev(7, 0, ACTIVITY_RESUMED, "lockui", plusMillis = 500),
+            ev(7, 1, ACTIVITY_PAUSED, "lockui"),
+            ev(7, 2, KEYGUARD_HIDDEN),
+            ev(7, 3, ACTIVITY_RESUMED, "news"),
+            ev(7, 10, ACTIVITY_PAUSED, "news"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("news" to 7 * MIN)
+    }
+
+    @Test
+    fun `shutdown and startup keep prior sessions even when followed by screen-on and unlock`() {
+        val sessions = sessionize(
+            ev(8, 0, ACTIVITY_RESUMED, "chat"),
+            ev(8, 10, ACTIVITY_PAUSED, "chat"),
+            ev(8, 20, DEVICE_SHUTDOWN),
+            ev(8, 25, DEVICE_STARTUP),
+            ev(8, 26, SCREEN_INTERACTIVE),
+            ev(8, 27, KEYGUARD_HIDDEN),
+            ev(8, 28, ACTIVITY_RESUMED, "news"),
+            ev(8, 35, ACTIVITY_PAUSED, "news"),
+        )
+        assertThat(sessions.map { it.packageName to it.durationMillis })
+            .containsExactly("chat" to 10 * MIN, "news" to 7 * MIN)
+            .inOrder()
+    }
+
+    @Test
+    fun `pre-window screen-off event before windowStart does not drop Rule-3 orphan session`() {
+        val sessions = sessionize(
+            RawUsageEvent(windowStart - 5 * MIN, SCREEN_NON_INTERACTIVE),
+            RawUsageEvent(windowStart + 15 * MIN, ACTIVITY_PAUSED, "reader", "Main"),
+        )
+        assertThat(sessions).hasSize(1)
+        assertThat(sessions.single().packageName).isEqualTo("reader")
+        assertThat(sessions.single().startMillis).isEqualTo(windowStart)
+        assertThat(sessions.single().durationMillis).isEqualTo(15 * MIN)
+    }
+
+    @Test
+    fun `post-window events after windowEnd are ignored`() {
+        val sessions = sessionize(
+            RawUsageEvent(windowEnd + 5 * MIN, ACTIVITY_PAUSED, "after", "Main"),
+        )
+        assertThat(sessions).isEmpty()
     }
 
     // ---- helpers ----
