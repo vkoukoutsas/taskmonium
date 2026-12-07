@@ -12,6 +12,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
   the app works out the history of every goal once, from the first day it has data, with a progress banner on Goals.
   Streaks, achievements and repeat counts will build on it. The database is upgraded once, history is kept
   (schema 11, GOAL-10, GOAL-18, GOAL-20).
+- Settings › Data & backup › **Recalculate goal history** works the history out again with your goals as they are
+  set now, after a confirmation, with progress and Cancel (GOAL-19).
 - **Combined goals:** Goals has a new **Combined** tab. "Combine two goals" makes one goal that is met when either
   of two "at least" goals is, from any area: "5,000 steps or a ride today", "20m of Duolingo or a logged swim". It can
   be for today only, for a chosen day, or repeat. The tile shows both parts and which one made it; one reminder

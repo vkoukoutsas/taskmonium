@@ -109,6 +109,7 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
         },
         onEvent = viewModel::onEvent,
         snackbar = snackbar,
+        goalHistory = { GoalHistoryRow(enabled = !uiState.busy) },
     )
 }
 
@@ -124,6 +125,8 @@ internal fun DataBackupContent(
     modifier: Modifier = Modifier,
     onExport: () -> Unit = {},
     onImport: () -> Unit = {},
+    /** GOAL-19: the "Recalculate goal history" row (its own view model). */
+    goalHistory: @Composable () -> Unit = {},
     onChooseAutoFolder: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -165,6 +168,7 @@ internal fun DataBackupContent(
             }
             item { ExportRow(progress = uiState.exportProgress, enabled = !uiState.busy, onExport = onExport) }
             item { ImportRow(enabled = !uiState.busy, onImport = onImport) }
+            item { goalHistory() }
             item {
                 AutoBackupRow(
                     status = uiState.autoBackup,
