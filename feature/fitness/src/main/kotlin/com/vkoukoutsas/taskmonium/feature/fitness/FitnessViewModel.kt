@@ -14,6 +14,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.ActivityCluster
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
@@ -39,11 +40,19 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 import javax.inject.Inject
 
-/** What the chips under the period show: steps, or the time and count of one activity group. */
+/**
+ * What the chips under the period show: steps, or the time and count of rides. FIT-20 (W1–W3): walks and hikes are
+ * still imported and can be goals, but the Fitness tab shows only steps and rides.
+ */
 enum class FitnessView(val group: ActivityGroup?, val label: String) {
     STEPS(null, "Steps"),
-    WALKING_HIKING(ActivityGroup.WALKING_HIKING, "Walking & hiking"),
     CYCLING(ActivityGroup.CYCLING, "Cycling"),
+    ;
+
+    companion object {
+        /** The activity groups the Fitness tab shows; its activity list means these, whatever the view. */
+        val SHOWN_GROUPS: Set<ActivityGroup> = setOf(ActivityGroup.CYCLING)
+    }
 }
 
 sealed interface FitnessUiState {
@@ -62,6 +71,13 @@ sealed interface FitnessUiState {
         val isSyncing: Boolean,
     ) : FitnessUiState {
         val hasData: Boolean get() = summary.firstDataDay != null
+
+        /** FIT-20: the activity list, rides only (walks, hikes and other exercise stay out of the tab). */
+        val activities: List<ActivityCluster>
+            get() {
+                val groups = view.group?.let(::setOf) ?: FitnessView.SHOWN_GROUPS
+                return summary.activities.filter { cluster -> groups.any { cluster.type in it.types } }
+            }
 
         /** Not connected and nothing imported yet: show the connect explainer instead of empty charts. */
         val showsConnect: Boolean get() = !status.connected && !hasData
@@ -85,7 +101,7 @@ sealed interface FitnessEvent {
 }
 
 /**
- * FIT-08: steps, walks, hikes and rides for a period, with the same range selector as Screen time. Opening the tab
+ * FIT-08 / FIT-20: steps and rides for a period, with the same range selector as Screen time. Opening the tab
  * re-reads the Health Connect connection, catches up and starts the history import if something isn't imported yet.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

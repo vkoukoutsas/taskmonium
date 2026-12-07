@@ -127,7 +127,7 @@ internal fun FitnessContent(
                 !uiState.status.enabled -> EmptyState(
                     icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
                     title = "Fitness is off",
-                    body = "Turn it on to see steps, walks, hikes and rides from Health Connect.",
+                    body = "Turn it on to see steps and rides from Health Connect.",
                     actionLabel = "Turn on",
                     onAction = { onEvent(FitnessEvent.EnableFitness) },
                     modifier = Modifier.padding(padding),
@@ -253,18 +253,12 @@ private fun LazyListScope.goalsSection(goals: List<RuleProgressItem>, onEditRule
 }
 
 private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onActivityClick: (String) -> Unit) {
-    val group = state.view.group
-    val activities = state.summary.activities.filter { group == null || it.type in group.types }
-    item(key = "activities-header") {
-        SectionHeader(
-            if (group == null) "Walks, hikes and rides" else group.label,
-        )
-    }
+    val activities = state.activities
+    item(key = "activities-header") { SectionHeader("Rides") }
     if (activities.isEmpty()) {
         item(key = "activities-empty") {
             Text(
-                "No ${if (group == null) "walks, hikes or rides" else group.label.lowercase()} in Health Connect " +
-                    "for this period.",
+                "No rides in Health Connect for this period.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),

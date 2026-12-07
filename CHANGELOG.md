@@ -7,6 +7,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- The Fitness tab shows steps and rides only. Walks and hikes are still imported, and walking goals, their
+  reminders and the goal editor work as before (FIT-20).
+
 - Health Connect: the app can now store every kind of Health Connect data except medical records: hourly totals
   and averages, every exercise type with laps, segments and routes, sleep with stages, body measurements, vitals,
   nutrition and cycle tracking. Long series such as heart rate are kept as summaries only. These types are imported

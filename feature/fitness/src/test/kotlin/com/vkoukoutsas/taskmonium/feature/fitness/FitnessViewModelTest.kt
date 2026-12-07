@@ -100,7 +100,28 @@ class FitnessViewModelTest {
             assertThat(state.summary.buckets.first { it.steps != null }.steps).isEqualTo(3000)
             assertThat(state.goals.map { it.target.name }).containsExactly("Steps")
             assertThat(state.summary.activities.map { it.primary.id }).containsExactly("walk")
+            assertThat(state.activities).isEmpty() // FIT-20: today's walk isn't listed in the tab
             assertThat(state.showsConnect).isFalse()
+        }
+    }
+
+    /** FIT-20 (W1, W2): the tab shows steps and rides only; walks are kept and walking goals still count them. */
+    @Test
+    fun `the tab shows steps and rides only, and a walking goal still counts walks`() = runTest {
+        val walks = RuleTarget.Fitness(RuleMetric.ACTIVITY_MINUTES, ActivityGroup.WALKING_HIKING)
+        rules.saveRule(UsageRule(0, walks, RuleType.MIN_GOAL, 30))
+        val vm = viewModel(SavedStateHandle(mapOf("fitness_view" to "WALKING_HIKING")))
+        vm.uiState.test {
+            awaitItem()
+            vm.onEvent(FitnessEvent.SelectKind(PeriodKind.WEEK))
+            val state = awaitItem() as FitnessUiState.Success
+            assertThat(FitnessView.entries).containsExactly(FitnessView.STEPS, FitnessView.CYCLING)
+            assertThat(state.view).isEqualTo(FitnessView.STEPS) // a saved walking view falls back to steps
+            assertThat(state.activities.map { it.primary.id }).containsExactly("ride")
+            assertThat(state.summary.activities.map { it.primary.id }).containsExactly("walk", "ride")
+            val walking = state.goals.single()
+            assertThat(walking.target.name).isEqualTo("Walking & hiking")
+            assertThat(walking.progress.used).isEqualTo(42 * MIN)
         }
     }
 
