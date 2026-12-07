@@ -10,8 +10,7 @@ class DatabaseMaintenance @Inject constructor(private val database: TaskmoniumDa
     /** Writes a consistent copy of the whole database to [file] (`VACUUM INTO`). Call off the main thread. */
     fun vacuumInto(file: File) {
         file.delete()
-        val path = file.path.replace("'", "''")
-        database.openHelper.writableDatabase.execSQL("VACUUM INTO '$path'")
+        database.openHelper.writableDatabase.execSQL("VACUUM INTO ?", arrayOf<Any?>(file.path))
     }
 
     /** Closes the database before its file is replaced. The process must restart afterwards. */
