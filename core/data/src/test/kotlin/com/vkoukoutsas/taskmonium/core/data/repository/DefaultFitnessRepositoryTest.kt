@@ -69,8 +69,7 @@ class DefaultFitnessRepositoryTest {
                 return HealthRead.Ok(emptyList())
             }
 
-            override suspend fun sessions(fromMillis: Long, toMillis: Long) =
-                HealthRead.Ok(emptyList<HealthSession>())
+            override suspend fun sessions(fromMillis: Long, toMillis: Long) = HealthRead.Ok(emptyList<HealthSession>())
 
             override suspend fun sessionValues(session: HealthSession, readable: Set<HealthDataType>) =
                 HealthRead.Ok(emptyMap<String, Double>())
@@ -117,7 +116,11 @@ class DefaultFitnessRepositoryTest {
             healthStatus = status,
             syncState = syncState,
             userPreferences = userPrefs,
-            scheduler = FitnessImportScheduler { scheduled++ },
+            scheduler = object : FitnessImportScheduler {
+                override fun scheduleImport() {
+                    scheduled++
+                }
+            },
             timeSource = time,
         )
 
@@ -153,10 +156,8 @@ class DefaultFitnessRepositoryTest {
         override suspend fun latestSleepEnd(): Long? = null
         override suspend fun upsertSleep(sessions: List<SleepSessionEntity>, stages: List<SleepStageEntity>) = Unit
         override suspend fun latestRecordStart(recordType: String): Long? = null
-        override suspend fun upsertRecords(
-            records: List<HealthRecordEntity>,
-            values: List<HealthRecordValueEntity>,
-        ) = Unit
+        override suspend fun upsertRecords(records: List<HealthRecordEntity>, values: List<HealthRecordValueEntity>) =
+            Unit
         override suspend fun latestSensitiveStart(recordType: String): Long? = null
         override suspend fun upsertSensitive(
             records: List<SensitiveRecordEntity>,

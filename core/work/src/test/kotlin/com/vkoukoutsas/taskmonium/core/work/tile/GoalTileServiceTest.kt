@@ -212,12 +212,12 @@ class GoalTileServiceTest {
     fun `when locked, onClick defers logging through unlockAndRun so locked device cannot log`() = runTest {
         baseRules.saveRule(vitamin("Vitamin D"))
         var lockedWhenLogged: Boolean? = null
-        onEntryLog = { lockedWhenLogged = shadowOf(service).isLocked }
+        onEntryLog = { lockedWhenLogged = service.isLocked }
         shadowOf(service).setLocked(true)
 
         service.onClick()
 
-        assertThat(shadowOf(service).isLocked).isFalse()
+        assertThat(service.isLocked).isFalse()
         assertThat(lockedWhenLogged).isFalse()
         assertThat(baseEntries.current()).hasSize(1)
         val tile = service.qsTile
@@ -237,7 +237,10 @@ class GoalTileServiceTest {
 
         assertThat(uncaughtExceptions).isEmpty()
         assertThat(loggedErrors).hasSize(2)
-        assertThat(loggedErrors.map { it.second }).containsExactly(boom, boom)
+        // Coroutine debug mode may log a stack-trace-recovered copy of the exception, with the original as its cause.
+        loggedErrors.forEach { (_, error) ->
+            assertThat(generateSequence(error) { it.cause }.any { it === boom }).isTrue()
+        }
     }
 
     @Test
@@ -278,7 +281,7 @@ class GoalTileServiceTest {
         id = 0L,
         target = RuleTarget.Custom(icon = "💊"),
         type = RuleType.MIN_GOAL,
-        amount = 1L,
+        amount = 1,
         targetLabel = name,
     )
 
@@ -292,7 +295,7 @@ class GoalTileServiceTest {
 
     private companion object {
         const val WATER_STEP = 2
-        const val WATER_TARGET = 8L
+        const val WATER_TARGET = 8
         const val MORNING_HOUR = 9
     }
 }

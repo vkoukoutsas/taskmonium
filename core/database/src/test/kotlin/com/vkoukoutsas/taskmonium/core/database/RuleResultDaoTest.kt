@@ -12,7 +12,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** GOAL-10 / GOAL-19 / REV-05 on Room: final results are kept; a recalculation replaces a day range, stale windows too. */
+/**
+ * GOAL-10 / GOAL-19 / REV-05 on Room: final results are kept; a recalculation replaces a day range, stale
+ * windows too.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
 class RuleResultDaoTest {
@@ -49,10 +52,14 @@ class RuleResultDaoTest {
 
         val rows = dao.all().associate { Triple(it.ruleUid, it.unit, it.windowStartDay) to it.status }
         assertThat(rows).containsExactly(
-            Triple("a", "PERIOD", 3L), "MET",
-            Triple("a", "PERIOD", 11L), "OVER",
-            Triple("a", "DAY", 24L), "MET",
-            Triple("b", "PERIOD", 10L), "MET",
+            Triple("a", "PERIOD", 3L),
+            "MET",
+            Triple("a", "PERIOD", 11L),
+            "OVER",
+            Triple("a", "DAY", 24L),
+            "MET",
+            Triple("b", "PERIOD", 10L),
+            "MET",
         )
     }
 

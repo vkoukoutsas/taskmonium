@@ -313,9 +313,7 @@ class GoalLogReceiverTest {
         val waterId = rules.saveRule(water())
         val dispatchError = IllegalStateException("dispatcher rejected")
         val failingDispatcher = object : CoroutineDispatcher() {
-            override fun dispatch(context: CoroutineContext, block: Runnable) {
-                throw dispatchError
-            }
+            override fun dispatch(context: CoroutineContext, block: Runnable): Unit = throw dispatchError
         }
         val intent = logIntent(waterId, NOTIFICATION_ID_DISPATCH_FAIL, "tok-dispatch-fail")
 
@@ -359,12 +357,11 @@ class GoalLogReceiverTest {
         assertThat(loggedErrors).hasSize(1)
     }
 
-    private fun logIntent(ruleId: Long, notificationId: Int, token: String): Intent =
-        Intent(GoalLogReceiver.ACTION_LOG)
-            .setPackage(app.packageName)
-            .putExtra(GoalLogReceiver.EXTRA_RULE_ID, ruleId)
-            .putExtra(GoalLogReceiver.EXTRA_NOTIFICATION_ID, notificationId)
-            .putExtra(GoalLogReceiver.EXTRA_TOKEN, token)
+    private fun logIntent(ruleId: Long, notificationId: Int, token: String): Intent = Intent(GoalLogReceiver.ACTION_LOG)
+        .setPackage(app.packageName)
+        .putExtra(GoalLogReceiver.EXTRA_RULE_ID, ruleId)
+        .putExtra(GoalLogReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        .putExtra(GoalLogReceiver.EXTRA_TOKEN, token)
 
     private fun water() = UsageRule(
         id = 0L,
@@ -376,7 +373,7 @@ class GoalLogReceiverTest {
 
     private companion object {
         const val WATER_STEP = 2
-        const val WATER_TARGET = 8L
+        const val WATER_TARGET = 8
         const val MORNING_HOUR = 9
         const val MISSING_RULE_ID = 999L
         const val NOTIFICATION_ID_HAPPY = 101
@@ -390,7 +387,9 @@ class GoalLogReceiverTest {
     }
 }
 
-class TestGoalLogApplication : Application(), GeneratedComponentManager<Any> {
+class TestGoalLogApplication :
+    Application(),
+    GeneratedComponentManager<Any> {
     var injector: GoalLogReceiver_GeneratedInjector? = null
 
     override fun generatedComponent(): Any = checkNotNull(injector) { "Test injector not configured" }

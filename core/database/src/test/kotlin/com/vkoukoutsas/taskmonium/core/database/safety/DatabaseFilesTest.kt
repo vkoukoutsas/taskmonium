@@ -97,6 +97,7 @@ class DatabaseFilesTest {
 
     @Test
     fun `copyBeforeUpgrade copies older db, folds wal, and lists copy`() {
+        assumeWalFilesOpenable()
         val dbFile = DatabaseFiles.databaseFile(context)
         dbFile.parentFile?.mkdirs()
         SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->

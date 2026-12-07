@@ -81,6 +81,7 @@ class DatabaseModuleTest {
         }
     }
 
+    @Suppress("ReturnCount") // byte search
     private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
         if (needle.isEmpty() || haystack.size < needle.size) return false
         outer@ for (i in 0..(haystack.size - needle.size)) {

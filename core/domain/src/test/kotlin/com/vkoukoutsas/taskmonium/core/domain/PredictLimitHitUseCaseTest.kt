@@ -61,22 +61,17 @@ class PredictLimitHitUseCaseTest {
     private var resultCalls = 0
 
     private val countingUsage = object : UsageRepository by usage {
-        override fun observeAppUsageInRange(
-            range: TimeRange,
-            includeExcluded: Boolean,
-            devices: DeviceFilter,
-        ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+        override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean, devices: DeviceFilter) =
+            usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
     }
     private val countingFitness = object : FitnessRepository by fitness {
         override fun observeHours(metric: FitnessMetric, range: TimeRange) =
             fitness.observeHours(metric, range).also { fitnessCalls++ }
 
-        override fun observeSessions(range: TimeRange) =
-            fitness.observeSessions(range).also { fitnessCalls++ }
+        override fun observeSessions(range: TimeRange) = fitness.observeSessions(range).also { fitnessCalls++ }
     }
     private val countingEntries = object : GoalEntryRepository by entries {
-        override fun observeTotals(window: DateWindow) =
-            entries.observeTotals(window).also { entryCalls++ }
+        override fun observeTotals(window: DateWindow) = entries.observeTotals(window).also { entryCalls++ }
     }
     private val countingResults = object : RuleResultRepository by results {
         override fun observe(ruleUid: String, unit: ResultUnit, window: DateWindow) =
@@ -121,7 +116,8 @@ class PredictLimitHitUseCaseTest {
 
         val delay = useCase()
 
-        assertThat(delay).isEqualTo(8 * min)
+        // 40 min minus the 5 s the closed session ends before now: 8 min and 5 s to the 80 % warning.
+        assertThat(delay).isEqualTo(8 * min + 5_000)
         assertThat(fitnessCalls).isEqualTo(0)
         assertThat(entryCalls).isEqualTo(0)
         assertThat(resultCalls).isEqualTo(0)
@@ -157,7 +153,7 @@ class PredictLimitHitUseCaseTest {
             ),
         )
 
-        assertThat(useCase()).isEqualTo(8 * min)
+        assertThat(useCase()).isEqualTo(8 * min + 5_000) // the stored session ends 5 s before now
         assertThat(fitnessCalls).isEqualTo(0)
         assertThat(entryCalls).isEqualTo(0)
     }

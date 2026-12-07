@@ -377,8 +377,7 @@ class DatabaseBackupRepositoryTest {
 
         override fun databaseSizeBytes(): Long = databaseFile.length()
 
-        override fun openInputStream(uri: String): InputStream? =
-            streams[uri]?.let(::ByteArrayInputStream)
+        override fun openInputStream(uri: String): InputStream? = streams[uri]?.let(::ByteArrayInputStream)
 
         override fun openOutputStream(uri: String): OutputStream = ByteArrayOutputStream()
 

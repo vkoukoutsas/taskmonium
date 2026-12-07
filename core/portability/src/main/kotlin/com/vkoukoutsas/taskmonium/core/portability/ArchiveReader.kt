@@ -193,11 +193,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         )
     }
 
-    private fun <T> json(
-        name: String,
-        serializer: KSerializer<T>,
-        store: Contents.(T) -> Unit,
-    ): Pair<String, Loader> {
+    private fun <T> json(name: String, serializer: KSerializer<T>, store: Contents.(T) -> Unit): Pair<String, Loader> {
         val loader: Loader = { input, contents ->
             contents.store(decode(name, input, serializer))
             null

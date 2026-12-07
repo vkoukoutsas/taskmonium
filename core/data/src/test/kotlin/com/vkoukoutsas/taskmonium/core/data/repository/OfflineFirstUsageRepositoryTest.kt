@@ -201,10 +201,8 @@ class OfflineFirstUsageRepositoryTest {
     private class RecordingSessionDao : UsageSessionDao {
         val recordedQueries = mutableListOf<QueryArgs>()
 
-        override suspend fun sessionsStartingFrom(
-            cutoffMillis: Long,
-            minDayEpoch: Long,
-        ): List<UsageSessionEntity> = emptyList()
+        override suspend fun sessionsStartingFrom(cutoffMillis: Long, minDayEpoch: Long): List<UsageSessionEntity> =
+            emptyList()
         override suspend fun countSpanning(cutoffMillis: Long, minDayEpoch: Long) = 0
         override suspend fun deleteStartingFrom(cutoffMillis: Long, minDayEpoch: Long) = Unit
         override suspend fun trimSpanning(cutoffMillis: Long, minDayEpoch: Long) = Unit
@@ -272,7 +270,7 @@ class OfflineFirstUsageRepositoryTest {
         override suspend fun markUninstalled(packageName: String) = Unit
         override suspend fun setUserExcluded(packageName: String, excluded: Boolean?) = Unit
         override suspend fun setCategory(packageName: String, categoryId: Long?) = Unit
-        override suspend fun setCategory(packageNames: List<String>, categoryId: Long?) = Unit
+        override suspend fun setCategoryChunk(packageNames: List<String>, categoryId: Long?) = Unit
     }
 
     private object NoopPolicies : IngestionPolicies {

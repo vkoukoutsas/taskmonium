@@ -110,6 +110,7 @@ object LimitHitPredictor {
         isExcluded: Boolean = false,
     ): Long? = items.mapNotNull { delayFor(it, front, category, sent, isExcluded) }.minOrNull()
 
+    @Suppress("CyclomaticComplexMethod") // one branch per prediction case
     private fun delayFor(
         item: RuleProgressItem,
         front: String,

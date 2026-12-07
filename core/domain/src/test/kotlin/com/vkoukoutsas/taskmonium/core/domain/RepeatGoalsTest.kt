@@ -279,11 +279,8 @@ class RepeatGoalsTest {
 
         val usageRanges = mutableListOf<TimeRange>()
         val countingUsage = object : UsageRepository by usage {
-            override fun observeAppUsageInRange(
-                range: TimeRange,
-                includeExcluded: Boolean,
-                devices: DeviceFilter,
-            ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+            override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean, devices: DeviceFilter) =
+                usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
         }
         val countedUsageEval = EvaluateUsageRulesUseCase(countingUsage, rules, userData, TestTrackingPolicyRepository())
         val countedRepeat = EvaluateRepeatGoalsUseCase(countedUsageEval, evaluateFitness, evaluateCustom, results)

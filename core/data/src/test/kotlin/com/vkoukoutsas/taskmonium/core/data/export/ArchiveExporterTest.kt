@@ -363,6 +363,7 @@ class ArchiveExporterTest {
     }
 
     @Test
+    @Suppress("LongMethod") // one scenario
     fun `REV-08 LocalPolicies apply pauses combined goals referencing dropped DNT app rules`() = runTest {
         val archive = exportAndRead().copy(
             rules = listOf(
@@ -432,6 +433,7 @@ class ArchiveExporterTest {
     }
 
     @Test
+    @Suppress("LongMethod") // one scenario
     fun `REV-15 LocalPolicies apply strips achievements referencing excluded or reduced apps`() = runTest {
         val archive = exportAndRead().copy(
             rules = listOf(

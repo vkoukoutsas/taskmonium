@@ -92,9 +92,7 @@ internal interface ExportSource {
 }
 
 @Suppress("TooManyFunctions") // one read per table the export holds
-internal class RoomExportSource @Inject constructor(
-    private val importDao: ImportDao,
-) : ExportSource {
+internal class RoomExportSource @Inject constructor(private val importDao: ImportDao) : ExportSource {
     override suspend fun apps() = importDao.exportApps()
     override suspend fun categories() = importDao.exportCategories()
     override suspend fun rules() = importDao.exportRules()

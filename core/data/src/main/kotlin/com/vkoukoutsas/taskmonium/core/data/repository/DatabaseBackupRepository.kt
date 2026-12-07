@@ -209,6 +209,7 @@ internal class DatabaseBackupCoordinator(
         }
     }
 
+    @Suppress("ThrowsCount") // one distinct failure per restore step
     private suspend fun restoreLocked() {
         val staged = stagedFile()
         if (!staged.isFile) throw IOException("Choose the backup again.")
@@ -367,6 +368,7 @@ internal class DatabaseBackupCoordinator(
     }
 }
 
+@Suppress("TooManyFunctions") // one operation per backup file action
 internal interface BackupStorage {
     val cacheDir: File
     val databaseFile: File
@@ -394,10 +396,8 @@ internal interface ReadOnlyBackupDb : Closeable {
 }
 
 @Suppress("TooManyFunctions") // thin adapter wrapping Android/SQLite APIs for BackupStorage
-private class AndroidBackupStorage(
-    private val context: Context,
-    private val database: DatabaseMaintenance,
-) : BackupStorage {
+private class AndroidBackupStorage(private val context: Context, private val database: DatabaseMaintenance) :
+    BackupStorage {
     override val cacheDir: File get() = context.cacheDir
 
     override val databaseFile: File get() = DatabaseFiles.databaseFile(context)
@@ -412,8 +412,7 @@ private class AndroidBackupStorage(
 
     override fun databaseSizeBytes(): Long = DatabaseFiles.sizeBytes(context)
 
-    override fun openInputStream(uri: String): InputStream? =
-        context.contentResolver.openInputStream(Uri.parse(uri))
+    override fun openInputStream(uri: String): InputStream? = context.contentResolver.openInputStream(Uri.parse(uri))
 
     override fun openOutputStream(uri: String): OutputStream? =
         context.contentResolver.openOutputStream(Uri.parse(uri), "wt")

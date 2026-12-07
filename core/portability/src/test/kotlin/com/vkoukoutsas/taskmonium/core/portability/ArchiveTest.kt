@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** DATA-05: the archive round-trips, matches the golden sample, ignores additions and refuses damage. */
+@Suppress("StringShouldBeRawString") // CSV and quoting cases need escapes
 class ArchiveTest {
     private val reader = ArchiveReader()
 

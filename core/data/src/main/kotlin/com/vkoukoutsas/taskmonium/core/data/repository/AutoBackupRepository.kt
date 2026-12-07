@@ -261,8 +261,7 @@ private class AndroidAutoBackupStorage(
 
     override suspend fun exportTo(targetDocUri: String): ExportSummary = exports.exportTo(Uri.parse(targetDocUri))
 
-    override fun deleteDocument(docUri: String): Boolean =
-        DocumentsContract.deleteDocument(resolver, Uri.parse(docUri))
+    override fun deleteDocument(docUri: String): Boolean = DocumentsContract.deleteDocument(resolver, Uri.parse(docUri))
 
     private companion object {
         const val ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

@@ -218,7 +218,8 @@ class EarnAchievementsUseCase @Inject constructor(
 
             is RuleTarget.CategoryTarget -> categoryNames[target.categoryId] ?: rule.targetLabel ?: "Category"
 
-            else -> ObserveRuleProgressUseCase.describe(rule, apps, categoryNames).name
+            // App and category targets are named above; the others need no category lookup.
+            else -> ObserveRuleProgressUseCase.describe(rule, apps, emptyMap()).name
         }
     }
 
@@ -227,7 +228,6 @@ class EarnAchievementsUseCase @Inject constructor(
         DAY("DAY", AchievementKind.PERFECT_DAYS),
         WEEK("WEEK", AchievementKind.PERFECT_WEEKS),
         MONTH("MONTH", AchievementKind.PERFECT_MONTHS),
-        ;
     }
 
     /** A scope with its reference: an area, a category, a group or everything. */

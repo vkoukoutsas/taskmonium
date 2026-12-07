@@ -41,6 +41,7 @@ class DatabaseMaintenanceTest {
 
     @Test
     fun `vacuumInto binds path parameter cleanly including quotes and replaces existing file`() = runTest {
+        assumeWalFilesOpenable()
         room.categoryDao().insert(CategoryEntity(name = "Study", colorArgb = 0xFF1E88E5))
         val target = File(tmp.root, "backup 'quoted' copy.db").apply { writeText("stale") }
 

@@ -88,6 +88,7 @@ class CatalogImporter(
         return if (rows is HealthRead.Ok) HealthRead.Ok(written + rows.value) else rows
     }
 
+    @Suppress("ReturnCount") // early exits per guard
     private suspend fun writeHours(from: Long, to: Long): HealthRead<Int> {
         if (to <= from) return HealthRead.Ok(0)
         var written = 0

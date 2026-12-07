@@ -74,10 +74,22 @@ Implemented in `core/data/.../ingest/UsageSessionizer.kt`, tested in `UsageSessi
 3. A PAUSE or STOP for a package not yet seen in the query window means it was **already in front at the window
    start**, so its session starts at the window start (and ends no later than the first screen-off).
 4. Sessions still open at "now" are closed at "now" (they are recomputed on the next run).
-5. Same-package sessions separated by ≤ 2 s are **merged** (switching activities inside one app).
+5. Same-package sessions separated by ≤ 2 s are **merged** (switching activities inside one app), except across a
+   **device-close boundary** (screen off, keyguard shown, shutdown, startup): a pause shortly before the lock and a
+   resume shortly after the unlock stay two sessions (TRK-11).
 6. Sessions are **split at local midnight**, so every session belongs to exactly one day.
 
-Known limitations (backlog TRK-11):
+**Overlap accounting (TRK-11).** Time is counted per package, never per screen. Two resumed activities of the *same*
+package are one session. Two *different* packages resumed together (split screen, multi-window) each get their own
+full session, so the sum over apps can exceed wall-clock time; the day total is the sum over apps, as in Digital
+Wellbeing. A resume with no matching pause (stale resume) ends at the first screen-off, keyguard, shutdown or startup
+after it, or at the end of the query window when there is none. A late pause for an app already closed is ignored.
+Quick app switching keeps each app's own time: A, a short B and A again within 2 s merges A and still counts B.
+
+Covered by `UsageSessionizerTest` and `UsageIngestorTest` (device-close merges, PiP, time-zone travel, stale resumes,
+split screen, rapid switching). The on-phone comparison against Digital Wellbeing is TRK-09.
+
+Known limitations:
 
 - **Split screen / multi-window:** two apps can be RESUMED at the same time, and both get counted. This is usually
   what you want.
@@ -186,4 +198,4 @@ In Android Studio: **App Inspection → Database Inspector** shows `usage_sessio
 
 ## Reliability follow-ups
 
-TRK-11 verifies overlap, lock/merge boundaries, stale resumes, system-surface defaults, and cached labels after uninstall. TRK-13 distinguishes permission changes and failed refreshes. TRK-14's coverage-aware replacement is implemented as described in §5, with JVM restore and partial-input tests; device restore evidence comes from DATA-03. RANGE-11 reconciles report date ownership without rewriting recorded dates. See the [test plan](TESTING.md).
+TRK-11 (done, see §4) verified overlap, lock/merge boundaries and stale resumes with replay tests; cached labels after uninstall are REV-01. TRK-13 distinguishes permission changes and failed refreshes. TRK-14's coverage-aware replacement is implemented as described in §5, with JVM restore and partial-input tests; device restore evidence comes from DATA-03. RANGE-11 reconciles report date ownership without rewriting recorded dates. See the [test plan](TESTING.md).

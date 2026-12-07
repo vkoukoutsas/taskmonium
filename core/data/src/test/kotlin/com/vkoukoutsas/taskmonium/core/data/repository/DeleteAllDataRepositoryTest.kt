@@ -93,6 +93,7 @@ class DeleteAllDataRepositoryTest {
     )
 
     @Test
+    @Suppress("LongMethod") // one scenario
     fun `deleteAllData wipes both DBs, all DataStores, safety copies, staged files, and cancels work`() = runTest {
         val userPrefs = UserPreferencesDataSource(userPrefsStore)
         val goalResults = GoalResultsDataSource(userPrefsStore)

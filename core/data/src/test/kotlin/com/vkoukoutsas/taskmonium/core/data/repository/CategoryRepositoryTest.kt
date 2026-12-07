@@ -119,6 +119,7 @@ class CategoryRepositoryTest {
             changes.value++
             return id
         }
+        override suspend fun pauseCombinedForCategory(categoryId: Long) = Unit
         override suspend fun delete(id: Long) {
             rows.remove(id)
             changes.value++

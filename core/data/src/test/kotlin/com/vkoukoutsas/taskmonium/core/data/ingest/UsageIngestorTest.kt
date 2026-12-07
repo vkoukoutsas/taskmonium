@@ -528,27 +528,26 @@ class UsageIngestorTest {
     }
 
     @Test
-    fun `REV-07 backward clock jump clamps future countedUntilMs so subsequent DAILY_TOTALS usage counts`() =
-        runTest {
-            policies.rows["chat"] =
-                TrackingPolicyEntity("chat", PrivacyDao.DAILY_TOTALS, 0, countedUntilMs = at(today.plusDays(2), 12, 0))
-            policies.totals["chat" to today.toEpochDay()] = 20L * 60_000
-            os.use("chat", from = at(today, 8, 0), to = at(today, 8, 20))
-            clock.now = at(today, 12, 0)
-            val ingestor = ingestor()
+    fun `REV-07 backward clock jump clamps future countedUntilMs so subsequent DAILY_TOTALS usage counts`() = runTest {
+        policies.rows["chat"] =
+            TrackingPolicyEntity("chat", PrivacyDao.DAILY_TOTALS, 0, countedUntilMs = at(today.plusDays(2), 12, 0))
+        policies.totals["chat" to today.toEpochDay()] = 20L * 60_000
+        os.use("chat", from = at(today, 8, 0), to = at(today, 8, 20))
+        clock.now = at(today, 12, 0)
+        val ingestor = ingestor()
 
-            ingestor.ingest()
+        ingestor.ingest()
 
-            assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 12, 0))
-            assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 20L * 60_000)
+        assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 12, 0))
+        assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 20L * 60_000)
 
-            os.use("chat", from = at(today, 13, 0), to = at(today, 13, 30))
-            clock.now = at(today, 14, 0)
-            ingestor.ingest()
+        os.use("chat", from = at(today, 13, 0), to = at(today, 13, 30))
+        clock.now = at(today, 14, 0)
+        ingestor.ingest()
 
-            assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 50L * 60_000)
-            assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 13, 30))
-        }
+        assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 50L * 60_000)
+        assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 13, 30))
+    }
 
     // ---- TRK-11: quick lock/unlock and system-surface / uninstall regressions ----
 
@@ -811,7 +810,7 @@ class UsageIngestorTest {
         override suspend fun setCategory(packageName: String, categoryId: Long?) {
             rows.computeIfPresent(packageName) { _, e -> e.copy(categoryId = categoryId) }
         }
-        override suspend fun setCategory(packageNames: List<String>, categoryId: Long?) {
+        override suspend fun setCategoryChunk(packageNames: List<String>, categoryId: Long?) {
             packageNames.forEach { setCategory(it, categoryId) }
         }
     }

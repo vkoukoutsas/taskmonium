@@ -19,6 +19,8 @@ dependencies {
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.portability) // DATA-05: the open export format
+    implementation(libs.androidx.room.runtime) // REV-16: Delete all data clears and closes the Room databases
+    implementation(libs.androidx.sqlite.framework) // REV-16: SupportSQLiteDatabase for the checkpoint
 
     testImplementation(projects.core.testing)
     testImplementation(libs.turbine)

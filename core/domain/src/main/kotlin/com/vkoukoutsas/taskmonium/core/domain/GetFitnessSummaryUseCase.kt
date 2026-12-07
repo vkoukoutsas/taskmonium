@@ -138,6 +138,7 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
         private fun previousAverage(hours: List<FitnessHour>?, range: TimeRange?, firstDataDay: LocalDate?): Long? {
             val first = if (range != null && firstDataDay != null) maxOf(range.firstDay, firstDataDay) else null
             val days = if (range != null && first != null) ChronoUnit.DAYS.between(first, range.lastDay) + 1 else 0
+            @Suppress("ComplexCondition") // the four bounds of one range check
             return if (hours.isNullOrEmpty() || range == null || range.durationMillis <= 0 || days <= 0) {
                 null
             } else {

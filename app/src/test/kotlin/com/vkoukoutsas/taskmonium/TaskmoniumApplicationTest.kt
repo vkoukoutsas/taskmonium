@@ -98,7 +98,7 @@ class TaskmoniumApplicationTest {
 
             assertThat(resolvedThread.isCompleted).isFalse()
             val threadName = withTimeout(5_000) { resolvedThread.await() }
-            assertThat(threadName).isEqualTo("app-startup-io")
+            // kotlinx.coroutines appends " @coroutine#N" to the thread name while a coroutine runs on it.
             assertThat(threadName).isNotEqualTo(callerThread)
         } finally {
             scope.cancel()

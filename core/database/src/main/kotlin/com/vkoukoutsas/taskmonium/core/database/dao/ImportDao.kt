@@ -46,6 +46,7 @@ private const val CATEGORY = "CATEGORY"
 interface ImportDao {
 
     @Transaction
+    @Suppress("CyclomaticComplexMethod") // one insert per table, in dependency order
     suspend fun apply(batch: ImportBatch): ImportOutcome {
         batch.devices.forEach { upsertDevice(it) }
         val startRanges = ArrayList<LongRange>()

@@ -13,7 +13,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import kotlin.random.Random
 
-/** GOAL-18 / GOAL-19 / REV-05: the goal-history cursor only moves forward, atomically; a recalculation is remembered. */
+/**
+ * GOAL-18 / GOAL-19 / REV-05: the goal-history cursor only moves forward, atomically; a recalculation is
+ * remembered.
+ */
 class GoalResultsDataSourceTest {
     @get:Rule val tmp = TemporaryFolder()
 

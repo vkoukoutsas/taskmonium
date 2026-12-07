@@ -263,7 +263,9 @@ class HealthConnectSyncTest {
 
         assertThat(source.changesRead).containsExactly("token-1")
         assertThat(dao.deleted).containsExactly("walk", time.now)
-        assertThat(source.stepRequests.first().first).isEqualTo(midnight(today.minusDays(10)))
+        // HCD-13: the deleted record names no type, so hourly metrics are read again for DELETION_REREAD_DAYS.
+        val reread = today.minusDays(HealthConnectSync.DELETION_REREAD_DAYS)
+        assertThat(source.stepRequests.first().first).isEqualTo(midnight(reread))
         assertThat(state.current().changesToken).isEqualTo("token-2")
         assertThat(state.current().changesTypes).containsExactly("steps", "exercise")
     }
@@ -466,6 +468,7 @@ class HealthConnectSyncTest {
 
     @Test
     fun `an unknown oldest record stops after a run of empty chunks`() = runTest {
+        zone = ZoneId.of("UTC") // a DST change inside the 13 chunks would add a request for the odd hour
         source.failOldest = true
         source.steps[at(today.minusDays(3), LocalTime.NOON)] = 400.0
         sync.importHistory()
@@ -671,7 +674,8 @@ class HealthConnectSyncTest {
         val before = source.sessionRequests.size
         sync.importHistory()
 
-        assertThat(source.sessionRequests[before].second).isEqualTo(midnight(today.plusDays(1)))
+        // The newest chunk ends at now, never in the future.
+        assertThat(source.sessionRequests[before].second).isEqualTo(time.now)
     }
 
     @Test

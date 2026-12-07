@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** REV-17: cold-start WorkManager IPC avoidance when persisted rule-check state matches. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -99,7 +100,8 @@ class RuleCheckSchedulerTest {
             workManager.enqueueUniqueWork(
                 RuleCheckWorker.UNIQUE_PREDICTED,
                 ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<RuleCheckWorker>().build(),
+                // A delay keeps the test executor from running (and failing) the worker before it is cancelled.
+                OneTimeWorkRequestBuilder<RuleCheckWorker>().setInitialDelay(1, TimeUnit.HOURS).build(),
             )
 
             val scheduler = RuleCheckScheduler(app, rules)

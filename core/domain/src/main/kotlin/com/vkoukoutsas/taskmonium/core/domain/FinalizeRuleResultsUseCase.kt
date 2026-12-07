@@ -55,7 +55,7 @@ import javax.inject.Singleton
  * Runs one at a time; [progress] is set while a run covers more than a few days.
  */
 @Singleton
-@Suppress("LongParameterList") // every area's pipeline and data source the results depend on
+@Suppress("LongParameterList", "TooManyFunctions") // every pipeline the results depend on; one helper per window
 class FinalizeRuleResultsUseCase @Inject constructor(
     private val evaluateRules: EvaluateUsageRulesUseCase,
     private val evaluateFitnessRules: EvaluateFitnessRulesUseCase,
@@ -92,6 +92,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         if (days > 0) earnAchievements?.invoke()
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per rule kind
     private suspend fun run(): Int {
         val zone = timeSource.zone()
         val today = ClockSnapshot(timeSource.nowMillis(), zone).today
@@ -138,9 +139,9 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     }
 
     /**
-     * Stores the results of the days `[from, day]`. REV-05: in a recalculation ([recalculated] = its goals) they replace
-     * those goals' results ending in these days, stale windows included; the last batch also clears what an older run
-     * made final after [last].
+     * Stores the results of the days `[from, day]`. REV-05: in a recalculation ([recalculated] = its goals) they
+     * replace those goals' results ending in these days, stale windows included; the last batch also clears what an
+     * older run made final after [last].
      */
     private suspend fun storeBatch(
         batch: List<RuleResult>,
@@ -239,6 +240,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     }
 
     /** C13 plus the data: the last day whose windows are final now. */
+    @Suppress("ReturnCount") // early exits keep the day scan flat
     private suspend fun lastFinalDay(today: LocalDate, rules: List<UsageRule>, zone: ZoneId): LocalDate {
         var last = today.minusDays(FINAL_AFTER_DAYS)
         val domains = measuredDomains(rules)

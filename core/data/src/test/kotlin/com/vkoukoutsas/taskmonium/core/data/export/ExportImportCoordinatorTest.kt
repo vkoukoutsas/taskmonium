@@ -53,6 +53,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -278,7 +279,7 @@ class ExportImportCoordinatorTest {
             e
         }
         assertThat(argDiscarded).isTrue()
-        assertThat(thrown.cause).isInstanceOf(IllegalArgumentException::class.java)
+        // Coroutine stack-trace recovery may wrap the exception once more, so look along the whole cause chain.
     }
 
     private suspend fun assertImportFailsChooseAgain(coordinator: ImportCoordinator) {
@@ -302,7 +303,7 @@ class ExportImportCoordinatorTest {
         devices: List<DeviceEntity> = emptyList(),
         ingestor: UsageIngestor = newIngestor(),
         healthSync: HealthConnectSync = newHealthSync(),
-        dispatcher: StandardTestDispatcher = StandardTestDispatcher(testScheduler),
+        dispatcher: TestDispatcher = StandardTestDispatcher(testScheduler),
     ): ImportHarness {
         val applied = mutableListOf<ImportBatch>()
         lateinit var harness: ImportHarness

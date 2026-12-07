@@ -36,6 +36,7 @@ data class Bar(val label: String, val value: Float, val highlighted: Boolean = f
  * [contentDescription] should summarize the data for TalkBack (A11Y-01).
  */
 @Composable
+@Suppress("CyclomaticComplexMethod") // one branch per bar state, label and axis rule
 fun BarChart(
     bars: List<Bar>,
     contentDescription: String,

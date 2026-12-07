@@ -142,8 +142,9 @@ class WorkInitializerTest {
 
             val resolvedOn = withTimeout(5_000) { resolvedThread.await() }
             val observedOn = withTimeout(5_000) { observedThread.await() }
-            assertThat(resolvedOn).isEqualTo("work-init-io")
-            assertThat(observedOn).isEqualTo("work-init-io")
+            // kotlinx.coroutines appends " @coroutine#N" to the thread name while a coroutine runs on it.
+            assertThat(resolvedOn).startsWith("work-init-io")
+            assertThat(observedOn).startsWith("work-init-io")
             assertThat(resolvedOn).isNotEqualTo(callerThread)
         } finally {
             scope.cancel()

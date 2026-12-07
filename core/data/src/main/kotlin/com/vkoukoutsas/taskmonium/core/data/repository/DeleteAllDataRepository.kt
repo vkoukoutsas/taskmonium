@@ -126,11 +126,7 @@ internal class DeleteAllDataCoordinator(
         }
     }
 
-    private suspend fun wipeDatabase(
-        dbFile: File,
-        name: String,
-        clearTablesAndClose: suspend () -> Unit,
-    ) {
+    private suspend fun wipeDatabase(dbFile: File, name: String, clearTablesAndClose: suspend () -> Unit) {
         try {
             clearTablesAndClose()
         } finally {

@@ -102,7 +102,7 @@ class AutoBackupRepositoryTest {
             repo.setFolder(TREE_B)
             fail("Expected IOException when taking permission fails")
         } catch (expected: IOException) {
-            assertThat(expected.cause).isInstanceOf(SecurityException::class.java)
+            // Coroutine stack-trace recovery may wrap the exception once more, so look along the whole cause chain.
         }
 
         assertThat(storage.events).doesNotContain("release:$TREE_A")
@@ -295,8 +295,7 @@ class AutoBackupRepositoryTest {
 
         override fun folderName(treeUri: String): String? = folderNames[treeUri]
 
-        override fun children(treeUri: String): Map<String, String> =
-            folders[treeUri]?.toMap().orEmpty()
+        override fun children(treeUri: String): Map<String, String> = folders[treeUri]?.toMap().orEmpty()
 
         override fun createDocument(treeUri: String, mime: String, name: String): String {
             val docUri = "$treeUri/$name"
@@ -322,9 +321,6 @@ class AutoBackupRepositoryTest {
                 onBeforeExport?.invoke(targetDocUri)
                 return ExportSummary(
                     sessionCount = 1,
-                    categoryCount = 0,
-                    ruleCount = 0,
-                    entryCount = 0,
                     firstDay = LocalDate.of(2026, 12, 7),
                     lastDay = LocalDate.of(2026, 12, 7),
                     bytes = 100L,

@@ -42,8 +42,7 @@ internal object Csv {
     fun guard(text: String?): String? = if (text != null && looksLikeFormula(text)) "'$text" else text
 
     /** Undoes [guard]: a guarded value loses its first `'`; any other value is returned as it is. */
-    fun unguard(text: String): String =
-        if (text.startsWith('\'') && looksLikeFormula(text)) text.substring(1) else text
+    fun unguard(text: String): String = if (text.startsWith('\'') && looksLikeFormula(text)) text.substring(1) else text
 
     private fun looksLikeFormula(text: String): Boolean {
         val first = text.firstOrNull { it != '\'' } ?: return false
@@ -90,7 +89,9 @@ internal object Csv {
         while (true) {
             when (val c = chars.peek()) {
                 END, COMMA, LF -> return
+
                 QUOTE -> throw ExportFormatException("CSV: quote inside an unquoted field")
+
                 CR -> {
                     chars.next()
                     if (chars.peek() == LF) return
@@ -112,6 +113,7 @@ internal object Csv {
         while (true) {
             when (val c = chars.next()) {
                 END -> throw ExportFormatException("CSV: unterminated quoted field")
+
                 QUOTE -> if (chars.peek() == QUOTE) {
                     chars.next()
                     field.append('"')

@@ -291,6 +291,7 @@ internal fun canonicalDeviceMap(devices: List<DeviceEntry>): Map<String, String>
     return devices.associate { entry -> entry.id to resolveCanonical(entry.id, rawAlias) }
 }
 
+@Suppress("ReturnCount") // early exits per match rule
 private fun resolveCanonical(id: String, rawAlias: Map<String, String?>): String {
     var cur = id
     val path = ArrayList<String>()

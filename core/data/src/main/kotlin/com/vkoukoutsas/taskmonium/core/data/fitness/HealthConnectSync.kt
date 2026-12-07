@@ -38,6 +38,7 @@ import javax.inject.Singleton
  * Both run under one mutex with each other. Reads that fail leave stored data unchanged.
  */
 @Singleton
+@Suppress("TooManyFunctions") // one step per sync phase
 class HealthConnectSync @Inject constructor(
     private val source: HealthDataSource,
     private val status: HealthConnectStatus,

@@ -141,8 +141,7 @@ object DatabaseFiles {
         }
     }
 
-    private fun existsAny(file: File): Boolean =
-        file.exists() || SIDE_FILES.any { File(file.path + it).exists() }
+    private fun existsAny(file: File): Boolean = file.exists() || SIDE_FILES.any { File(file.path + it).exists() }
 
     private fun deleteWithSideFiles(file: File) {
         file.delete()

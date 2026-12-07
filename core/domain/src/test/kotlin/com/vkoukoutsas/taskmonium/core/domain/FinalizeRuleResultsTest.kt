@@ -371,11 +371,8 @@ class FinalizeRuleResultsTest {
         val fitnessRanges = mutableListOf<TimeRange>()
         val entryWindows = mutableListOf<DateWindow>()
         val countingUsage = object : UsageRepository by usage {
-            override fun observeAppUsageInRange(
-                range: TimeRange,
-                includeExcluded: Boolean,
-                devices: DeviceFilter,
-            ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+            override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean, devices: DeviceFilter) =
+                usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
         }
         val countingFitness = object : FitnessRepository by fitness {
             override fun observeHours(metric: FitnessMetric, range: TimeRange) =
