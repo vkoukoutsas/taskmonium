@@ -27,7 +27,7 @@ jobs:
           java-version: 25  # same as Android Studio's bundled JDK (the Gradle wrapper runs on 17-27)
 
       # Caches ~/.gradle, validates the wrapper jar checksum (supply-chain protection).
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
