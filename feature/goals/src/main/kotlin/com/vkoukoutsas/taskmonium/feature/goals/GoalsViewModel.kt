@@ -85,6 +85,8 @@ sealed interface GoalsUiState {
         val history: ResultsProgress? = null,
         /** GOAL-17: the hero ring's value when the tab was last left. */
         val lastSeenHero: LastSeenProgress? = null,
+        /** REV-24: a refresh is running (pull-to-refresh shows its indicator while this is true). */
+        val isRefreshing: Boolean = false,
     ) : GoalsUiState {
         /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). Not Combined (C9). */
         val domains: List<TrackingDomain>
@@ -307,7 +309,7 @@ class GoalsViewModel @Inject constructor(
     private val logSheetRuleId = MutableStateFlow<Long?>(null)
     private val tab = MutableStateFlow(GoalsTab.GOALS)
     private val messageChannel = Channel<GoalsMessage>(Channel.BUFFERED)
-    private var refreshing = false
+    private val refreshing = MutableStateFlow(false)
 
     val messages: Flow<GoalsMessage> = messageChannel.receiveAsFlow()
 
@@ -320,13 +322,13 @@ class GoalsViewModel @Inject constructor(
     val uiState: StateFlow<GoalsUiState> = observeClock(ticks).flatMapLatest { snapshot ->
         combine(
             observeRuleProgress(snapshot),
-            combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
+            combine(hasAccess, usageRepository.lastRefreshedAt, refreshing, ::Triple),
             combine(fitnessRepository.status, finalizeResults.progress, ::Pair),
             combine(ruleRepository.observeRuleOrder(), reordering, userDataRepository.lastSeenHero, ::Triple),
             custom,
         ) {
                 items,
-                (access, lastRefreshed),
+                (access, lastRefreshed, isRefreshing),
                 (fitness, history),
                 (order, reorder, seen),
                 (archivedRules, showArchived, sheetId, shownTab),
@@ -346,6 +348,7 @@ class GoalsViewModel @Inject constructor(
                 tab = shownTab,
                 history = history,
                 lastSeenHero = seen,
+                isRefreshing = isRefreshing,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
@@ -480,8 +483,8 @@ class GoalsViewModel @Inject constructor(
 
     private fun refresh() {
         hasAccess.value = usageRepository.hasUsageAccess()
-        if (refreshing) return
-        refreshing = true
+        if (refreshing.value) return
+        refreshing.value = true
         viewModelScope.launch {
             try {
                 if (hasAccess.value && usageRepository.refresh() == IngestResult.NoUsageAccess) hasAccess.value = false
@@ -492,7 +495,7 @@ class GoalsViewModel @Inject constructor(
                 celebrate()
             } finally {
                 // ARCH-07: a run that stored data moves lastRefreshedAt, which the clock follows.
-                refreshing = false
+                refreshing.value = false
             }
         }
     }

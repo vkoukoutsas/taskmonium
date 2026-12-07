@@ -301,6 +301,9 @@
         <item quantity="one">Reached %1$d of %2$d time</item>
         <item quantity="other">Reached %1$d of %2$d times</item>
     </plurals>
+    <string name="goals_history_legend_reached">Reached</string>
+    <string name="goals_history_legend_missed">Missed</string>
+    <string name="goals_history_legend_neutral">Not counted</string>
     <string name="goals_history_strip_description">Last %1$d: %2$d reached, %3$d missed, %4$d not counted</string>
     <string name="goals_calendar_previous_month">Previous month</string>
     <string name="goals_calendar_next_month">Next month</string>

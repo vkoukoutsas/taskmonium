@@ -32,6 +32,8 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
 
             add("testImplementation", project(":core:testing"))
             add("testImplementation", libs.findLibrary("turbine").get())
+            // REV-23: Robolectric Compose semantics tests (headings, toggles, touch targets) run on the JVM.
+            add("testImplementation", libs.findLibrary("androidx-compose-ui-test-junit4").get())
             add("androidTestImplementation", project(":core:testing"))
             add("androidTestImplementation", libs.findLibrary("androidx-compose-ui-test-junit4").get())
             add("debugImplementation", libs.findLibrary("androidx-compose-ui-test-manifest").get())

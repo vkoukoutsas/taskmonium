@@ -88,6 +88,8 @@ private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent
         stringResource(R.string.settings_not_tracked_apps_summary),
         actions.navigation.onNotTrackedAppsClick,
     )
+    // REV-24: recalculating goal history belongs with tracking and goals, not with the backup files.
+    GoalHistoryRow(enabled = true)
     // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
     ListItem(
         content = { Text(stringResource(R.string.settings_weeks)) },

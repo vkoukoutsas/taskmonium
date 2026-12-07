@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.model
 
 import java.time.LocalDate
+import java.time.temporal.WeekFields
 
 /**
  * GOAL-03 / CUS-11: a goal's history from its stored PERIOD results (GOAL-10): windows reached (or limits kept) in a
@@ -17,6 +18,8 @@ data class GoalHistory(
     val recent: List<RuleResult>,
     /** CUS-11: every day of a daily goal with a result (empty for weekly and monthly goals). */
     val days: Map<LocalDate, DayMark> = emptyMap(),
+    /** REV-23: the week the user chose in Settings, for the month calendar; null = the locale's. */
+    val weekFields: WeekFields? = null,
 ) {
     companion object {
         val EMPTY = GoalHistory(0, 0, 0, 0, emptyList())

@@ -98,7 +98,7 @@ class PersonalGoalsViewModelTest {
             time,
         ),
         achievements,
-        ObserveGoalHistoryUseCase(results),
+        ObserveGoalHistoryUseCase(results, userData),
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =

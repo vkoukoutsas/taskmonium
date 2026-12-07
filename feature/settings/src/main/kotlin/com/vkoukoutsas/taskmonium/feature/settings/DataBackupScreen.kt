@@ -119,7 +119,6 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
         },
         onEvent = viewModel::onEvent,
         snackbar = snackbar,
-        goalHistory = { GoalHistoryRow(enabled = !uiState.busy) },
     )
 }
 
@@ -135,8 +134,6 @@ internal fun DataBackupContent(
     modifier: Modifier = Modifier,
     onExport: () -> Unit = {},
     onImport: () -> Unit = {},
-    /** GOAL-19: the "Recalculate goal history" row (its own view model). */
-    goalHistory: @Composable () -> Unit = {},
     onChooseAutoFolder: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -164,7 +161,9 @@ internal fun DataBackupContent(
             uiState.copies.firstOrNull { it.kind == DatabaseCopyKind.DAMAGED }?.let { damaged ->
                 item { DamagedNotice(damaged) }
             }
+            // REV-24: two ways to keep data, kept apart: the exact database copy (.db) and the portable export (.zip).
             item { SectionHeader(stringResource(R.string.settings_backup_section)) }
+            item { SectionNote(stringResource(R.string.settings_backup_section_note)) }
             item {
                 ListItem(
                     content = { Text(stringResource(R.string.settings_back_up_now)) },
@@ -173,9 +172,6 @@ internal fun DataBackupContent(
                     modifier = Modifier.clickable(enabled = !uiState.busy, onClick = onBackUp),
                 )
             }
-            item { ExportRow(progress = uiState.exportProgress, enabled = !uiState.busy, onExport = onExport) }
-            item { ImportRow(enabled = !uiState.busy, onImport = onImport) }
-            item { goalHistory() }
             item {
                 AutoBackupRow(
                     status = uiState.autoBackup,
@@ -207,6 +203,11 @@ internal fun DataBackupContent(
                     },
                 )
             }
+            item { HorizontalDivider() }
+            item { SectionHeader(stringResource(R.string.settings_export_section)) }
+            item { SectionNote(stringResource(R.string.settings_export_section_note)) }
+            item { ExportRow(progress = uiState.exportProgress, enabled = !uiState.busy, onExport = onExport) }
+            item { ImportRow(enabled = !uiState.busy, onImport = onImport) }
             item { HorizontalDivider() }
             item { SectionHeader(stringResource(R.string.settings_kept_here)) }
             item {
@@ -257,6 +258,17 @@ internal fun DataBackupContent(
             )
         }
     }
+}
+
+/** REV-24: one line under a section header saying what the section's file is for. */
+@Composable
+private fun SectionNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

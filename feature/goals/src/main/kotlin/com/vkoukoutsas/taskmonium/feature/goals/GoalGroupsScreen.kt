@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -143,15 +145,16 @@ private fun GroupDialog(draft: GroupDraft, goals: List<GoalChoice>, onEvent: (Go
                 if (goals.isEmpty()) Text(stringResource(R.string.goals_groups_add_first))
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(goals, key = GoalChoice::uid) { goal ->
+                        val checked = goal.uid in draft.ruleUids
+                        // One focus stop per row (REV-23): the row toggles, the checkbox only shows the state.
                         ListItem(
-                            leadingContent = {
-                                Checkbox(
-                                    checked = goal.uid in draft.ruleUids,
-                                    onCheckedChange = { onEvent(GoalGroupsEvent.Toggle(goal.uid)) },
-                                )
-                            },
+                            leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
                             content = { Text(goal.name) },
-                            modifier = Modifier.clickable { onEvent(GoalGroupsEvent.Toggle(goal.uid)) },
+                            modifier = Modifier.toggleable(
+                                value = checked,
+                                role = Role.Checkbox,
+                                onValueChange = { onEvent(GoalGroupsEvent.Toggle(goal.uid)) },
+                            ),
                         )
                     }
                 }

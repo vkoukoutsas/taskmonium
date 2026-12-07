@@ -1,8 +1,11 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -20,8 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,6 +41,7 @@ import androidx.compose.ui.zIndex
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
 import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
+import kotlinx.coroutines.launch
 
 /**
  * GOAL-15: the shown tab's goals and limits as one list to put in order: drag a row by its handle, or use the "Move
@@ -47,6 +53,7 @@ internal fun ReorderList(items: List<RuleProgressItem>, onSave: (List<Long>) -> 
     val save by rememberUpdatedState(onSave)
     val listState = rememberLazyListState()
     val res = LocalResources.current
+    val scope = rememberCoroutineScope()
     // New progress or names from the view model, but never in the middle of a drag.
     LaunchedEffect(items) { state.update(items) }
 
@@ -81,21 +88,25 @@ internal fun ReorderList(items: List<RuleProgressItem>, onSave: (List<Long>) -> 
                 content = { Text(item.target.name) },
                 supportingContent = { Text(ruleAmountText(item.rule)) },
                 trailingContent = {
-                    Icon(
-                        Icons.Filled.DragHandle,
-                        contentDescription = null,
-                        modifier = Modifier.pointerInput(item.rule.id) {
+                    // REV-23: a 48 dp touch target around the 24 dp icon; near an edge the list scrolls along.
+                    Box(
+                        Modifier.size(HANDLE_SIZE.dp).pointerInput(item.rule.id) {
                             detectDragGestures(
                                 onDragStart = { state.draggedId = item.rule.id },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     state.drag(amount.y, listState)
+                                    val scroll = state.edgeScroll(listState)
+                                    if (scroll != 0f) scope.launch { listState.scrollBy(scroll) }
                                 },
                                 onDragEnd = { state.finish(save) },
                                 onDragCancel = { state.finish(save) },
                             )
                         },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.DragHandle, contentDescription = null)
+                    }
                 },
                 modifier = Modifier
                     .zIndex(if (dragging) 1f else 0f)
@@ -160,6 +171,25 @@ private class ReorderState(initial: List<RuleProgressItem>) {
         }
     }
 
+    /**
+     * How far to scroll the list while the dragged row is within [EDGE_PX] of the top or bottom edge. The drag offset
+     * follows the scroll, so the row stays under the finger.
+     */
+    fun edgeScroll(listState: LazyListState): Float {
+        val info = listState.layoutInfo
+        val row = info.visibleItemsInfo.firstOrNull { it.key == draggedId }
+        val top = (row?.offset ?: 0) + dragOffset
+        val bottom = top + (row?.size ?: 0)
+        val delta = when {
+            row == null -> 0f
+            bottom > info.viewportEndOffset - EDGE_PX -> EDGE_STEP
+            top < info.viewportStartOffset + EDGE_PX -> -EDGE_STEP
+            else -> 0f
+        }
+        dragOffset += delta
+        return delta
+    }
+
     fun finish(onSave: (List<Long>) -> Unit) {
         draggedId = null
         dragOffset = 0f
@@ -174,3 +204,6 @@ private class ReorderState(initial: List<RuleProgressItem>) {
 }
 
 private const val DRAG_ELEVATION = 8
+private const val HANDLE_SIZE = 48
+private const val EDGE_PX = 96f
+private const val EDGE_STEP = 24f

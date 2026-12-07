@@ -8,11 +8,16 @@ import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.Streaks
+import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
 
 /** GOAL-03 / CUS-11 / ACH-05: streaks from stored results. */
 class StreaksTest {
@@ -78,9 +83,24 @@ class StreaksTest {
         val repository = TestRuleResultRepository()
         repository.store((0 until 4).map { day(it, ResultStatus.MET) } + day(0, ResultStatus.MET, uid = "read"), dec1)
 
-        val history = ObserveGoalHistoryUseCase(repository)("walk").first()
+        val history = ObserveGoalHistoryUseCase(repository, TestUserDataRepository())("walk").first()
 
         assertThat(history.current).isEqualTo(4)
         assertThat(history.recent).hasSize(4)
+    }
+
+    @Test
+    fun `the history carries the week start chosen in Settings for the month calendar`() = runTest {
+        val repository = TestRuleResultRepository()
+        repository.store(listOf(day(0, ResultStatus.MET)), dec1)
+        val userData = TestUserDataRepository()
+
+        userData.setWeekStart(WeekStart.ISO)
+        val iso = ObserveGoalHistoryUseCase(repository, userData)("walk").first()
+        assertThat(iso.weekFields?.firstDayOfWeek).isEqualTo(DayOfWeek.MONDAY)
+
+        userData.setWeekStart(WeekStart.LOCALE)
+        val locale = ObserveGoalHistoryUseCase(repository, userData)("walk").first()
+        assertThat(locale.weekFields?.firstDayOfWeek).isEqualTo(WeekFields.of(Locale.getDefault()).firstDayOfWeek)
     }
 }

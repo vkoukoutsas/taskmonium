@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -285,7 +286,14 @@ internal fun GoalsContent(
                 uiState.reordering ->
                     ReorderList(uiState.items, { onEvent(GoalsEvent.SaveOrder(it)) }, Modifier.padding(padding))
 
-                else -> RuleList(uiState, onEvent, actions, notifications, Modifier.padding(padding))
+                // REV-24: pull down to refresh, like the other tabs (not while dragging goals into order).
+                else -> PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = { onEvent(GoalsEvent.Refresh) },
+                    modifier = Modifier.padding(padding),
+                ) {
+                    RuleList(uiState, onEvent, actions, notifications)
+                }
             }
         }
     }

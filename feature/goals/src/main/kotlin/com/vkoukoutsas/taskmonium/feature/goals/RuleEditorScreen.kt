@@ -335,11 +335,8 @@ private fun EditorForm(
             val custom = state.domain == TrackingDomain.CUSTOM
             val res = LocalResources.current
             // Direction C: one line naming every setting, also the folded ones.
-            Text(
-                editorSummary(res, form),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            // No live region (REV-23): it would read the summary again on every keystroke.
+            Text(editorSummary(res, form), style = MaterialTheme.typography.titleMedium)
             history?.let { GoalHistoryCard(it) }
             badges?.let { GoalBadgesCard(it) }
             when (state.domain) {

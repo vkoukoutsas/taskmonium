@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +31,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.model.DayMark
 import com.vkoukoutsas.taskmonium.core.model.MonthCalendar
@@ -46,14 +49,18 @@ import java.util.Locale
  * no result yet), with arrows between the months that have results.
  */
 @Composable
-internal fun MonthCalendarView(days: Map<LocalDate, DayMark>, modifier: Modifier = Modifier) {
+internal fun MonthCalendarView(
+    days: Map<LocalDate, DayMark>,
+    modifier: Modifier = Modifier,
+    weekFields: WeekFields? = null,
+) {
     val first = YearMonth.from(days.keys.min())
     val last = YearMonth.from(days.keys.max())
     var shownText by rememberSaveable { mutableStateOf(last.toString()) }
     val shown = YearMonth.parse(shownText).coerceIn(first, last)
     val locale = currentLocale()
     val res = LocalResources.current
-    val firstDay = WeekFields.of(locale).firstDayOfWeek
+    val firstDay = (weekFields ?: WeekFields.of(locale)).firstDayOfWeek // REV-23: the Settings week start
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { shownText = shown.minusMonths(1).toString() }, enabled = shown > first) {
@@ -89,6 +96,8 @@ internal fun MonthCalendarView(days: Map<LocalDate, DayMark>, modifier: Modifier
                 week.forEach { date -> DayCell(res, date, date?.let(days::get), Modifier.weight(1f)) }
             }
         }
+        // REV-23: reached days are bold, missed ones struck through, not counted ones outlined: not color alone.
+        HistoryLegend(Modifier.padding(top = 4.dp), sampleDays = true)
     }
 }
 
@@ -97,24 +106,48 @@ private fun DayCell(res: Resources, date: LocalDate?, mark: DayMark?, modifier: 
     val colors = MaterialTheme.colorScheme
     Box(modifier.aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
         if (date == null) return@Box
-        val base = Modifier.fillMaxWidth().aspectRatio(1f)
-        val dot = when (mark) {
-            DayMark.REACHED -> base.background(colors.primary, CircleShape)
-            DayMark.MISSED -> base.background(colors.error, CircleShape)
-            DayMark.NOT_COUNTED -> base.border(1.dp, colors.outline, CircleShape)
-            null -> base
-        }
-        val text = when (mark) {
-            DayMark.REACHED -> colors.onPrimary
-            DayMark.MISSED -> colors.onError
-            else -> Color.Unspecified
-        }
-        Box(
-            dot.semantics { contentDescription = dayDescription(res, date, mark) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("${date.dayOfMonth}", style = MaterialTheme.typography.labelSmall, color = text)
-        }
+        DayDot(
+            date.dayOfMonth,
+            mark,
+            Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription = dayDescription(res, date, mark) },
+        )
+    }
+}
+
+/** A day of the legend: the same look as a calendar day, so the legend explains the cells. */
+@Composable
+internal fun SampleDay(kind: MarkKind) {
+    val mark = when (kind) {
+        MarkKind.REACHED -> DayMark.REACHED
+        MarkKind.MISSED -> DayMark.MISSED
+        MarkKind.NEUTRAL -> DayMark.NOT_COUNTED
+    }
+    DayDot(SAMPLE_DAY, mark, Modifier.defaultMinSize(SAMPLE_SIZE.dp, SAMPLE_SIZE.dp))
+}
+
+/** Reached: filled and bold. Missed: red and struck through. Not counted: outlined. No result: plain. */
+@Composable
+private fun DayDot(day: Int, mark: DayMark?, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val dot = when (mark) {
+        DayMark.REACHED -> modifier.background(colors.primary, CircleShape)
+        DayMark.MISSED -> modifier.background(colors.error, CircleShape)
+        DayMark.NOT_COUNTED -> modifier.border(1.dp, colors.outline, CircleShape)
+        null -> modifier
+    }
+    val text = when (mark) {
+        DayMark.REACHED -> colors.onPrimary
+        DayMark.MISSED -> colors.onError
+        else -> Color.Unspecified
+    }
+    Box(dot, contentAlignment = Alignment.Center) {
+        Text(
+            "$day",
+            style = MaterialTheme.typography.labelSmall,
+            color = text,
+            fontWeight = if (mark == DayMark.REACHED) FontWeight.Bold else null,
+            textDecoration = if (mark == DayMark.MISSED) TextDecoration.LineThrough else null,
+        )
     }
 }
 
@@ -156,3 +189,5 @@ private fun YearMonth.coerceIn(min: YearMonth, max: YearMonth): YearMonth = when
 }
 
 private const val DAYS_IN_WEEK = 7
+private const val SAMPLE_DAY = 12
+private const val SAMPLE_SIZE = 28

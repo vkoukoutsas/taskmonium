@@ -289,6 +289,9 @@
         <item quantity="one">Επιτεύχθηκε %1$d από %2$d φορά</item>
         <item quantity="other">Επιτεύχθηκε %1$d από %2$d φορές</item>
     </plurals>
+    <string name="goals_history_legend_reached">Επιτεύχθηκε</string>
+    <string name="goals_history_legend_missed">Χάθηκε</string>
+    <string name="goals_history_legend_neutral">Δεν μετρήθηκε</string>
     <string name="goals_history_strip_description">Τελευταία %1$d: %2$d επιτεύχθηκαν, %3$d χάθηκαν, %4$d δεν μετρήθηκαν</string>
     <string name="goals_calendar_previous_month">Προηγούμενος μήνας</string>
     <string name="goals_calendar_next_month">Επόμενος μήνας</string>

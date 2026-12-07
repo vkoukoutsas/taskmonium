@@ -102,7 +102,10 @@
 
     <string name="settings_export">Εξαγωγή αντιγράφου</string>
     <string name="settings_export_summary">Ο χρόνος οθόνης, οι εφαρμογές, οι κατηγορίες, οι στόχοι και το ημερολόγιο στόχων ως zip με αρχεία CSV και JSON που ανοίγουν σε υπολογιστικό φύλλο και που η Εισαγωγή αντιγράφου διαβάζει σε αυτό ή άλλο τηλέφωνο. Τα δεδομένα άσκησης δεν περιλαμβάνονται ακόμη.</string>
-    <string name="settings_backup_section">Αντίγραφο ασφαλείας</string>
+    <string name="settings_backup_section">Αντίγραφο βάσης (.db)</string>
+    <string name="settings_backup_section_note">Ακριβές αντίγραφο της βάσης δεδομένων. Χρησιμοποιήστε το για να γυρίσετε στην κατάσταση αυτού του τηλεφώνου ή για επαναφορά μετά από επαναφορά εργοστασίου.</string>
+    <string name="settings_export_section">Εξαγωγή και εισαγωγή (.zip)</string>
+    <string name="settings_export_section_note">Φορητό zip με αρχεία CSV και JSON. Χρησιμοποιήστε το για να μεταφέρετε ιστορικό σε άλλο τηλέφωνο ή να το ανοίξετε σε υπολογιστικό φύλλο.</string>
     <string name="settings_back_up_now">Αντίγραφο τώρα</string>
     <string name="settings_back_up_now_summary">Ακριβές αντίγραφο του ιστορικού, των στόχων, του ημερολογίου στόχων, των κατηγοριών και των κρυφών εφαρμογών, αποθηκευμένο όπου επιλέξετε: Λήψεις, cloud ή USB. Οι ρυθμίσεις της εφαρμογής, όπως το θέμα, δεν περιλαμβάνονται.</string>
     <string name="settings_restore_backup">Επαναφορά από αντίγραφο</string>

@@ -118,7 +118,7 @@ class GoalsViewModelTest {
             time,
         ),
         achievements,
-        ObserveGoalHistoryUseCase(results),
+        ObserveGoalHistoryUseCase(results, TestUserDataRepository()),
     )
 
     @Test

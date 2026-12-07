@@ -6,12 +6,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,9 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -42,12 +50,15 @@ internal fun GoalHistoryCard(history: GoalHistory, modifier: Modifier = Modifier
             Text(stringResource(R.string.goals_history_title), style = MaterialTheme.typography.titleSmall)
             Text(streakText(res, history), style = MaterialTheme.typography.bodyLarge)
             Text(reachedText(res, history), style = MaterialTheme.typography.bodyMedium)
-            Row(
+            // REV-23: wraps at large font scales instead of clipping; the marks differ by shape, not only by color.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.semantics { contentDescription = stripDescription(res, history.recent) },
             ) {
-                history.recent.forEach { Dot(it) }
+                history.recent.forEach { DotMark(it.kind()) }
             }
+            HistoryLegend()
             if (history.days.isNotEmpty()) MonthToggle(history)
         }
     }
@@ -60,20 +71,56 @@ private fun MonthToggle(history: GoalHistory) {
     TextButton(onClick = { open = !open }) {
         Text(stringResource(if (open) R.string.goals_history_hide_month else R.string.goals_history_show_month))
     }
-    if (open) MonthCalendarView(history.days)
+    if (open) MonthCalendarView(history.days, weekFields = history.weekFields)
+}
+
+/** REV-23: what a mark in the strip or the month calendar means, without relying on color alone. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HistoryLegend(modifier: Modifier = Modifier, sampleDays: Boolean = false) {
+    FlowRow(
+        modifier.clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LegendItem(MarkKind.REACHED, R.string.goals_history_legend_reached, sampleDays)
+        LegendItem(MarkKind.MISSED, R.string.goals_history_legend_missed, sampleDays)
+        LegendItem(MarkKind.NEUTRAL, R.string.goals_history_legend_neutral, sampleDays)
+    }
 }
 
 @Composable
-private fun Dot(result: RuleResult) {
-    val colors = MaterialTheme.colorScheme
-    val shape = CircleShape
-    val base = Modifier.size(DOT_SIZE.dp)
-    val dot = when {
-        result.isSuccess -> base.background(colors.primary, shape)
-        Streaks.isNeutral(result.status) -> base.border(1.dp, colors.outline, shape)
-        else -> base.background(colors.error, shape)
+private fun LegendItem(kind: MarkKind, label: Int, sampleDay: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (sampleDay) SampleDay(kind) else DotMark(kind)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
     }
-    Box(dot)
+}
+
+internal enum class MarkKind { REACHED, MISSED, NEUTRAL }
+
+private fun RuleResult.kind(): MarkKind = when {
+    isSuccess -> MarkKind.REACHED
+    Streaks.isNeutral(status) -> MarkKind.NEUTRAL
+    else -> MarkKind.MISSED
+}
+
+/** Reached: filled with a check. Missed: red with a cross. Paused, not running or no data: an empty outline. */
+@Composable
+private fun DotMark(kind: MarkKind) {
+    val colors = MaterialTheme.colorScheme
+    val base = Modifier.size(DOT_SIZE.dp)
+    when (kind) {
+        MarkKind.REACHED -> Box(base.background(colors.primary, CircleShape), Alignment.Center) {
+            Icon(Icons.Filled.Check, null, Modifier.size(MARK_SIZE.dp), tint = colors.onPrimary)
+        }
+
+        MarkKind.MISSED -> Box(base.background(colors.error, CircleShape), Alignment.Center) {
+            Icon(Icons.Filled.Close, null, Modifier.size(MARK_SIZE.dp), tint = colors.onError)
+        }
+
+        MarkKind.NEUTRAL -> Box(base.border(1.dp, colors.outline, CircleShape))
+    }
 }
 
 /** "4 in a row · best 12"; "No streak yet". */
@@ -103,4 +150,5 @@ internal fun stripDescription(res: Resources, recent: List<RuleResult>): String 
     return res.getString(R.string.goals_history_strip_description, recent.size, reached, missed, neutral)
 }
 
-private const val DOT_SIZE = 14
+private const val DOT_SIZE = 16
+private const val MARK_SIZE = 12

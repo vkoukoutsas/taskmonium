@@ -102,7 +102,10 @@
 
     <string name="settings_export">Export backup</string>
     <string name="settings_export_summary">Your screen time, apps, categories, goals and goal log as a zip of CSV and JSON files that a spreadsheet can open, and Import backup reads on this or another phone. Fitness data is not included yet.</string>
-    <string name="settings_backup_section">Backup</string>
+    <string name="settings_backup_section">Database backup (.db)</string>
+    <string name="settings_backup_section_note">An exact copy of the database. Use it to go back to how everything was on this phone, or to restore after a reset.</string>
+    <string name="settings_export_section">Export and import (.zip)</string>
+    <string name="settings_export_section_note">A portable zip of CSV and JSON files. Use it to move history to another phone or to open it in a spreadsheet.</string>
     <string name="settings_back_up_now">Back up now</string>
     <string name="settings_back_up_now_summary">An exact copy of your history, goals, goal log, categories and hidden apps, saved where you choose: Downloads, a cloud drive or a USB stick. App settings such as the theme are not included.</string>
     <string name="settings_restore_backup">Restore from a backup</string>

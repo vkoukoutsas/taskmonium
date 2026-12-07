@@ -7,6 +7,8 @@ import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.DefaultCategories
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -15,6 +17,8 @@ import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +32,7 @@ class CategoriesViewModelTest {
     private val today = LocalDate.of(2026, 11, 30)
     private val usage = TestUsageRepository()
     private val categories = TestCategoryRepository()
+    private val userData = TestUserDataRepository()
     private val time = object : TimeSource {
         override fun nowMillis() = at(today, 15)
         override fun zone(): ZoneId = this@CategoriesViewModelTest.zone
@@ -40,7 +45,7 @@ class CategoriesViewModelTest {
         handle,
         usage,
         categories,
-        TestUserDataRepository(),
+        userData,
         ObserveClockUseCase(usage, time),
         time,
     )
@@ -137,6 +142,71 @@ class CategoriesViewModelTest {
             val state = awaitItem() as CategoriesUiState.Success
             assertThat(state.categories.map { it.name }).containsExactly("Social", "German learning").inOrder()
         }
+    }
+
+    @Test
+    fun `without usage access the screen says so, like the Apps view, and recovers once granted`() = runTest {
+        usage.usageAccess = false
+        val vm = viewModel()
+        vm.uiState.test {
+            assertThat(awaitItem()).isEqualTo(CategoriesUiState.NoUsageAccess)
+
+            usage.usageAccess = true
+            vm.onEvent(CategoriesEvent.Resumed)
+            var state = awaitItem()
+            while (state !is CategoriesUiState.Success) state = awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(usage.refreshCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `refresh runs once even when pulled twice and does not run without access`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        usage.refreshGate = gate
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitItem()
+            vm.onEvent(CategoriesEvent.Refresh)
+            vm.onEvent(CategoriesEvent.Refresh)
+            assertThat((awaitItem() as CategoriesUiState.Success).isRefreshing).isTrue()
+            gate.complete(Unit)
+            assertThat((awaitItem() as CategoriesUiState.Success).isRefreshing).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(usage.refreshCount).isEqualTo(1)
+
+        usage.usageAccess = false
+        viewModel().onEvent(CategoriesEvent.Refresh)
+        assertThat(usage.refreshCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `the device filter shows an imported phone, is saved, and chips appear only with another phone`() = runTest {
+        categories.setCategories(listOf(social))
+        usage.setApps(listOf(TrackedApp("insta", "Instagram", categoryId = 1)))
+        usage.setSessions(listOf(session("insta", today, 9, 30)))
+        val vm = viewModel()
+        vm.uiState.test {
+            val alone = awaitItem() as CategoriesUiState.Success
+            assertThat(alone.devices.isShown).isFalse()
+            assertThat(alone.devices.filter).isEqualTo(DeviceFilter.ThisPhone)
+
+            usage.deviceSessions.value = mapOf("pixel9" to listOf(session("insta", today, 9, 45)))
+            usage.otherDevices.value = listOf(DeviceInfo("pixel9", "Pixel 9"))
+            var shown = awaitItem() as CategoriesUiState.Success
+            while (!shown.devices.isShown) shown = awaitItem() as CategoriesUiState.Success
+            assertThat(shown.groups.first().foregroundMillis).isEqualTo(30 * MIN) // this phone only, as before
+
+            vm.onEvent(CategoriesEvent.SelectDevices(DeviceFilter.Device("pixel9")))
+            val pixel = DeviceFilter.Device("pixel9")
+            var other = awaitItem() as CategoriesUiState.Success
+            while (other.devices.filter != pixel) other = awaitItem() as CategoriesUiState.Success
+            assertThat(other.groups.first().foregroundMillis).isEqualTo(45 * MIN)
+            cancelAndIgnoreRemainingEvents()
+        }
+        // The choice is shared with the Apps view and the next visit.
+        assertThat(userData.userPreferences.first().deviceFilter).isEqualTo(DeviceFilter.Device("pixel9"))
     }
 
     private companion object {
