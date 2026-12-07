@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.room.Room
 import com.vkoukoutsas.taskmonium.core.database.SensitiveHealthDatabase
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
+import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
@@ -77,4 +79,8 @@ internal object DatabaseModule {
     @Provides fun providesImportDao(db: TaskmoniumDatabase): ImportDao = db.importDao()
 
     @Provides fun providesRuleResultDao(db: TaskmoniumDatabase): RuleResultDao = db.ruleResultDao()
+
+    @Provides fun providesAchievementDao(db: TaskmoniumDatabase): AchievementDao = db.achievementDao()
+
+    @Provides fun providesGoalGroupDao(db: TaskmoniumDatabase): GoalGroupDao = db.goalGroupDao()
 }

@@ -309,6 +309,43 @@ val MIGRATION_10_11 = object : Migration(10, 11) {
     }
 }
 
+/**
+ * 11 -> 12 (ACH-01 / ACH-07): the empty `achievements` table (unique per kind, goal, scope and threshold; "none" is an
+ * empty string so the unique index holds), and the empty `goal_groups` and `goal_group_members` tables. Additive.
+ */
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `achievements` (`uid` TEXT NOT NULL, `kind` TEXT NOT NULL,
+                `rule_uid` TEXT NOT NULL, `rule_name` TEXT, `scope` TEXT NOT NULL, `scope_ref` TEXT NOT NULL,
+                `scope_name` TEXT, `threshold` INTEGER NOT NULL, `earned_day` INTEGER NOT NULL,
+                `earned_at_ms` INTEGER NOT NULL, `source` TEXT NOT NULL, `celebrated` INTEGER NOT NULL,
+                PRIMARY KEY(`uid`))
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_achievements_key` ON `achievements` " +
+                "(`kind`, `rule_uid`, `scope`, `scope_ref`, `threshold`)",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `goal_groups` (`uid` TEXT NOT NULL, `name` TEXT NOT NULL, `icon` TEXT, " +
+                "`created_at_ms` INTEGER NOT NULL, PRIMARY KEY(`uid`))",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `goal_group_members` (`group_uid` TEXT NOT NULL, `rule_uid` TEXT NOT NULL,
+                PRIMARY KEY(`group_uid`, `rule_uid`),
+                FOREIGN KEY(`group_uid`) REFERENCES `goal_groups`(`uid`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`rule_uid`) REFERENCES `usage_rules`(`uid`) ON UPDATE NO ACTION ON DELETE CASCADE)
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_goal_group_members_rule` ON `goal_group_members` (`rule_uid`)",
+        )
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -321,4 +358,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_8_9,
     MIGRATION_9_10,
     MIGRATION_10_11,
+    MIGRATION_11_12,
 )

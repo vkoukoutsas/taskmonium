@@ -60,6 +60,8 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     private val fitnessRepository: FitnessRepository,
     private val results: RuleResultRepository,
     private val timeSource: TimeSource,
+    /** ACH-02 / ACH-03: earned from the results after each run that stored any; null in tests that don't need it. */
+    private val earnAchievements: EarnAchievementsUseCase? = null,
 ) {
     private val mutex = Mutex()
     private val progressFlow = MutableStateFlow<ResultsProgress?>(null)
@@ -68,12 +70,17 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     val progress: StateFlow<ResultsProgress?> = progressFlow.asStateFlow()
 
     /** Stores every window that became final since the last run. Returns how many days were worked through. */
-    suspend operator fun invoke(): Int = mutex.withLock { run(recalc = false) }
+    suspend operator fun invoke(): Int = mutex.withLock { run(recalc = false).also { earn(it) } }
 
     /** GOAL-19: works out the whole history again with today's definitions and replaces the stored results. */
     suspend fun recalculate(): Int = mutex.withLock {
         results.resetCursor()
-        run(recalc = true)
+        run(recalc = true).also { earn(it) }
+    }
+
+    /** A1: a recalculation can add achievements, never remove them. */
+    private suspend fun earn(days: Int) {
+        if (days > 0) earnAchievements?.invoke()
     }
 
     private suspend fun run(recalc: Boolean): Int {

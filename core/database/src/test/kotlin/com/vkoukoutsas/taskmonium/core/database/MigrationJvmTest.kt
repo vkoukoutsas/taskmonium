@@ -7,7 +7,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
@@ -31,6 +34,7 @@ import java.time.LocalDate
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
+@Suppress("LargeClass") // one test per schema step, sharing the same helpers
 class MigrationJvmTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var file: File
@@ -477,6 +481,81 @@ class MigrationJvmTest {
         }
     }
 
+    /** ACH-01 / ACH-07: goals and results are kept; achievements and groups start empty and behave as designed. */
+    @Test
+    @Suppress("LongMethod") // one upgrade, checked table by table
+    fun `11 to 12 keeps goals and results and adds achievements and goal groups`() = runTest {
+        createVersion(11) { db ->
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "CUSTOM")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 1)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 1)
+                    put("period_type", "WEEK")
+                    put("metric", "CUSTOM_COUNT")
+                    put("repeat_unit", "DAY")
+                    put("repeat_count", 5)
+                    put("created_at_ms", 42)
+                },
+            )
+            db.insertOrThrow(
+                "rule_results",
+                null,
+                ContentValues().apply {
+                    put("rule_uid", "u-1")
+                    put("unit", "DAY")
+                    put("window_start_day", 20_000)
+                    put("window_end_day", 20_000)
+                    put("status", "MET")
+                    put("amount", 1)
+                    put("target", 1)
+                    put("definition", "{}")
+                    put("source", "BACKFILL")
+                    put("computed_at_ms", 1)
+                },
+            )
+        }
+        withMigratedRoom { room ->
+            val rule = room.usageRuleDao().all().single()
+            assertThat(rule.repeatUnit).isEqualTo("DAY")
+            assertThat(rule.repeatCount).isEqualTo(5)
+            assertThat(rule.createdAtMs).isEqualTo(42)
+            assertThat(room.ruleResultDao().all().single().status).isEqualTo("MET")
+
+            // Achievements: earned once (A1), also when "none" is part of the key.
+            val achievements = room.achievementDao()
+            assertThat(achievements.all()).isEmpty()
+            val perfectDays = achievement("a-1", kind = "PERFECT_DAYS", ruleUid = "", scope = "TOTAL")
+            val completions = achievement("a-2", kind = "COMPLETIONS", ruleUid = "u-1", scope = "RULE")
+            assertThat(achievements.insertNew(listOf(perfectDays, completions))).doesNotContain(-1L)
+            assertThat(achievements.insertNew(listOf(perfectDays.copy(uid = "a-3")))).containsExactly(-1L)
+            assertThat(achievements.all().map { it.uid }).containsExactly("a-1", "a-2")
+            assertThat(achievements.uncelebrated()).hasSize(2)
+            achievements.markCelebrated(listOf("a-1"))
+            assertThat(achievements.uncelebrated().map { it.uid }).containsExactly("a-2")
+
+            // Groups: members cascade with the group and with the goal; achievements outlive the goal.
+            val groups = room.goalGroupDao()
+            groups.saveGroup(
+                GoalGroupEntity("g-1", "Morning routine", null, 1),
+                listOf(GoalGroupMemberEntity("g-1", "u-1")),
+            )
+            assertThat(groups.observeMembers().first().single().ruleUid).isEqualTo("u-1")
+            room.usageRuleDao().deleteWithEntries(1)
+            assertThat(groups.observeMembers().first()).isEmpty()
+            assertThat(groups.observeGroups().first().single().name).isEqualTo("Morning routine")
+            assertThat(achievements.all()).hasSize(2)
+            groups.deleteGroup("g-1")
+            assertThat(groups.observeGroups().first()).isEmpty()
+        }
+    }
+
     @Test
     fun `a v1 database migrates through every version to the latest`() = runTest {
         createV1 { db ->
@@ -518,6 +597,21 @@ class MigrationJvmTest {
         definition = "{}",
         source = "FINAL",
         computedAtMs = 1,
+    )
+
+    private fun achievement(uid: String, kind: String, ruleUid: String, scope: String) = AchievementEntity(
+        uid = uid,
+        kind = kind,
+        ruleUid = ruleUid,
+        ruleName = null,
+        scope = scope,
+        scopeRef = "",
+        scopeName = null,
+        threshold = 1,
+        earnedDay = 20_000,
+        earnedAtMs = 1,
+        source = "BACKFILL",
+        celebrated = false,
     )
 
     private fun createV1(populate: (SQLiteDatabase) -> Unit) = createVersion(1, populate)

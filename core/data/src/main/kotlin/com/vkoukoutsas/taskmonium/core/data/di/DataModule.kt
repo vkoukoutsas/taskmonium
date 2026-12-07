@@ -13,20 +13,24 @@ import com.vkoukoutsas.taskmonium.core.data.fitness.CatalogImporter
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthStore
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthTypeImporter
 import com.vkoukoutsas.taskmonium.core.data.fitness.RoomHealthStore
+import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultAchievementRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultAppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultCategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultFitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultGoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultNotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUserDataRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.LocalDatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
@@ -63,6 +67,10 @@ internal abstract class DataModule {
     @Binds abstract fun bindsGoalEntryRepository(impl: DefaultGoalEntryRepository): GoalEntryRepository
 
     @Binds abstract fun bindsRuleResultRepository(impl: DefaultRuleResultRepository): RuleResultRepository
+
+    @Binds abstract fun bindsAchievementRepository(impl: DefaultAchievementRepository): AchievementRepository
+
+    @Binds abstract fun bindsGoalGroupRepository(impl: DefaultGoalGroupRepository): GoalGroupRepository
 
     @Binds abstract fun bindsDiagnosticsRepository(impl: LocalDiagnosticsRepository): DiagnosticsRepository
 

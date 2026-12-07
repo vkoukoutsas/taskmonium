@@ -6,6 +6,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_10_11
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_11_12
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
@@ -66,7 +67,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            11,
+            12,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -78,7 +79,12 @@ class MigrationTest {
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
+            MIGRATION_11_12,
         ).use { db ->
+            db.query("SELECT (SELECT COUNT(*) FROM achievements) + (SELECT COUNT(*) FROM goal_groups)").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0)) // v12 (ACH-01, ACH-07): nothing earned or grouped yet
+            }
             db.query("SELECT repeat_unit IS NULL, created_at_ms IS NULL FROM usage_rules").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0)) // v11 (GOAL-10): older goals have no repeat count

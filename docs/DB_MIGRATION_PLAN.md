@@ -18,6 +18,7 @@ Version numbers are provisional: whichever bundle lands first takes v7. Each ste
 | 1b | `health_sensitive.db` (new) | v1 | Cycle tracking and sexual activity, kept out of Android backup (H4) | None: a new file; export of its schema from v1 |
 | 2a | `taskmonium.db` | v10 (done, 2026-12-07) | Combined goals first: `usage_rules.part_only` and table `rule_parts(combined_uid, part_uid, position)` with cascading FKs to `usage_rules.uid` (`MIGRATION_9_10`, CMB-01) | Low: `ADD COLUMN` with a default and `CREATE TABLE` |
 | 2b | `taskmonium.db` | v11 (done, 2026-12-07) | Stored results: table `rule_results` (amount/target INTEGER in base units, A-GOAL-1) and `usage_rules.repeat_unit`, `repeat_count`, `created_at_ms` (`MIGRATION_10_11`, GOAL-10); the backfill is `FinalizeRuleResultsUseCase` | Low: nullable `ADD COLUMN` and `CREATE TABLE` |
+| 2c | `taskmonium.db` | v12 (done, 2026-12-07) | Achievements and goal groups: tables `achievements` (unique on kind, rule_uid, scope, scope_ref, threshold; '' for none, A-ACH-1), `goal_groups` and `goal_group_members` (FKs cascading to `goal_groups.uid` and `usage_rules.uid`) (`MIGRATION_11_12`, ACH-01, ACH-07) | Low: `CREATE TABLE` only |
 | 2 | `taskmonium.db` | v8 (now v12+) | Goals: combined parts, repeat counts, `created_at`, stored results, achievements, goal groups | Low: new tables and nullable/defaulted columns; the backfill is app code, not SQL |
 
 Decisions used (2026-12-06): H1 no raw samples (summaries only); H2 GPS routes stored when available; H3 no medical
