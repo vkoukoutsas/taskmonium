@@ -11,7 +11,9 @@ import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.model.ImportCounts
 import com.vkoukoutsas.taskmonium.core.model.ImportException
 import com.vkoukoutsas.taskmonium.core.model.ImportPreview
@@ -55,6 +57,7 @@ internal class ZipImportRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val appDao: AppDao,
     private val sessionDao: UsageSessionDao,
+    private val privacyDao: PrivacyDao,
     private val ingestor: UsageIngestor,
     private val device: ExportDevice,
     private val time: TimeSource,
@@ -66,18 +69,19 @@ internal class ZipImportRepository @Inject constructor(
 
     override suspend fun preview(uri: Uri): ImportPreview = withContext(io) {
         staged = null
-        val archive = read(uri)
+        val read = read(uri)
+        val archive = LocalPolicies(privacyDao.policies()).apply(read)
         val local = localState(archive)
         val asThisPhone = ImportPlanner(archive, local, ImportSource.THIS_PHONE)
         val known = asThisPhone.knownSource()
         val manifest = archive.manifest
-        staged = archive
+        staged = read
         ImportPreview(
             sourceLabel = manifest.sourceDevice.label,
             exportedAtMillis = Instant.parse(manifest.exportedAt).toEpochMilli(),
             firstDay = manifest.range?.firstDay?.let(LocalDate::parse),
             lastDay = manifest.range?.lastDay?.let(LocalDate::parse),
-            sessionsInFile = archive.sessions.size,
+            sessionsInFile = read.sessions.size,
             knownSource = known,
             suggestedSource = known ?: if (device.model.isNotEmpty() && manifest.sourceDevice.model == device.model) {
                 ImportSource.THIS_PHONE
@@ -90,13 +94,14 @@ internal class ZipImportRepository @Inject constructor(
     }
 
     override suspend fun importPreviewed(source: ImportSource): ImportCounts = withContext(io) {
-        val archive = staged ?: throw ImportException("Choose the file again.")
+        val pending = staged ?: throw ImportException("Choose the file again.")
         try {
             ingestor.exclusive {
-                // Planned again under the lock: the data may have changed since the preview.
+                // Planned again under the lock: the data or a tracking policy may have changed since the preview.
+                val archive = LocalPolicies(privacyDao.policies()).apply(pending)
                 val local = localState(archive)
                 val plan = ImportPlanner(archive, local, source).plan()
-                val outcome = importDao.apply(plan.batch)
+                val outcome = importDao.apply(plan.batch.copy(retainedTotals = retainedTotals(archive)))
                 staged = null
                 plan.counts.copy(
                     sessionsAdded = outcome.sessionsAdded,
@@ -111,6 +116,12 @@ internal class ZipImportRepository @Inject constructor(
             throw ImportException("The import could not be saved, so nothing was changed.", e)
         }
     }
+
+    /** DNT-09: kept daily totals, one row per app and day (several phones' totals of a day add up). */
+    private fun retainedTotals(archive: ExportArchive): List<RetainedDailyTotalEntity> =
+        archive.untrackedDaily.groupBy { it.packageName to it.day }.map { (key, rows) ->
+            RetainedDailyTotalEntity(key.first, key.second.toEpochDay(), rows.sumOf { it.foregroundMs })
+        }
 
     override fun discard() {
         staged = null

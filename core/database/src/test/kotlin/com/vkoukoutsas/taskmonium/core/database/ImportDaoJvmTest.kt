@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -44,6 +45,18 @@ class ImportDaoJvmTest {
 
     @After
     fun tearDown() = db.close()
+
+    @Test
+    fun `DNT-09 kept daily totals are added once, a day this phone has stays`() = runTest {
+        db.privacyDao().upsertTotals(listOf(RetainedDailyTotalEntity("game", 5, 100)))
+        val batch = ImportBatch(
+            retainedTotals = listOf(RetainedDailyTotalEntity("game", 5, 999), RetainedDailyTotalEntity("game", 6, 50)),
+        )
+        db.importDao().apply(batch)
+        db.importDao().apply(batch)
+        assertThat(db.privacyDao().allTotals().map { it.dayEpoch to it.foregroundMs })
+            .containsExactly(5L to 100L, 6L to 50L).inOrder()
+    }
 
     @Test
     fun `another phone's sessions are stored once and never shown or rebuilt as this phone's`() = runTest {

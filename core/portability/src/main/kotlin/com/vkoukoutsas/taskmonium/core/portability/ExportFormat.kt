@@ -22,6 +22,11 @@ object ExportFormat {
     const val RULE_RESULTS = "rule_results.csv"
     const val ACHIEVEMENTS = "achievements.json"
     const val GOAL_GROUPS = "goal_groups.json"
+
+    /** Additive in v1 (Â§7, DNT-09): tracking policies and kept daily totals of not-tracked apps. */
+    const val UNTRACKED = "untracked.json"
+    const val UNTRACKED_DAILY = "untracked_daily.csv"
+    val UNTRACKED_DAILY_COLUMNS = listOf("device_id", "package_name", "day", "foreground_ms")
     const val SESSIONS_DIR = "sessions/"
 
     val SESSION_COLUMNS = listOf("device_id", "package_name", "start_ms", "end_ms", "day")

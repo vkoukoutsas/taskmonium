@@ -132,7 +132,7 @@ Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-001
 | DNT-07 | Track again from the time of confirmation; preserve retained daily totals for the earlier part of the day | No OS backfill, no restored pre-cutoff detailed history during recompute/import and no overlap with retained totals | P1 | M | M2 | ✓ (policy row kept as TRACKED with its cutoff; sessions clipped to start there; A-DNT-3) |
 | DNT-08 | Show Other roll-up and per-app daily totals from the reduce-detail mode | Calendar totals include Other; app/category rules exclude it; total-time rules include it for daily periods. No sessions or opens in Other | P1 | M | M2 | ✓ |
 | DNT-10 | Rolling 24 h / 48 h keeps tracked headline, comparison and chart exact; show Other estimate separately | Other labelled approximate whole recorded days, no hourly bars for it. Calendar roll-ups use recorded dates | P1 | M | M2 | ✓ |
-| DNT-09 | Enforce local privacy policy before export, import and mirror commits | Archives include only permitted reduced totals/policy metadata; import never revives detail across a local cutoff or totals under exclude-all; rewrite every affected mirror month | P1 | M | M4 | ☐ |
+| DNT-09 | Enforce local privacy policy before export, import and mirror commits | Archives include only permitted reduced totals/policy metadata; import never revives detail across a local cutoff or totals under exclude-all; rewrite every affected mirror month | P1 | M | M4 | ✓ (mirror n/a until it exists, A-DNT-12) |
 
 ## CAT: Categories (feature:categories, CategoryRepository, GetCategoryUsageUseCase)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |

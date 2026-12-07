@@ -197,6 +197,18 @@ data class ExportedGoalGroup(
     val ruleUids: List<String> = emptyList(),
 )
 
+/** DNT-09: an app whose detail the exporting phone no longer stores, and since when ([effectiveAt], an instant). */
+@Serializable
+data class ExportedTrackingPolicy(
+    val packageName: String,
+    /** DAILY_TOTALS, EXCLUDE or TRACKED (tracked again, no detail before [effectiveAt]). */
+    val mode: String,
+    val effectiveAt: String,
+)
+
+/** DNT-09: one kept daily total ("Other") of a not-tracked app on a recorded day. */
+data class UntrackedDayRow(val deviceId: String, val packageName: String, val day: LocalDate, val foregroundMs: Long)
+
 /** Everything a valid archive holds, after [ArchiveReader] has checked it. */
 data class ExportArchive(
     val manifest: Manifest,
@@ -208,4 +220,6 @@ data class ExportArchive(
     val ruleResults: List<RuleResultRow> = emptyList(),
     val achievements: List<ExportedAchievement> = emptyList(),
     val goalGroups: List<ExportedGoalGroup> = emptyList(),
+    val untracked: List<ExportedTrackingPolicy> = emptyList(),
+    val untrackedDaily: List<UntrackedDayRow> = emptyList(),
 )

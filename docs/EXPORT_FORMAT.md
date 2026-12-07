@@ -312,17 +312,23 @@ s["minutes"] = (s.end_ms - s.start_ms) / 60000
 s.groupby(["day", "package_name"]).minutes.sum()
 ```
 
-## Not-tracked apps (planned, not in version 1)
-Do-not-track is not implemented yet, so version 1 has none of this. When it ships, it is an additive change:
-- Filter detail and metadata for every protected history interval before exporting. Retained daily totals can be
-  omitted at the user's choice. Exclude-all periods contribute no usage data. After Track again, only detail from
-  the confirmed cutoff onward can be exported. See [Do-not-track](features/do-not-track.md).
-- `untracked.json` (optional): DATA-04 must define mode and effective cutoff alongside package identity. Preview
-  imported policy changes and preserve local protection. Reduce matching incoming sessions only where the
-  applicable policy permits daily totals.
-- `untracked_daily.csv` (optional): `device_id,package_name,day,foreground_ms`, one row per not-tracked app per day.
-  Identity key (`device_id`, `package_name`, `day`). Readers show these as an "Other" group.
+## Not-tracked apps (DNT-09, additive in version 1)
+Written only when the user stopped tracking at least one app; readers that don't know them ignore them (Â§7).
+- `untracked.json`: `[{"packageName", "mode", "effectiveAt"}]`, sorted by package. `mode` is `DAILY_TOTALS`
+  (only time per day kept), `EXCLUDE` (nothing kept) or `TRACKED` (tracked again; no detail before `effectiveAt`,
+  an ISO-8601 UTC instant).
+- `untracked_daily.csv`: `device_id,package_name,day,foreground_ms`, one row per kept app per recorded day, sorted by
+  day, device and package. Identity key (`device_id`, `package_name`, `day`); `foreground_ms` is 0..25 h. Readers
+  show these as an "Other" group. Kept totals of `EXCLUDE` apps are never written.
 
+Export never writes a session that a local policy protects (any session of a `DAILY_TOTALS`/`EXCLUDE` app, or one
+of a `TRACKED` app starting before its cutoff), whatever is stored.
+
+Import applies **this phone's** policies first, to the preview too: such sessions, the app rows and app goals of
+not-tracked apps (with their results, entries, group memberships and combined-goal links) are dropped, and kept
+totals of excluded apps are dropped. Kept totals are added per app and day (several phones' totals of a day add up);
+a day this phone already has for the app stays. The file's own `untracked.json` is not applied: a policy changes
+only through the app's own confirmation (A-DNT-10).
 ## Open questions
 - Store the UTC offset per session (exact local time-of-day across time-zone travel)? It would be an appended CSV
   column, so additive.
@@ -336,4 +342,4 @@ Do-not-track is not implemented yet, so version 1 has none of this. When it ship
 - Validation and bounds: §6.1. Changing the meaning of an existing field needs a new `formatVersion` (§7).
 - Import (DATA-08, 2026-12-07): §6.2. Covered by `ImportPlannerTest` (this phone, aliases, another phone's newer and
   older exports, categories, apps, goals) and `ImportDaoJvmTest` (idempotent writes, windows, per-device starts).
-  Still to add: local privacy cutoffs (with do-not-track) and golden multi-device fixtures.
+  Local privacy cutoffs: `ArchiveExporterTest` (DNT-09). Still to add: golden multi-device fixtures.

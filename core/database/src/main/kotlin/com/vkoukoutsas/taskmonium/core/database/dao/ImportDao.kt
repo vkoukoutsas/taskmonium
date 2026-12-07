@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
@@ -60,6 +61,7 @@ interface ImportDao {
         batch.ruleParts.forEach { insertRulePartIfBothExist(it.combinedUid, it.partUid, it.position) }
         val entriesAdded = insertGoalEntries(batch.goalEntries).count { it != NOT_INSERTED }
         applyAchievementData(batch)
+        insertRetainedTotals(batch.retainedTotals)
         return ImportOutcome(sessionsAdded, removed, categoriesAdded, appsAdded, rulesAdded, entriesAdded)
     }
 
@@ -150,6 +152,9 @@ interface ImportDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRuleResults(results: List<RuleResultEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRetainedTotals(totals: List<RetainedDailyTotalEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAchievement(achievement: AchievementEntity): Long

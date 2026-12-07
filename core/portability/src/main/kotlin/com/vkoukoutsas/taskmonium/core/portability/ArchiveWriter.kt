@@ -89,6 +89,21 @@ class ArchiveWriter(out: OutputStream) : Closeable {
         groups.sortedBy { it.uid }.map { it.copy(ruleUids = it.ruleUids.sorted()) },
     )
 
+    /** DNT-09: policies, sorted by package. */
+    fun writeUntracked(policies: List<ExportedTrackingPolicy>) = writeJson(
+        ExportFormat.UNTRACKED,
+        ListSerializer(ExportedTrackingPolicy.serializer()),
+        policies.sortedBy { it.packageName },
+    )
+
+    /** DNT-09: kept daily totals, sorted by day, device and package. */
+    fun writeUntrackedDaily(rows: List<UntrackedDayRow>) {
+        val sorted = rows.sortedWith(compareBy({ it.day }, { it.deviceId }, { it.packageName }))
+        writeCsv(ExportFormat.UNTRACKED_DAILY, ExportFormat.UNTRACKED_DAILY_COLUMNS, sorted) {
+            listOf(it.deviceId, it.packageName, it.day.toString(), it.foregroundMs.toString())
+        }
+    }
+
     /** Writes the manifest, listing every file written before, and ends the zip. Returns the manifest written. */
     fun finish(manifest: Manifest): Manifest {
         check(!finished) { "Archive already finished" }

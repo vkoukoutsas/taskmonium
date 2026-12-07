@@ -7,6 +7,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Backups respect apps you stopped tracking:** exports leave out anything you asked not to keep and include the
+  daily totals you kept; importing an older backup never brings back detail of those apps (DNT-09).
+
 - **Other:** time kept for apps you stopped tracking shows as one "Other" row on Today, with each app's time when
   you open it. It counts in day, week, month and year totals and in total screen-time goals, not in app or category
   goals. In 24 h and 48 h it shows apart, as an estimate from whole days (DNT-08, DNT-10).

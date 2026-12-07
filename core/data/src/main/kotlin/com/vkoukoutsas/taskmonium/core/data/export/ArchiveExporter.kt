@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
@@ -16,8 +17,10 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -33,6 +36,7 @@ import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
 import com.vkoukoutsas.taskmonium.core.portability.ExportedCategory
 import com.vkoukoutsas.taskmonium.core.portability.ExportedGoalGroup
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
+import com.vkoukoutsas.taskmonium.core.portability.ExportedTrackingPolicy
 import com.vkoukoutsas.taskmonium.core.portability.GoalEntryRow
 import com.vkoukoutsas.taskmonium.core.portability.Manifest
 import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
@@ -40,6 +44,7 @@ import com.vkoukoutsas.taskmonium.core.portability.RuleResultRow
 import com.vkoukoutsas.taskmonium.core.portability.RuleTarget
 import com.vkoukoutsas.taskmonium.core.portability.SessionRow
 import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
+import com.vkoukoutsas.taskmonium.core.portability.UntrackedDayRow
 import com.vkoukoutsas.taskmonium.core.portability.formatArgbColor
 import java.io.OutputStream
 import java.time.DayOfWeek
@@ -64,6 +69,8 @@ internal interface ExportSource {
     suspend fun achievements(): List<AchievementEntity> = emptyList()
     suspend fun goalGroups(): List<GoalGroupEntity> = emptyList()
     suspend fun goalGroupMembers(): List<GoalGroupMemberEntity> = emptyList()
+    suspend fun trackingPolicies(): List<TrackingPolicyEntity> = emptyList()
+    suspend fun retainedTotals(): List<RetainedDailyTotalEntity> = emptyList()
 }
 
 @Suppress("TooManyFunctions") // one read per table the export holds
@@ -77,6 +84,7 @@ internal class RoomExportSource @Inject constructor(
     private val resultDao: RuleResultDao,
     private val achievementDao: AchievementDao,
     private val groupDao: GoalGroupDao,
+    private val privacyDao: PrivacyDao,
 ) : ExportSource {
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
@@ -91,6 +99,8 @@ internal class RoomExportSource @Inject constructor(
     override suspend fun achievements() = achievementDao.all()
     override suspend fun goalGroups() = groupDao.allGroups()
     override suspend fun goalGroupMembers() = groupDao.allMembers()
+    override suspend fun trackingPolicies() = privacyDao.policies()
+    override suspend fun retainedTotals() = privacyDao.allTotals()
 }
 
 /** Who wrote the export: this phone and app. */
@@ -127,6 +137,8 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         val bounds = source.dayBounds()
         val months = months(bounds)
         val total = months.size + 1
+        val policyRows = source.trackingPolicies()
+        val policies = LocalPolicies(policyRows)
         val writer = ArchiveWriter(out)
         writer.writeApps(source.apps().map { it.toExported(uidOf) })
         writer.writeCategories(categories.map { it.toExported() })
@@ -141,6 +153,7 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
                 .sortedByDescending { it.endMillis }
                 .distinctBy { Triple(it.deviceId, it.packageName, it.startMillis) }
                 .map { it.toRow(deviceId) }
+                .filter(policies::allowsSession) // DNT-09: nothing a local cutoff protects, whatever is stored
             if (rows.isNotEmpty()) writer.writeSessions(month, rows)
             onProgress(i + 2, total)
         }
@@ -149,6 +162,10 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         writer.writeAchievements(source.achievements().map { it.toExported(uidOf) })
         val members = source.goalGroupMembers().groupBy({ it.groupUid }) { it.ruleUid }
         writer.writeGoalGroups(source.goalGroups().map { it.toExported(members[it.uid].orEmpty()) })
+        // DNT-09: written only when the user stopped tracking an app, so other archives stay as they were.
+        if (policyRows.isNotEmpty()) writer.writeUntracked(policyRows.map { it.toExported() })
+        val totals = policies.totals(source.retainedTotals())
+        if (totals.isNotEmpty()) writer.writeUntrackedDaily(totals.map { it.toRow(deviceId) })
         val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
         val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
         writer.finish(
@@ -242,6 +259,13 @@ internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>, parts: List<St
     repeatUnit = repeatUnit,
     repeatCount = repeatCount,
 )
+
+internal fun TrackingPolicyEntity.toExported() =
+    ExportedTrackingPolicy(packageName, mode, Instant.ofEpochMilli(effectiveMs).toString())
+
+/** Kept totals carry no device; they are this phone's (A-DNT-11). */
+internal fun RetainedDailyTotalEntity.toRow(thisDeviceId: String) =
+    UntrackedDayRow(thisDeviceId, packageName, LocalDate.ofEpochDay(dayEpoch), foregroundMs)
 
 /** [thisDeviceId] for a session this phone recorded (`device_id` NULL); another phone's keeps its id. */
 internal fun UsageSessionEntity.toRow(thisDeviceId: String) =

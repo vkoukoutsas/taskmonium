@@ -52,6 +52,8 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val ruleResults = listed[ExportFormat.RULE_RESULTS]?.let { ruleResults(it, manifest) }.orEmpty()
         val achievements = decode(ExportFormat.ACHIEVEMENTS, listed[ExportFormat.ACHIEVEMENTS], ACHIEVEMENTS).orEmpty()
         val groups = decode(ExportFormat.GOAL_GROUPS, listed[ExportFormat.GOAL_GROUPS], GOAL_GROUPS).orEmpty()
+        val untracked = decode(ExportFormat.UNTRACKED, listed[ExportFormat.UNTRACKED], UNTRACKED).orEmpty()
+        val untrackedDaily = listed[ExportFormat.UNTRACKED_DAILY]?.let { untrackedDaily(it, manifest) }.orEmpty()
 
         val archive = ExportArchive(
             manifest,
@@ -63,6 +65,8 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             ruleResults,
             achievements,
             groups,
+            untracked,
+            untrackedDaily,
         )
         checkReferences(archive)
         return archive
@@ -180,6 +184,19 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         }
     }
 
+    private fun untrackedDaily(bytes: ByteArray, manifest: Manifest): List<UntrackedDayRow> {
+        val name = ExportFormat.UNTRACKED_DAILY
+        val expected = manifest.files.getValue(name).rows
+        return table(name, bytes, ExportFormat.UNTRACKED_DAILY_COLUMNS, expected) { get ->
+            UntrackedDayRow(
+                deviceId = strings.intern(get("device_id")),
+                packageName = strings.intern(get("package_name")),
+                day = day(name, get("day")),
+                foregroundMs = long(name, get("foreground_ms")),
+            )
+        }.onEach { ensure(it.foregroundMs in 0..DAY_MS) { "$name: a day total outside 0..24 h" } }
+    }
+
     private fun ruleResults(bytes: ByteArray, manifest: Manifest): List<RuleResultRow> {
         val name = ExportFormat.RULE_RESULTS
         val expected = manifest.files.getValue(name).rows
@@ -260,6 +277,12 @@ class ArchiveReader(private val limits: Limits = Limits()) {
                 },
             ) { "Goal group ${group.name} names a goal that isn't exported" }
         }
+        unique("not-tracked app", archive.untracked.map { it.packageName })
+        archive.untracked.forEach {
+            ensure(it.mode in POLICY_MODES) { "${ExportFormat.UNTRACKED}: unknown mode ${it.mode}" }
+            instant(it.effectiveAt)
+        }
+        unique("kept daily total", archive.untrackedDaily.map { Triple(it.deviceId, it.packageName, it.day) })
         archive.manifest.range?.let {
             ensure(day(ExportFormat.MANIFEST, it.firstDay) <= day(ExportFormat.MANIFEST, it.lastDay)) {
                 "manifest.json: range ends before it starts"
@@ -276,6 +299,9 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val RULES = ListSerializer(ExportedRule.serializer())
         val ACHIEVEMENTS = ListSerializer(ExportedAchievement.serializer())
         val GOAL_GROUPS = ListSerializer(ExportedGoalGroup.serializer())
+        val UNTRACKED = ListSerializer(ExportedTrackingPolicy.serializer())
+        val POLICY_MODES = setOf("DAILY_TOTALS", "EXCLUDE", "TRACKED")
+        const val DAY_MS = 25L * 60 * 60 * 1000 // a 25-hour day at a DST change
     }
 }
 

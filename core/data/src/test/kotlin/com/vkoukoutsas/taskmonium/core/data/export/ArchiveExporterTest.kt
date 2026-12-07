@@ -8,8 +8,10 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -17,7 +19,9 @@ import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.portability.AppInfo
 import com.vkoukoutsas.taskmonium.core.portability.ArchiveReader
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
+import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
 import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
+import com.vkoukoutsas.taskmonium.core.portability.UntrackedDayRow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -255,7 +259,64 @@ class ArchiveExporterTest {
         assertThat(batch.goalGroups.single().group.createdAtMs).isEqualTo(ms(2026, 11, 29, 8))
     }
 
+    @Test
+    fun `DNT-09 exports only permitted detail and totals, import drops what local policies protect`() = runTest {
+        val day = LocalDate.of(2026, 12, 1)
+        val cutoff = ms(2026, 12, 1, 12)
+        source.policies += TrackingPolicyEntity("game", "DAILY_TOTALS", ms(2026, 11, 30, 9), 0)
+        source.policies += TrackingPolicyEntity("chat", "EXCLUDE", ms(2026, 11, 30, 9), 0)
+        source.policies += TrackingPolicyEntity("web", "TRACKED", cutoff, 0)
+        source.totals += RetainedDailyTotalEntity("game", day.toEpochDay(), 3_600_000)
+        source.totals += RetainedDailyTotalEntity("chat", day.toEpochDay(), 60_000) // must never leave the phone
+        source.sessions += UsageSessionEntity(
+            packageName = "web",
+            startMillis = cutoff - 60_000,
+            endMillis = cutoff - 1,
+            dayEpoch = day.toEpochDay(),
+        )
+        source.sessions += UsageSessionEntity(
+            packageName = "web",
+            startMillis = cutoff,
+            endMillis = cutoff + 60_000,
+            dayEpoch = day.toEpochDay(),
+        )
+        source.sessions += UsageSessionEntity(
+            packageName = "game",
+            startMillis = cutoff,
+            endMillis = cutoff + 60_000,
+            dayEpoch = day.toEpochDay(),
+        )
+
+        val archive = exportAndRead()
+
+        assertThat(archive.sessions.map { it.packageName to it.startMs }).containsExactly("web" to cutoff)
+        assertThat(archive.untracked.map { it.packageName to it.mode }).containsExactly(
+            "chat" to "EXCLUDE",
+            "game" to "DAILY_TOTALS",
+            "web" to "TRACKED",
+        ).inOrder()
+        assertThat(archive.untrackedDaily.map { it.packageName to it.foregroundMs })
+            .containsExactly("game" to 3_600_000L)
+
+        // An older archive with full detail, imported where "web" was stopped (kept totals) afterwards.
+        val older = archive.copy(
+            apps = listOf(ExportedApp("web", "Web", null, false, null, "UNDEFINED", true, "2026-11-01")),
+            untrackedDaily = archive.untrackedDaily + UntrackedDayRow(DEVICE, "chat", day, 1),
+        )
+        val local = LocalPolicies(
+            listOf(
+                TrackingPolicyEntity("web", "DAILY_TOTALS", cutoff, 0),
+                TrackingPolicyEntity("chat", "EXCLUDE", cutoff, 0),
+            ),
+        ).apply(older)
+        assertThat(local.sessions).isEmpty()
+        assertThat(local.apps).isEmpty()
+        assertThat(local.untrackedDaily.map { it.packageName }).containsExactly("game")
+    }
+
     private class FakeSource : ExportSource {
+        val policies = mutableListOf<TrackingPolicyEntity>()
+        val totals = mutableListOf<RetainedDailyTotalEntity>()
         val results = mutableListOf<RuleResultEntity>()
         val achievements = mutableListOf<AchievementEntity>()
         val groups = mutableListOf<GoalGroupEntity>()
@@ -284,6 +345,8 @@ class ArchiveExporterTest {
         override suspend fun achievements() = achievements
         override suspend fun goalGroups() = groups
         override suspend fun goalGroupMembers() = members
+        override suspend fun trackingPolicies() = policies
+        override suspend fun retainedTotals() = totals
     }
 
     private companion object {

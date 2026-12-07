@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -56,6 +57,8 @@ data class ImportBatch(
     val ruleResults: List<RuleResultEntity> = emptyList(),
     val achievements: List<ImportedAchievement> = emptyList(),
     val goalGroups: List<ImportedGroup> = emptyList(),
+    /** DNT-09: kept daily totals ("Other"); a day this phone already has for the app is kept. */
+    val retainedTotals: List<RetainedDailyTotalEntity> = emptyList(),
 )
 
 /** What [ImportDao.apply] actually wrote. */
