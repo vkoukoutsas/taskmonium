@@ -7,6 +7,7 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Fitness on Screen time:** today's steps and active time show next to screen time; tap to open Fitness (FIT-18).
 - **New app icon:** a goal ring with a check, also as a themed icon on Android 13+ (DES-03).
 - **Log from Quick Settings:** add the "Log goal" tile to log a step of your next personal goal without opening
   the app (CUS-14).

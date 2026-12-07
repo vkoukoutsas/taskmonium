@@ -19,12 +19,14 @@ fun NavGraphBuilder.todayScreen(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
     onShowCategories: () -> Unit = {},
+    onOpenFitness: () -> Unit = {},
 ) {
     composable<TodayRoute> {
         TodayScreen(
             onAppClick = onAppClick,
             onGrantAccessClick = onGrantAccessClick,
             onShowCategories = onShowCategories,
+            onOpenFitness = onOpenFitness,
         )
     }
 }

@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.ClockSnapshot
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetCategoryUsageUseCase
+import com.vkoukoutsas.taskmonium.core.domain.GetFitnessSummaryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
@@ -25,8 +27,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.temporal.WeekFields
@@ -44,6 +48,8 @@ class TodayViewModel @Inject constructor(
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
     private val categoryRepository: CategoryRepository,
+    private val fitnessRepository: FitnessRepository,
+    private val getFitnessSummary: GetFitnessSummaryUseCase,
 ) : ViewModel() {
 
     /**
@@ -89,13 +95,14 @@ class TodayViewModel @Inject constructor(
         combine(
             getPeriodUsage(period, clock = snapshot, devices = choice.filter),
             categoryRepository.observeCategories(),
-            ::Pair,
+            fitnessToday(period, snapshot),
+            ::Triple,
         ),
         isRefreshing,
         lastAttemptFailed,
         usageRepository.lastRefreshedAt,
         evaluateRules(snapshot), // GOAL-04/05: today's goals and limits
-    ) { (usage, categories), refreshing, failed, lastSuccess, rules ->
+    ) { (usage, categories, fitness), refreshing, failed, lastSuccess, rules ->
         val today = snapshot.today
         TodayUiState.Success(
             period = period,
@@ -113,8 +120,19 @@ class TodayViewModel @Inject constructor(
             // TODAY-05: the same non-hidden app totals as the list, so the groups add up to the tracked total.
             categoryGroups = GetCategoryUsageUseCase.group(usage.apps, categories),
             devices = choice,
+            fitness = fitness,
         )
     }
+
+    /** FIT-18: read only for the current Day and while fitness is on; Health Connect is not touched from here. */
+    private fun fitnessToday(period: UsagePeriod, snapshot: ClockSnapshot): Flow<FitnessToday?> =
+        if (period != UsagePeriod.Day(snapshot.today)) {
+            flowOf(null)
+        } else {
+            fitnessRepository.status.map { it.enabled }.distinctUntilChanged().flatMapLatest { enabled ->
+                if (enabled) getFitnessSummary(period, snapshot).map(FitnessToday::of) else flowOf(null)
+            }
+        }
 
     fun onEvent(event: TodayEvent) {
         val shown = uiState.value as? TodayUiState.Success

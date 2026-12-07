@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
+import com.vkoukoutsas.taskmonium.core.domain.FitnessPeriodSummary
 import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
@@ -34,8 +35,13 @@ sealed interface TodayUiState {
         val categoryGroups: List<CategoryUsage> = emptyList(),
         /** DATA-10: whose usage is shown; the chips appear only once another phone was imported. */
         val devices: DeviceChoice = DeviceChoice(),
+        /** FIT-18: today's steps and activity, null when fitness is off or nothing is recorded today. */
+        val fitness: FitnessToday? = null,
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
+
+        /** FIT-18: fitness next to screen time, on the current Day only. */
+        val showsFitness: Boolean get() = period is UsagePeriod.Day && isCurrent && fitness != null
 
         /** The rules describe today: the summary and badges appear on the current Day only. */
         val showsRules: Boolean get() = period is UsagePeriod.Day && isCurrent && rules.isNotEmpty()
@@ -70,6 +76,17 @@ data class RefreshStatus(
 ) {
     /** Show the status row (with Retry) instead of silently showing old numbers. */
     val needsAttention: Boolean get() = lastAttemptFailed || isStale
+}
+
+/** FIT-18 (A-FIT-18): today's fitness on the Screen time tab. [steps] null = no step data today (not 0). */
+data class FitnessToday(val steps: Long?, val activeMillis: Long) {
+    companion object {
+        /** Null when nothing is recorded today, so the card stays away on days without a phone or watch. */
+        fun of(summary: FitnessPeriodSummary): FitnessToday? {
+            val active = summary.groups.values.sumOf { it.activeMillis }
+            return if (summary.steps == null && active == 0L) null else FitnessToday(summary.steps, active)
+        }
+    }
 }
 
 /** DATA-10: the applied filter and the imported phones it can pick from. */

@@ -64,17 +64,20 @@ import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
 import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
 import com.vkoukoutsas.taskmonium.core.ui.breakdownSegments
+import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 internal fun TodayScreen(
     onAppClick: (packageName: String, kind: PeriodKind, anchor: LocalDate) -> Unit,
     onGrantAccessClick: () -> Unit,
     onShowCategories: () -> Unit = {},
+    onOpenFitness: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -88,6 +91,7 @@ internal fun TodayScreen(
         onAppClick = onAppClick,
         onGrantAccessClick = onGrantAccessClick,
         onShowCategories = onShowCategories,
+        onOpenFitness = onOpenFitness,
     )
 }
 
@@ -100,6 +104,7 @@ internal fun TodayContent(
     onGrantAccessClick: () -> Unit,
     modifier: Modifier = Modifier,
     onShowCategories: () -> Unit = {},
+    onOpenFitness: () -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     // UX-33: the app bar scrolls away with the content and comes back on the first scroll up.
@@ -148,7 +153,7 @@ internal fun TodayContent(
                         )
                     },
                 ) {
-                    UsageList(uiState, onEvent, onAppClick, onPickPeriod = { showPicker = true })
+                    UsageList(uiState, onEvent, onAppClick, onPickPeriod = { showPicker = true }, onOpenFitness)
                 }
                 if (showPicker) {
                     PeriodPickerDialog(
@@ -173,6 +178,7 @@ private fun UsageList(
     onEvent: (TodayEvent) -> Unit,
     onAppClick: (String, PeriodKind, LocalDate) -> Unit,
     onPickPeriod: () -> Unit,
+    onOpenFitness: () -> Unit,
 ) {
     val apps = state.usage.apps
     val maxMillis = apps.maxOfOrNull { it.foregroundMillis }?.takeIf { it > 0 } ?: 1L
@@ -204,6 +210,9 @@ private fun UsageList(
         }
         item { TotalCard(state) }
         if (state.showsRules) item { RulesSummary(state) }
+        state.fitness?.takeIf { state.showsFitness }?.let { fitness ->
+            item { FitnessTodayCard(fitness, onOpenFitness) }
+        }
         if (apps.isEmpty() && state.usage.other.isEmpty) {
             item { NoDataState(state) }
         }

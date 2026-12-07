@@ -7,11 +7,14 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.GetFitnessSummaryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
+import com.vkoukoutsas.taskmonium.core.model.FitnessHour
+import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -23,6 +26,7 @@ import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
@@ -49,6 +53,7 @@ class TodayViewModelTest {
     private val prefs = TestUserDataRepository()
     private val rules = TestUsageRuleRepository()
     private val categories = TestCategoryRepository()
+    private val fitness = TestFitnessRepository()
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
 
@@ -67,6 +72,8 @@ class TodayViewModelTest {
         ObserveClockUseCase(usage, time),
         time,
         categories,
+        fitness,
+        GetFitnessSummaryUseCase(fitness),
     )
 
     private fun session(day: LocalDate, minutes: Int): UsageSession {
@@ -427,5 +434,48 @@ class TodayViewModelTest {
             val item = awaitItem()
             if (predicate(item)) return item
         }
+    }
+
+    // ---- FIT-18 ----
+
+    @Test
+    fun `today's fitness shows next to screen time on the current day only`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        usage.setFirstDay(today.minusDays(1))
+        val nine = today.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        fitness.setHours(listOf(FitnessHour(FitnessMetric.STEPS, nine, 4210.0)))
+        val vm = viewModel()
+        vm.uiState.test {
+            val state = awaitSuccessUntil { it.fitness != null }
+            assertThat(state.fitness).isEqualTo(FitnessToday(steps = 4210, activeMillis = 0))
+            assertThat(state.showsFitness).isTrue()
+
+            vm.onEvent(TodayEvent.Previous)
+            val yesterday = awaitSuccessUntil { it.period == UsagePeriod.Day(today.minusDays(1)) }
+            assertThat(yesterday.fitness).isNull()
+            assertThat(yesterday.showsFitness).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `no fitness card when fitness is off or nothing is recorded today`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        viewModel().uiState.test {
+            assertThat(awaitSuccess().fitness).isNull()
+            val nine = today.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+            fitness.setHours(listOf(FitnessHour(FitnessMetric.STEPS, nine, 100.0)))
+            assertThat(awaitSuccessUntil { it.fitness != null }.fitness?.steps).isEqualTo(100)
+            fitness.updateStatus { it.copy(enabled = false) }
+            assertThat(awaitSuccessUntil { it.fitness == null }.fitness).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the fitness line names steps and active time`() {
+        assertThat(fitnessTodayText(FitnessToday(4210, 42 * 60_000L), Locale.US)).isEqualTo("4,210 steps · 42m active")
+        assertThat(fitnessTodayText(FitnessToday(null, 42 * 60_000L), Locale.US)).isEqualTo("42m active")
+        assertThat(fitnessTodayText(FitnessToday(1, 0), Locale.US)).isEqualTo("1 step")
     }
 }

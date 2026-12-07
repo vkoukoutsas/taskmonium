@@ -80,6 +80,14 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onShowCategories = {
                 navController.navigateToCategories(navOptions { launchSingleTop = true })
             },
+            // FIT-18: the card switches to the Fitness tab like its bottom-bar item.
+            onOpenFitness = {
+                navController.navigate(FitnessRoute) {
+                    popUpTo(TodayRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
         )
         appDetailScreen(
             onBack = navController::popBackStack,
