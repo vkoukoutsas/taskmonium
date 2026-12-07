@@ -6,6 +6,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.feature.goals.AchievementsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.CombinedEditorScreen
 import com.vkoukoutsas.taskmonium.feature.goals.GoalGroupsScreen
@@ -53,8 +54,8 @@ data object GoalGroupsRoute
 
 fun NavController.navigateToGoalGroups() = navigate(GoalGroupsRoute)
 
-fun NavGraphBuilder.achievementsScreen(onBack: () -> Unit) {
-    composable<AchievementsRoute> { AchievementsScreen(onBack = onBack) }
+fun NavGraphBuilder.achievementsScreen(onBack: () -> Unit, onOpenGoal: (UsageRule) -> Unit = {}) {
+    composable<AchievementsRoute> { AchievementsScreen(onBack = onBack, onOpenGoal = onOpenGoal) }
     composable<GoalGroupsRoute> { GoalGroupsScreen(onBack = onBack) }
 }
 
@@ -96,7 +97,7 @@ fun NavGraphBuilder.goalsScreen(
 }
 
 /** [onClose] gets a confirmation ("Goal saved") for the previous screen, or null when closed without a change. */
-fun NavGraphBuilder.ruleEditorScreen(onClose: (message: String?) -> Unit) {
+fun NavGraphBuilder.ruleEditorScreen(onClose: (message: String?) -> Unit, onAddGoal: () -> Unit = {}) {
     composable<RuleEditorRoute> { RuleEditorScreen(onClose = onClose) }
-    composable<CombinedEditorRoute> { CombinedEditorScreen(onClose = onClose) }
+    composable<CombinedEditorRoute> { CombinedEditorScreen(onClose = onClose, onAddGoal = onAddGoal) }
 }

@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import android.content.res.Resources
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,20 +37,29 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase.GoalMilestone
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun AchievementsScreen(onBack: () -> Unit, viewModel: AchievementsViewModel = hiltViewModel()) {
+internal fun AchievementsScreen(
+    onBack: () -> Unit,
+    onOpenGoal: (UsageRule) -> Unit = {},
+    viewModel: AchievementsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    AchievementsContent(uiState, onBack)
+    AchievementsContent(uiState, onBack, onOpenGoal)
 }
 
 /** ACH-04: what was earned, newest first, and what is next ("3 more for 10"). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AchievementsContent(uiState: AchievementsUiState, onBack: () -> Unit) {
+internal fun AchievementsContent(
+    uiState: AchievementsUiState,
+    onBack: () -> Unit,
+    onOpenGoal: (UsageRule) -> Unit = {},
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -78,14 +88,14 @@ internal fun AchievementsContent(uiState: AchievementsUiState, onBack: () -> Uni
                     modifier = Modifier.padding(padding),
                 )
             } else {
-                AchievementList(uiState, Modifier.padding(padding))
+                AchievementList(uiState, onOpenGoal, Modifier.padding(padding))
             }
         }
     }
 }
 
 @Composable
-private fun AchievementList(state: AchievementsUiState.Success, modifier: Modifier) {
+private fun AchievementList(state: AchievementsUiState.Success, onOpenGoal: (UsageRule) -> Unit, modifier: Modifier) {
     val res = LocalResources.current
     val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(currentLocale())
     LazyColumn(modifier.fillMaxSize()) {
@@ -98,16 +108,22 @@ private fun AchievementList(state: AchievementsUiState.Success, modifier: Modifi
         }
         if (state.next.isNotEmpty()) {
             item(key = "next-title") { SectionTitle(stringResource(R.string.goals_ach_next_up)) }
-            items(state.next, key = { "next-${it.ruleUid}" }) { NextRow(res, it) }
+            items(state.next, key = { "next-${it.ruleUid}" }) {
+                NextRow(res, it, opens = state.goals[it.ruleUid]?.let { rule -> { onOpenGoal(rule) } })
+            }
         }
         state.sections.forEach { section ->
             item(key = "title-${section.titleRes}") { SectionTitle(stringResource(section.titleRes)) }
             items(section.achievements, key = { it.uid.ifEmpty { it.key } }) { achievement ->
-                AchievementRow(res, achievement, dates)
+                val rule = achievement.ruleUid?.let(state.goals::get)
+                AchievementRow(res, achievement, dates, opens = rule?.let { { onOpenGoal(it) } })
             }
         }
     }
 }
+
+/** REV-25: a row of a goal that still exists opens it. */
+private fun Modifier.opening(opens: (() -> Unit)?): Modifier = if (opens == null) this else clickable(onClick = opens)
 
 @Composable
 internal fun SectionTitle(text: String) {
@@ -122,8 +138,9 @@ internal fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun NextRow(res: Resources, milestone: GoalMilestone) {
+private fun NextRow(res: Resources, milestone: GoalMilestone, opens: (() -> Unit)?) {
     ListItem(
+        modifier = Modifier.opening(opens),
         content = { Text(milestone.name) },
         supportingContent = {
             Column {
@@ -138,8 +155,9 @@ private fun NextRow(res: Resources, milestone: GoalMilestone) {
 }
 
 @Composable
-private fun AchievementRow(res: Resources, achievement: Achievement, dates: DateTimeFormatter) {
+private fun AchievementRow(res: Resources, achievement: Achievement, dates: DateTimeFormatter, opens: (() -> Unit)?) {
     ListItem(
+        modifier = Modifier.opening(opens),
         leadingContent = { Icon(Icons.Outlined.EmojiEvents, contentDescription = null) },
         content = { Text(achievementTitle(res, achievement)) },
         supportingContent = { Text(earnedText(res, achievement, dates)) },

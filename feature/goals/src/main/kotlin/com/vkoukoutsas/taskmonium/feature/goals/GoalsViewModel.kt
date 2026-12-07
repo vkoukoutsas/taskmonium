@@ -7,6 +7,7 @@ import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
@@ -21,6 +22,7 @@ import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.GoalGroup
 import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.LastSeenProgress
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
@@ -87,7 +89,14 @@ sealed interface GoalsUiState {
         val lastSeenHero: LastSeenProgress? = null,
         /** REV-24: a refresh is running (pull-to-refresh shows its indicator while this is true). */
         val isRefreshing: Boolean = false,
+        /** REV-25: the user's goal groups; the filter chips show when there is at least one. */
+        val groups: List<GoalGroup> = emptyList(),
+        /** REV-25: the group uid the Goals tab is filtered to, null = all goals. */
+        val selectedGroup: String? = null,
     ) : GoalsUiState {
+        /** The chosen group when it still exists (a deleted group falls back to "All"). */
+        val activeGroup: GoalGroup? get() = groups.firstOrNull { it.uid == selectedGroup }
+
         /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). Not Combined (C9). */
         val domains: List<TrackingDomain>
             get() = TrackingDomain.entries.filter {
@@ -97,7 +106,10 @@ sealed interface GoalsUiState {
         /** C9: combined goals on their own tab; every other area on the Goals tab. */
         private val shown: List<RuleProgressItem>
             get() = when (tab) {
-                GoalsTab.GOALS -> allItems.filter { it.domain in domains }
+                GoalsTab.GOALS -> allItems.filter {
+                    it.domain in domains && (activeGroup?.let { group -> it.rule.uid in group.ruleUids } ?: true)
+                }
+
                 GoalsTab.COMBINED -> allItems.filter { it.domain == TrackingDomain.COMBINED }
             }
 
@@ -242,6 +254,9 @@ sealed interface GoalsEvent {
     /** C9: the Goals or the Combined tab. */
     data class SelectTab(val tab: GoalsTab) : GoalsEvent
 
+    /** REV-25: filter the Goals tab to a group (null = all). */
+    data class SelectGroup(val uid: String?) : GoalsEvent
+
     /** CUS-10: show or leave the archived goals. */
     data class ShowArchived(val show: Boolean) : GoalsEvent
 
@@ -295,6 +310,7 @@ class GoalsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
     private val finalizeResults: FinalizeRuleResultsUseCase,
     private val achievements: AchievementRepository,
+    private val goalGroups: GoalGroupRepository,
     observeHistory: ObserveGoalHistoryUseCase,
 ) : ViewModel() {
 
@@ -308,6 +324,7 @@ class GoalsViewModel @Inject constructor(
     private val showsArchived = MutableStateFlow(false)
     private val logSheetRuleId = MutableStateFlow<Long?>(null)
     private val tab = MutableStateFlow(GoalsTab.GOALS)
+    private val selectedGroup = MutableStateFlow<String?>(null)
     private val messageChannel = Channel<GoalsMessage>(Channel.BUFFERED)
     private val refreshing = MutableStateFlow(false)
 
@@ -317,21 +334,21 @@ class GoalsViewModel @Inject constructor(
         rules.filter { it.domain in ARCHIVABLE && it.isArchived }.sortedByDescending { it.archivedAt }
     }
 
-    private val custom = combine(archived, showsArchived, logSheetRuleId, tab, ::ListState)
+    private val custom = combine(archived, showsArchived, logSheetRuleId, tab, selectedGroup, ::ListState)
 
     val uiState: StateFlow<GoalsUiState> = observeClock(ticks).flatMapLatest { snapshot ->
         combine(
             observeRuleProgress(snapshot),
             combine(hasAccess, usageRepository.lastRefreshedAt, refreshing, ::Triple),
-            combine(fitnessRepository.status, finalizeResults.progress, ::Pair),
+            combine(fitnessRepository.status, finalizeResults.progress, goalGroups.observeGroups(), ::Triple),
             combine(ruleRepository.observeRuleOrder(), reordering, userDataRepository.lastSeenHero, ::Triple),
             custom,
         ) {
                 items,
                 (access, lastRefreshed, isRefreshing),
-                (fitness, history),
+                (fitness, history, groupList),
                 (order, reorder, seen),
-                (archivedRules, showArchived, sheetId, shownTab),
+                (archivedRules, showArchived, sheetId, shownTab, groupUid),
             ->
             GoalsUiState.Success(
                 allItems = applyUserOrder(items, order),
@@ -349,6 +366,8 @@ class GoalsViewModel @Inject constructor(
                 history = history,
                 lastSeenHero = seen,
                 isRefreshing = isRefreshing,
+                groups = groupList,
+                selectedGroup = groupUid,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
@@ -412,6 +431,8 @@ class GoalsViewModel @Inject constructor(
             is GoalsEvent.ShowArchived -> showsArchived.value = event.show
 
             is GoalsEvent.SelectTab -> tab.value = event.tab
+
+            is GoalsEvent.SelectGroup -> selectedGroup.value = event.uid
 
             is GoalsEvent.Restore -> restore(event.ruleId)
 
@@ -513,6 +534,7 @@ class GoalsViewModel @Inject constructor(
         val showsArchived: Boolean,
         val logSheet: Long?,
         val tab: GoalsTab,
+        val selectedGroup: String?,
     )
 
     companion object {

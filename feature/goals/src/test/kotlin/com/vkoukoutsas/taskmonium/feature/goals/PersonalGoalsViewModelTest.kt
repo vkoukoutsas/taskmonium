@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.AchievementKind
 import com.vkoukoutsas.taskmonium.core.model.AchievementScope
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.GoalGroup
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
@@ -32,6 +33,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
@@ -70,6 +72,7 @@ class PersonalGoalsViewModelTest {
     private val log = LogCustomGoalUseCase(entries, rules, userData, time)
 
     private val achievements = TestAchievementRepository()
+    private val groups = TestGoalGroupRepository()
     private val results = TestRuleResultRepository()
 
     private fun viewModel() = GoalsViewModel(
@@ -98,6 +101,7 @@ class PersonalGoalsViewModelTest {
             time,
         ),
         achievements,
+        groups,
         ObserveGoalHistoryUseCase(results, userData),
     )
 
@@ -286,8 +290,13 @@ class PersonalGoalsViewModelTest {
 
     // ---- Editor ----
 
-    private fun editor(ruleId: Long = 0) = RuleEditorViewModel(
-        SavedStateHandle(mapOf("ruleId" to ruleId, "domain" to TrackingDomain.CUSTOM.name)),
+    private fun editor(
+        ruleId: Long = 0,
+        handle: SavedStateHandle = SavedStateHandle(
+            mapOf("ruleId" to ruleId, "domain" to TrackingDomain.CUSTOM.name),
+        ),
+    ) = RuleEditorViewModel(
+        handle,
         rules,
         TestAppRepository(),
         TestCategoryRepository(),
@@ -298,6 +307,62 @@ class PersonalGoalsViewModelTest {
 
     private suspend fun RuleEditorViewModel.editing() =
         uiState.first { it is RuleEditorUiState.Editing } as RuleEditorUiState.Editing
+
+    /** REV-25: the system may kill the process while the user is in another app; the form is not lost. */
+    @Test
+    fun `an unsaved goal form comes back after the process was killed, and a saved goal does not`() = runTest {
+        val handle = SavedStateHandle(mapOf("ruleId" to 0L, "domain" to TrackingDomain.CUSTOM.name))
+        val first = editor(handle = handle)
+        first.editing()
+        first.onEvent(RuleEditorEvent.SetName("Water"))
+        first.onEvent(RuleEditorEvent.SetCustomKind(CustomKind.AMOUNT))
+        first.onEvent(RuleEditorEvent.SetUnit("glasses"))
+
+        val restored = editor(handle = handle).editing()
+        assertThat(restored.form.name).isEqualTo("Water")
+        assertThat(restored.form.target).isEqualTo(RuleTarget.Custom(CustomKind.AMOUNT, "glasses"))
+        assertThat(restored.isDirty).isTrue()
+
+        // An existing goal: the restored form is compared with the saved goal, so Close still asks.
+        val id = rules.saveRule(vitamin)
+        val editHandle = SavedStateHandle(mapOf("ruleId" to id))
+        val opened = editor(id, editHandle)
+        assertThat(opened.editing().isDirty).isFalse()
+        opened.onEvent(RuleEditorEvent.SetName("Vitamin D3"))
+        val back = editor(id, editHandle).editing()
+        assertThat(back.form.name).isEqualTo("Vitamin D3")
+        assertThat(back.isDirty).isTrue()
+        val undone = editor(id, editHandle)
+        undone.editing()
+        undone.onEvent(RuleEditorEvent.SetName("Vitamin D"))
+        assertThat(editor(id, editHandle).editing().isDirty).isFalse()
+    }
+
+    /** REV-25: groups filter the Goals tab; a group that was deleted shows everything again. */
+    @Test
+    fun `a goal group filters the Goals tab and falls back to all when it is deleted`() = runTest {
+        val walk = rules.saveRule(vitamin.copy(targetLabel = "Walk"))
+        val read = rules.saveRule(vitamin.copy(targetLabel = "Read"))
+        val readUid = rules.observeRule(read).first()!!.uid
+        val groupUid = groups.save(GoalGroup("", "Evening", ruleUids = setOf(readUid)), nowMillis = 1)
+        val vm = viewModel()
+        assertThat(vm.success { it.items.size == 2 }.groups.map { it.name }).containsExactly("Evening")
+
+        vm.onEvent(GoalsEvent.SelectGroup(groupUid))
+        val filtered = vm.success { it.selectedGroup == groupUid }
+        assertThat(filtered.items.map { it.rule.id }).containsExactly(read)
+        assertThat(filtered.allItems.map { it.rule.id }).containsExactly(walk, read)
+
+        vm.onEvent(GoalsEvent.SelectGroup(null))
+        assertThat(vm.success { it.selectedGroup == null }.items).hasSize(2)
+
+        vm.onEvent(GoalsEvent.SelectGroup(groupUid))
+        vm.success { it.selectedGroup == groupUid }
+        groups.delete(groupUid)
+        val fallback = vm.success { it.groups.isEmpty() }
+        assertThat(fallback.activeGroup).isNull()
+        assertThat(fallback.items).hasSize(2)
+    }
 
     @Test
     fun `a new personal goal needs a name and saves with its unit, step and reminder`() = runTest {

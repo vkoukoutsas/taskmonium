@@ -63,6 +63,8 @@ sealed interface CombinedEditorUiState {
         val isArchived: Boolean = false,
         /** CMB-03: one of its goals was deleted, so it was paused with the other one. */
         val lostPart: Boolean = false,
+        /** REV-25: a third goal was tapped while two are chosen; nothing changed, the screen says why. */
+        val partsFullHint: Boolean = false,
     ) : CombinedEditorUiState {
         val chosen: List<PartChoice> get() = form.partUids.mapNotNull { uid ->
             choices.firstOrNull { it.rule.uid == uid }
@@ -98,7 +100,7 @@ sealed interface CombinedEditorEvent {
  */
 @HiltViewModel
 class CombinedEditorViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val ruleRepository: UsageRuleRepository,
     appRepository: AppRepository,
     categoryRepository: CategoryRepository,
@@ -110,6 +112,7 @@ class CombinedEditorViewModel @Inject constructor(
     private val form = MutableStateFlow<CombinedForm?>(null)
     private val showProblems = MutableStateFlow(false)
     private val notFound = MutableStateFlow(false)
+    private val partsFullHint = MutableStateFlow(false)
     private val _closed = Channel<Int>(Channel.CONFLATED)
 
     /** Emits a string resource id once saved, archived or deleted (UX-31). */
@@ -137,6 +140,21 @@ class CombinedEditorViewModel @Inject constructor(
                 form.value = CombinedForm()
             }
             openedForm = form.value
+            // REV-25: the form as it was before the process died, when there is one.
+            savedStateHandle.get<String>(FormDraft.KEY_COMBINED_DRAFT)?.let(FormDraft::decodeCombinedForm)
+                ?.let { form.value = it }
+        }
+        viewModelScope.launch {
+            form.collect { current ->
+                val opened = openedForm
+                if (current != null && opened != null) {
+                    if (current != opened) {
+                        savedStateHandle[FormDraft.KEY_COMBINED_DRAFT] = FormDraft.encode(current)
+                    } else {
+                        savedStateHandle.remove<String>(FormDraft.KEY_COMBINED_DRAFT) // edited back to what was saved
+                    }
+                }
+            }
         }
     }
 
@@ -153,7 +171,7 @@ class CombinedEditorViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CombinedEditorUiState> =
-        combine(form, choices, showProblems, notFound) { current, options, show, missing ->
+        combine(form, choices, showProblems, notFound, partsFullHint) { current, options, show, missing, full ->
             when {
                 missing -> CombinedEditorUiState.NotFound
 
@@ -168,13 +186,19 @@ class CombinedEditorViewModel @Inject constructor(
                     isDirty = openedForm != null && current != openedForm,
                     isArchived = original?.isArchived == true,
                     lostPart = original?.let { (it.target as? RuleTarget.Combined)?.partUids?.size } == 1,
+                    partsFullHint = full,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CombinedEditorUiState.Loading)
 
     fun onEvent(event: CombinedEditorEvent) {
         when (event) {
-            is CombinedEditorEvent.TogglePart -> edit { it.toggling(event.uid) }
+            is CombinedEditorEvent.TogglePart -> {
+                // REV-25: a third goal is not silently swapped in for the first; say why nothing happened.
+                val blocked = form.value?.let { it.isFull && event.uid !in it.partUids } == true
+                partsFullHint.value = blocked
+                if (!blocked) edit { it.toggling(event.uid) }
+            }
 
             is CombinedEditorEvent.SetName -> edit { it.copy(name = event.name.take(UsageRule.MAX_NAME_LENGTH)) }
 
@@ -248,10 +272,13 @@ class CombinedEditorViewModel @Inject constructor(
     }
 }
 
-/** At most two parts; a chosen goal is removed again on a second tap. */
+/** Two goals are chosen: another one can only be added after one is un-chosen. */
+internal val CombinedForm.isFull: Boolean get() = partUids.size >= RuleTarget.Combined.MAX_PARTS
+
+/** At most two parts; a chosen goal is removed again on a second tap, and a third one is refused (REV-25). */
 internal fun CombinedForm.toggling(uid: String): CombinedForm = when {
     uid in partUids -> copy(partUids = partUids - uid)
-    partUids.size >= RuleTarget.Combined.MAX_PARTS -> copy(partUids = partUids.drop(1) + uid)
+    isFull -> this
     else -> copy(partUids = partUids + uid)
 }
 

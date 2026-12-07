@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.goals
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
@@ -29,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -45,27 +49,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
+import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
+import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
 import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
+import java.time.DayOfWeek
 
 @Composable
 internal fun CombinedEditorScreen(
     onClose: (message: String?) -> Unit,
+    onAddGoal: () -> Unit = {},
     viewModel: CombinedEditorViewModel = hiltViewModel(),
+    historyViewModel: GoalHistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val history by historyViewModel.history.collectAsStateWithLifecycle()
+    val badges by historyViewModel.badges.collectAsStateWithLifecycle()
     val res = LocalResources.current
     LaunchedEffect(viewModel, res) { viewModel.closed.collect { msgRes -> onClose(res.getString(msgRes)) } }
-    CombinedEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) })
+    CombinedEditorContent(
+        uiState,
+        viewModel::onEvent,
+        onClose = { onClose(null) },
+        onAddGoal = onAddGoal,
+        history = history,
+        badges = badges,
+    )
 }
 
 /** CMB-05: "Either … or …": two goals of any area, a schedule, an optional name. */
@@ -75,6 +96,9 @@ internal fun CombinedEditorContent(
     uiState: CombinedEditorUiState,
     onEvent: (CombinedEditorEvent) -> Unit,
     onClose: () -> Unit,
+    onAddGoal: () -> Unit = {},
+    history: GoalHistory? = null,
+    badges: GoalBadges? = null,
 ) {
     val editing = uiState as? CombinedEditorUiState.Editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +147,8 @@ internal fun CombinedEditorContent(
                 modifier = Modifier.padding(padding),
             )
 
-            is CombinedEditorUiState.Editing -> CombinedForm(uiState, onEvent, Modifier.padding(padding))
+            is CombinedEditorUiState.Editing ->
+                CombinedForm(uiState, onEvent, onAddGoal, history, badges, Modifier.padding(padding))
         }
     }
     if (confirmDelete) {
@@ -200,6 +225,9 @@ private fun CombinedMenu(
 private fun CombinedForm(
     state: CombinedEditorUiState.Editing,
     onEvent: (CombinedEditorEvent) -> Unit,
+    onAddGoal: () -> Unit,
+    history: GoalHistory?,
+    badges: GoalBadges?,
     modifier: Modifier,
 ) {
     val form = state.form
@@ -210,7 +238,7 @@ private fun CombinedForm(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (state.lostPart) Note(stringResource(R.string.goals_combined_lost_part))
-        PartsSection(state, onEvent, showError = show && RuleProblem.INVALID_PARTS in state.problems)
+        PartsSection(state, onEvent, onAddGoal, showError = show && RuleProblem.INVALID_PARTS in state.problems)
         state.preview(res)?.let { Note(it) }
         PeriodSection(
             period = form.period,
@@ -219,11 +247,6 @@ private fun CombinedForm(
             allowDated = true,
         )
         RepeatSection(form.period, form.repeat, form.days) { onEvent(CombinedEditorEvent.Schedule(it)) }
-        if (form.period == RulePeriod.Daily || form.repeat?.unit == RepeatUnit.DAY) {
-            DaysSection(form.days, show && RuleProblem.NO_ACTIVE_DAYS in state.problems) {
-                onEvent(CombinedEditorEvent.Schedule(it))
-            }
-        }
         OutlinedTextField(
             value = form.name,
             onValueChange = { onEvent(CombinedEditorEvent.SetName(it)) },
@@ -232,29 +255,54 @@ private fun CombinedForm(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().toggleable(
-                value = form.enabled,
-                role = Role.Switch,
-                onValueChange = { onEvent(CombinedEditorEvent.SetEnabled(it)) },
+        // REV-25: the same "More options" as the other editors: days and Paused live there.
+        CombinedMoreOptions(state, onEvent)
+        history?.let { GoalHistoryCard(it) }
+        badges?.let { GoalBadgesCard(it) }
+    }
+}
+
+/** Days and Paused, folded like the personal goal editor's "More options"; open when one of them is not the default. */
+@Composable
+private fun CombinedMoreOptions(state: CombinedEditorUiState.Editing, onEvent: (CombinedEditorEvent) -> Unit) {
+    val form = state.form
+    val daysError = state.showProblems && RuleProblem.NO_ACTIVE_DAYS in state.problems
+    val usesDays = form.period == RulePeriod.Daily || form.repeat?.unit == RepeatUnit.DAY
+    val customized = !form.enabled || (usesDays && form.days.size < DayOfWeek.entries.size)
+    var open by rememberSaveable { mutableStateOf(customized) }
+    val expanded = open || daysError
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        ListItem(
+            content = { Text(stringResource(R.string.goals_more_options)) },
+            supportingContent = { if (!expanded) Text(stringResource(R.string.goals_more_hint_default)) },
+            trailingContent = {
+                Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+            },
+            modifier = Modifier.clickable(
+                onClickLabel = stringResource(
+                    if (expanded) R.string.goals_hide_more_options else R.string.goals_show_more_options,
+                ),
+                onClick = { open = !expanded },
             ),
-        ) {
-            Text(
-                stringResource(R.string.goals_on),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
+        )
+        if (expanded) {
+            if (usesDays) DaysSection(form.days, daysError) { onEvent(CombinedEditorEvent.Schedule(it)) }
+            SwitchListItem(
+                title = stringResource(R.string.goals_paused),
+                supportingText = stringResource(R.string.goals_paused_summary),
+                checked = !form.enabled,
+                onCheckedChange = { onEvent(CombinedEditorEvent.SetEnabled(!it)) },
             )
-            Switch(checked = form.enabled, onCheckedChange = null)
         }
     }
 }
 
-/** "Either" and "or": the two chosen goals are checked; a third tap replaces the first. */
+/** "Either" and "or": the two chosen goals are checked; a third one is refused with a hint (REV-25). */
 @Composable
 private fun PartsSection(
     state: CombinedEditorUiState.Editing,
     onEvent: (CombinedEditorEvent) -> Unit,
+    onAddGoal: () -> Unit,
     showError: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -266,6 +314,16 @@ private fun PartsSection(
         )
         if (state.choices.size < 2) {
             Text(stringResource(R.string.goals_combined_need_two), style = MaterialTheme.typography.bodyMedium)
+            // REV-25: with fewer than two goals the next step is to make one, not to leave and find where.
+            OutlinedButton(onClick = onAddGoal) { Text(stringResource(R.string.goals_combined_add_goal)) }
+        }
+        if (state.partsFullHint) {
+            Text(
+                stringResource(R.string.goals_combined_parts_full),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         state.choices.forEach { choice ->
             val position = state.form.partUids.indexOf(choice.rule.uid)

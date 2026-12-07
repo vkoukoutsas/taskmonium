@@ -4,10 +4,12 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase.GoalMilestone
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.AchievementKind
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +28,8 @@ sealed interface AchievementsUiState {
         /** "Next up": goals closest to their next milestone. */
         val next: List<GoalMilestone>,
         val sections: List<AchievementSection>,
+        /** REV-25: the goals that still exist (not archived), by uid; a row of one of them opens it. */
+        val goals: Map<String, UsageRule> = emptyMap(),
     ) : AchievementsUiState
 }
 
@@ -36,14 +40,24 @@ data class AchievementSection(@param:StringRes val titleRes: Int, val achievemen
 class AchievementsViewModel @Inject constructor(
     private val achievements: AchievementRepository,
     private val earn: EarnAchievementsUseCase,
+    rules: UsageRuleRepository,
 ) : ViewModel() {
     private val next = MutableStateFlow<List<GoalMilestone>?>(null)
 
-    val uiState: StateFlow<AchievementsUiState> = combine(achievements.observeAll(), next) { all, upcoming ->
+    val uiState: StateFlow<AchievementsUiState> = combine(
+        achievements.observeAll(),
+        next,
+        rules.observeRules(),
+    ) { all, upcoming, ruleList ->
         if (upcoming == null) {
             AchievementsUiState.Loading
         } else {
-            AchievementsUiState.Success(all.size, upcoming.take(NEXT_SHOWN), sections(all))
+            AchievementsUiState.Success(
+                total = all.size,
+                next = upcoming.take(NEXT_SHOWN),
+                sections = sections(all),
+                goals = openableGoals(ruleList),
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AchievementsUiState.Loading)
 
@@ -58,6 +72,10 @@ class AchievementsViewModel @Inject constructor(
 
     companion object {
         private const val NEXT_SHOWN = 5
+
+        /** REV-25: the goals an achievement row can open: existing, not archived, with a uid. */
+        fun openableGoals(rules: List<UsageRule>): Map<String, UsageRule> =
+            rules.filter { it.uid.isNotBlank() && !it.isArchived }.associateBy { it.uid }
 
         /** Goals, perfect periods and runs; newest first, the bigger milestone first on the same day. */
         fun sections(all: List<Achievement>): List<AchievementSection> {

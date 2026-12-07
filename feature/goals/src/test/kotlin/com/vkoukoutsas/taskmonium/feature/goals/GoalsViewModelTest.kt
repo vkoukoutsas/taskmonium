@@ -35,6 +35,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
@@ -90,6 +91,7 @@ class GoalsViewModelTest {
     private fun at(hour: Int, minute: Int = 0) = today.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
 
     private val achievements = TestAchievementRepository()
+    private val groups = TestGoalGroupRepository()
     private val results = TestRuleResultRepository()
 
     private fun viewModel() = GoalsViewModel(
@@ -118,6 +120,7 @@ class GoalsViewModelTest {
             time,
         ),
         achievements,
+        groups,
         ObserveGoalHistoryUseCase(results, TestUserDataRepository()),
     )
 

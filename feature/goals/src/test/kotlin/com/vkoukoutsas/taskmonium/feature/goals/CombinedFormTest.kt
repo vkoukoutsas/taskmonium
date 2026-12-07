@@ -13,11 +13,13 @@ import java.time.LocalDate
 /** CMB-05: choosing the two goals and the schedule of a combined goal. */
 class CombinedFormTest {
     @Test
-    fun `at most two parts, a third replaces the first, a second tap removes one`() {
+    fun `at most two parts, a third is refused instead of replacing the first, a second tap removes one`() {
         val two = CombinedForm().toggling("a").toggling("b")
         assertThat(two.partUids).containsExactly("a", "b").inOrder()
-        assertThat(two.toggling("c").partUids).containsExactly("b", "c").inOrder()
+        assertThat(two.isFull).isTrue()
+        assertThat(two.toggling("c")).isEqualTo(two) // REV-25: nothing is dropped silently
         assertThat(two.toggling("a").partUids).containsExactly("b")
+        assertThat(two.toggling("a").isFull).isFalse()
     }
 
     @Test

@@ -29,6 +29,7 @@
     <string name="goals_menu_combine">Συνδυασμός δύο στόχων</string>
     <string name="goals_menu_achievements">Επιτεύγματα</string>
     <string name="goals_menu_groups">Ομάδες στόχων</string>
+    <string name="goals_group_all">Όλοι</string>
     <string name="goals_menu_archived">Αρχειοθετημένοι στόχοι (%1$d)</string>
     <string name="goals_empty_title">Δεν υπάρχουν στόχοι ακόμη</string>
     <string name="goals_empty_body">Θέστε στόχο τουλάχιστον για όσα θέλετε περισσότερο, όπως «Εκμάθηση γερμανικών: τουλάχιστον 2 ώρες», ή το πολύ για όσα θέλετε λιγότερο, όπως «Ψυχαγωγία: το πολύ 1 ώρα». Βήματα, διαδρομές, βιταμίνες ή ποτήρια νερό λειτουργούν με τον ίδιο τρόπο.</string>
@@ -289,6 +290,8 @@
         <item quantity="one">Επιτεύχθηκε %1$d από %2$d φορά</item>
         <item quantity="other">Επιτεύχθηκε %1$d από %2$d φορές</item>
     </plurals>
+    <string name="goals_combined_add_goal">Προσθήκη στόχου</string>
+    <string name="goals_combined_parts_full">Συνδυάζετε δύο στόχους. Αποεπιλέξτε έναν για να διαλέξετε άλλον.</string>
     <string name="goals_history_legend_reached">Επιτεύχθηκε</string>
     <string name="goals_history_legend_missed">Χάθηκε</string>
     <string name="goals_history_legend_neutral">Δεν μετρήθηκε</string>

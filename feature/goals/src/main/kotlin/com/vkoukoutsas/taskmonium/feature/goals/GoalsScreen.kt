@@ -44,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -90,6 +91,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.GoalGroup
 import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
@@ -312,17 +314,69 @@ internal fun GoalsContent(
         )
     }
     success?.logSheet?.let { item ->
-        LogSheet(
-            item = item,
-            entries = logEntries,
-            history = logHistory,
-            today = success.today,
-            onEvent = onEvent,
-            onEdit = {
-                onEvent(GoalsEvent.ShowLogSheet(null))
-                actions.onEditRule(item.rule.id)
-            },
+        val edit = {
+            onEvent(GoalsEvent.ShowLogSheet(null))
+            actions.edit(item.rule)
+        }
+        if (item.rule.target is RuleTarget.Custom) {
+            LogSheet(
+                item = item,
+                entries = logEntries,
+                history = logHistory,
+                today = success.today,
+                onEvent = onEvent,
+                onEdit = edit,
+            )
+        } else {
+            // REV-25: Screen Time, Fitness and Combined tiles open a read-only detail like the Personal ones.
+            GoalDetailSheet(
+                item = item,
+                today = success.today,
+                onDismiss = { onEvent(GoalsEvent.ShowLogSheet(null)) },
+                onEdit = edit,
+                history = logHistory,
+            )
+        }
+    }
+}
+
+/** REV-25: groups as optional filters and a short way to the achievements, on the Goals tab only. */
+private fun LazyListScope.groupsAndShortcut(
+    state: GoalsUiState.Success,
+    onEvent: (GoalsEvent) -> Unit,
+    onOpenAchievements: () -> Unit,
+) {
+    if (state.tab != GoalsTab.GOALS) return
+    if (state.groups.isNotEmpty()) {
+        item(key = "group-chips") { GroupChips(state.groups, state.activeGroup?.uid, onEvent) }
+    }
+    item(key = "achievements-shortcut") {
+        TextButton(onClick = onOpenAchievements, Modifier.padding(horizontal = 8.dp)) {
+            Text(stringResource(R.string.goals_menu_achievements))
+        }
+    }
+}
+
+/** REV-25: "All" and one chip per goal group; a tap on the chosen chip shows all goals again. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupChips(groups: List<GoalGroup>, selected: String?, onEvent: (GoalsEvent) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onEvent(GoalsEvent.SelectGroup(null)) },
+            label = { Text(stringResource(R.string.goals_group_all)) },
         )
+        groups.forEach { group ->
+            FilterChip(
+                selected = group.uid == selected,
+                onClick = { onEvent(GoalsEvent.SelectGroup(group.uid.takeIf { it != selected })) },
+                label = { Text(group.name) },
+            )
+        }
     }
 }
 
@@ -459,15 +513,9 @@ private fun RuleList(
     notifications: NotificationPermission,
     modifier: Modifier = Modifier,
 ) {
-    // CUS-07 (D2): a custom goal opens its log sheet; the editor is one tap further.
+    // CUS-07 (D2) and REV-25: every goal opens its sheet (log or read-only detail); the editor is one tap further.
     val clicks = TileClicks(
-        onOpen = { item ->
-            if (item.domain == TrackingDomain.CUSTOM) {
-                onEvent(GoalsEvent.ShowLogSheet(item.rule.id))
-            } else {
-                actions.edit(item.rule)
-            }
-        },
+        onOpen = { item -> onEvent(GoalsEvent.ShowLogSheet(item.rule.id)) },
         onQuickLog = { onEvent(GoalsEvent.QuickLog(it)) },
     )
     val res = LocalResources.current
@@ -498,6 +546,7 @@ private fun RuleList(
             }
         }
         state.history?.let { history -> item(key = "history") { HistoryBanner(history) } }
+        groupsAndShortcut(state, onEvent, actions.onOpenAchievements)
         // GOAL-13: the tiles answer "how am I doing?" at a glance; a tap opens the goal.
         if (hero != null) {
             goalTileRows(

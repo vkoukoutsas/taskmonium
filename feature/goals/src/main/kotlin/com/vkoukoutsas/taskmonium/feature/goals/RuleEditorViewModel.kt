@@ -190,7 +190,7 @@ sealed interface RuleEditorEvent {
 @HiltViewModel
 @Suppress("TooManyFunctions")
 class RuleEditorViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val ruleRepository: UsageRuleRepository,
     appRepository: AppRepository,
     categoryRepository: CategoryRepository,
@@ -261,7 +261,28 @@ class RuleEditorViewModel @Inject constructor(
                 kind.value = target?.kind()
             }
             openedForm = form.value
+            restoreDraft()
         }
+        // REV-25: the unsaved form survives the process being killed in the background.
+        viewModelScope.launch {
+            form.collect { current ->
+                val opened = openedForm
+                if (current != null && opened != null) {
+                    if (current != opened) {
+                        savedStateHandle[FormDraft.KEY_RULE_DRAFT] = FormDraft.encode(current)
+                    } else {
+                        savedStateHandle.remove<String>(FormDraft.KEY_RULE_DRAFT) // edited back to what was saved
+                    }
+                }
+            }
+        }
+    }
+
+    /** REV-25: the form as it was before the process died, when there is one. */
+    private fun restoreDraft() {
+        val draft = savedStateHandle.get<String>(FormDraft.KEY_RULE_DRAFT)?.let(FormDraft::decodeRuleForm) ?: return
+        form.value = draft
+        kind.value = draft.target?.kind()
     }
 
     private val lists = combine(appRepository.observeApps(), categoryRepository.observeCategories()) { apps, cats ->

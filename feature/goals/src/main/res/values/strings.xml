@@ -31,6 +31,7 @@
     <string name="goals_menu_combine">Combine two goals</string>
     <string name="goals_menu_achievements">Achievements</string>
     <string name="goals_menu_groups">Goal groups</string>
+    <string name="goals_group_all">All</string>
     <string name="goals_menu_archived">Archived goals (%1$d)</string>
     <string name="goals_empty_title">No goals yet</string>
     <string name="goals_empty_body">Aim for at least some of what you want more of, like “German learning: at least 2 hours”, or at most some of what you want less of, like “Entertainment: at most 1 hour”. Steps and rides, vitamins or glasses of water work the same way.</string>
@@ -301,6 +302,8 @@
         <item quantity="one">Reached %1$d of %2$d time</item>
         <item quantity="other">Reached %1$d of %2$d times</item>
     </plurals>
+    <string name="goals_combined_add_goal">Add a goal</string>
+    <string name="goals_combined_parts_full">You are combining two goals. Untick one to choose another.</string>
     <string name="goals_history_legend_reached">Reached</string>
     <string name="goals_history_legend_missed">Missed</string>
     <string name="goals_history_legend_neutral">Not counted</string>

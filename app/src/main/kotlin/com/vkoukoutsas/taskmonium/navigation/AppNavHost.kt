@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navOptions
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.ui.EDITOR_MESSAGE_KEY
 import com.vkoukoutsas.taskmonium.feature.appdetail.navigation.appDetailScreen
@@ -145,13 +146,25 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
                 }
             },
         )
-        achievementsScreen(onBack = navController::popBackStack)
+        achievementsScreen(
+            onBack = navController::popBackStack,
+            // REV-25: an achievement row opens its goal (the combined editor for a combined goal).
+            onOpenGoal = { rule ->
+                if (rule.target is RuleTarget.Combined) {
+                    navController.navigateToCombinedEditor(rule.id)
+                } else {
+                    navController.navigateToRuleEditor(ruleId = rule.id)
+                }
+            },
+        )
         ruleEditorScreen(
             onClose = { message ->
                 // UX-31: the screen underneath shows it (EditorMessageEffect).
                 message?.let { navController.previousBackStackEntry?.savedStateHandle?.set(EDITOR_MESSAGE_KEY, it) }
                 navController.popBackStack()
             },
+            // REV-25: the combined editor's "Add a goal" opens a personal goal; the goal list refreshes behind it.
+            onAddGoal = { navController.navigateToRuleEditor(domain = TrackingDomain.CUSTOM) },
         )
         settingsScreen(
             onHiddenAppsClick = navController::navigateToHiddenApps,
