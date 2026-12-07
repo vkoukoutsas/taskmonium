@@ -49,6 +49,10 @@ jobs:
       - name: Coverage report + gate
         run: ./gradlew :core:model:koverXmlReport :core:model:koverVerify :core:data:koverXmlReportDebug :core:data:koverVerifyDebug :core:domain:koverXmlReportDebug :core:domain:koverVerifyDebug
 
+      # INFRA-13: compare core:designsystem and core:ui with the goldens in src/test/screenshots.
+      - name: Screenshot tests (Roborazzi)
+        run: ./gradlew :core:designsystem:verifyRoborazziDebug :core:ui:verifyRoborazziDebug
+
       - name: Skipped tests
         if: always()
         run: |

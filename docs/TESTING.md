@@ -51,6 +51,13 @@
 Reports: `<module>/build/reports/tests/` (HTML), coverage in `<module>/build/reports/kover/`. CI uploads them as
 artifacts and writes the number of skipped JVM tests to the run summary.
 
+### Screenshot tests (INFRA-13)
+
+`core:designsystem` and `core:ui` render components on the JVM with Roborazzi (Robolectric native graphics, SDK 36,
+360 × 640 dp), light and dark brand theme. Goldens live in `src/test/screenshots/`. A plain `testDebugUnitTest`
+only renders them; after an intended visual change run `./gradlew recordRoborazziDebug` and commit the new PNGs;
+CI runs `verifyRoborazziDebug`, which fails when more than 1 % of a screenshot's pixels change.
+
 ### Coverage gate (INFRA-08)
 
 Kover runs on the JVM tests of `core:model`, `core:data` (ingestion, repositories, import/export) and `core:domain`
