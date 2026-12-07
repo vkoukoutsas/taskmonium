@@ -10,11 +10,13 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.model.WorkOutcome
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAchievementRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
@@ -27,7 +29,10 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementCelebrator
 import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementNotifier
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,13 +58,22 @@ class WorkerResultTest {
     }
     private val achievements = TestAchievementRepository()
     private var cleanups = 0
+
+    /** REV-04: when set, the goal-history run fails on its first read, before it stores anything. */
+    private var goalHistoryFails = false
+    private val goalResults = object : RuleResultRepository by results {
+        override val finalThroughDay: Flow<LocalDate?> = flow {
+            check(!goalHistoryFails) { "goal history" }
+            emitAll(results.finalThroughDay)
+        }
+    }
     private val finalize = FinalizeRuleResultsUseCase(
         EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
         EvaluateFitnessRulesUseCase(fitness, rules, userData),
         EvaluateCustomGoalsUseCase(TestGoalEntryRepository(), rules, userData),
         usage,
         fitness,
-        results,
+        goalResults,
         time,
     )
 
@@ -114,6 +128,39 @@ class WorkerResultTest {
         usage.setFirstDay(TODAY.minusDays(4))
         assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
         assertThat(results.finalThroughDay.first()).isEqualTo(TODAY.minusDays(2))
+    }
+
+    @Test
+    fun `history cleanup runs after the goal history was stored (REV-04)`() = runTest {
+        usage.setFirstDay(TODAY.minusDays(4))
+        assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
+        assertThat(results.finalThroughDay.first()).isEqualTo(TODAY.minusDays(2))
+        assertThat(cleanups).isEqualTo(1)
+        assertThat(diagnostics.recorded).containsExactly(
+            Triple(UsageIngestionWorker.NAME, WorkOutcome.SUCCESS, null),
+            Triple(UsageIngestionWorker.GOAL_HISTORY, WorkOutcome.SUCCESS, null),
+            Triple(UsageIngestionWorker.RETENTION, WorkOutcome.SUCCESS, null),
+        ).inOrder()
+    }
+
+    @Test
+    fun `history cleanup is skipped when the goal history fails, so no session is deleted (REV-04)`() = runTest {
+        usage.setFirstDay(TODAY.minusDays(4))
+        goalHistoryFails = true
+        // The usage copy itself still succeeds; the goal history is recorded as failed and tried again next hour.
+        assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
+        assertThat(results.finalThroughDay.first()).isNull()
+        assertThat(cleanups).isEqualTo(0)
+        assertThat(diagnostics.recorded).containsExactly(
+            Triple(UsageIngestionWorker.NAME, WorkOutcome.SUCCESS, null),
+            Triple(UsageIngestionWorker.GOAL_HISTORY, WorkOutcome.FAILURE, "IllegalStateException"),
+        ).inOrder()
+
+        // The next run that stores the goal history cleans up again.
+        goalHistoryFails = false
+        assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
+        assertThat(results.finalThroughDay.first()).isEqualTo(TODAY.minusDays(2))
+        assertThat(cleanups).isEqualTo(1)
     }
 
     @Test

@@ -24,7 +24,8 @@ import java.time.Duration
  *
  * GOAL-20: after each copy, goal windows that became final are stored ([FinalizeRuleResultsUseCase]); the first run
  * after installing schema 11 works out the goal history once (GOAL-18). Recorded as its own job in Diagnostics.
- * DATA-02: then history older than the chosen retention is removed (also its own job).
+ * DATA-02: then history older than the chosen retention is removed (also its own job), but only when the goal
+ * history was stored in that run (REV-04).
  */
 @HiltWorker
 internal class UsageIngestionWorker @AssistedInject constructor(
@@ -50,15 +51,20 @@ internal class UsageIngestionWorker @AssistedInject constructor(
             }
         }
         // A failed goal-history run is recorded and tried again next hour; it never fails the usage copy.
+        var finalized = false
         diagnostics.recordRun(GOAL_HISTORY, runAttemptCount, maxAttempts = 0) {
             finalizeResults()
+            finalized = true
             celebrateAchievements() // ACH-04: what that run earned
             RunResult.Done
         }
         // DATA-02: after goal history, so finished goal windows are stored before their sessions go.
-        diagnostics.recordRun(RETENTION, runAttemptCount, maxAttempts = 0) {
-            cleanUpHistory()
-            RunResult.Done
+        // REV-04: only once they were stored; after a failed goal-history run the sessions stay until a run succeeds.
+        if (finalized) {
+            diagnostics.recordRun(RETENTION, runAttemptCount, maxAttempts = 0) {
+                cleanUpHistory()
+                RunResult.Done
+            }
         }
         return result
     }
