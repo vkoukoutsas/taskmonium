@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.designsystem.component
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,10 +44,14 @@ fun BarChart(
     barColor: Color = MaterialTheme.colorScheme.outline,
     highlightColor: Color = MaterialTheme.colorScheme.primary,
     valueLabel: ((Float) -> String)? = null,
+    selectedIndex: Int? = null,
+    selectedColor: Color = MaterialTheme.colorScheme.secondary,
+    onBarClick: ((Int) -> Unit)? = null,
 ) {
     val max = bars.maxOfOrNull { it.value }?.takeIf { it > 0f }
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val selectedLabelStyle = labelStyle.copy(color = selectedColor)
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val density = LocalDensity.current
     // One line of label text plus a small gap, measured: 18 dp at the default size, about twice that at 200 %.
@@ -54,11 +60,24 @@ fun BarChart(
     }
     val topBand = if (valueLabel != null && max != null) bandHeight else 0.dp
     val maxLabel = max?.let { valueLabel?.invoke(it) }
+    val tapModifier = if (onBarClick != null && bars.isNotEmpty()) {
+        Modifier.pointerInput(bars.size, onBarClick) {
+            detectTapGestures { offset ->
+                if (size.width > 0) {
+                    val index = ((offset.x / size.width) * bars.size).toInt().coerceIn(0, bars.lastIndex)
+                    onBarClick(index)
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
     Canvas(
         modifier
             .semantics { this.contentDescription = contentDescription }
             .fillMaxWidth()
-            .height(topBand + height + bandHeight),
+            .height(topBand + height + bandHeight)
+            .then(tapModifier),
     ) {
         if (bars.isEmpty()) return@Canvas
         val top = topBand.toPx()
@@ -80,17 +99,40 @@ fun BarChart(
             drawText(layout, topLeft = Offset(size.width - layout.size.width, top - layout.size.height - 1.dp.toPx()))
         }
         bars.forEachIndexed { i, bar ->
+            val isSelected = i == selectedIndex
+            if (isSelected) {
+                drawRoundRect(
+                    color = selectedColor.copy(alpha = SELECTED_SLOT_ALPHA),
+                    topLeft = Offset(i * slot + (slot - barWidth) / 2, top),
+                    size = Size(barWidth, chartHeight),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            }
             val h = (bar.value / scale) * chartHeight
             if (h > 0f) {
+                val color = when {
+                    isSelected -> selectedColor
+                    bar.highlighted -> highlightColor
+                    else -> barColor
+                }
                 drawRoundRect(
-                    color = if (bar.highlighted) highlightColor else barColor,
+                    color = color,
                     topLeft = Offset(i * slot + (slot - barWidth) / 2, baseline - h),
                     size = Size(barWidth, h),
                     cornerRadius = CornerRadius(radius, radius),
                 )
+            } else if (isSelected) {
+                val markerHeight = MinSelectedMarkerHeight.toPx().coerceAtMost(chartHeight)
+                drawRoundRect(
+                    color = selectedColor,
+                    topLeft = Offset(i * slot + (slot - barWidth) / 2, baseline - markerHeight),
+                    size = Size(barWidth, markerHeight),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
             }
             if (bar.label.isNotEmpty()) {
-                val layout = textMeasurer.measure(bar.label, labelStyle)
+                val style = if (isSelected) selectedLabelStyle else labelStyle
+                val layout = textMeasurer.measure(bar.label, style)
                 val x = (i * slot + slot / 2 - layout.size.width / 2f)
                     .coerceIn(0f, (size.width - layout.size.width).coerceAtLeast(0f))
                 drawText(layout, topLeft = Offset(x, baseline + LabelGap.toPx()))
@@ -100,3 +142,5 @@ fun BarChart(
 }
 
 private val LabelGap = 2.dp
+private val MinSelectedMarkerHeight = 3.dp
+private const val SELECTED_SLOT_ALPHA = 0.14f

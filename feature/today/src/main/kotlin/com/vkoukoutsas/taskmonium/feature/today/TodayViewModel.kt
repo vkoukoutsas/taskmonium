@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -67,6 +68,9 @@ class TodayViewModel @Inject constructor(
     private val hasAccess = MutableStateFlow(usageRepository.hasUsageAccess())
     private val isRefreshing = MutableStateFlow(false)
     private val lastAttemptFailed = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
+    private val sortOrder = MutableStateFlow(AppSortOrder.TIME)
+    private val selectedBucketIndex = MutableStateFlow<Int?>(null)
 
     /** Resume and finished refreshes (also failed or empty ones) re-read the clock (RANGE-13). */
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -74,13 +78,30 @@ class TodayViewModel @Inject constructor(
     /** Shared clock: resume, refresh, successful ingestion (UI or worker) and local midnight. */
     private val clock: Flow<ClockSnapshot> = observeClock(ticks)
 
-    val uiState: StateFlow<TodayUiState> = hasAccess.flatMapLatest { access ->
+    private val baseUiState: Flow<TodayUiState> = hasAccess.flatMapLatest { access ->
         if (!access) {
             flowOf(TodayUiState.NoUsageAccess)
         } else {
             combine(selection, clock, devices) { (sel, weekFields), snapshot, choice ->
                 Triple(sel.resolve(snapshot.today, weekFields), snapshot, choice)
             }.flatMapLatest { (period, snapshot, choice) -> state(period, snapshot, choice) }
+        }
+    }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        baseUiState,
+        searchQuery,
+        sortOrder,
+        selectedBucketIndex,
+    ) { base, query, sort, selectedBar ->
+        if (base is TodayUiState.Success) {
+            base.copy(
+                searchQuery = query,
+                sortOrder = sort,
+                selectedBucketIndex = selectedBar?.takeIf { it in base.usage.buckets.indices },
+            )
+        } else {
+            base
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState.Loading)
 
@@ -138,6 +159,7 @@ class TodayViewModel @Inject constructor(
         val shown = uiState.value as? TodayUiState.Success
         when (event) {
             is TodayEvent.SelectKind -> {
+                selectedBucketIndex.value = null
                 save(PeriodSelection.switchKind(event.kind, shown?.period, timeSource.today()))
                 viewModelScope.launch { userDataRepository.setDefaultPeriodKind(event.kind) }
             }
@@ -146,7 +168,10 @@ class TodayViewModel @Inject constructor(
 
             TodayEvent.Next -> shown?.takeIf { it.canGoForward }?.period?.next()?.let(::show)
 
-            TodayEvent.GoToNow -> shown?.let { save(PeriodSelection(it.period.kind)) }
+            TodayEvent.GoToNow -> shown?.let {
+                selectedBucketIndex.value = null
+                save(PeriodSelection(it.period.kind))
+            }
 
             is TodayEvent.SelectPeriod -> {
                 val firstDay = shown?.usage?.firstRecordedDay
@@ -155,16 +180,47 @@ class TodayViewModel @Inject constructor(
 
             TodayEvent.Refresh -> refresh()
 
-            is TodayEvent.SelectDevices -> viewModelScope.launch { userDataRepository.setDeviceFilter(event.filter) }
+            is TodayEvent.SelectDevices -> {
+                selectedBucketIndex.value = null
+                viewModelScope.launch { userDataRepository.setDeviceFilter(event.filter) }
+            }
 
             TodayEvent.Resumed -> {
                 ticks.tryEmit(Unit) // rolling windows and "today" move right away, before the refresh finishes
                 refresh()
             }
+
+            is TodayEvent.SearchQueryChanged -> searchQuery.value = event.query
+
+            is TodayEvent.SelectSortOrder -> sortOrder.value = event.sortOrder
+
+            is TodayEvent.SelectBucket -> {
+                selectedBucketIndex.value = nextSelectedBucket(shown, event.index)
+            }
+
+            is TodayEvent.DrillIntoBucket -> {
+                drillTargetDay(shown, event.index)?.let(::show)
+            }
         }
     }
 
-    private fun show(period: UsagePeriod) = save(PeriodSelection.of(period, timeSource.today()))
+    private fun nextSelectedBucket(shown: TodayUiState.Success?, index: Int?): Int? = when {
+        index == null -> null
+        shown == null || index !in shown.usage.buckets.indices -> null
+        selectedBucketIndex.value == index -> null
+        else -> index
+    }
+
+    private fun drillTargetDay(shown: TodayUiState.Success?, index: Int): UsagePeriod.Day? =
+        shown?.takeIf { it.period.bucketSize == BucketSize.DAY }
+            ?.usage?.buckets?.getOrNull(index)
+            ?.let { bucket -> UsagePeriod.Day(bucket.bucket.start.toLocalDate()) }
+            ?.takeIf { PeriodNavigation.isSelectable(it, timeSource.today(), shown.usage.firstRecordedDay) }
+
+    private fun show(period: UsagePeriod) {
+        selectedBucketIndex.value = null
+        save(PeriodSelection.of(period, timeSource.today()))
+    }
 
     private fun save(selection: PeriodSelection) {
         savedStateHandle[KEY_SELECTION] = selection.encode()

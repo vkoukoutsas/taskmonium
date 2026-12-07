@@ -51,4 +51,13 @@
     </plurals>
     <string name="today_other_rolling">%s · whole days, not in the total above</string>
     <string name="today_other_calendar">%s · daily totals only</string>
+    <string name="today_search_apps">Search apps</string>
+    <string name="today_clear_search">Clear search</string>
+    <string name="today_sort_time">Time</string>
+    <string name="today_sort_opens">Opens</string>
+    <string name="today_sort_name">Name</string>
+    <string name="today_no_matching_apps_title">No matching apps</string>
+    <string name="today_no_matching_apps_body">No apps match \"%1$s\".</string>
+    <string name="today_view_day">View day</string>
+    <string name="today_clear_selection">Clear selection</string>
 </resources>

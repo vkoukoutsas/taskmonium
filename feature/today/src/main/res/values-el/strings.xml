@@ -51,4 +51,13 @@
     </plurals>
     <string name="today_other_rolling">%s · ολόκληρες ημέρες, εκτός του παραπάνω συνόλου</string>
     <string name="today_other_calendar">%s · μόνο ημερήσια σύνολα</string>
+    <string name="today_search_apps">Αναζήτηση εφαρμογών</string>
+    <string name="today_clear_search">Εκκαθάριση αναζήτησης</string>
+    <string name="today_sort_time">Χρόνος</string>
+    <string name="today_sort_opens">Ανοίγματα</string>
+    <string name="today_sort_name">Όνομα</string>
+    <string name="today_no_matching_apps_title">Δεν βρέθηκαν εφαρμογές</string>
+    <string name="today_no_matching_apps_body">Καμία εφαρμογή δεν ταιριάζει με «%1$s».</string>
+    <string name="today_view_day">Προβολή ημέρας</string>
+    <string name="today_clear_selection">Καθαρισμός επιλογής</string>
 </resources>

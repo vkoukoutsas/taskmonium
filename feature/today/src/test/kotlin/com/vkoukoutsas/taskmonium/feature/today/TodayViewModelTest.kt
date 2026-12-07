@@ -19,6 +19,7 @@ import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
@@ -469,5 +470,190 @@ class TodayViewModelTest {
             assertThat(awaitSuccessUntil { it.fitness == null }.fitness).isNull()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    // ---- REV-26: search, sort, and interactive chart ----
+
+    @Test
+    fun `search filters displayed apps case-insensitively without losing period totals`() = runTest {
+        usage.setApps(
+            listOf(
+                TrackedApp("com.chat", "Chat"),
+                TrackedApp("com.browser", "Browser"),
+                TrackedApp("com.notes", "Notes"),
+            ),
+        )
+        usage.setSessions(
+            listOf(
+                appSession("com.chat", today, 9, 60),
+                appSession("com.browser", today, 10, 30),
+                appSession("com.notes", today, 11, 10),
+            ),
+        )
+        val vm = viewModel()
+        vm.uiState.test {
+            val initial = awaitSuccess()
+            assertThat(initial.displayedApps.map { it.app.label }).containsExactly("Chat", "Browser", "Notes").inOrder()
+
+            vm.onEvent(TodayEvent.SearchQueryChanged("br"))
+            val filtered = awaitSuccessUntil { it.searchQuery == "br" }
+            assertThat(filtered.displayedApps.map { it.app.label }).containsExactly("Browser")
+            assertThat(filtered.usage.stats.totalMillis).isEqualTo(100 * 60_000L)
+
+            vm.onEvent(TodayEvent.SearchQueryChanged("  NO "))
+            val trimmed = awaitSuccessUntil { it.searchQuery == "  NO " }
+            assertThat(trimmed.displayedApps.map { it.app.label }).containsExactly("Notes")
+
+            vm.onEvent(TodayEvent.SearchQueryChanged("missing"))
+            val empty = awaitSuccessUntil { it.searchQuery == "missing" }
+            assertThat(empty.displayedApps).isEmpty()
+
+            vm.onEvent(TodayEvent.SearchQueryChanged(""))
+            val reset = awaitSuccessUntil { it.searchQuery.isEmpty() }
+            assertThat(reset.displayedApps.map { it.app.label }).containsExactly("Chat", "Browser", "Notes").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `sort order switches between time, opens, and name`() = runTest {
+        usage.setApps(
+            listOf(
+                TrackedApp("com.video", "YouTube"),
+                TrackedApp("com.browser", "Browser"),
+                TrackedApp("com.alpha", "alpha"),
+            ),
+        )
+        usage.setSessions(
+            listOf(
+                appSession("com.video", today, 9, 60),
+                appSession("com.browser", today, 10, 6),
+                appSession("com.browser", today, 10, 6, minuteOffset = 10),
+                appSession("com.browser", today, 10, 6, minuteOffset = 20),
+                appSession("com.browser", today, 10, 6, minuteOffset = 30),
+                appSession("com.browser", today, 10, 6, minuteOffset = 40),
+                appSession("com.alpha", today, 11, 3),
+                appSession("com.alpha", today, 11, 3, minuteOffset = 10),
+                appSession("com.alpha", today, 11, 4, minuteOffset = 20),
+            ),
+        )
+        val vm = viewModel()
+        vm.uiState.test {
+            val byTime = awaitSuccess()
+            assertThat(byTime.sortOrder).isEqualTo(AppSortOrder.TIME)
+            assertThat(byTime.displayedApps.map { it.app.label })
+                .containsExactly("YouTube", "Browser", "alpha").inOrder()
+
+            vm.onEvent(TodayEvent.SelectSortOrder(AppSortOrder.OPENS))
+            val byOpens = awaitSuccessUntil { it.sortOrder == AppSortOrder.OPENS }
+            assertThat(byOpens.displayedApps.map { it.app.label })
+                .containsExactly("Browser", "alpha", "YouTube").inOrder()
+
+            vm.onEvent(TodayEvent.SelectSortOrder(AppSortOrder.NAME))
+            val byName = awaitSuccessUntil { it.sortOrder == AppSortOrder.NAME }
+            assertThat(byName.displayedApps.map { it.app.label })
+                .containsExactly("alpha", "Browser", "YouTube").inOrder()
+
+            vm.onEvent(TodayEvent.SelectSortOrder(AppSortOrder.TIME))
+            val backToTime = awaitSuccessUntil { it.sortOrder == AppSortOrder.TIME }
+            assertThat(backToTime.displayedApps.map { it.app.label })
+                .containsExactly("YouTube", "Browser", "alpha").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `tapping chart bars toggles selection and switching periods clears it`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        usage.setFirstDay(today.minusDays(1))
+        val vm = viewModel()
+        vm.uiState.test {
+            val initial = awaitSuccess()
+            assertThat(initial.selectedBucketIndex).isNull()
+            assertThat(initial.selectedBucket).isNull()
+
+            vm.onEvent(TodayEvent.SelectBucket(10))
+            val selected = awaitSuccessUntil { it.selectedBucketIndex == 10 }
+            assertThat(selected.selectedBucket).isEqualTo(selected.usage.buckets[10])
+            assertThat(selected.canDrillSelectedBucket).isFalse()
+
+            vm.onEvent(TodayEvent.SelectBucket(10))
+            assertThat(awaitSuccessUntil { it.selectedBucketIndex == null }.selectedBucket).isNull()
+
+            vm.onEvent(TodayEvent.SelectBucket(99))
+            expectNoEvents()
+
+            vm.onEvent(TodayEvent.SelectBucket(2))
+            awaitSuccessUntil { it.selectedBucketIndex == 2 }
+            vm.onEvent(TodayEvent.Previous)
+            val previous = awaitSuccessUntil { it.period == UsagePeriod.Day(today.minusDays(1)) }
+            assertThat(previous.selectedBucketIndex).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `daily bars in week, month, and 7d drill into selectable days only`() = runTest {
+        usage.setFirstDay(LocalDate.of(2026, 11, 1))
+        prefs.setDefaultPeriodKind(PeriodKind.WEEK)
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitSuccess()
+            // Current week starts Mon 2026-11-30 (= today), so index 1 (Tue 2026-12-01) is in the future.
+            vm.onEvent(TodayEvent.SelectBucket(1))
+            val futureBar = awaitSuccessUntil { it.selectedBucketIndex == 1 }
+            assertThat(futureBar.canDrillSelectedBucket).isFalse()
+            vm.onEvent(TodayEvent.DrillIntoBucket(1))
+            expectNoEvents()
+
+            // Go to previous week (2026-11-23 .. 2026-11-29) and drill into index 2 (2026-11-25).
+            vm.onEvent(TodayEvent.Previous)
+            val pastWeek = awaitSuccessUntil { it.period == UsagePeriod.Week(LocalDate.of(2026, 11, 23)) }
+            assertThat(pastWeek.selectedBucketIndex).isNull()
+            vm.onEvent(TodayEvent.SelectBucket(2))
+            val selectedDay = awaitSuccessUntil { it.selectedBucketIndex == 2 }
+            assertThat(selectedDay.canDrillSelectedBucket).isTrue()
+            vm.onEvent(TodayEvent.DrillIntoBucket(2))
+            val drilled = awaitSuccessUntil { it.period == UsagePeriod.Day(LocalDate.of(2026, 11, 25)) }
+            assertThat(drilled.selectedBucketIndex).isNull()
+
+            // Last 7 days: index 4 is today - 2 days.
+            vm.onEvent(TodayEvent.SelectKind(PeriodKind.LAST_7_DAYS))
+            awaitSuccessUntil { it.period == UsagePeriod.Last7Days }
+            vm.onEvent(TodayEvent.SelectBucket(4))
+            assertThat(awaitSuccessUntil { it.selectedBucketIndex == 4 }.canDrillSelectedBucket).isTrue()
+            vm.onEvent(TodayEvent.DrillIntoBucket(4))
+            assertThat(awaitSuccessUntil { it.period == UsagePeriod.Day(today.minusDays(2)) }.selectedBucketIndex)
+                .isNull()
+
+            // Month view: index 9 is 2026-11-10.
+            vm.onEvent(TodayEvent.SelectKind(PeriodKind.MONTH))
+            awaitSuccessUntil { it.period == UsagePeriod.Month(YearMonth.of(2026, 11)) }
+            vm.onEvent(TodayEvent.SelectBucket(9))
+            assertThat(awaitSuccessUntil { it.selectedBucketIndex == 9 }.canDrillSelectedBucket).isTrue()
+            vm.onEvent(TodayEvent.DrillIntoBucket(9))
+            val nov10 = awaitSuccessUntil { it.period == UsagePeriod.Day(LocalDate.of(2026, 11, 10)) }
+            assertThat(nov10.selectedBucketIndex).isNull()
+
+            // Year view (monthly buckets) does not drill into a single day.
+            vm.onEvent(TodayEvent.SelectKind(PeriodKind.YEAR))
+            awaitSuccessUntil { it.period == UsagePeriod.Year(2026) }
+            vm.onEvent(TodayEvent.SelectBucket(10))
+            assertThat(awaitSuccessUntil { it.selectedBucketIndex == 10 }.canDrillSelectedBucket).isFalse()
+            vm.onEvent(TodayEvent.DrillIntoBucket(10))
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun appSession(
+        packageName: String,
+        day: LocalDate,
+        hour: Int,
+        minutes: Int,
+        minuteOffset: Int = 0,
+    ): UsageSession {
+        val start = day.atTime(hour, minuteOffset).atZone(zone).toInstant().toEpochMilli()
+        return UsageSession(packageName, start, start + minutes * 60_000L, day)
     }
 }

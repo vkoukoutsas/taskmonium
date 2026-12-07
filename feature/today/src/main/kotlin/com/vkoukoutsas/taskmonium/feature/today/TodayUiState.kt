@@ -1,6 +1,10 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
 import com.vkoukoutsas.taskmonium.core.domain.FitnessPeriodSummary
+import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
+import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.BucketSize
+import com.vkoukoutsas.taskmonium.core.model.BucketTotal
 import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
@@ -37,8 +41,58 @@ sealed interface TodayUiState {
         val devices: DeviceChoice = DeviceChoice(),
         /** FIT-18: today's steps and activity, null when fitness is off or nothing is recorded today. */
         val fitness: FitnessToday? = null,
+        /** REV-26: current app search query and sort order applied in-memory over [usage]. */
+        val searchQuery: String = "",
+        val sortOrder: AppSortOrder = AppSortOrder.TIME,
+        /** REV-26: index of the tapped chart bucket in [usage].buckets, null when none is selected. */
+        val selectedBucketIndex: Int? = null,
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
+
+        /** REV-26: [usage].apps filtered by [searchQuery] and ordered by [sortOrder]. */
+        val displayedApps: List<AppUsage>
+            get() {
+                val query = searchQuery.trim()
+                val filtered = if (query.isEmpty()) {
+                    usage.apps
+                } else {
+                    usage.apps.filter { it.app.label.contains(query, ignoreCase = true) }
+                }
+                return when (sortOrder) {
+                    AppSortOrder.TIME -> filtered.sortedWith(
+                        compareByDescending<AppUsage> { it.foregroundMillis }
+                            .thenByDescending { it.sessionCount }
+                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                            .thenBy { it.app.packageName },
+                    )
+
+                    AppSortOrder.OPENS -> filtered.sortedWith(
+                        compareByDescending<AppUsage> { it.sessionCount }
+                            .thenByDescending { it.foregroundMillis }
+                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                            .thenBy { it.app.packageName },
+                    )
+
+                    AppSortOrder.NAME -> filtered.sortedWith(
+                        compareBy<AppUsage>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                            .thenBy { it.app.packageName },
+                    )
+                }
+            }
+
+        /** REV-26: the currently selected chart bucket, or null when nothing is selected. */
+        val selectedBucket: BucketTotal?
+            get() = selectedBucketIndex?.let { usage.buckets.getOrNull(it) }
+
+        /** REV-26: daily bucket charts (7d / Week / Month) can drill into a selectable day. */
+        val canDrillSelectedBucket: Boolean
+            get() = selectedBucket?.takeIf { period.bucketSize == BucketSize.DAY }?.let { bucket ->
+                PeriodNavigation.isSelectable(
+                    UsagePeriod.Day(bucket.bucket.start.toLocalDate()),
+                    today,
+                    usage.firstRecordedDay,
+                )
+            } == true
 
         /** FIT-18: fitness next to screen time, on the current Day only. */
         val showsFitness: Boolean get() = period is UsagePeriod.Day && isCurrent && fitness != null
@@ -116,6 +170,25 @@ sealed interface TodayEvent {
 
     /** Screen became visible: re-check access and pull fresh events. */
     data object Resumed : TodayEvent
+
+    /** REV-26: filter the app list by name without re-querying the database. */
+    data class SearchQueryChanged(val query: String) : TodayEvent
+
+    /** REV-26: sort the app list by time, opens, or name. */
+    data class SelectSortOrder(val sortOrder: AppSortOrder) : TodayEvent
+
+    /** REV-26: tap a chart bar to inspect its bucket, or pass null to clear selection. */
+    data class SelectBucket(val index: Int?) : TodayEvent
+
+    /** REV-26: drill from a daily bucket (7d / Week / Month) into that day's Day view. */
+    data class DrillIntoBucket(val index: Int) : TodayEvent
+}
+
+/** REV-26: sort order for the Screen Time app list. */
+enum class AppSortOrder {
+    TIME,
+    OPENS,
+    NAME,
 }
 
 private val ACTIVE = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING, RuleStatus.EXCEEDED, RuleStatus.REACHED)

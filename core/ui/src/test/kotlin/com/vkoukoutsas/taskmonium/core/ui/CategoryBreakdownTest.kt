@@ -24,6 +24,7 @@ class CategoryBreakdownTest {
         val segments = breakdownSegments(res, groups, otherMillis = 3 * 60_000, maxCategories = 2)
 
         assertThat(segments.map { it.label }).containsExactly("C2", "C4", "2 more", "Uncategorized", "Other").inOrder()
+        assertThat(segments.map { it.categoryId }).containsExactly(2L, 4L, null, null, null).inOrder()
         assertThat(segments[2].millis).isEqualTo(15 * 60_000L)
         assertThat(segments.sumOf { it.millis }).isEqualTo(95 * 60_000L)
         assertThat(breakdownDescription(res, segments)).startsWith("C2 53 %, C4 21 %")

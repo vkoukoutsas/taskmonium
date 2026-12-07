@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.ui
 
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -29,7 +31,13 @@ import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import kotlin.math.roundToInt
 
 /** One part of the breakdown bar. [colorArgb] null = drawn in a neutral color (Uncategorized, more, Other). */
-data class BreakdownSegment(val label: String, val millis: Long, val colorArgb: Long?, val kind: Kind = Kind.CATEGORY) {
+data class BreakdownSegment(
+    val label: String,
+    val millis: Long,
+    val colorArgb: Long?,
+    val kind: Kind = Kind.CATEGORY,
+    val categoryId: Long? = null,
+) {
     enum class Kind { CATEGORY, MORE, UNCATEGORIZED, OTHER }
 }
 
@@ -47,7 +55,7 @@ fun breakdownSegments(
         .mapNotNull { g -> g.category?.takeIf { g.foregroundMillis > 0 }?.let { it to g.foregroundMillis } }
         .sortedByDescending { it.second }
     val shown = used.take(maxCategories).map { (category, millis) ->
-        BreakdownSegment(category.name, millis, category.colorArgb)
+        BreakdownSegment(category.name, millis, category.colorArgb, categoryId = category.id)
     }
     val rest = used.drop(maxCategories)
     val more = rest.takeIf { it.isNotEmpty() }?.let { r ->
@@ -73,7 +81,11 @@ fun breakdownDescription(res: Resources, segments: List<BreakdownSegment>): Stri
 /** A stacked bar of [segments] with a legend; nothing when there is no usage. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CategoryBreakdownBar(segments: List<BreakdownSegment>, modifier: Modifier = Modifier) {
+fun CategoryBreakdownBar(
+    segments: List<BreakdownSegment>,
+    modifier: Modifier = Modifier,
+    onCategoryClick: ((Long?) -> Unit)? = null,
+) {
     val total = segments.sumOf { it.millis }
     if (total <= 0) return
     val colors = MaterialTheme.colorScheme
@@ -94,14 +106,24 @@ fun CategoryBreakdownBar(segments: List<BreakdownSegment>, modifier: Modifier = 
         ) {
             segments.forEach { segment ->
                 val weight = segment.millis.toFloat() / total
-                if (weight > 0f) Box(Modifier.weight(weight).fillMaxHeight().background(colorOf(segment)))
+                if (weight > 0f) {
+                    val clickModifier = segmentClickModifier(segment, onCategoryClick)
+                    Box(Modifier.weight(weight).fillMaxHeight().background(colorOf(segment)).then(clickModifier))
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             segments.forEach { segment ->
+                val clickModifier = segmentClickModifier(segment, onCategoryClick)
+                val rowModifier = if (onCategoryClick != null && segment.isNavigableCategory()) {
+                    Modifier.clip(RoundedCornerShape(LEGEND_CORNER_DP.dp)).then(clickModifier)
+                } else {
+                    Modifier
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = rowModifier,
                 ) {
                     Box(Modifier.size(10.dp).background(colorOf(segment), CircleShape))
                     Text(
@@ -114,6 +136,17 @@ fun CategoryBreakdownBar(segments: List<BreakdownSegment>, modifier: Modifier = 
     }
 }
 
+private fun BreakdownSegment.isNavigableCategory(): Boolean =
+    (kind == BreakdownSegment.Kind.CATEGORY && categoryId != null) || kind == BreakdownSegment.Kind.UNCATEGORIZED
+
+private fun segmentClickModifier(segment: BreakdownSegment, onCategoryClick: ((Long?) -> Unit)?): Modifier =
+    if (onCategoryClick != null && segment.isNavigableCategory()) {
+        Modifier.clickable(role = Role.Button, onClick = { onCategoryClick(segment.categoryId) })
+    } else {
+        Modifier
+    }
+
 private const val MAX_CATEGORIES = 5
 private const val BAR_HEIGHT = 16
+private const val LEGEND_CORNER_DP = 4
 private const val PERCENT = 100

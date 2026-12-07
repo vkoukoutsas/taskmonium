@@ -10,19 +10,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,9 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.designsystem.component.Bar
+import com.vkoukoutsas.taskmonium.core.designsystem.component.BarChart
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
 import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
@@ -60,19 +70,23 @@ import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.ui.AppUsageRow
 import com.vkoukoutsas.taskmonium.core.ui.CategoryBreakdownBar
-import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
 import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
 import com.vkoukoutsas.taskmonium.core.ui.breakdownSegments
+import com.vkoukoutsas.taskmonium.core.ui.bucketLabel
+import com.vkoukoutsas.taskmonium.core.ui.chartSummary
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
+import com.vkoukoutsas.taskmonium.core.ui.periodTitle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
@@ -81,6 +95,7 @@ internal fun TodayScreen(
     onGrantAccessClick: () -> Unit,
     onShowCategories: () -> Unit = {},
     onOpenFitness: () -> Unit = {},
+    onCategoryClick: ((categoryId: Long?, kind: PeriodKind, anchor: LocalDate) -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +110,7 @@ internal fun TodayScreen(
         onGrantAccessClick = onGrantAccessClick,
         onShowCategories = onShowCategories,
         onOpenFitness = onOpenFitness,
+        onCategoryClick = onCategoryClick,
     )
 }
 
@@ -108,6 +124,7 @@ internal fun TodayContent(
     modifier: Modifier = Modifier,
     onShowCategories: () -> Unit = {},
     onOpenFitness: () -> Unit = {},
+    onCategoryClick: ((categoryId: Long?, kind: PeriodKind, anchor: LocalDate) -> Unit)? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     // UX-33: the app bar scrolls away with the content and comes back on the first scroll up.
@@ -157,7 +174,14 @@ internal fun TodayContent(
                         )
                     },
                 ) {
-                    UsageList(uiState, onEvent, onAppClick, onPickPeriod = { showPicker = true }, onOpenFitness)
+                    UsageList(
+                        state = uiState,
+                        onEvent = onEvent,
+                        onAppClick = onAppClick,
+                        onPickPeriod = { showPicker = true },
+                        onOpenFitness = onOpenFitness,
+                        onCategoryClick = onCategoryClick,
+                    )
                 }
                 if (showPicker) {
                     PeriodPickerDialog(
@@ -183,9 +207,11 @@ private fun UsageList(
     onAppClick: (String, PeriodKind, LocalDate) -> Unit,
     onPickPeriod: () -> Unit,
     onOpenFitness: () -> Unit,
+    onCategoryClick: ((Long?, PeriodKind, LocalDate) -> Unit)?,
 ) {
-    val apps = state.usage.apps
-    val maxMillis = apps.maxOfOrNull { it.foregroundMillis }?.takeIf { it > 0 } ?: 1L
+    val allApps = state.usage.apps
+    val apps = state.displayedApps
+    val maxMillis = allApps.maxOfOrNull { it.foregroundMillis }?.takeIf { it > 0 } ?: 1L
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             PeriodSelector(
@@ -212,13 +238,23 @@ private fun UsageList(
         if (state.refreshStatus.needsAttention && !state.isRefreshing) {
             item { RefreshStatusRow(state.refreshStatus, onRetry = { onEvent(TodayEvent.Refresh) }) }
         }
-        item { TotalCard(state) }
+        item { TotalCard(state, onEvent, onCategoryClick) }
         if (state.showsRules) item { RulesSummary(state) }
         state.fitness?.takeIf { state.showsFitness }?.let { fitness ->
             item { FitnessTodayCard(fitness, onOpenFitness) }
         }
-        if (apps.isEmpty() && state.usage.other.isEmpty) {
+        if (allApps.isNotEmpty() || state.searchQuery.isNotEmpty()) {
+            item { SearchAndSortControls(state.searchQuery, state.sortOrder, onEvent) }
+        }
+        if (allApps.isEmpty() && state.usage.other.isEmpty) {
             item { NoDataState(state) }
+        } else if (apps.isEmpty() && state.searchQuery.isNotEmpty()) {
+            item {
+                NoMatchingAppsState(
+                    query = state.searchQuery.trim(),
+                    onClear = { onEvent(TodayEvent.SearchQueryChanged("")) },
+                )
+            }
         }
 
         items(apps, key = { it.app.packageName }) { usage ->
@@ -237,7 +273,11 @@ private fun UsageList(
 }
 
 @Composable
-private fun TotalCard(state: TodayUiState.Success) {
+private fun TotalCard(
+    state: TodayUiState.Success,
+    onEvent: (TodayEvent) -> Unit,
+    onCategoryClick: ((Long?, PeriodKind, LocalDate) -> Unit)?,
+) {
     val stats = state.usage.stats
     val apps = state.usage.apps.size
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -247,13 +287,185 @@ private fun TotalCard(state: TodayUiState.Success) {
                 kind = state.period.kind,
                 detail = totalDetail(LocalResources.current, apps, stats.opens, state.usage.unlocks),
             )
-            PeriodChart(usage = state.usage, today = state.today)
+            TodayPeriodChart(
+                usage = state.usage,
+                today = state.today,
+                selectedIndex = state.selectedBucketIndex,
+                onBarClick = { onEvent(TodayEvent.SelectBucket(it)) },
+            )
+            state.selectedBucketIndex?.let { index ->
+                state.selectedBucket?.let { bucket ->
+                    SelectedBucketReadout(
+                        bucket = bucket,
+                        kind = state.period.kind,
+                        canDrillDown = state.canDrillSelectedBucket,
+                        onDrillDown = { onEvent(TodayEvent.DrillIntoBucket(index)) },
+                        onClear = { onEvent(TodayEvent.SelectBucket(null)) },
+                    )
+                }
+            }
             // TODAY-05 / CAT-04: by category; Other (not-tracked apps) only where it is part of the total.
             val other = state.usage.other.takeUnless { it.isApproximate }?.totalMillis ?: 0
-            CategoryBreakdownBar(breakdownSegments(LocalResources.current, state.categoryGroups, other))
+            CategoryBreakdownBar(
+                segments = breakdownSegments(LocalResources.current, state.categoryGroups, other),
+                onCategoryClick = onCategoryClick?.let { navigate ->
+                    { categoryId -> navigate(categoryId, state.period.kind, state.period.anchor(state.today)) }
+                },
+            )
         }
     }
 }
+
+@Composable
+private fun TodayPeriodChart(
+    usage: PeriodUsage,
+    today: LocalDate,
+    selectedIndex: Int?,
+    onBarClick: (Int) -> Unit,
+) {
+    val res = LocalResources.current
+    val locale = res.configuration.locales[0]
+    val size = usage.period.bucketSize
+    val count = usage.buckets.size
+    BarChart(
+        bars = usage.buckets.map { b ->
+            Bar(
+                label = bucketLabel(b.bucket, size, count, locale),
+                value = b.foregroundMillis.toFloat(),
+                highlighted = b.isCurrent,
+            )
+        },
+        contentDescription = chartSummary(res, usage, periodTitle(res, usage.period, today)),
+        height = CHART_HEIGHT_DP.dp,
+        valueLabel = { formatDuration(it.toLong()) },
+        selectedIndex = selectedIndex,
+        onBarClick = onBarClick,
+    )
+}
+
+@Composable
+private fun SelectedBucketReadout(
+    bucket: BucketTotal,
+    kind: PeriodKind,
+    canDrillDown: Boolean,
+    onDrillDown: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val label = bucketReadoutLabel(LocalResources.current, bucket, kind)
+    Surface(
+        shape = RoundedCornerShape(READOUT_CORNER_DP.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    formatDurationText(bucket.foregroundMillis),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (canDrillDown) {
+                TextButton(onClick = onDrillDown) { Text(stringResource(R.string.today_view_day)) }
+            }
+            IconButton(onClick = onClear) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.today_clear_selection))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchAndSortControls(
+    searchQuery: String,
+    sortOrder: AppSortOrder,
+    onEvent: (TodayEvent) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { onEvent(TodayEvent.SearchQueryChanged(it)) },
+            placeholder = { Text(stringResource(R.string.today_search_apps)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            trailingIcon = if (searchQuery.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onEvent(TodayEvent.SearchQueryChanged("")) }) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.today_clear_search),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppSortOrder.entries.forEach { order ->
+                FilterChip(
+                    selected = sortOrder == order,
+                    onClick = { onEvent(TodayEvent.SelectSortOrder(order)) },
+                    label = { Text(stringResource(sortLabelRes(order))) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoMatchingAppsState(query: String, onClear: () -> Unit) {
+    EmptyState(
+        icon = Icons.Outlined.Search,
+        title = stringResource(R.string.today_no_matching_apps_title),
+        body = stringResource(R.string.today_no_matching_apps_body, query),
+        actionLabel = stringResource(R.string.today_clear_search),
+        onAction = onClear,
+        modifier = Modifier.padding(vertical = 24.dp),
+    )
+}
+
+internal fun bucketReadoutLabel(res: Resources, bucket: BucketTotal, kind: PeriodKind): String {
+    val locale = res.configuration.locales[0]
+    val start = bucket.bucket.start
+    return when (kind.bucketSize) {
+        BucketSize.HOUR -> {
+            val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+            val time = timeFmt.format(start)
+            if (kind == PeriodKind.DAY) {
+                val end = timeFmt.format(start.plusHours(1))
+                "$time – $end"
+            } else {
+                val day = start.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+                "$day, $time"
+            }
+        }
+
+        BucketSize.DAY -> DateTimeFormatter.ofPattern("EEE, d MMM", locale).format(start)
+
+        BucketSize.MONTH -> DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(start)
+    }
+}
+
+private fun sortLabelRes(order: AppSortOrder): Int = when (order) {
+    AppSortOrder.TIME -> R.string.today_sort_time
+    AppSortOrder.OPENS -> R.string.today_sort_opens
+    AppSortOrder.NAME -> R.string.today_sort_name
+}
+
+private const val CHART_HEIGHT_DP = 112
+private const val READOUT_CORNER_DP = 12
 
 /** "3 apps · 12 opens · 40 unlocks"; unlocks only once any are recorded (TRK-06). */
 internal fun totalDetail(res: Resources, apps: Int, opens: Int, unlocks: Int?): String = listOfNotNull(

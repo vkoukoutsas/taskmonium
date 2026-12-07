@@ -2,15 +2,19 @@ package com.vkoukoutsas.taskmonium.feature.today
 
 import android.content.res.Resources
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.model.BucketTotal
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.OtherUsage
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
+import com.vkoukoutsas.taskmonium.core.model.TimeBucket
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /** I18N-01: Screen time texts from string resources, in English and Greek, with plurals. */
 @RunWith(RobolectricTestRunner::class)
@@ -62,5 +66,17 @@ class TodayTextsTest {
         assertThat(fitnessTodayText(res, FitnessToday(4210, 0))).isEqualTo("4.210 βήματα")
         assertThat(deviceOptions(res, DeviceChoice()).map { it.second })
             .containsExactly("Αυτό το τηλέφωνο", "Όλες οι συσκευές").inOrder()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun `bucket readout labels cover hourly, daily, and monthly buckets`() {
+        val start = day.atTime(14, 0)
+        val from = start.toInstant(ZoneOffset.UTC).toEpochMilli()
+        val bucket = BucketTotal(TimeBucket(from, from + 3_600_000L, start), 15 * 60_000L, 2, isCurrent = false)
+        assertThat(bucketReadoutLabel(res, bucket, PeriodKind.DAY)).contains("–")
+        assertThat(bucketReadoutLabel(res, bucket, PeriodKind.LAST_24H)).contains(",")
+        assertThat(bucketReadoutLabel(res, bucket, PeriodKind.WEEK)).isEqualTo("Mon, 7 Dec")
+        assertThat(bucketReadoutLabel(res, bucket, PeriodKind.YEAR)).isEqualTo("December 2026")
     }
 }
