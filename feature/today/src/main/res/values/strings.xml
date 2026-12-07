@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Screen time (Today) texts. Greek in values-el. -->
+<resources>
+    <string name="today_title">Screen time</string>
+    <string name="today_no_access_title">Usage access is off</string>
+    <string name="today_no_access_body">Taskmonium can\'t see app usage until you allow \"Usage access\" in Android settings.</string>
+    <string name="today_allow_access">Allow usage access</string>
+    <string name="today_refresh">Refresh</string>
+    <string name="today_retry">Retry</string>
+    <plurals name="today_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="today_opens">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d opens</item>
+    </plurals>
+    <plurals name="today_unlocks">
+        <item quantity="one">%d unlock</item>
+        <item quantity="other">%d unlocks</item>
+    </plurals>
+    <plurals name="today_limits_respected">
+        <item quantity="one">%1$d of %2$d limit respected</item>
+        <item quantity="other">%1$d of %2$d limits respected</item>
+    </plurals>
+    <plurals name="today_goals_reached">
+        <item quantity="one">%1$d of %2$d goal reached</item>
+        <item quantity="other">%1$d of %2$d goals reached</item>
+    </plurals>
+    <string name="today_showing_since">Showing data from %s.</string>
+    <string name="today_refresh_failed">Couldn\'t update usage.</string>
+    <string name="today_not_updated">Not updated recently.</string>
+    <string name="today_never_read">Usage hasn\'t been read yet.</string>
+    <string name="today_tracking_started">Tracking started on %s.</string>
+    <string name="today_no_data_title">No data for this period</string>
+    <string name="today_no_data_hint">Use your phone for a bit, then pull down to refresh.</string>
+    <string name="today_os_keeps_week">Android only keeps detailed usage for about a week.</string>
+    <string name="today_this_phone">This phone</string>
+    <string name="today_all_devices">All devices</string>
+    <plurals name="today_steps">
+        <item quantity="one">%s step</item>
+        <item quantity="other">%s steps</item>
+    </plurals>
+    <string name="today_active">%s active</string>
+    <string name="today_other">Other</string>
+    <string name="today_show_apps">Show apps</string>
+    <string name="today_hide_apps">Hide apps</string>
+    <plurals name="today_not_tracked_apps">
+        <item quantity="one">%d not-tracked app</item>
+        <item quantity="other">%d not-tracked apps</item>
+    </plurals>
+    <string name="today_other_rolling">%s · whole days, not in the total above</string>
+    <string name="today_other_calendar">%s · daily totals only</string>
+</resources>

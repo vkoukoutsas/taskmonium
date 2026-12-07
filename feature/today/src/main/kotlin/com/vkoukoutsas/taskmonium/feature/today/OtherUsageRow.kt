@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
@@ -30,13 +33,15 @@ internal fun OtherUsageRow(other: OtherUsage, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
         ListItem(
-            content = { Text("Other") },
-            supportingContent = { Text(otherSupportingText(other)) },
+            content = { Text(stringResource(R.string.today_other)) },
+            supportingContent = { Text(otherSupportingText(LocalResources.current, other)) },
             leadingContent = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
             trailingContent = {
                 Icon(
                     if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "Hide apps" else "Show apps",
+                    contentDescription = stringResource(
+                        if (expanded) R.string.today_hide_apps else R.string.today_show_apps,
+                    ),
                 )
             },
             overlineContent = { Text(otherAmountText(other)) },
@@ -58,11 +63,7 @@ internal fun OtherUsageRow(other: OtherUsage, modifier: Modifier = Modifier) {
 internal fun otherAmountText(other: OtherUsage): String =
     (if (other.isApproximate) "≈ " else "") + formatDuration(other.totalMillis)
 
-internal fun otherSupportingText(other: OtherUsage): String {
-    val apps = if (other.apps.size == 1) "1 not-tracked app" else "${other.apps.size} not-tracked apps"
-    return if (other.isApproximate) {
-        "$apps · whole days, not in the total above"
-    } else {
-        "$apps · daily totals only"
-    }
+internal fun otherSupportingText(res: Resources, other: OtherUsage): String {
+    val apps = res.getQuantityString(R.plurals.today_not_tracked_apps, other.apps.size, other.apps.size)
+    return res.getString(if (other.isApproximate) R.string.today_other_rolling else R.string.today_other_calendar, apps)
 }

@@ -110,8 +110,7 @@ class TodayViewModelTest {
             usage.otherDevices.value = listOf(DeviceInfo("tablet", "Tablet"))
             val all = expectMostRecentItem() as TodayUiState.Success
             assertThat(all.devices.isShown).isTrue()
-            assertThat(deviceOptions(all.devices).map { it.second })
-                .containsExactly("This phone", "All devices", "Tablet").inOrder()
+            assertThat(all.devices.others.map { it.label }).containsExactly("Tablet") // labels: TodayTextsTest
             assertThat(all.usage.stats.totalMillis).isEqualTo(50 * 60_000L)
 
             vm.onEvent(TodayEvent.SelectDevices(DeviceFilter.Device("tablet")))
@@ -470,12 +469,5 @@ class TodayViewModelTest {
             assertThat(awaitSuccessUntil { it.fitness == null }.fitness).isNull()
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun `the fitness line names steps and active time`() {
-        assertThat(fitnessTodayText(FitnessToday(4210, 42 * 60_000L), Locale.US)).isEqualTo("4,210 steps · 42m active")
-        assertThat(fitnessTodayText(FitnessToday(null, 42 * 60_000L), Locale.US)).isEqualTo("42m active")
-        assertThat(fitnessTodayText(FitnessToday(1, 0), Locale.US)).isEqualTo("1 step")
     }
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Greek Screen time texts (first draft, needs a native review: A-I18N-01). -->
+<resources>
+    <string name="today_title">Χρόνος οθόνης</string>
+    <string name="today_no_access_title">Η πρόσβαση στη χρήση είναι ανενεργή</string>
+    <string name="today_no_access_body">Το Taskmonium δεν βλέπει τη χρήση των εφαρμογών μέχρι να επιτρέψετε την «Πρόσβαση στη χρήση» στις ρυθμίσεις του Android.</string>
+    <string name="today_allow_access">Να επιτρέπεται η πρόσβαση στη χρήση</string>
+    <string name="today_refresh">Ανανέωση</string>
+    <string name="today_retry">Επανάληψη</string>
+    <plurals name="today_apps">
+        <item quantity="one">%d εφαρμογή</item>
+        <item quantity="other">%d εφαρμογές</item>
+    </plurals>
+    <plurals name="today_opens">
+        <item quantity="one">%d άνοιγμα</item>
+        <item quantity="other">%d ανοίγματα</item>
+    </plurals>
+    <plurals name="today_unlocks">
+        <item quantity="one">%d ξεκλείδωμα</item>
+        <item quantity="other">%d ξεκλειδώματα</item>
+    </plurals>
+    <plurals name="today_limits_respected">
+        <item quantity="one">%1$d από %2$d όριο τηρήθηκε</item>
+        <item quantity="other">%1$d από %2$d όρια τηρήθηκαν</item>
+    </plurals>
+    <plurals name="today_goals_reached">
+        <item quantity="one">%1$d από %2$d στόχο επιτεύχθηκε</item>
+        <item quantity="other">%1$d από %2$d στόχους επιτεύχθηκαν</item>
+    </plurals>
+    <string name="today_showing_since">Εμφανίζονται δεδομένα από %s.</string>
+    <string name="today_refresh_failed">Δεν ήταν δυνατή η ενημέρωση της χρήσης.</string>
+    <string name="today_not_updated">Δεν έχει ενημερωθεί πρόσφατα.</string>
+    <string name="today_never_read">Η χρήση δεν έχει διαβαστεί ακόμα.</string>
+    <string name="today_tracking_started">Η καταγραφή ξεκίνησε στις %s.</string>
+    <string name="today_no_data_title">Δεν υπάρχουν δεδομένα για αυτή την περίοδο</string>
+    <string name="today_no_data_hint">Χρησιμοποιήστε λίγο το τηλέφωνο και μετά σύρετε προς τα κάτω για ανανέωση.</string>
+    <string name="today_os_keeps_week">Το Android κρατά αναλυτική χρήση μόνο για περίπου μία εβδομάδα.</string>
+    <string name="today_this_phone">Αυτό το τηλέφωνο</string>
+    <string name="today_all_devices">Όλες οι συσκευές</string>
+    <plurals name="today_steps">
+        <item quantity="one">%s βήμα</item>
+        <item quantity="other">%s βήματα</item>
+    </plurals>
+    <string name="today_active">%s σε κίνηση</string>
+    <string name="today_other">Άλλες</string>
+    <string name="today_show_apps">Εμφάνιση εφαρμογών</string>
+    <string name="today_hide_apps">Απόκρυψη εφαρμογών</string>
+    <plurals name="today_not_tracked_apps">
+        <item quantity="one">%d εφαρμογή χωρίς καταγραφή</item>
+        <item quantity="other">%d εφαρμογές χωρίς καταγραφή</item>
+    </plurals>
+    <string name="today_other_rolling">%s · ολόκληρες ημέρες, εκτός του παραπάνω συνόλου</string>
+    <string name="today_other_calendar">%s · μόνο ημερήσια σύνολα</string>
+</resources>

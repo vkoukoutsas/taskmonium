@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
@@ -115,7 +118,7 @@ internal fun TodayContent(
             Column {
                 // UX-03: no refresh icon. Data refreshes hourly and on resume; pull-to-refresh and the "Retry"
                 // banner remain, and TalkBack gets a "Refresh" action on the list.
-                TopAppBar(title = { Text("Screen time") }, scrollBehavior = scrollBehavior)
+                TopAppBar(title = { Text(stringResource(R.string.today_title)) }, scrollBehavior = scrollBehavior)
                 // FIT-10: Categories live inside the Screen time tab.
                 ScreenTimeViewSwitch(
                     showingCategories = false,
@@ -133,20 +136,21 @@ internal fun TodayContent(
 
             TodayUiState.NoUsageAccess -> EmptyState(
                 icon = Icons.Outlined.Lock,
-                title = "Usage access is off",
-                body = "Taskmonium can't see app usage until you allow \"Usage access\" in Android settings.",
-                actionLabel = "Allow usage access",
+                title = stringResource(R.string.today_no_access_title),
+                body = stringResource(R.string.today_no_access_body),
+                actionLabel = stringResource(R.string.today_allow_access),
                 onAction = onGrantAccessClick,
                 modifier = Modifier.padding(padding),
             )
 
             is TodayUiState.Success -> {
+                val refreshLabel = stringResource(R.string.today_refresh)
                 PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = { onEvent(TodayEvent.Refresh) },
                     modifier = Modifier.padding(padding).semantics {
                         customActions = listOf(
-                            CustomAccessibilityAction("Refresh") {
+                            CustomAccessibilityAction(refreshLabel) {
                                 onEvent(TodayEvent.Refresh)
                                 true
                             },
@@ -241,7 +245,7 @@ private fun TotalCard(state: TodayUiState.Success) {
             PeriodStatsSummary(
                 stats = stats,
                 kind = state.period.kind,
-                detail = totalDetail(apps, stats.opens, state.usage.unlocks),
+                detail = totalDetail(LocalResources.current, apps, stats.opens, state.usage.unlocks),
             )
             PeriodChart(usage = state.usage, today = state.today)
             // TODAY-05 / CAT-04: by category; Other (not-tracked apps) only where it is part of the total.
@@ -252,18 +256,23 @@ private fun TotalCard(state: TodayUiState.Success) {
 }
 
 /** "3 apps · 12 opens · 40 unlocks"; unlocks only once any are recorded (TRK-06). */
-internal fun totalDetail(apps: Int, opens: Int, unlocks: Int?): String = listOfNotNull(
-    if (apps == 1) "1 app" else "$apps apps",
-    "$opens opens",
-    unlocks?.takeIf { it > 0 }?.let { if (it == 1) "1 unlock" else "$it unlocks" },
+internal fun totalDetail(res: Resources, apps: Int, opens: Int, unlocks: Int?): String = listOfNotNull(
+    res.getQuantityString(R.plurals.today_apps, apps, apps),
+    res.getQuantityString(R.plurals.today_opens, opens, opens),
+    unlocks?.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.today_unlocks, it, it) },
 ).joinToString(" · ")
 
 /** GOAL-04: "2 of 3 limits respected · 1 of 2 goals reached" for today. Details are on the Goals tab. */
 @Composable
 private fun RulesSummary(state: TodayUiState.Success) {
+    val res = LocalResources.current
     val parts = listOfNotNull(
-        state.limits.takeIf { it.isNotEmpty() }?.let { "${state.limitsRespected} of ${it.size} limits respected" },
-        state.goals.takeIf { it.isNotEmpty() }?.let { "${state.goalsReached} of ${it.size} goals reached" },
+        state.limits.takeIf { it.isNotEmpty() }?.let {
+            res.getQuantityString(R.plurals.today_limits_respected, it.size, state.limitsRespected, it.size)
+        },
+        state.goals.takeIf { it.isNotEmpty() }?.let {
+            res.getQuantityString(R.plurals.today_goals_reached, it.size, state.goalsReached, it.size)
+        },
     )
     if (parts.isEmpty()) return
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -282,11 +291,11 @@ private fun RulesSummary(state: TodayUiState.Success) {
 @Composable
 private fun RefreshStatusRow(status: RefreshStatus, onRetry: () -> Unit) {
     val failed = status.lastAttemptFailed
-    val since = status.lastSuccessAt?.let { "Showing data from ${formatRefreshTime(it)}." }
+    val since = status.lastSuccessAt?.let { stringResource(R.string.today_showing_since, formatRefreshTime(it)) }
     val text = when {
-        failed -> listOfNotNull("Couldn't update usage.", since).joinToString(" ")
-        since != null -> "Not updated recently. $since"
-        else -> "Usage hasn't been read yet."
+        failed -> listOfNotNull(stringResource(R.string.today_refresh_failed), since).joinToString(" ")
+        since != null -> stringResource(R.string.today_not_updated) + " " + since
+        else -> stringResource(R.string.today_never_read)
     }
     Card(
         colors = CardDefaults.cardColors(
@@ -310,7 +319,7 @@ private fun RefreshStatusRow(status: RefreshStatus, onRetry: () -> Unit) {
                 contentDescription = null,
             )
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(12.dp))
-            TextButton(onClick = onRetry) { Text("Retry") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.today_retry)) }
         }
     }
 }
@@ -330,15 +339,15 @@ private fun formatRefreshTime(millis: Long): String {
 private fun NoDataState(state: TodayUiState.Success) {
     val firstDay = state.usage.firstRecordedDay
     val started = firstDay?.let {
-        "Tracking started on ${it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}."
+        val date = it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        stringResource(R.string.today_tracking_started, date)
     }
+    val hint = stringResource(R.string.today_no_data_hint).takeIf { state.isCurrent }
+    val osKeepsWeek = stringResource(R.string.today_os_keeps_week)
     EmptyState(
         icon = Icons.Outlined.HourglassEmpty,
-        title = "No data for this period",
-        body = listOfNotNull(
-            started,
-            "Use your phone for a bit, then pull down to refresh.".takeIf { state.isCurrent },
-        ).joinToString(" ").ifEmpty { "Android only keeps detailed usage for about a week." },
+        title = stringResource(R.string.today_no_data_title),
+        body = listOfNotNull(started, hint).joinToString(" ").ifEmpty { osKeepsWeek },
         modifier = Modifier.padding(vertical = 24.dp),
     )
 }
