@@ -3,4 +3,7 @@
     <!-- CUS-14: Quick Settings tile (Greek, I18N-01). -->
     <string name="goal_tile_label">Καταγραφή στόχου</string>
     <string name="goal_tile_empty">Κανένας προσωπικός στόχος σήμερα</string>
+    <!-- REV-12 / SEC-08: lock-screen-safe tile text (Greek). -->
+    <string name="goal_tile_locked_label">Προσωπικός στόχος</string>
+    <string name="goal_tile_locked_subtitle">Ξεκλειδώστε για καταγραφή</string>
 </resources>
