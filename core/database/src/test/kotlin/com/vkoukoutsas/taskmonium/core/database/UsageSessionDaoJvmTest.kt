@@ -152,6 +152,44 @@ class UsageSessionDaoJvmTest {
         assertEquals(true, entity.userExcluded)
     }
 
+    /** REV-01: an uninstall (fallback entry) only clears is_installed; history keeps its name and its totals. */
+    @Test
+    fun uninstallKeepsCachedMetadataAndTotals() = runTest {
+        val dao = db.appDao()
+        dao.upsertMetadata(listOf(app("chat", excluded = false).copy(label = "Chat", systemCategory = "SOCIAL")))
+        db.usageSessionDao().insertAll(listOf(session("chat", 0, 3_000, 0)))
+
+        val fallback = AppEntity(
+            packageName = "chat",
+            label = "chat",
+            systemCategory = "UNDEFINED",
+            isInstalled = false,
+            excludedByDefault = true,
+            firstSeenMillis = 99,
+        )
+        dao.upsertMetadata(listOf(fallback, fallback.copy(packageName = "unseen")))
+
+        val chat = dao.observeApp("chat").first()!!
+        assertEquals(false, chat.isInstalled)
+        assertEquals("Chat", chat.label)
+        assertEquals("SOCIAL", chat.systemCategory)
+        assertEquals(false, chat.excludedByDefault)
+        assertEquals(0L, chat.firstSeenMillis)
+        assertEquals(fallback.copy(packageName = "unseen"), dao.observeApp("unseen").first())
+        val total = db.usageSessionDao().observeTotalInRange(0, DAY, -1, 1, packageName = null).first()
+        assertEquals(3_000L, total.foregroundMs)
+        assertEquals(
+            listOf("chat"),
+            db.usageSessionDao().observeAppUsageInRange(0, DAY, -1, 1, includeExcluded = false).first()
+                .map { it.packageName },
+        )
+
+        // Reinstalled: fresh metadata applies again.
+        dao.upsertMetadata(listOf(app("chat", excluded = false).copy(label = "Chat 2")))
+        assertEquals(true, dao.observeApp("chat").first()!!.isInstalled)
+        assertEquals("Chat 2", dao.observeApp("chat").first()!!.label)
+    }
+
     // --- RANGE-02 -------------------------------------------------------------------------------------------------
 
     @Test

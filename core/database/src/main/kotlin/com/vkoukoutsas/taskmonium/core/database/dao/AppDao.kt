@@ -27,13 +27,20 @@ interface AppDao {
     /**
      * Inserts unknown apps and refreshes SYSTEM-derived columns of known ones,
      * without touching the user's columns (category_id, user_excluded).
-     * ARCH-06: the update matches only rows whose values differ, so an unchanged app fires no invalidation trigger.
+     * REV-01: an entry with `isInstalled = false` carries fallback values (package name as label, UNDEFINED, hidden),
+     * which are used only for a never-seen package. A known app is just marked uninstalled; its cached label,
+     * category and exclusion are kept, so its history keeps its name and stays in totals.
+     * ARCH-06: the updates match only rows whose values differ, so an unchanged app fires no invalidation trigger.
      */
     @Transaction
     suspend fun upsertMetadata(apps: List<AppEntity>) {
         insertIgnore(apps)
         apps.forEach {
-            updateMetadata(it.packageName, it.label, it.systemCategory, it.isInstalled, it.excludedByDefault)
+            if (it.isInstalled) {
+                updateMetadata(it.packageName, it.label, it.systemCategory, it.isInstalled, it.excludedByDefault)
+            } else {
+                markUninstalled(it.packageName)
+            }
         }
     }
 
@@ -57,7 +64,8 @@ interface AppDao {
         excludedByDefault: Boolean,
     )
 
-    @Query("UPDATE apps SET is_installed = 0 WHERE package_name = :packageName")
+    /** Only the install flag changes; label, category and exclusion stay as cached (REV-01). */
+    @Query("UPDATE apps SET is_installed = 0 WHERE package_name = :packageName AND is_installed != 0")
     suspend fun markUninstalled(packageName: String)
 
     @Query("UPDATE apps SET user_excluded = :excluded WHERE package_name = :packageName")

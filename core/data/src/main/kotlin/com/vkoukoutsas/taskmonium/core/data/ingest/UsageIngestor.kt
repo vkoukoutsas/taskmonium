@@ -167,7 +167,11 @@ class UsageIngestor @Inject constructor(
         return IngestResult.Success(sessions.size)
     }
 
-    /** Label/category/installed for packages in this batch. User columns are preserved (see AppDao.upsertMetadata). */
+    /**
+     * Label/category/installed for packages in this batch. User columns are preserved (see AppDao.upsertMetadata).
+     * REV-01: a package the OS no longer reports gets fallback values here, but AppDao applies them only to a
+     * never-seen package; a stored app is just marked uninstalled and keeps its cached label, category and exclusion.
+     */
     private suspend fun refreshMetadata(packages: Set<String>, now: Long) {
         if (packages.isEmpty()) return
         val defaults = installedApps.excludedByDefault()
@@ -178,7 +182,8 @@ class UsageIngestor @Inject constructor(
                 label = info?.label ?: pkg,
                 systemCategory = (info?.systemCategory ?: SystemAppCategory.UNDEFINED).name,
                 isInstalled = info != null,
-                // Not visible to us (no launcher icon) => a system component such as a permission dialog: hide.
+                // Never seen and not visible to us (no launcher icon) => a system component such as a permission
+                // dialog: hide. For a stored app (since uninstalled) only isInstalled applies.
                 excludedByDefault = pkg in defaults || info == null,
                 firstSeenMillis = now,
             )

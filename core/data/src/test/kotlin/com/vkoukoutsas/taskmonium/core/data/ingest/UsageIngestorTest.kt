@@ -405,6 +405,63 @@ class UsageIngestorTest {
         assertThat(appDao.rows.getValue("permissioncontroller").label).isEqualTo("permissioncontroller")
     }
 
+    // ---- REV-01: uninstalled apps keep their metadata and history ----
+
+    @Test
+    fun `REV-01 an app uninstalled after the cache expires keeps its label, category and screen time`() = runTest {
+        os.categories["chat"] = SystemAppCategory.SOCIAL
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+        ingestor.ingest()
+        val before = appDao.rows.getValue("chat")
+
+        os.uninstalled += "chat"
+        clock.now = at(today, 19, 0) // past the 6 h PackageManager cache: the OS is asked again
+        val result = ingestor.ingest()
+
+        assertThat(result).isEqualTo(IngestResult.Success(1)) // the morning session is recomputed in this run
+        val after = appDao.rows.getValue("chat")
+        assertThat(after.isInstalled).isFalse()
+        assertThat(after.label).isEqualTo("Chat")
+        assertThat(after.systemCategory).isEqualTo(SystemAppCategory.SOCIAL.name)
+        assertThat(after.excludedByDefault).isFalse() // still counted in totals
+        assertThat(after).isEqualTo(before.copy(isInstalled = false))
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L)
+    }
+
+    @Test
+    fun `REV-01 a reinstalled app gets fresh metadata again`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        val ingestor = ingestor()
+        ingestor.ingest()
+        os.uninstalled += "chat"
+        clock.now = at(today, 19, 0)
+        ingestor.ingest()
+
+        os.uninstalled -= "chat"
+        os.categories["chat"] = SystemAppCategory.SOCIAL
+        clock.now = at(today.plusDays(1), 2, 0)
+        ingestor.ingest()
+
+        val row = appDao.rows.getValue("chat")
+        assertThat(row.isInstalled).isTrue()
+        assertThat(row.systemCategory).isEqualTo(SystemAppCategory.SOCIAL.name)
+    }
+
+    @Test
+    fun `REV-01 fallback values still apply to a package never seen before`() = runTest {
+        os.uninstalled += "gone"
+        os.use("gone", from = at(today, 9, 0), to = at(today, 9, 30))
+
+        ingestor().ingest()
+
+        val row = appDao.rows.getValue("gone")
+        assertThat(row.label).isEqualTo("gone")
+        assertThat(row.systemCategory).isEqualTo(SystemAppCategory.UNDEFINED.name)
+        assertThat(row.isInstalled).isFalse()
+        assertThat(row.excludedByDefault).isTrue()
+    }
+
     // ---- helpers & fakes ----
 
     private fun at(date: LocalDate, hour: Int, minute: Int): Long =
@@ -436,6 +493,8 @@ class UsageIngestorTest {
         var hasAccess = true
         val launchers = mutableSetOf<String>()
         val invisible = mutableSetOf<String>()
+        val uninstalled = mutableSetOf<String>()
+        val categories = mutableMapOf<String, SystemAppCategory>()
 
         fun resume(pkg: String, at: Long) {
             events += RawUsageEvent(at, ACTIVITY_RESUMED, pkg, "Main")
@@ -462,16 +521,17 @@ class UsageIngestorTest {
 
         override fun hasUsageAccess() = hasAccess
 
-        override suspend fun appInfo(packageName: String): InstalledAppInfo? = if (packageName in invisible) {
-            null
-        } else {
-            InstalledAppInfo(
-                packageName,
-                packageName.replaceFirstChar(Char::uppercase),
-                SystemAppCategory.UNDEFINED,
-                false,
-            )
-        }
+        override suspend fun appInfo(packageName: String): InstalledAppInfo? =
+            if (packageName in invisible || packageName in uninstalled) {
+                null
+            } else {
+                InstalledAppInfo(
+                    packageName,
+                    packageName.replaceFirstChar(Char::uppercase),
+                    categories[packageName] ?: SystemAppCategory.UNDEFINED,
+                    false,
+                )
+            }
 
         override suspend fun excludedByDefault(): Set<String> = launchers
     }
