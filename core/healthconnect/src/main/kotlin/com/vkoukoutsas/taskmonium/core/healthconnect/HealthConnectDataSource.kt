@@ -23,6 +23,7 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.common.log.AppLog
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
@@ -44,29 +45,47 @@ import kotlin.reflect.KClass
  */
 @Suppress("TooManyFunctions") // one function per Health Connect call behind the two interfaces
 @Singleton
-internal class HealthConnectDataSource @Inject constructor(
-    @ApplicationContext private val context: Context,
+internal class HealthConnectDataSource internal constructor(
     @Dispatcher(AppDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
+    private val sdkStatusProvider: () -> Int,
+    private val clientFactory: () -> HealthConnectClient,
+    private val declaredPermissionsProvider: () -> Set<String>,
+    private val sdkInt: Int = android.os.Build.VERSION.SDK_INT,
 ) : HealthDataSource,
     HealthConnectStatus {
 
-    private val client: HealthConnectClient? by lazy {
-        if (availability() == HealthAvailability.AVAILABLE) HealthConnectClient.getOrCreate(context) else null
-    }
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @Dispatcher(AppDispatchers.IO) ioDispatcher: CoroutineDispatcher,
+        timeSource: TimeSource,
+    ) : this(
+        ioDispatcher = ioDispatcher,
+        timeSource = timeSource,
+        sdkStatusProvider = { HealthConnectClient.getSdkStatus(context) },
+        clientFactory = { HealthConnectClient.getOrCreate(context) },
+        declaredPermissionsProvider = { readDeclaredPermissions(context) },
+    )
 
-    override fun availability(): HealthAvailability = when (HealthConnectClient.getSdkStatus(context)) {
+    // Re-checked on each access so installing or updating Health Connect works without killing the app process.
+    private val client: HealthConnectClient?
+        get() = if (availability() == HealthAvailability.AVAILABLE) clientFactory() else null
+
+    override fun availability(): HealthAvailability = when (sdkStatusProvider()) {
         HealthConnectClient.SDK_AVAILABLE -> HealthAvailability.AVAILABLE
         HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthAvailability.UPDATE_REQUIRED
         else -> if (isProviderMissing()) HealthAvailability.NOT_INSTALLED else HealthAvailability.UNSUPPORTED
     }
 
     /** Android 12–13 can install Health Connect; from Android 14 it is part of the system or not offered at all. */
-    private fun isProviderMissing(): Boolean = android.os.Build.VERSION.SDK_INT < ANDROID_14
+    private fun isProviderMissing(): Boolean = sdkInt < ANDROID_14
 
     override suspend fun permissions(): HealthPermissionState {
-        val hc = client
-        val granted = hc?.let { (read { it.permissionController.getGrantedPermissions() } as? HealthRead.Ok)?.value }
-        return if (hc == null || granted == null) HealthPermissionState.NONE else permissionState(hc, granted)
+        val hc = client ?: return HealthPermissionState.NONE
+        val granted = (read("permissions") { hc.permissionController.getGrantedPermissions() } as? HealthRead.Ok)
+            ?.value
+        return if (granted == null) HealthPermissionState.NONE else permissionState(hc, granted)
     }
 
     private fun permissionState(hc: HealthConnectClient, granted: Set<String>): HealthPermissionState {
@@ -99,18 +118,7 @@ internal class HealthConnectDataSource @Inject constructor(
     override fun routesDeclared(): Boolean = HealthPermissionNames.READ_EXERCISE_ROUTES in declaredPermissions
 
     /** HCD-12 / H6: the permissions in this build's merged manifest (they don't change while the app runs). */
-    private val declaredPermissions: Set<String> by lazy {
-        val info = if (android.os.Build.VERSION.SDK_INT >= ANDROID_13) {
-            context.packageManager.getPackageInfo(
-                context.packageName,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION") // the flags overload is API 33+
-            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-        }
-        info.requestedPermissions.orEmpty().toSet()
-    }
+    private val declaredPermissions: Set<String> by lazy { declaredPermissionsProvider() }
 
     override suspend fun revokeAll() {
         client?.let { hc -> read { hc.permissionController.revokeAllPermissions() } }
@@ -144,6 +152,7 @@ internal class HealthConnectDataSource @Inject constructor(
         session: HealthSession,
         readable: Set<HealthDataType>,
     ): HealthRead<Map<String, Double>> = read("session values") {
+        if (session.endMillis <= session.startMillis) return@read emptyMap()
         val keys = HealthAggregates.SESSION.filterKeys { it in SessionValueKeys.readableKeys(readable) }
         if (keys.isEmpty()) return@read emptyMap()
         val result = requireClient().aggregate(
@@ -190,7 +199,7 @@ internal class HealthConnectDataSource @Inject constructor(
         requireClient().readRecords(
             ReadRecordsRequest(
                 recordType = type.recordClass(),
-                timeRangeFilter = TimeRangeFilter.before(Instant.now()),
+                timeRangeFilter = TimeRangeFilter.before(Instant.ofEpochMilli(timeSource.nowMillis())),
                 ascendingOrder = true,
                 pageSize = 1,
             ),
@@ -269,6 +278,19 @@ internal class HealthConnectDataSource @Inject constructor(
 
         fun between(fromMillis: Long, toMillis: Long): TimeRangeFilter =
             TimeRangeFilter.between(Instant.ofEpochMilli(fromMillis), Instant.ofEpochMilli(toMillis))
+
+        fun readDeclaredPermissions(context: Context): Set<String> {
+            val info = if (android.os.Build.VERSION.SDK_INT >= ANDROID_13) {
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
+                )
+            } else {
+                @Suppress("DEPRECATION") // the flags overload is API 33+
+                context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            }
+            return info.requestedPermissions.orEmpty().toSet()
+        }
 
         /** Health Connect reports an exceeded quota as an exception whose message names the rate limit. */
         fun Throwable.isRateLimit(): Boolean = generateSequence(this) { it.cause }.any {

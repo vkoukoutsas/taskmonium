@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -43,7 +44,7 @@ interface HealthRecordDao {
     @Upsert
     suspend fun upsertRecords(records: List<HealthRecordEntity>)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecordValues(values: List<HealthRecordValueEntity>)
 
     @Query("DELETE FROM health_record_values WHERE record_id IN (:recordIds)")
@@ -102,7 +103,7 @@ interface HealthRecordDao {
     @Upsert
     suspend fun upsertSleepSessions(sessions: List<SleepSessionEntity>)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSleepStages(stages: List<SleepStageEntity>)
 
     @Query("DELETE FROM sleep_stages WHERE session_id IN (:sessionIds)")
@@ -151,13 +152,13 @@ interface HealthRecordDao {
 
     // --- Exercise details (shape D) ---------------------------------------------------------------------------------
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSegments(segments: List<ExerciseSegmentEntity>)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLaps(laps: List<ExerciseLapEntity>)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoutePoints(points: List<ExerciseRoutePointEntity>)
 
     @Query("DELETE FROM exercise_segments WHERE session_id IN (:sessionIds)")

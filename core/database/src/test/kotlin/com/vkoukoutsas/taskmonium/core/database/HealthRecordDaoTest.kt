@@ -163,6 +163,36 @@ class HealthRecordDaoTest {
         assertThat(dao.routeOf("ride")).isEmpty()
     }
 
+    /** REV-06: duplicate child keys from overlapping Health Connect pages overwrite safely instead of throwing. */
+    @Test
+    fun `duplicate child keys across pages overwrite without SQLiteConstraintException`() = runTest {
+        dao.upsertRecordsWithValues(
+            listOf(record("bp", 10), record("bp", 10)),
+            listOf(value("bp", "systolic", 120.0), value("bp", "systolic", 122.0)),
+        )
+        assertThat(dao.valuesOf(listOf("bp")).single().numValue).isEqualTo(122.0)
+
+        dao.upsertSleepWithStages(
+            listOf(night("n", 0, 100), night("n", 0, 100)),
+            listOf(stage("n", 0, 1), stage("n", 0, 4)),
+        )
+        assertThat(dao.stagesOf(listOf("n")).single().stage).isEqualTo(4)
+
+        dao.upsertExercise(
+            listOf(session("ride"), session("ride")),
+            listOf(
+                ActivitySessionValueEntity("ride", "steps", 10.0),
+                ActivitySessionValueEntity("ride", "steps", 20.0),
+            ),
+            listOf(ExerciseSegmentEntity("ride", 0, 10, 1, 2), ExerciseSegmentEntity("ride", 0, 10, 1, 5)),
+            listOf(ExerciseLapEntity("ride", 0, 10, 100.0), ExerciseLapEntity("ride", 0, 10, 150.0)),
+            mapOf("ride" to listOf(point("ride", 1), point("ride", 1))),
+        )
+        assertThat(dao.segmentsOf("ride").single().repetitions).isEqualTo(5)
+        assertThat(dao.lapsOf("ride").single().lengthM).isEqualTo(150.0)
+        assertThat(dao.routeOf("ride")).hasSize(1)
+    }
+
     private fun record(id: String, start: Long) = HealthRecordEntity(
         hcId = id,
         recordType = "blood_pressure",

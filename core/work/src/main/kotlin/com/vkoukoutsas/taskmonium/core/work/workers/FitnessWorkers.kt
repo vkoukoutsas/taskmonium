@@ -44,7 +44,10 @@ internal class FitnessSyncWorker @AssistedInject constructor(
             when (val result = fitness.sync()) {
                 is FitnessSyncResult.Failed -> RunResult.Failed(result.cause)
 
-                // Not connected, no background permission, or Health Connect asked to wait: the next run tries again.
+                // Health Connect asked to wait: do not enqueue history import right away; the next run tries again.
+                FitnessSyncResult.RateLimited -> RunResult.Done
+
+                // Not connected, no background permission, or synced cleanly: the next run tries again.
                 else -> {
                     fitness.importIfNeeded()
                     RunResult.Done

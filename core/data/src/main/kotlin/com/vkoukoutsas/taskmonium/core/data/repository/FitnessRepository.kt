@@ -185,7 +185,7 @@ internal class DefaultFitnessRepository @Inject constructor(
     }
 
     override suspend fun reimportHistory() {
-        syncState.resetImport()
+        sync.resetImport()
         importIfNeeded()
     }
 

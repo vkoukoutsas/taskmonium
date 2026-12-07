@@ -23,6 +23,7 @@ import com.vkoukoutsas.taskmonium.core.model.HealthStorage
 import com.vkoukoutsas.taskmonium.core.model.HourlyMetrics
 import java.time.Instant
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * HCD-03: reads one [HealthDataType] from Health Connect and stores it. [HealthConnectSync] runs every importer it is
@@ -73,7 +74,7 @@ class CatalogImporter(
     override suspend fun write(from: Long, to: Long, zone: ZoneId, readable: Set<HealthDataType>): HealthRead<Int> {
         var written = 0
         if (metrics.isNotEmpty()) {
-            when (val hours = writeHours(from, to, zone)) {
+            when (val hours = writeHours(from, to)) {
                 is HealthRead.Ok -> written += hours.value
                 else -> return hours
             }
@@ -87,11 +88,12 @@ class CatalogImporter(
         return if (rows is HealthRead.Ok) HealthRead.Ok(written + rows.value) else rows
     }
 
-    private suspend fun writeHours(from: Long, to: Long, zone: ZoneId): HealthRead<Int> {
+    private suspend fun writeHours(from: Long, to: Long): HealthRead<Int> {
+        if (to <= from) return HealthRead.Ok(0)
         var written = 0
-        var chunkFrom = from
+        var chunkFrom = utcHourStart(from)
         while (chunkFrom < to) {
-            val chunkTo = minOf(to, nextChunk(chunkFrom, zone))
+            val chunkTo = minOf(to, chunkFrom + CHUNK_MILLIS)
             when (val read = source.hourly(type, chunkFrom, chunkTo)) {
                 is HealthRead.Ok -> {
                     val syncedAt = timeSource.nowMillis()
@@ -106,7 +108,7 @@ class CatalogImporter(
         return HealthRead.Ok(written)
     }
 
-    @Suppress("ReturnCount") // a failed read stops before anything is written
+    @Suppress("ReturnCount") // empty list, failed session read, or aborting on rate limit/unavailable
     private suspend fun writeSessions(from: Long, to: Long, readable: Set<HealthDataType>): HealthRead<Int> {
         val read = when (val sessions = source.sessions(from, to)) {
             is HealthRead.Ok -> sessions.value
@@ -115,15 +117,26 @@ class CatalogImporter(
         if (read.isEmpty()) return HealthRead.Ok(0)
         val syncedAt = timeSource.nowMillis()
         val rows = mutableListOf<ExerciseRows>()
+        var failure: HealthRead.Failed? = null
         for (session in read) {
-            val values = when (val v = source.sessionValues(session, readable)) {
-                is HealthRead.Ok -> v.value
-                else -> return v.failure()
+            // Health Connect rejects zero-length TimeRangeFilter.between(t, t) with IllegalArgumentException.
+            if (session.endMillis <= session.startMillis) {
+                rows += session.toRows(emptyMap(), syncedAt)
+                continue
             }
-            rows += session.toRows(values, syncedAt)
+            when (val v = source.sessionValues(session, readable)) {
+                is HealthRead.Ok -> rows += session.toRows(v.value, syncedAt)
+
+                is HealthRead.Failed -> failure = failure ?: v
+
+                else -> {
+                    if (rows.isNotEmpty()) store.upsertExercise(rows)
+                    return v.failure()
+                }
+            }
         }
-        store.upsertExercise(rows)
-        return HealthRead.Ok(read.size)
+        if (rows.isNotEmpty()) store.upsertExercise(rows)
+        return failure ?: HealthRead.Ok(rows.size)
     }
 
     private suspend fun writeSleep(from: Long, to: Long): HealthRead<Int> = when (val read = source.sleep(from, to)) {
@@ -154,12 +167,15 @@ class CatalogImporter(
             else -> read.failure()
         }
 
-    private fun nextChunk(from: Long, zone: ZoneId): Long = Instant.ofEpochMilli(from).atZone(zone).toLocalDate()
-        .plusDays(CHUNK_DAYS).atStartOfDay(zone).toInstant().toEpochMilli()
+    private fun utcHourStart(millis: Long): Long =
+        Instant.ofEpochMilli(millis).truncatedTo(ChronoUnit.HOURS).toEpochMilli()
 
     companion object {
         /** 168 hourly buckets per aggregate request. */
         const val CHUNK_DAYS = 7L
+        private const val HOURS_PER_DAY = 24L
+        private const val HOUR_MS = 3_600_000L
+        private const val CHUNK_MILLIS = CHUNK_DAYS * HOURS_PER_DAY * HOUR_MS
 
         /** One importer per catalog type; the sync runs those whose type may be read. */
         fun all(source: HealthDataSource, store: HealthStore, timeSource: TimeSource): Set<HealthTypeImporter> =

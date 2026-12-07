@@ -190,6 +190,13 @@ class WorkerResultTest {
         assertThat(run<FitnessSyncWorker>(attempt = 3)).isEqualTo(Result.failure())
         assertThat(fitness.importRequests).isEqualTo(1)
     }
+
+    @Test
+    fun `fitness sync does not enqueue history import immediately on rate limit (REV-06)`() = runTest {
+        fitness.syncResult = FitnessSyncResult.RateLimited
+        assertThat(run<FitnessSyncWorker>()).isEqualTo(Result.success())
+        assertThat(fitness.importRequests).isEqualTo(0)
+    }
 }
 
 private val TODAY: LocalDate = LocalDate.of(2026, 12, 7)

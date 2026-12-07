@@ -53,7 +53,7 @@ import java.time.ZoneId
 class HealthConnectSyncTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val zone: ZoneId = ZoneId.of("Europe/Berlin")
+    private var zone: ZoneId = ZoneId.of("Europe/Berlin")
     private val today: LocalDate = LocalDate.of(2026, 12, 2)
     private val time = object : TimeSource {
         var now = at(today, LocalTime.of(15, 0))
@@ -246,11 +246,67 @@ class HealthConnectSyncTest {
     }
 
     @Test
-    fun `a token for other types is not used`() = runTest {
-        state.setChangesToken("old", setOf("steps"))
+    fun `expanding permissions drains pending changes from the old token before replacing it`() = runTest {
+        status.permissions = ALL.copy(exercise = false)
         sync.catchUp()
-        assertThat(source.changesRead).isEmpty()
         assertThat(state.current().changesToken).isEqualTo("token-1")
+        assertThat(state.current().changesTypes).containsExactly("steps")
+
+        val walk = at(today.minusDays(2), LocalTime.of(8, 0))
+        dao.sessions["walk"] = sessionEntity("walk", walk, walk + HOUR)
+        val edited = at(today.minusDays(10), LocalTime.of(9, 0))
+        source.changes = HealthChanges(mapOf(HealthDataType.STEPS to edited), setOf("walk"), "ignored", false)
+        source.stepRequests.clear()
+
+        status.permissions = ALL
+        sync.catchUp()
+
+        assertThat(source.changesRead).containsExactly("token-1")
+        assertThat(dao.deleted).containsExactly("walk", time.now)
+        assertThat(source.stepRequests.first().first).isEqualTo(midnight(today.minusDays(10)))
+        assertThat(state.current().changesToken).isEqualTo("token-2")
+        assertThat(state.current().changesTypes).containsExactly("steps", "exercise")
+    }
+
+    @Test
+    fun `saved changes token is preserved when reading changes fails or is rate limited`() = runTest {
+        sync.catchUp()
+        assertThat(state.current().changesToken).isEqualTo("token-1")
+
+        source.changesResult = HealthRead.Failed(IllegalStateException("hc"))
+        assertThat(sync.catchUp()).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(state.current().changesToken).isEqualTo("token-1")
+        assertThat(source.tokensIssued).isEqualTo(1)
+
+        source.changesResult = HealthRead.RateLimited
+        assertThat(sync.catchUp()).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(state.current().changesToken).isEqualTo("token-1")
+        assertThat(source.tokensIssued).isEqualTo(1)
+    }
+
+    @Test
+    fun `when draining an old token on permission expansion hits rate limit the old token is kept`() = runTest {
+        state.setChangesToken("old", setOf("steps"))
+        source.changesResult = HealthRead.RateLimited
+
+        sync.catchUp()
+
+        assertThat(source.changesRead).containsExactly("old")
+        assertThat(state.current().changesToken).isEqualTo("old")
+        assertThat(state.current().changesTypes).containsExactly("steps")
+    }
+
+    @Test
+    fun `when a shrunk permission token loses permission a fresh token is issued`() = runTest {
+        state.setChangesToken("old", setOf("steps", "exercise"))
+        status.permissions = ALL.copy(exercise = false)
+        source.changesResult = HealthRead.NoPermission
+
+        sync.catchUp()
+
+        assertThat(source.changesRead).containsExactly("old")
+        assertThat(state.current().changesToken).isEqualTo("token-1")
+        assertThat(state.current().changesTypes).containsExactly("steps")
     }
 
     // ---- History import (FIT-06, HCD-03) ----
@@ -548,6 +604,156 @@ class HealthConnectSyncTest {
         assertThat(dao.sessions.getValue("walk").deletedInHcMs).isNull()
     }
 
+    // ---- REV-06: late permissions, UTC-aligned hours, zero-length & failing sessions ----
+
+    @Test
+    fun `granting history permission later re-triggers historical backfill`() = runTest {
+        status.permissions = ALL.copy(history = false)
+        val recent = at(today.minusDays(5), LocalTime.of(10, 0))
+        val ancient = at(today.minusDays(60), LocalTime.of(10, 0))
+        source.steps[recent] = 500.0
+        source.oldest[HealthDataType.STEPS] = recent
+        sync.importHistory()
+        assertThat(sync.itemsToImport()).isEmpty()
+        assertThat(state.current().importDone).isTrue()
+        assertThat(state.current().historyGranted).isFalse()
+
+        status.permissions = ALL.copy(history = true)
+        source.steps[ancient] = 1200.0
+        source.oldest[HealthDataType.STEPS] = ancient
+        assertThat(sync.itemsToImport()).contains("metric:steps")
+
+        sync.importHistory()
+        assertThat(dao.hours.keys).containsAtLeast("steps" to recent, "steps" to ancient)
+        assertThat(state.current().historyGranted).isTrue()
+        assertThat(sync.itemsToImport()).isEmpty()
+    }
+
+    @Test
+    fun `granting exercise routes later re-imports only exercise without rereading steps`() = runTest {
+        status.permissions = ALL.copy(routes = false)
+        val day = at(today.minusDays(4), LocalTime.of(8, 0))
+        source.steps[day] = 400.0
+        source.oldest[HealthDataType.STEPS] = day
+        source.oldest[HealthDataType.EXERCISE] = day
+        source.sessions += health("run", day, day + HOUR, ActivityType.WALKING).copy(hasRoute = true, route = null)
+
+        sync.importHistory()
+        assertThat(dao.routes).isEmpty()
+        assertThat(state.current().routesGranted).isFalse()
+        val stepCallsBefore = source.stepRequests.size
+
+        status.permissions = ALL.copy(routes = true)
+        source.sessions.clear()
+        source.sessions += health("run", day, day + HOUR, ActivityType.WALKING).copy(
+            hasRoute = true,
+            route = listOf(HealthRoutePoint(day, 52.5, 13.4, null, null, null)),
+        )
+        assertThat(sync.itemsToImport()).containsExactlyElementsIn(HealthDataType.EXERCISE.itemKeys)
+
+        sync.importHistory()
+        assertThat(source.stepRequests).hasSize(stepCallsBefore)
+        assertThat(dao.routes.getValue("run")).hasSize(1)
+        assertThat(state.current().routesGranted).isTrue()
+        assertThat(sync.itemsToImport()).isEmpty()
+    }
+
+    @Test
+    fun `granting exercise routes mid-import resets exercise cursor to read recent routes`() = runTest {
+        status.permissions = ALL.copy(routes = false)
+        source.oldest[HealthDataType.STEPS] = at(today.minusDays(2), LocalTime.NOON)
+        source.oldest[HealthDataType.EXERCISE] = at(today.minusDays(20), LocalTime.NOON)
+        source.rateLimitOnSessionCall = 2
+        assertThat(sync.importHistory()).isEqualTo(FitnessSyncResult.RateLimited)
+
+        status.permissions = ALL.copy(routes = true)
+        source.rateLimitOnSessionCall = null
+        val before = source.sessionRequests.size
+        sync.importHistory()
+
+        assertThat(source.sessionRequests[before].second).isEqualTo(midnight(today.plusDays(1)))
+    }
+
+    @Test
+    fun `hourly aggregate buckets stay aligned to UTC whole hours in half-hour time zones`() = runTest {
+        zone = ZoneId.of("Asia/Kolkata")
+        time.now = at(today, LocalTime.of(15, 0))
+        source.oldest[HealthDataType.STEPS] = at(today.minusDays(10), LocalTime.of(10, 0))
+
+        sync.importHistory()
+        sync.catchUp()
+
+        assertThat(source.stepRequests).isNotEmpty()
+        source.stepRequests.forEach { (from, to) ->
+            assertThat(from % HOUR).isEqualTo(0L)
+            assertThat(to).isGreaterThan(from)
+        }
+    }
+
+    @Test
+    fun `zero-length exercise session is stored without dropping the chunk`() = runTest {
+        val t = at(today, LocalTime.of(8, 0))
+        source.sessions += health("zero", t, t, ActivityType.WALKING)
+        source.sessions += health("normal", t + HOUR, t + 2 * HOUR, ActivityType.WALKING)
+        source.sessionSteps["normal"] = 2500
+
+        val result = sync.catchUp()
+
+        assertThat(result).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(dao.sessions.keys).containsExactly("zero", "normal")
+        assertThat(source.valueRequests).doesNotContainKey("zero")
+        assertThat(dao.values.single()).isEqualTo(ActivitySessionValueEntity("normal", "steps", 2500.0))
+    }
+
+    @Test
+    fun `per-session rate limit persists sessions already resolved in the 7-day chunk`() = runTest {
+        val t = at(today, LocalTime.of(8, 0))
+        source.oldest[HealthDataType.EXERCISE] = t
+        source.sessions += health("s1", t, t + MINUTE, ActivityType.WALKING)
+        source.sessions += health("s2", t + HOUR, t + HOUR + MINUTE, ActivityType.WALKING)
+        source.sessions += health("s3", t + 2 * HOUR, t + 2 * HOUR + MINUTE, ActivityType.WALKING)
+        source.sessionSteps["s1"] = 100
+        source.sessionSteps["s2"] = 200
+        source.sessionSteps["s3"] = 300
+        source.rateLimitSessionValueId = "s2"
+
+        val first = sync.importHistory()
+
+        assertThat(first).isEqualTo(FitnessSyncResult.RateLimited)
+        assertThat(dao.sessions.keys).containsExactly("s1")
+        assertThat(state.current().importedItems).doesNotContain(HealthDataType.EXERCISE_ALL_ITEM)
+
+        source.rateLimitSessionValueId = null
+        val second = sync.importHistory()
+
+        assertThat(second).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(dao.sessions.keys).containsExactly("s1", "s2", "s3")
+        assertThat(state.current().importedItems).contains(HealthDataType.EXERCISE_ALL_ITEM)
+    }
+
+    @Test
+    fun `per-session failure keeps healthy sessions in chunk and preserves failing session values`() = runTest {
+        val t = at(today, LocalTime.of(8, 0))
+        dao.sessions["s2"] = sessionEntity("s2", t + HOUR, t + HOUR + MINUTE)
+        dao.values += ActivitySessionValueEntity("s2", "steps", 999.0)
+        source.sessions += health("s1", t, t + MINUTE, ActivityType.WALKING)
+        source.sessions += health("s2", t + HOUR, t + HOUR + MINUTE, ActivityType.WALKING)
+        source.sessions += health("s3", t + 2 * HOUR, t + 2 * HOUR + MINUTE, ActivityType.WALKING)
+        source.sessionSteps["s1"] = 100
+        source.sessionSteps["s3"] = 300
+        source.failSessionValueId = "s2"
+
+        val result = sync.catchUp()
+
+        assertThat(result).isInstanceOf(FitnessSyncResult.Failed::class.java)
+        assertThat(dao.sessions.keys).containsExactly("s1", "s2", "s3")
+        assertThat(dao.values).containsExactly(
+            ActivitySessionValueEntity("s2", "steps", 999.0),
+            ActivitySessionValueEntity("s1", "steps", 100.0),
+            ActivitySessionValueEntity("s3", "steps", 300.0),
+        )
+    }
+
     // ---- Fakes ----
 
     private fun hourEntity(start: Long, steps: Double) = FitnessHourEntity("steps", start, steps, 0)
@@ -627,9 +833,12 @@ class HealthConnectSyncTest {
         val calls = mutableListOf<String>()
         var rateLimitOnStepCall: Int? = null
         var rateLimitOnSessionCall: Int? = null
+        var rateLimitSessionValueId: String? = null
+        var failSessionValueId: String? = null
         var failSteps = false
         var failOldest = false
         var changes: HealthChanges? = null
+        var changesResult: HealthRead<HealthChanges>? = null
         val changesRead = mutableListOf<String>()
         var tokensIssued = 0
 
@@ -661,10 +870,13 @@ class HealthConnectSyncTest {
             return HealthRead.Ok(sessions.filter { it.endMillis > fromMillis && it.startMillis < toMillis })
         }
 
+        @Suppress("ReturnCount")
         override suspend fun sessionValues(
             session: HealthSession,
             readable: Set<HealthDataType>,
         ): HealthRead<Map<String, Double>> {
+            if (session.id == rateLimitSessionValueId) return HealthRead.RateLimited
+            if (session.id == failSessionValueId) return HealthRead.Failed(IllegalStateException("session boom"))
             valueRequests[session.id] = readable
             val steps = sessionSteps[session.id]?.let { mapOf("steps" to it.toDouble()) }.orEmpty()
             return HealthRead.Ok(steps + sessionValues[session.id].orEmpty())
@@ -688,6 +900,7 @@ class HealthConnectSyncTest {
 
         override suspend fun changes(token: String): HealthRead<HealthChanges> {
             changesRead += token
+            changesResult?.let { return it }
             return HealthRead.Ok(changes ?: HealthChanges(emptyMap(), emptySet(), token, tokenExpired = false))
         }
     }

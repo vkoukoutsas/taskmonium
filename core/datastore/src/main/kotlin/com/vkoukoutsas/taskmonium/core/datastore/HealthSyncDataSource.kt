@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.HealthSyncPrefs
+import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -41,6 +42,10 @@ data class HealthSyncState(
     /** HCD-03: Health Connect changes token, valid for exactly [changesTypes] (type keys). */
     val changesToken: String? = null,
     val changesTypes: Set<String> = emptySet(),
+    /** REV-06: whether `READ_HEALTH_DATA_HISTORY` was granted when last checked; null = not yet recorded. */
+    val historyGranted: Boolean? = null,
+    /** REV-06: whether `READ_EXERCISE_ROUTES` was granted when last checked; null = not yet recorded. */
+    val routesGranted: Boolean? = null,
 )
 
 /** HCD-03: how far the history import of one type got. Days are epoch days. */
@@ -70,6 +75,8 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
                 importCurrentType = p[CURRENT_TYPE],
                 changesToken = p[CHANGES_TOKEN],
                 changesTypes = p[CHANGES_TYPES].orEmpty(),
+                historyGranted = p[HISTORY_GRANTED],
+                routesGranted = p[ROUTES_GRANTED],
             )
         }
 
@@ -161,6 +168,30 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
     }
 
     /**
+     * REV-06: records whether historical/route permissions are granted and re-opens the affected import items whenever
+     * either capability is newly granted after an earlier connection without it.
+     */
+    suspend fun reconcileCapabilities(history: Boolean, routes: Boolean) = edit { p ->
+        val historyNewlyGranted = history && p[HISTORY_GRANTED] == false
+        val routesNewlyGranted = routes && p[ROUTES_GRANTED] == false
+        if (historyNewlyGranted) {
+            clearImportProgress(p)
+            p[IMPORTED_ITEMS] = emptySet()
+            p[IMPORTING_ITEMS] = emptySet()
+            p[IMPORT_DONE] = false
+            p[RATE_LIMITED] = false
+        } else if (routesNewlyGranted) {
+            val exerciseItems = HealthDataType.EXERCISE.itemKeys
+            val hadExerciseImported = p[IMPORTED_ITEMS].orEmpty().any { it in exerciseItems }
+            p[IMPORTED_ITEMS] = p[IMPORTED_ITEMS].orEmpty() - exerciseItems
+            if (hadExerciseImported) p[IMPORT_DONE] = false
+            clearTypeProgress(p, HealthDataType.EXERCISE.key)
+        }
+        p[HISTORY_GRANTED] = history
+        p[ROUTES_GRANTED] = routes
+    }
+
+    /**
      * Settings → Re-import, and Delete fitness data: everything counts as not imported; the next import reads it all
      * again. Per-type progress and the changes token go too.
      */
@@ -168,13 +199,31 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         p[IMPORTED_ITEMS] = emptySet()
         p[IMPORTING_ITEMS] = emptySet()
         p[IMPORT_DONE] = false
+        p.remove(CHANGES_TOKEN)
+        p.remove(CHANGES_TYPES)
+        p.remove(HISTORY_GRANTED)
+        p.remove(ROUTES_GRANTED)
+        clearImportProgress(p)
+    }
+
+    private fun clearImportProgress(p: MutablePreferences) {
         p.remove(IMPORT_CURSOR)
         p.remove(IMPORT_FLOOR)
         p.remove(CURRENT_TYPE)
-        p.remove(CHANGES_TOKEN)
-        p.remove(CHANGES_TYPES)
         p[EMPTY_CHUNKS] = 0
         p.asMap().keys.filter { it.name.startsWith(TYPE_PREFIX) }.forEach { p.remove(it) }
+    }
+
+    private fun clearTypeProgress(p: MutablePreferences, typeKey: String) {
+        p.remove(cursorKey(typeKey))
+        p.remove(floorKey(typeKey))
+        p.remove(emptyKey(typeKey))
+        if (p[CURRENT_TYPE] == typeKey) {
+            p.remove(IMPORT_CURSOR)
+            p.remove(IMPORT_FLOOR)
+            p.remove(CURRENT_TYPE)
+            p[EMPTY_CHUNKS] = 0
+        }
     }
 
     suspend fun recordSync(at: Long, failed: Boolean) = edit {
@@ -203,6 +252,8 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         val CURRENT_TYPE = stringPreferencesKey("import_current_type")
         val CHANGES_TOKEN = stringPreferencesKey("changes_token")
         val CHANGES_TYPES = stringSetPreferencesKey("changes_types")
+        val HISTORY_GRANTED = booleanPreferencesKey("history_granted")
+        val ROUTES_GRANTED = booleanPreferencesKey("routes_granted")
 
         const val TYPE_PREFIX = "type_"
 

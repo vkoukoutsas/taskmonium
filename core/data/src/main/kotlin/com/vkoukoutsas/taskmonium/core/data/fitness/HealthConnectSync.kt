@@ -55,6 +55,7 @@ class HealthConnectSync @Inject constructor(
             is Ready.Yes -> ready.permissions
             is Ready.No -> return ready.result
         }
+        syncState.reconcileCapabilities(history = permissions.history, routes = permissions.routes)
         val active = importers.filter { it.type in permissions.readable }
         if (active.isEmpty()) return FitnessSyncResult.NotConnected
         val now = timeSource.nowMillis()
@@ -96,7 +97,14 @@ class HealthConnectSync @Inject constructor(
         val permissions = (ready() as? Ready.Yes)?.permissions ?: return emptySet()
         val allowed = allowedItems(permissions)
         val state = syncState.current()
-        return (state.importingItems intersect allowed).ifEmpty { allowed - state.importedItems }
+        val reopened = when {
+            permissions.history && state.historyGranted == false -> allowed
+            permissions.routes && state.routesGranted == false -> HealthDataType.EXERCISE.itemKeys intersect allowed
+            else -> emptySet()
+        }
+        val effectiveImported = state.importedItems - reopened
+        val pendingImporting = (state.importingItems intersect allowed) - reopened
+        return pendingImporting.ifEmpty { allowed - effectiveImported }
     }
 
     /**
@@ -111,6 +119,7 @@ class HealthConnectSync @Inject constructor(
             is Ready.Yes -> ready.permissions
             is Ready.No -> return ready.result
         }
+        syncState.reconcileCapabilities(history = permissions.history, routes = permissions.routes)
         val allowed = allowedItems(permissions)
         val state = syncState.current()
         syncState.adoptLegacyProgress(typesOf(state.importingItems).keys())
@@ -148,6 +157,14 @@ class HealthConnectSync @Inject constructor(
         if (failed != null) return failed
         syncState.finishImport()
         totals.success()
+    }
+
+    /**
+     * Settings → Re-import history: marks everything as not imported under the same mutex as [catchUp],
+     * [importHistory] and [deleteAll], so an in-flight import cannot overwrite the reset.
+     */
+    suspend fun resetImport() = mutex.withLock {
+        syncState.resetImport()
     }
 
     /**
@@ -220,20 +237,43 @@ class HealthConnectSync @Inject constructor(
     }
 
     /**
-     * What changed since the saved token (when it covers exactly [types]), and the token to save after this run. An
-     * expired, missing or unreadable token gives no changes and a fresh token, taken before anything is read.
+     * What changed since the saved token, and the token to save after this run. A missing or expired token gives no
+     * changes and a fresh token; a transient failure preserves the saved token; a changed permission set drains the old
+     * token first before replacing it.
      */
     private suspend fun readChanges(types: Set<HealthDataType>): Changes {
         val state = syncState.current()
-        val saved = state.changesToken?.takeIf { state.changesTypes == types.keys() }
-        if (saved != null) {
-            val read = source.changes(saved)
-            if (read is HealthRead.Ok && !read.value.tokenExpired && read.value.nextToken != null) {
-                return Changes(read.value.earliestChange, read.value.deletedIds, read.value.nextToken)
+        val saved = state.changesToken ?: return freshChanges(types)
+        return when (val read = source.changes(saved)) {
+            is HealthRead.Ok -> when {
+                read.value.tokenExpired || read.value.nextToken == null -> freshChanges(types)
+
+                state.changesTypes == types.keys() ->
+                    Changes(read.value.earliestChange, read.value.deletedIds, read.value.nextToken)
+
+                // Permission set changed: keep the drained changes and issue a token for the new types.
+                else -> Changes(
+                    read.value.earliestChange,
+                    read.value.deletedIds,
+                    (source.changesToken(types) as? HealthRead.Ok)?.value,
+                )
+            }
+
+            // A transient failure must preserve the saved token so pending changes aren't silently skipped.
+            HealthRead.RateLimited, is HealthRead.Failed, HealthRead.Unavailable ->
+                Changes(emptyMap(), emptySet(), nextToken = null)
+
+            // A revoked type in an old token can cause SecurityException; replace only when types changed.
+            HealthRead.NoPermission -> if (state.changesTypes == types.keys()) {
+                Changes(emptyMap(), emptySet(), nextToken = null)
+            } else {
+                freshChanges(types)
             }
         }
-        return Changes(emptyMap(), emptySet(), (source.changesToken(types) as? HealthRead.Ok)?.value)
     }
+
+    private suspend fun freshChanges(types: Set<HealthDataType>): Changes =
+        Changes(emptyMap(), emptySet(), (source.changesToken(types) as? HealthRead.Ok)?.value)
 
     private suspend fun rateLimited(): FitnessSyncResult {
         syncState.setRateLimited()
