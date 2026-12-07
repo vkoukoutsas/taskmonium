@@ -1,5 +1,7 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SwitchListItem
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
@@ -54,8 +58,8 @@ internal fun HealthConnectSection(
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     Column {
         SwitchListItem(
-            title = "Show fitness",
-            supportingText = "Steps, walks, hikes and rides from Health Connect, with their goals",
+            title = stringResource(R.string.settings_show_fitness),
+            supportingText = stringResource(R.string.settings_show_fitness_summary),
             checked = status.enabled,
             onCheckedChange = { onEvent(SettingsEvent.SetFitnessEnabled(it)) },
         )
@@ -66,40 +70,33 @@ internal fun HealthConnectSection(
         HealthDataRows(status, counts, onConnect, onManage = { openHealthConnectSettings(context) })
         if (permissions.historyAvailable) {
             Row(
-                "Past data",
-                if (permissions.history) {
-                    "Allowed: the whole history is imported"
-                } else {
-                    "Off: only about 30 days before connecting can be read. Tap to allow."
-                },
+                stringResource(R.string.settings_past_data),
+                stringResource(
+                    if (permissions.history) R.string.settings_past_data_on else R.string.settings_past_data_off,
+                ),
                 onClick = onConnect,
             )
         }
         if (permissions.backgroundAvailable) {
             Row(
-                "Background",
-                if (permissions.background) {
-                    "Allowed: hourly updates and fitness reminders"
-                } else {
-                    "Off: updates only while the app is open, no fitness reminders. Tap to allow."
-                },
+                stringResource(R.string.settings_background),
+                stringResource(
+                    if (permissions.background) R.string.settings_background_on else R.string.settings_background_off,
+                ),
                 onClick = onConnect,
             )
         }
         ImportRow(status, onReimport = { onEvent(SettingsEvent.ReimportHistory) })
         Row(
-            "Last update",
-            status.lastSyncAt?.let {
-                "${formatTimeOfDay(it)}${if (status.lastSyncFailed) " · last try failed" else ""}"
-            }
-                ?: "Not yet",
+            stringResource(R.string.settings_last_update),
+            lastUpdateText(LocalResources.current, status),
             onClick = { onEvent(SettingsEvent.SyncFitness) },
-            action = "Update now",
+            action = stringResource(R.string.settings_update_now),
         )
         if (status.connected) {
             Row(
-                "Disconnect",
-                "Stop reading Health Connect. Imported data stays in the app.",
+                stringResource(R.string.settings_disconnect),
+                stringResource(R.string.settings_disconnect_summary),
                 onClick = { confirmDisconnect = true },
             )
         }
@@ -107,20 +104,17 @@ internal fun HealthConnectSection(
     if (confirmDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
-            title = { Text("Disconnect Health Connect?") },
-            text = {
-                Text(
-                    "Taskmonium stops reading Health Connect and its Health Connect permissions are removed. " +
-                        "Everything imported so far stays in the app. Fitness goals keep their progress up to now.",
-                )
-            },
+            title = { Text(stringResource(R.string.settings_disconnect_title)) },
+            text = { Text(stringResource(R.string.settings_disconnect_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDisconnect = false
                     onEvent(SettingsEvent.DisconnectHealthConnect)
-                }) { Text("Disconnect") }
+                }) { Text(stringResource(R.string.settings_disconnect)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = false }) { Text(stringResource(R.string.settings_cancel)) }
+            },
         )
     }
     // Outside the column's early returns: imported data can be deleted even with fitness hidden or Health Connect gone.
@@ -134,14 +128,12 @@ private fun DeleteFitnessData(status: FitnessSyncStatus, onDelete: () -> Unit) {
     val importing = status.import.running
     HorizontalDivider()
     ListItem(
-        content = { Text("Delete fitness data") },
+        content = { Text(stringResource(R.string.settings_delete_fitness)) },
         supportingContent = {
             Text(
-                if (importing) {
-                    "Available when the history import has finished"
-                } else {
-                    "Remove everything imported from Health Connect"
-                },
+                stringResource(
+                    if (importing) R.string.settings_delete_fitness_wait else R.string.settings_delete_fitness_summary,
+                ),
             )
         },
         modifier = Modifier.clickable(enabled = !importing) { confirm = true },
@@ -149,45 +141,46 @@ private fun DeleteFitnessData(status: FitnessSyncStatus, onDelete: () -> Unit) {
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Delete fitness data?") },
-            text = { Text(deleteFitnessMessage(status.connected)) },
+            title = { Text(stringResource(R.string.settings_delete_fitness_title)) },
+            text = { Text(stringResource(deleteFitnessMessage(status.connected))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
                     onDelete()
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.settings_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.settings_cancel)) }
+            },
         )
     }
 }
 
 /** The confirmation text: what goes, what stays, and how to get it back. */
-internal fun deleteFitnessMessage(connected: Boolean): String = buildString {
-    append("Everything Taskmonium imported from Health Connect is deleted from this phone. ")
-    append("Nothing in Health Connect changes. Screen time, goals and personal entries stay; fitness goals show no ")
-    append("progress until data comes back. ")
-    if (connected) {
-        append("Taskmonium also disconnects from Health Connect, so nothing is read again. Connect again any time ")
-        append("to import your history again.")
-    } else {
-        append("If you connect Health Connect again, your history is imported again.")
-    }
+@StringRes
+internal fun deleteFitnessMessage(connected: Boolean): Int =
+    if (connected) R.string.settings_delete_fitness_body_connected else R.string.settings_delete_fitness_body
+
+/** "10:42", with a note when the last try failed, or "Not yet". */
+internal fun lastUpdateText(res: Resources, status: FitnessSyncStatus): String {
+    val last = status.lastSyncAt ?: return res.getString(R.string.settings_not_yet)
+    val time = formatTimeOfDay(last)
+    return if (status.lastSyncFailed) res.getString(R.string.settings_last_update_failed, time) else time
 }
 
 @Composable
 private fun StatusRow(status: FitnessSyncStatus, onConnect: () -> Unit, onOpenStore: () -> Unit) {
     val (text, action) = when {
-        status.availability == HealthAvailability.NOT_INSTALLED -> "Not installed. Tap to get it." to onOpenStore
-        status.availability == HealthAvailability.UPDATE_REQUIRED -> "Needs an update. Tap to update." to onOpenStore
-        status.availability == HealthAvailability.UNSUPPORTED -> "Not available on this phone" to {}
-        status.connected -> "Connected" to onConnect
-        status.disconnectedAt != null -> "Disconnected. Tap to connect again; imported data was kept." to onConnect
-        else -> "Not connected. Tap to connect." to onConnect
+        status.availability == HealthAvailability.NOT_INSTALLED -> R.string.settings_hc_not_installed to onOpenStore
+        status.availability == HealthAvailability.UPDATE_REQUIRED -> R.string.settings_hc_update to onOpenStore
+        status.availability == HealthAvailability.UNSUPPORTED -> R.string.settings_hc_unsupported to {}
+        status.connected -> R.string.settings_connected to onConnect
+        status.disconnectedAt != null -> R.string.settings_hc_disconnected to onConnect
+        else -> R.string.settings_hc_not_connected to onConnect
     }
     ListItem(
-        content = { Text("Health Connect") },
-        supportingContent = { Text(text) },
+        content = { Text(stringResource(R.string.settings_hc)) },
+        supportingContent = { Text(stringResource(text)) },
         leadingContent = {
             if (status.connected) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
@@ -203,14 +196,22 @@ private fun StatusRow(status: FitnessSyncStatus, onConnect: () -> Unit, onOpenSt
 private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit) {
     val import = status.import
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val res = LocalResources.current
     val text = when {
-        import.running && import.pausedByRateLimit -> "Importing… paused by Health Connect, continues later"
-        import.running -> "Importing" + (import.importedBackTo?.let { ", back to ${it.format(format)} so far" } ?: "…")
-        import.done -> import.floor?.let { "Imported back to ${it.format(format)}" } ?: "Imported"
-        else -> "Not imported yet"
+        import.running && import.pausedByRateLimit -> res.getString(R.string.settings_hc_import_paused)
+
+        import.running ->
+            import.importedBackTo
+                ?.let { res.getString(R.string.settings_hc_importing_back, it.format(format)) }
+                ?: res.getString(R.string.settings_hc_importing)
+
+        import.done -> import.floor?.let { res.getString(R.string.settings_hc_imported_back, it.format(format)) }
+            ?: res.getString(R.string.settings_hc_imported)
+
+        else -> res.getString(R.string.settings_hc_not_imported)
     }
     ListItem(
-        content = { Text("History") },
+        content = { Text(stringResource(R.string.settings_history)) },
         supportingContent = {
             Column {
                 Text(text)
@@ -228,7 +229,11 @@ private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit) {
                 }
             }
         },
-        trailingContent = { TextButton(onClick = onReimport, enabled = !import.running) { Text("Re-import") } },
+        trailingContent = {
+            TextButton(onClick = onReimport, enabled = !import.running) {
+                Text(stringResource(R.string.settings_reimport))
+            }
+        },
     )
 }
 
@@ -244,22 +249,19 @@ private fun HealthDataRows(
     onManage: () -> Unit,
 ) {
     val permissions = status.permissions
+    val res = LocalResources.current
     Row(
-        "Data read",
-        dataReadSummary(status) + ". Tap to change in Health Connect.",
+        stringResource(R.string.settings_data_read),
+        stringResource(R.string.settings_data_read_summary, dataReadSummary(res, status)),
         onClick = onManage,
-        action = if (permissions.notAllowed.isNotEmpty()) "Allow more" else null,
+        action = if (permissions.notAllowed.isNotEmpty()) stringResource(R.string.settings_allow_more) else null,
         onAction = onConnect,
     )
-    healthGroupRows(status, counts).forEach { HealthGroupItem(it) }
+    healthGroupRows(res, status, counts).forEach { HealthGroupItem(it) }
     if (permissions.routesOffered) {
         Row(
-            "Exercise routes",
-            if (permissions.routes) {
-                "Allowed: each workout's route is imported with it and is part of Android backup"
-            } else {
-                "Off: workouts are imported without their route. Tap to allow."
-            },
+            stringResource(R.string.settings_routes),
+            stringResource(if (permissions.routes) R.string.settings_routes_on else R.string.settings_routes_off),
             onClick = onConnect,
         )
     }
@@ -275,7 +277,9 @@ private fun HealthGroupItem(row: HealthGroupRow) {
         trailingContent = {
             Icon(
                 if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (expanded) "Hide types" else "Show types",
+                contentDescription = stringResource(
+                    if (expanded) R.string.settings_hide_types else R.string.settings_show_types,
+                ),
             )
         },
         modifier = Modifier.clickable { expanded = !expanded },

@@ -208,4 +208,80 @@
     <string name="settings_recalculate_title">Recalculate goal history?</string>
     <string name="settings_recalculate_body">Your goals\' current settings are applied to the past: a goal you raised last month will count as missed on days it was reached then. Stored results are replaced; screen time, fitness data and your log are not changed.</string>
     <string name="settings_recalculate_confirm">Recalculate</string>
+
+    <string name="settings_show_fitness">Show fitness</string>
+    <string name="settings_show_fitness_summary">Steps, walks, hikes and rides from Health Connect, with their goals</string>
+    <string name="settings_past_data">Past data</string>
+    <string name="settings_past_data_on">Allowed: the whole history is imported</string>
+    <string name="settings_past_data_off">Off: only about 30 days before connecting can be read. Tap to allow.</string>
+    <string name="settings_background">Background</string>
+    <string name="settings_background_on">Allowed: hourly updates and fitness reminders</string>
+    <string name="settings_background_off">Off: updates only while the app is open, no fitness reminders. Tap to allow.</string>
+    <string name="settings_last_update">Last update</string>
+    <string name="settings_last_update_failed">%1$s · last try failed</string>
+    <string name="settings_not_yet">Not yet</string>
+    <string name="settings_update_now">Update now</string>
+    <string name="settings_disconnect">Disconnect</string>
+    <string name="settings_disconnect_summary">Stop reading Health Connect. Imported data stays in the app.</string>
+    <string name="settings_disconnect_title">Disconnect Health Connect?</string>
+    <string name="settings_disconnect_body">Taskmonium stops reading Health Connect and its Health Connect permissions are removed. Everything imported so far stays in the app. Fitness goals keep their progress up to now.</string>
+    <string name="settings_delete_fitness">Delete fitness data</string>
+    <string name="settings_delete_fitness_wait">Available when the history import has finished</string>
+    <string name="settings_delete_fitness_summary">Remove everything imported from Health Connect</string>
+    <string name="settings_delete_fitness_title">Delete fitness data?</string>
+    <string name="settings_delete">Delete</string>
+    <string name="settings_delete_fitness_body_connected">Everything Taskmonium imported from Health Connect is deleted from this phone. Nothing in Health Connect changes. Screen time, goals and personal entries stay; fitness goals show no progress until data comes back. Taskmonium also disconnects from Health Connect, so nothing is read again. Connect again any time to import your history again.</string>
+    <string name="settings_delete_fitness_body">Everything Taskmonium imported from Health Connect is deleted from this phone. Nothing in Health Connect changes. Screen time, goals and personal entries stay; fitness goals show no progress until data comes back. If you connect Health Connect again, your history is imported again.</string>
+    <string name="settings_hc">Health Connect</string>
+    <string name="settings_hc_not_installed">Not installed. Tap to get it.</string>
+    <string name="settings_hc_update">Needs an update. Tap to update.</string>
+    <string name="settings_hc_unsupported">Not available on this phone</string>
+    <string name="settings_hc_disconnected">Disconnected. Tap to connect again; imported data was kept.</string>
+    <string name="settings_hc_not_connected">Not connected. Tap to connect.</string>
+    <string name="settings_history">History</string>
+    <string name="settings_hc_import_paused">Importing… paused by Health Connect, continues later</string>
+    <string name="settings_hc_importing">Importing…</string>
+    <string name="settings_hc_importing_back">Importing, back to %1$s so far</string>
+    <string name="settings_hc_imported_back">Imported back to %1$s</string>
+    <string name="settings_hc_imported">Imported</string>
+    <string name="settings_hc_not_imported">Not imported yet</string>
+    <string name="settings_reimport">Re-import</string>
+    <string name="settings_data_read">Data read</string>
+    <string name="settings_data_read_summary">%1$s. Tap to change in Health Connect.</string>
+    <string name="settings_allow_more">Allow more</string>
+    <string name="settings_routes">Exercise routes</string>
+    <string name="settings_routes_on">Allowed: each workout\'s route is imported with it and is part of Android backup</string>
+    <string name="settings_routes_off">Off: workouts are imported without their route. Tap to allow.</string>
+    <string name="settings_hide_types">Hide types</string>
+    <string name="settings_show_types">Show types</string>
+    <string name="settings_nothing_allowed">Nothing allowed yet</string>
+    <plurals name="settings_all_types_allowed">
+        <item quantity="one">%d type allowed</item>
+        <item quantity="other">All %d types allowed</item>
+    </plurals>
+    <string name="settings_some_types_allowed">%1$d of %2$d types allowed</string>
+    <string name="settings_not_allowed">Not allowed</string>
+    <string name="settings_all_allowed">All %1$d allowed</string>
+    <string name="settings_some_allowed">%1$d of %2$d allowed</string>
+    <string name="settings_cycle_local">%1$s · kept on this phone only, never backed up</string>
+    <string name="settings_kept_from_before">%1$s kept from before</string>
+    <string name="settings_importing">Importing</string>
+    <string name="settings_waiting_import">Waiting to import</string>
+    <string name="settings_none_in_hc">None in Health Connect</string>
+    <plurals name="settings_stored_hours">
+        <item quantity="one">%1$s hour with data</item>
+        <item quantity="other">%1$s hours with data</item>
+    </plurals>
+    <plurals name="settings_stored_sessions">
+        <item quantity="one">%1$s session</item>
+        <item quantity="other">%1$s sessions</item>
+    </plurals>
+    <plurals name="settings_stored_nights">
+        <item quantity="one">%1$s night</item>
+        <item quantity="other">%1$s nights</item>
+    </plurals>
+    <plurals name="settings_stored_entries">
+        <item quantity="one">%1$s entry</item>
+        <item quantity="other">%1$s entries</item>
+    </plurals>
 </resources>

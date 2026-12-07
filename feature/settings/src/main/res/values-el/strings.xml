@@ -208,4 +208,80 @@
     <string name="settings_recalculate_title">Επανυπολογισμός ιστορικού στόχων;</string>
     <string name="settings_recalculate_body">Οι τρέχουσες ρυθμίσεις των στόχων εφαρμόζονται στο παρελθόν: ένας στόχος που αυξήσατε τον προηγούμενο μήνα θα μετρά ως αποτυχία τις ημέρες που είχε επιτευχθεί τότε. Τα αποθηκευμένα αποτελέσματα αντικαθίστανται· ο χρόνος οθόνης, τα δεδομένα άσκησης και το ημερολόγιο δεν αλλάζουν.</string>
     <string name="settings_recalculate_confirm">Επανυπολογισμός</string>
+
+    <string name="settings_show_fitness">Εμφάνιση άσκησης</string>
+    <string name="settings_show_fitness_summary">Βήματα, περπάτημα, πεζοπορίες και διαδρομές από το Health Connect, με τους στόχους τους</string>
+    <string name="settings_past_data">Προηγούμενα δεδομένα</string>
+    <string name="settings_past_data_on">Επιτρέπονται: εισάγεται όλο το ιστορικό</string>
+    <string name="settings_past_data_off">Ανενεργά: διαβάζονται μόνο περίπου 30 ημέρες πριν από τη σύνδεση. Πατήστε για άδεια.</string>
+    <string name="settings_background">Παρασκήνιο</string>
+    <string name="settings_background_on">Επιτρέπεται: ωριαίες ενημερώσεις και υπενθυμίσεις άσκησης</string>
+    <string name="settings_background_off">Ανενεργό: ενημερώσεις μόνο όσο η εφαρμογή είναι ανοιχτή, χωρίς υπενθυμίσεις άσκησης. Πατήστε για άδεια.</string>
+    <string name="settings_last_update">Τελευταία ενημέρωση</string>
+    <string name="settings_last_update_failed">%1$s · η τελευταία προσπάθεια απέτυχε</string>
+    <string name="settings_not_yet">Όχι ακόμη</string>
+    <string name="settings_update_now">Ενημέρωση τώρα</string>
+    <string name="settings_disconnect">Αποσύνδεση</string>
+    <string name="settings_disconnect_summary">Διακοπή ανάγνωσης του Health Connect. Τα δεδομένα που εισήχθησαν μένουν στην εφαρμογή.</string>
+    <string name="settings_disconnect_title">Αποσύνδεση από το Health Connect;</string>
+    <string name="settings_disconnect_body">Το Taskmonium σταματά να διαβάζει το Health Connect και οι άδειές του αφαιρούνται. Όσα εισήχθησαν μέχρι τώρα μένουν στην εφαρμογή. Οι στόχοι άσκησης κρατούν την πρόοδό τους μέχρι τώρα.</string>
+    <string name="settings_delete_fitness">Διαγραφή δεδομένων άσκησης</string>
+    <string name="settings_delete_fitness_wait">Διαθέσιμο όταν ολοκληρωθεί η εισαγωγή ιστορικού</string>
+    <string name="settings_delete_fitness_summary">Αφαίρεση όλων όσων εισήχθησαν από το Health Connect</string>
+    <string name="settings_delete_fitness_title">Διαγραφή δεδομένων άσκησης;</string>
+    <string name="settings_delete">Διαγραφή</string>
+    <string name="settings_delete_fitness_body_connected">Όλα όσα εισήγαγε το Taskmonium από το Health Connect διαγράφονται από αυτό το τηλέφωνο. Στο Health Connect δεν αλλάζει τίποτα. Ο χρόνος οθόνης, οι στόχοι και οι προσωπικές καταχωρίσεις μένουν· οι στόχοι άσκησης δεν δείχνουν πρόοδο μέχρι να επιστρέψουν δεδομένα. Το Taskmonium αποσυνδέεται επίσης από το Health Connect, ώστε να μη διαβάζεται τίποτα ξανά. Συνδεθείτε ξανά οποτεδήποτε για να εισαγάγετε ξανά το ιστορικό σας.</string>
+    <string name="settings_delete_fitness_body">Όλα όσα εισήγαγε το Taskmonium από το Health Connect διαγράφονται από αυτό το τηλέφωνο. Στο Health Connect δεν αλλάζει τίποτα. Ο χρόνος οθόνης, οι στόχοι και οι προσωπικές καταχωρίσεις μένουν· οι στόχοι άσκησης δεν δείχνουν πρόοδο μέχρι να επιστρέψουν δεδομένα. Αν συνδέσετε ξανά το Health Connect, το ιστορικό σας εισάγεται ξανά.</string>
+    <string name="settings_hc">Health Connect</string>
+    <string name="settings_hc_not_installed">Δεν είναι εγκατεστημένο. Πατήστε για λήψη.</string>
+    <string name="settings_hc_update">Χρειάζεται ενημέρωση. Πατήστε για ενημέρωση.</string>
+    <string name="settings_hc_unsupported">Δεν είναι διαθέσιμο σε αυτό το τηλέφωνο</string>
+    <string name="settings_hc_disconnected">Αποσυνδεδεμένο. Πατήστε για επανασύνδεση· τα δεδομένα που εισήχθησαν κρατήθηκαν.</string>
+    <string name="settings_hc_not_connected">Μη συνδεδεμένο. Πατήστε για σύνδεση.</string>
+    <string name="settings_history">Ιστορικό</string>
+    <string name="settings_hc_import_paused">Εισαγωγή… σε παύση από το Health Connect, θα συνεχιστεί αργότερα</string>
+    <string name="settings_hc_importing">Εισαγωγή…</string>
+    <string name="settings_hc_importing_back">Εισαγωγή, έως %1$s μέχρι τώρα</string>
+    <string name="settings_hc_imported_back">Εισήχθη έως %1$s</string>
+    <string name="settings_hc_imported">Εισήχθη</string>
+    <string name="settings_hc_not_imported">Δεν έχει εισαχθεί ακόμη</string>
+    <string name="settings_reimport">Νέα εισαγωγή</string>
+    <string name="settings_data_read">Δεδομένα που διαβάζονται</string>
+    <string name="settings_data_read_summary">%1$s. Πατήστε για αλλαγή στο Health Connect.</string>
+    <string name="settings_allow_more">Περισσότερα</string>
+    <string name="settings_routes">Διαδρομές άσκησης</string>
+    <string name="settings_routes_on">Επιτρέπονται: η διαδρομή κάθε προπόνησης εισάγεται μαζί της και περιλαμβάνεται στο αντίγραφο του Android</string>
+    <string name="settings_routes_off">Ανενεργές: οι προπονήσεις εισάγονται χωρίς διαδρομή. Πατήστε για άδεια.</string>
+    <string name="settings_hide_types">Απόκρυψη τύπων</string>
+    <string name="settings_show_types">Εμφάνιση τύπων</string>
+    <string name="settings_nothing_allowed">Δεν επιτρέπεται τίποτα ακόμη</string>
+    <plurals name="settings_all_types_allowed">
+        <item quantity="one">%d τύπος επιτρέπεται</item>
+        <item quantity="other">Επιτρέπονται και οι %d τύποι</item>
+    </plurals>
+    <string name="settings_some_types_allowed">Επιτρέπονται %1$d από %2$d τύπους</string>
+    <string name="settings_not_allowed">Δεν επιτρέπεται</string>
+    <string name="settings_all_allowed">Επιτρέπονται και τα %1$d</string>
+    <string name="settings_some_allowed">Επιτρέπονται %1$d από %2$d</string>
+    <string name="settings_cycle_local">%1$s · μόνο σε αυτό το τηλέφωνο, χωρίς αντίγραφο</string>
+    <string name="settings_kept_from_before">%1$s από πριν</string>
+    <string name="settings_importing">Εισαγωγή</string>
+    <string name="settings_waiting_import">Αναμονή εισαγωγής</string>
+    <string name="settings_none_in_hc">Κανένα στο Health Connect</string>
+    <plurals name="settings_stored_hours">
+        <item quantity="one">%1$s ώρα με δεδομένα</item>
+        <item quantity="other">%1$s ώρες με δεδομένα</item>
+    </plurals>
+    <plurals name="settings_stored_sessions">
+        <item quantity="one">%1$s συνεδρία</item>
+        <item quantity="other">%1$s συνεδρίες</item>
+    </plurals>
+    <plurals name="settings_stored_nights">
+        <item quantity="one">%1$s νύχτα</item>
+        <item quantity="other">%1$s νύχτες</item>
+    </plurals>
+    <plurals name="settings_stored_entries">
+        <item quantity="one">%1$s καταχώριση</item>
+        <item quantity="other">%1$s καταχωρίσεις</item>
+    </plurals>
 </resources>

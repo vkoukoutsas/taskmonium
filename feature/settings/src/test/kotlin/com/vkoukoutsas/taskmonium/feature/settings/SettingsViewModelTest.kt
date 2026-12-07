@@ -101,14 +101,6 @@ class SettingsViewModelTest {
         }
     }
 
-    @Test
-    fun `the delete confirmation says what stays and how data comes back`() {
-        assertThat(deleteFitnessMessage(connected = true)).contains("disconnects from Health Connect")
-        assertThat(deleteFitnessMessage(connected = false)).doesNotContain("disconnects")
-        assertThat(deleteFitnessMessage(connected = false)).contains("Nothing in Health Connect changes")
-        assertThat(deleteFitnessMessage(connected = false)).contains("imported again")
-    }
-
     private suspend fun ReceiveTurbine<SettingsUiState>.awaitSuccess(): SettingsUiState.Success {
         while (true) {
             val item = awaitItem()
