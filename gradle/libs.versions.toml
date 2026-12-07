@@ -32,7 +32,7 @@ androidxWork = "2.12.0"
 healthConnect = "1.1.0"            # FIT-01: Health Connect client (stable). connect-testing pins an alpha client, so it isn't used
 aboutLibraries = "15.3.0"          # PROD-10: open-source licenses in Settings › About (plugin on :app, Compose UI, no network)
 # DI
-hilt = "2.60.1"
+hilt = "2.61"
 androidxHilt = "1.4.0"             # hilt-lifecycle-viewmodel-compose, hilt-work
 # Async / serialization
 coroutines = "1.11.0"
