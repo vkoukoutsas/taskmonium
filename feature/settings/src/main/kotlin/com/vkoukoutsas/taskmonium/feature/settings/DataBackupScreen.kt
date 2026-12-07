@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Warning
@@ -224,6 +225,13 @@ internal fun DataBackupContent(
                     onRestore = { onEvent(DataBackupEvent.CheckCopy(copy.name)) },
                 )
             }
+            item { HorizontalDivider() }
+            item {
+                DeleteAllDataRow(
+                    enabled = !uiState.busy,
+                    onClick = { onEvent(DataBackupEvent.RequestDeleteAllData) },
+                )
+            }
         }
         uiState.pendingRestore?.let { summary ->
             RestoreDialog(
@@ -237,6 +245,12 @@ internal fun DataBackupContent(
                 preview = preview,
                 onConfirm = { onEvent(ImportEvent.Confirm(it)) },
                 onDismiss = { onEvent(ImportEvent.Dismiss) },
+            )
+        }
+        if (uiState.confirmingDeleteAll) {
+            DeleteAllDataDialog(
+                onConfirm = { onEvent(DataBackupEvent.ConfirmDeleteAllData) },
+                onDismiss = { onEvent(DataBackupEvent.DismissDeleteAllData) },
             )
         }
     }
@@ -291,6 +305,37 @@ private fun CopyRow(copy: DatabaseCopy, enabled: Boolean, onSave: () -> Unit, on
                     }
                 }
             }
+        },
+    )
+}
+
+@Composable
+private fun DeleteAllDataRow(enabled: Boolean, onClick: () -> Unit) {
+    val error = MaterialTheme.colorScheme.error
+    ListItem(
+        content = { Text(stringResource(R.string.settings_delete_all), color = error) },
+        supportingContent = { Text(stringResource(R.string.settings_delete_all_summary)) },
+        leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = error) },
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
+    )
+}
+
+@Composable
+private fun DeleteAllDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_delete_all_title)) },
+        text = { Text(stringResource(R.string.settings_delete_all_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    stringResource(R.string.settings_delete_all_confirm),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
         },
     )
 }

@@ -137,6 +137,13 @@
     <string name="settings_copy_damaged">Damaged database</string>
     <string name="settings_copy_before_restore">Before a restore</string>
 
+    <string name="settings_delete_all">Delete all data</string>
+    <string name="settings_delete_all_summary">Erase all usage history, goals, fitness data, settings, and kept database copies from this phone</string>
+    <string name="settings_delete_all_title">Delete all data?</string>
+    <string name="settings_delete_all_body">Everything stored by Taskmonium on this phone is permanently deleted: screen-time history, apps, categories, goals, goal log, fitness and cycle data, kept database copies, and all app settings. Backups and exports you saved elsewhere are not touched. Taskmonium returns to the welcome screen.</string>
+    <string name="settings_delete_all_confirm">Delete everything</string>
+    <string name="settings_msg_delete_all_failed">All data could not be deleted.</string>
+
     <string name="settings_msg_backup_failed">The backup could not be written.</string>
     <string name="settings_msg_export_failed">The export could not be written.</string>
     <string name="settings_msg_copy_failed">The copy could not be saved.</string>

@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.database.SQLException
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -8,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
 import com.vkoukoutsas.taskmonium.core.data.export.ImportRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DeleteAllDataRepository
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
 import com.vkoukoutsas.taskmonium.core.model.BackupCheck
@@ -45,6 +47,8 @@ data class DataBackupUiState(
     val exportProgress: Float? = null,
     /** DATA-08: a checked export waiting for the user's confirmation (and answer: whose phone). */
     val pendingImport: ImportPreview? = null,
+    /** SEC-03 / D-3: confirmation dialog for deleting all local data. */
+    val confirmingDeleteAll: Boolean = false,
 ) {
     /** RES-08: Android's Google backup stops updating an app's backup above 25 MB. */
     val nearCloudLimit: Boolean get() = databaseSizeBytes >= CLOUD_WARNING_BYTES
@@ -70,6 +74,11 @@ sealed interface DataBackupEvent {
 
     /** A folder from the system folder picker for the weekly copy; null turns it off. */
     data class SetAutoBackupFolder(val tree: Uri?) : DataBackupEvent
+
+    /** SEC-03 / D-3: request, confirm, or dismiss wiping all local data. */
+    data object RequestDeleteAllData : DataBackupEvent
+    data object ConfirmDeleteAllData : DataBackupEvent
+    data object DismissDeleteAllData : DataBackupEvent
 }
 
 /** DATA-08 / DATA-14: "Import backup" of an export in the open format. */
@@ -106,6 +115,7 @@ class DataBackupViewModel @Inject constructor(
     private val autoBackups: AutoBackupRepository,
     private val exports: ExportRepository,
     private val imports: ImportRepository,
+    private val deleteAllData: DeleteAllDataRepository,
 ) : ViewModel() {
 
     private val busy = MutableStateFlow(false)
@@ -113,6 +123,7 @@ class DataBackupViewModel @Inject constructor(
     private val size = MutableStateFlow(backups.databaseSizeBytes())
     private val exportProgress = MutableStateFlow<Float?>(null)
     private val pendingImport = MutableStateFlow<ImportPreview?>(null)
+    private val confirmingDeleteAll = MutableStateFlow(false)
     private val _effects = Channel<DataBackupEffect>(Channel.BUFFERED)
     val effects: Flow<DataBackupEffect> = _effects.receiveAsFlow()
 
@@ -121,6 +132,7 @@ class DataBackupViewModel @Inject constructor(
             DataBackupUiState(s, c, b, p, auto)
         }.combine(exportProgress) { state, progress -> state.copy(exportProgress = progress) }
             .combine(pendingImport) { state, preview -> state.copy(pendingImport = preview) }
+            .combine(confirmingDeleteAll) { state, confirming -> state.copy(confirmingDeleteAll = confirming) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DataBackupUiState())
 
     /** The name the "Save as" picker offers for an export. */
@@ -162,6 +174,16 @@ class DataBackupViewModel @Inject constructor(
 
             is DataBackupEvent.SetAutoBackupFolder -> launchTask(R.string.settings_msg_folder_failed) {
                 say(BackupMessage.AutoBackup(autoBackups.setFolder(event.tree)))
+            }
+
+            DataBackupEvent.RequestDeleteAllData -> if (!busy.value) confirmingDeleteAll.value = true
+
+            DataBackupEvent.DismissDeleteAllData -> confirmingDeleteAll.value = false
+
+            DataBackupEvent.ConfirmDeleteAllData -> launchTask(R.string.settings_msg_delete_all_failed) {
+                confirmingDeleteAll.value = false
+                deleteAllData.deleteAllData()
+                _effects.send(DataBackupEffect.Restart)
             }
 
             is ImportEvent -> onImport(event)
@@ -213,6 +235,8 @@ class DataBackupViewModel @Inject constructor(
             } catch (e: IOException) {
                 say(BackupMessage.Failed(e.message, failure))
             } catch (e: ImportException) {
+                say(BackupMessage.Failed(e.message, failure))
+            } catch (e: SQLException) {
                 say(BackupMessage.Failed(e.message, failure))
             } finally {
                 busy.value = false

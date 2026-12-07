@@ -137,6 +137,13 @@
     <string name="settings_copy_damaged">Κατεστραμμένη βάση δεδομένων</string>
     <string name="settings_copy_before_restore">Πριν από επαναφορά</string>
 
+    <string name="settings_delete_all">Διαγραφή όλων των δεδομένων</string>
+    <string name="settings_delete_all_summary">Διαγραφή όλου του ιστορικού χρήσης, των στόχων, των δεδομένων άσκησης, των ρυθμίσεων και των αποθηκευμένων αντιγράφων βάσης από αυτό το τηλέφωνο</string>
+    <string name="settings_delete_all_title">Διαγραφή όλων των δεδομένων;</string>
+    <string name="settings_delete_all_body">Όλα όσα αποθηκεύει το Taskmonium σε αυτό το τηλέφωνο διαγράφονται οριστικά: ιστορικό χρόνου οθόνης, εφαρμογές, κατηγορίες, στόχοι, ημερολόγιο στόχων, δεδομένα άσκησης και κύκλου, αντίγραφα βάσης σε αυτό το τηλέφωνο και όλες οι ρυθμίσεις. Τα αντίγραφα και οι εξαγωγές που αποθηκεύσατε αλλού δεν επηρεάζονται. Το Taskmonium επιστρέφει στην αρχική οθόνη.</string>
+    <string name="settings_delete_all_confirm">Διαγραφή όλων</string>
+    <string name="settings_msg_delete_all_failed">Δεν ήταν δυνατή η διαγραφή όλων των δεδομένων.</string>
+
     <string name="settings_msg_backup_failed">Δεν ήταν δυνατή η εγγραφή του αντιγράφου.</string>
     <string name="settings_msg_export_failed">Δεν ήταν δυνατή η εγγραφή της εξαγωγής.</string>
     <string name="settings_msg_copy_failed">Δεν ήταν δυνατή η αποθήκευση του αντιγράφου.</string>

@@ -31,10 +31,12 @@ import com.vkoukoutsas.taskmonium.core.data.repository.DefaultRuleResultReposito
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUserDataRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DeleteAllDataRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.LocalDatabaseBackupRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.LocalDeleteAllDataRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
@@ -93,6 +95,9 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository
+
+    @Binds
+    abstract fun bindsDeleteAllDataRepository(impl: LocalDeleteAllDataRepository): DeleteAllDataRepository
 }
 
 /** DATA-01: export in the open format (docs/EXPORT_FORMAT.md). */

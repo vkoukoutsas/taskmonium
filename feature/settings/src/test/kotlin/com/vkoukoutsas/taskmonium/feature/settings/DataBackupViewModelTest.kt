@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.database.SQLException
 import android.net.Uri
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -7,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
 import com.vkoukoutsas.taskmonium.core.data.export.ImportRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DeleteAllDataRepository
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
 import com.vkoukoutsas.taskmonium.core.model.BackupCheck
@@ -38,8 +40,9 @@ class DataBackupViewModelTest {
     private val autoBackups = FakeAutoBackupRepository()
     private val exports = FakeExportRepository()
     private val imports = FakeImportRepository()
+    private val deleteAllData = FakeDeleteAllDataRepository()
 
-    private fun viewModel() = DataBackupViewModel(backups, autoBackups, exports, imports)
+    private fun viewModel() = DataBackupViewModel(backups, autoBackups, exports, imports, deleteAllData)
 
     @Test
     fun `Check valid populates pendingRestore and DismissRestore discards staged file`() = runTest {
@@ -104,6 +107,52 @@ class DataBackupViewModelTest {
         }
     }
 
+    @Test
+    fun `RequestDeleteAllData shows confirmation and DismissDeleteAllData hides it without wiping`() = runTest {
+        val vm = viewModel()
+
+        vm.uiState.test {
+            assertThat(awaitItem().confirmingDeleteAll).isFalse()
+            vm.onEvent(DataBackupEvent.RequestDeleteAllData)
+            assertThat(awaitItem().confirmingDeleteAll).isTrue()
+
+            vm.onEvent(DataBackupEvent.DismissDeleteAllData)
+            assertThat(awaitItem().confirmingDeleteAll).isFalse()
+        }
+        assertThat(deleteAllData.calls).isEqualTo(0)
+    }
+
+    @Test
+    fun `ConfirmDeleteAllData clears confirmation, wipes all data, and emits Restart`() = runTest {
+        val vm = viewModel()
+        vm.onEvent(DataBackupEvent.RequestDeleteAllData)
+
+        vm.effects.test {
+            vm.onEvent(DataBackupEvent.ConfirmDeleteAllData)
+            assertThat(awaitItem()).isEqualTo(DataBackupEffect.Restart)
+        }
+        assertThat(deleteAllData.calls).isEqualTo(1)
+        assertThat(vm.uiState.value.confirmingDeleteAll).isFalse()
+    }
+
+    @Test
+    fun `ConfirmDeleteAllData failure emits Failed message without Restart and resets busy`() = runTest {
+        val vm = viewModel()
+        deleteAllData.error = SQLException("database locked")
+        vm.onEvent(DataBackupEvent.RequestDeleteAllData)
+
+        vm.effects.test {
+            vm.onEvent(DataBackupEvent.ConfirmDeleteAllData)
+            val effect = awaitItem() as DataBackupEffect.Message
+            val failed = effect.message as BackupMessage.Failed
+            assertThat(failed.detail).isEqualTo("database locked")
+            assertThat(failed.fallback).isEqualTo(R.string.settings_msg_delete_all_failed)
+            expectNoEvents()
+        }
+        assertThat(vm.uiState.value.confirmingDeleteAll).isFalse()
+        assertThat(vm.uiState.value.busy).isFalse()
+    }
+
     private class FakeDatabaseBackupRepository : DatabaseBackupRepository {
         override val copies: Flow<List<DatabaseCopy>> = MutableStateFlow(emptyList())
         var checkResult: BackupCheck = BackupCheck.Invalid("Not configured")
@@ -147,6 +196,16 @@ class DataBackupViewModelTest {
         override suspend fun preview(uri: Uri): ImportPreview = error("Not used in test")
         override suspend fun importPreviewed(source: ImportSource): ImportCounts = error("Not used in test")
         override fun discard() = Unit
+    }
+
+    private class FakeDeleteAllDataRepository : DeleteAllDataRepository {
+        var calls = 0
+        var error: Throwable? = null
+
+        override suspend fun deleteAllData() {
+            error?.let { throw it }
+            calls++
+        }
     }
 
     private companion object {
