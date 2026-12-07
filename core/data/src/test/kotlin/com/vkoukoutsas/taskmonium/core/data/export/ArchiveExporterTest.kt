@@ -1,14 +1,19 @@
 package com.vkoukoutsas.taskmonium.core.data.export
 
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
+import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.portability.AppInfo
 import com.vkoukoutsas.taskmonium.core.portability.ArchiveReader
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
@@ -199,7 +204,62 @@ class ArchiveExporterTest {
             assertThat(archive.manifest.coverage.single().from).isEqualTo("2026-12-01T08:00:00Z")
         }
 
+    @Test
+    fun `results, achievements and groups round-trip, a category achievement by uid`() = runTest {
+        source.categories += CategoryEntity(id = 7, name = "Social", colorArgb = 0xFF1E88E5, uid = "cat-social")
+        source.rules +=
+            UsageRuleEntity(
+                id = 1,
+                uid = "walk",
+                targetType = "FITNESS",
+                type = "MIN_GOAL",
+                minutesPerDay = 1,
+                metric = "STEPS",
+            )
+        val day = LocalDate.of(2026, 12, 1).toEpochDay()
+        source.results += RuleResultEntity("walk", "PERIOD", day, day, "MET", 9000, 8000, null, "{}", "FINAL", 5)
+        source.results += RuleResultEntity("gone", "PERIOD", day, day, "OVER", 9, 8, null, "{}", "BACKFILL", 5)
+        source.achievements += achievement("a1", "STREAK", "RULE", ruleUid = "walk")
+        source.achievements += achievement("a2", "PERFECT_DAYS", "CATEGORY", scopeRef = "7")
+        source.achievements += achievement("a3", "PERFECT_DAYS", "CATEGORY", scopeRef = "99") // category deleted
+        source.achievements += achievement("a4", "PERFECT_DAYS", "GROUP", scopeRef = "g1")
+        source.groups += GoalGroupEntity("g1", "Morning", null, ms(2026, 11, 29, 8))
+        source.members += GoalGroupMemberEntity("g1", "walk")
+
+        val archive = exportAndRead()
+
+        assertThat(archive.ruleResults.map { it.ruleUid to it.status }).containsExactly(
+            "gone" to "OVER",
+            "walk" to "MET",
+        )
+        val byUid = archive.achievements.associateBy { it.uid }
+        assertThat(byUid.getValue("a1").ruleUid).isEqualTo("walk")
+        assertThat(byUid.getValue("a1").scopeRef).isNull()
+        assertThat(byUid.getValue("a2").scopeRef).isEqualTo("cat-social")
+        assertThat(byUid.getValue("a3").scopeRef).isNull()
+        assertThat(archive.goalGroups.single().ruleUids).containsExactly("walk")
+
+        // Imported into a phone that has the category under another uid (matched by name) and no goals.
+        val here = CategoryEntity(id = 3, name = "social", colorArgb = 0, uid = "mine")
+        val local =
+            LocalState("other", emptyList(), null, listOf(here), emptyList(), emptySet(), emptySet(), emptyMap(), 0)
+        val batch = ImportPlanner(archive, local, ImportSource.OTHER_PHONE).plan().batch
+
+        assertThat(batch.ruleResults.map { it.ruleUid }).containsExactly("gone", "walk")
+        assertThat(batch.ruleResults.single { it.ruleUid == "walk" }.windowStartDay).isEqualTo(day)
+        assertThat(batch.achievements.map { it.achievement.uid }).containsExactly("a1", "a2", "a4")
+        assertThat(batch.achievements.all { it.achievement.celebrated }).isTrue()
+        assertThat(batch.achievements.single { it.achievement.uid == "a2" }.categoryUid).isEqualTo("mine")
+        assertThat(batch.achievements.single { it.achievement.uid == "a4" }.achievement.scopeRef).isEqualTo("g1")
+        assertThat(batch.goalGroups.single().ruleUids).containsExactly("walk")
+        assertThat(batch.goalGroups.single().group.createdAtMs).isEqualTo(ms(2026, 11, 29, 8))
+    }
+
     private class FakeSource : ExportSource {
+        val results = mutableListOf<RuleResultEntity>()
+        val achievements = mutableListOf<AchievementEntity>()
+        val groups = mutableListOf<GoalGroupEntity>()
+        val members = mutableListOf<GoalGroupMemberEntity>()
         val apps = mutableListOf<AppEntity>()
         val categories = mutableListOf<CategoryEntity>()
         val rules = mutableListOf<UsageRuleEntity>()
@@ -220,6 +280,10 @@ class ArchiveExporterTest {
         override suspend fun earliestSessionStart() =
             sessions.filter { it.deviceId == null }.minOfOrNull { it.startMillis }
         override suspend fun devices() = devices
+        override suspend fun ruleResults() = results
+        override suspend fun achievements() = achievements
+        override suspend fun goalGroups() = groups
+        override suspend fun goalGroupMembers() = members
     }
 
     private companion object {
@@ -227,6 +291,22 @@ class ArchiveExporterTest {
 
         fun ms(y: Int, m: Int, d: Int, h: Int, min: Int = 0): Long =
             LocalDate.of(y, m, d).atTime(h, min).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+        fun achievement(uid: String, kind: String, scope: String, ruleUid: String = "", scopeRef: String = "") =
+            AchievementEntity(
+                uid = uid,
+                kind = kind,
+                ruleUid = ruleUid,
+                ruleName = null,
+                scope = scope,
+                scopeRef = scopeRef,
+                scopeName = "x",
+                threshold = 3,
+                earnedDay = LocalDate.of(2026, 12, 1).toEpochDay(),
+                earnedAtMs = ms(2026, 12, 2, 9),
+                source = "FINAL",
+                celebrated = false,
+            )
 
         fun session(pkg: String, start: Long, end: Long, day: LocalDate) =
             UsageSessionEntity(packageName = pkg, startMillis = start, endMillis = end, dayEpoch = day.toEpochDay())

@@ -1,16 +1,23 @@
 package com.vkoukoutsas.taskmonium.core.data.export
 
+import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
+import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -21,12 +28,15 @@ import com.vkoukoutsas.taskmonium.core.portability.Coverage
 import com.vkoukoutsas.taskmonium.core.portability.CustomGoal
 import com.vkoukoutsas.taskmonium.core.portability.DayRange
 import com.vkoukoutsas.taskmonium.core.portability.DeviceEntry
+import com.vkoukoutsas.taskmonium.core.portability.ExportedAchievement
 import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
 import com.vkoukoutsas.taskmonium.core.portability.ExportedCategory
+import com.vkoukoutsas.taskmonium.core.portability.ExportedGoalGroup
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
 import com.vkoukoutsas.taskmonium.core.portability.GoalEntryRow
 import com.vkoukoutsas.taskmonium.core.portability.Manifest
 import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
+import com.vkoukoutsas.taskmonium.core.portability.RuleResultRow
 import com.vkoukoutsas.taskmonium.core.portability.RuleTarget
 import com.vkoukoutsas.taskmonium.core.portability.SessionRow
 import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
@@ -39,6 +49,7 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 /** The stored rows an export reads; an interface so the mapping is tested on the JVM without Room. */
+@Suppress("TooManyFunctions") // one read per table the export holds
 internal interface ExportSource {
     suspend fun apps(): List<AppEntity>
     suspend fun categories(): List<CategoryEntity>
@@ -49,8 +60,13 @@ internal interface ExportSource {
     suspend fun sessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
     suspend fun earliestSessionStart(): Long?
     suspend fun devices(): List<DeviceEntity>
+    suspend fun ruleResults(): List<RuleResultEntity> = emptyList()
+    suspend fun achievements(): List<AchievementEntity> = emptyList()
+    suspend fun goalGroups(): List<GoalGroupEntity> = emptyList()
+    suspend fun goalGroupMembers(): List<GoalGroupMemberEntity> = emptyList()
 }
 
+@Suppress("TooManyFunctions") // one read per table the export holds
 internal class RoomExportSource @Inject constructor(
     private val appDao: AppDao,
     private val categoryDao: CategoryDao,
@@ -58,6 +74,9 @@ internal class RoomExportSource @Inject constructor(
     private val goalEntryDao: GoalEntryDao,
     private val sessionDao: UsageSessionDao,
     private val deviceDao: DeviceDao,
+    private val resultDao: RuleResultDao,
+    private val achievementDao: AchievementDao,
+    private val groupDao: GoalGroupDao,
 ) : ExportSource {
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
@@ -68,6 +87,10 @@ internal class RoomExportSource @Inject constructor(
     override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = sessionDao.sessionsOfDays(fromDay, toDay)
     override suspend fun earliestSessionStart() = sessionDao.earliestSessionStart()
     override suspend fun devices() = deviceDao.all()
+    override suspend fun ruleResults() = resultDao.all()
+    override suspend fun achievements() = achievementDao.all()
+    override suspend fun goalGroups() = groupDao.allGroups()
+    override suspend fun goalGroupMembers() = groupDao.allMembers()
 }
 
 /** Who wrote the export: this phone and app. */
@@ -83,7 +106,8 @@ internal data class ExportOrigin(
  * DATA-01 / DATA-05: maps the stored rows to format v1 and streams them through [ArchiveWriter]: metadata first, then
  * one month of sessions at a time (bounded memory however long the history), the manifest last.
  *
- * v1 holds screen time, apps, categories, goals and limits and the custom-goal log. Fitness and health data are not
+ * v1 holds screen time, apps, categories, goals and limits, the custom-goal log, goal results, achievements and goal
+ * groups (ACH-06). Fitness and health data are not
  * part of it yet (FIT-16 / HCD-16); the sensitive database never is (H4).
  */
 internal class ArchiveExporter @Inject constructor(private val source: ExportSource) {
@@ -121,6 +145,10 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
             onProgress(i + 2, total)
         }
         writer.writeGoalEntries(source.goalEntries().map { it.toRow() })
+        writer.writeRuleResults(source.ruleResults().map { it.toRow() })
+        writer.writeAchievements(source.achievements().map { it.toExported(uidOf) })
+        val members = source.goalGroupMembers().groupBy({ it.groupUid }) { it.ruleUid }
+        writer.writeGoalGroups(source.goalGroups().map { it.toExported(members[it.uid].orEmpty()) })
         val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
         val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
         writer.finish(
@@ -221,8 +249,46 @@ internal fun UsageSessionEntity.toRow(thisDeviceId: String) =
 
 internal fun GoalEntryEntity.toRow() = GoalEntryRow(uid, ruleUid, LocalDate.ofEpochDay(day), loggedAtMs, amount, note)
 
+internal fun RuleResultEntity.toRow() = RuleResultRow(
+    ruleUid = ruleUid,
+    unit = unit,
+    firstDay = LocalDate.ofEpochDay(windowStartDay),
+    lastDay = LocalDate.ofEpochDay(windowEndDay),
+    status = status,
+    amount = amount,
+    target = target,
+    metByPartUid = metByPartUid,
+    source = source,
+    computedAtMs = computedAtMs,
+    definition = definition,
+)
+
+/** A CATEGORY achievement names its category by uid; one of a deleted category keeps no reference (A-EXP-2). */
+internal fun AchievementEntity.toExported(uidOf: Map<Long, String>) = ExportedAchievement(
+    uid = uid,
+    kind = kind,
+    scope = scope,
+    threshold = threshold,
+    earnedDay = LocalDate.ofEpochDay(earnedDay).toString(),
+    earnedAt = Instant.ofEpochMilli(earnedAtMs).toString(),
+    source = source,
+    ruleUid = ruleUid.ifEmpty { null },
+    ruleName = ruleName,
+    scopeRef = if (scope == CATEGORY) scopeRef.toLongOrNull()?.let(uidOf::get) else scopeRef.ifEmpty { null },
+    scopeName = scopeName,
+)
+
+internal fun GoalGroupEntity.toExported(ruleUids: List<String>) = ExportedGoalGroup(
+    uid = uid,
+    name = name,
+    icon = icon,
+    createdAt = Instant.ofEpochMilli(createdAtMs).toString(),
+    ruleUids = ruleUids.sorted(),
+)
+
 /** MON, TUE, ... (EXPORT_FORMAT §5). */
 private fun DayOfWeek.short(): String = name.substring(0, DAY_LETTERS)
 
 private const val CUSTOM = "CUSTOM"
+internal const val CATEGORY = "CATEGORY"
 private const val DAY_LETTERS = 3

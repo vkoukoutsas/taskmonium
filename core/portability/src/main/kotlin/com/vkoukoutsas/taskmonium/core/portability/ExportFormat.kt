@@ -17,10 +17,28 @@ object ExportFormat {
     const val CATEGORIES = "categories.json"
     const val RULES = "rules.json"
     const val GOAL_ENTRIES = "goal_entries.csv"
+
+    /** Additive in v1 (§7): stored goal results (GOAL-10), achievements (ACH-06) and goal groups (ACH-07). */
+    const val RULE_RESULTS = "rule_results.csv"
+    const val ACHIEVEMENTS = "achievements.json"
+    const val GOAL_GROUPS = "goal_groups.json"
     const val SESSIONS_DIR = "sessions/"
 
     val SESSION_COLUMNS = listOf("device_id", "package_name", "start_ms", "end_ms", "day")
     val GOAL_ENTRY_COLUMNS = listOf("uid", "rule_uid", "day", "logged_at_ms", "amount", "note")
+    val RULE_RESULT_COLUMNS = listOf(
+        "rule_uid",
+        "unit",
+        "first_day",
+        "last_day",
+        "status",
+        "amount",
+        "target",
+        "met_by_part_uid",
+        "source",
+        "computed_at_ms",
+        "definition",
+    )
 
     /** `sessions/2026-11.csv`. */
     private val SESSION_FILE = Regex("""sessions/(\d{4})-(\d{2})\.csv""")

@@ -1,0 +1,3 @@
+rule_uid,unit,first_day,last_day,status,amount,target,met_by_part_uid,source,computed_at_ms,definition
+a1f0c9e2-0000-4000-8000-000000000002,PERIOD,2026-11-30,2026-11-30,MET,2,2,,BACKFILL,1764580000000,"{""type"":""MIN_GOAL"",""metric"":""CUSTOM_COUNT"",""amount"":2,""period"":""DAY""}"
+deleted-goal,PERIOD,2026-11-24,2026-11-30,OVER,9000000,7200000,,FINAL,1764580000000,{}

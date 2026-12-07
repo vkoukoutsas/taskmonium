@@ -98,6 +98,66 @@ object Samples {
         ),
     )
 
+    /** GOAL-10: one stored day of the water goal, and one of a goal deleted since (results outlive it). */
+    val ruleResults = listOf(
+        RuleResultRow(
+            ruleUid = WATER,
+            unit = "PERIOD",
+            firstDay = LocalDate.of(2026, 11, 30),
+            lastDay = LocalDate.of(2026, 11, 30),
+            status = "MET",
+            amount = 2,
+            target = 2,
+            metByPartUid = null,
+            source = "BACKFILL",
+            computedAtMs = 1_764_580_000_000,
+            definition = q("{'type':'MIN_GOAL','metric':'CUSTOM_COUNT','amount':2,'period':'DAY'}"),
+        ),
+        RuleResultRow(
+            ruleUid = "deleted-goal",
+            unit = "PERIOD",
+            firstDay = LocalDate.of(2026, 11, 24),
+            lastDay = LocalDate.of(2026, 11, 30),
+            status = "OVER",
+            amount = 9_000_000,
+            target = 7_200_000,
+            metByPartUid = null,
+            source = "FINAL",
+            computedAtMs = 1_764_580_000_000,
+            definition = "{}",
+        ),
+    )
+
+    /** ACH-06. */
+    val achievements = listOf(
+        ExportedAchievement(
+            uid = "ach-1",
+            kind = "COMPLETIONS",
+            scope = "RULE",
+            threshold = 1,
+            earnedDay = "2026-11-30",
+            earnedAt = "2026-12-01T09:00:00Z",
+            source = "BACKFILL",
+            ruleUid = WATER,
+            ruleName = "Water",
+        ),
+        ExportedAchievement(
+            uid = "ach-2",
+            kind = "PERFECT_DAYS",
+            scope = "GROUP",
+            threshold = 1,
+            earnedDay = "2026-11-30",
+            earnedAt = "2026-12-01T09:00:00Z",
+            source = "BACKFILL",
+            scopeRef = "g-1",
+            scopeName = "Morning",
+        ),
+    )
+
+    /** ACH-07. */
+    val goalGroups =
+        listOf(ExportedGoalGroup("g-1", "Morning", createdAt = "2026-11-29T08:00:00Z", ruleUids = listOf(WATER)))
+
     val manifest = Manifest(
         exportedAt = "2026-12-01T21:15:03Z",
         app = AppInfo("com.vkoukoutsas.taskmonium", "0.2.0", 8),
@@ -118,6 +178,9 @@ object Samples {
                 writer.writeSessions(month, rows)
             }
             writer.writeGoalEntries(goalEntries)
+            writer.writeRuleResults(ruleResults)
+            writer.writeAchievements(achievements)
+            writer.writeGoalGroups(goalGroups)
             writer.finish(manifest)
         }
         return out.toByteArray()
@@ -130,6 +193,9 @@ object Samples {
         rules = rules,
         sessions = sessions.sortedBy { it.startMs },
         goalEntries = goalEntries,
+        ruleResults = ruleResults.sortedWith(compareBy({ it.ruleUid }, { it.unit }, { it.firstDay })),
+        achievements = achievements,
+        goalGroups = goalGroups,
     )
 
     fun unzip(bytes: ByteArray): LinkedHashMap<String, ByteArray> {

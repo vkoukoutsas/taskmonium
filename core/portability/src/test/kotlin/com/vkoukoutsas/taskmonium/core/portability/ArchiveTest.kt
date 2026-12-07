@@ -42,6 +42,9 @@ class ArchiveTest {
             "sessions/2026-11.csv",
             "sessions/2026-12.csv",
             "goal_entries.csv",
+            "rule_results.csv",
+            "achievements.json",
+            "goal_groups.json",
         ).inOrder()
         assertThat(manifest.files.getValue("sessions/2026-11.csv").rows).isEqualTo(2)
         assertThat(manifest.files.getValue("apps.json").bytes)

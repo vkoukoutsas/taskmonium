@@ -6,10 +6,13 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
@@ -56,7 +59,26 @@ interface ImportDao {
         // CMB-06: after the goals, so both ends of a link exist; a combined goal missing a part stays a draft.
         batch.ruleParts.forEach { insertRulePartIfBothExist(it.combinedUid, it.partUid, it.position) }
         val entriesAdded = insertGoalEntries(batch.goalEntries).count { it != NOT_INSERTED }
+        applyAchievementData(batch)
         return ImportOutcome(sessionsAdded, removed, categoriesAdded, appsAdded, rulesAdded, entriesAdded)
+    }
+
+    /**
+     * ACH-06: results, achievements and groups. What this phone has wins: a result for the same window, an achievement
+     * already earned (same key) and a known group with its members stay as they are.
+     */
+    suspend fun applyAchievementData(batch: ImportBatch) {
+        insertRuleResults(batch.ruleResults)
+        batch.achievements.forEach { (achievement, categoryUid) ->
+            val resolved = when {
+                categoryUid == null -> achievement
+                else -> categoryIdOf(categoryUid)?.let { achievement.copy(scopeRef = it.toString()) }
+            }
+            resolved?.let { insertAchievement(it) }
+        }
+        batch.goalGroups.forEach { (group, ruleUids) ->
+            if (insertGroup(group) != NOT_INSERTED) ruleUids.forEach { insertGroupMemberIfGoalExists(group.uid, it) }
+        }
     }
 
     // --- Reads for the plan --------------------------------------------------------------------------------------
@@ -125,4 +147,21 @@ interface ImportDao {
         """,
     )
     suspend fun insertRulePartIfBothExist(combinedUid: String, partUid: String, position: Int)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRuleResults(results: List<RuleResultEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAchievement(achievement: AchievementEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGroup(group: GoalGroupEntity): Long
+
+    @Query(
+        """
+        INSERT OR IGNORE INTO goal_group_members (group_uid, rule_uid)
+        SELECT :groupUid, :ruleUid WHERE EXISTS (SELECT 1 FROM usage_rules WHERE uid = :ruleUid)
+        """,
+    )
+    suspend fun insertGroupMemberIfGoalExists(groupUid: String, ruleUid: String)
 }

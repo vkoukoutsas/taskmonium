@@ -73,6 +73,21 @@
       "sha256": "7306142bbfb3319a9bea731aaf65f5ab4ba94d6cee959598b7476ab669c6e0eb",
       "bytes": 283,
       "rows": 2
+    },
+    "rule_results.csv": {
+      "sha256": "7b52bb10470eca2742bd2027e8491875f5a9d3bcaa1a8105f7f65df8e7051bfa",
+      "bytes": 374,
+      "rows": 2
+    },
+    "achievements.json": {
+      "sha256": "98b1dccc9fb39a2f21ff6b41b9c877ce69d8bcb7a45b20b41f426f165166497a",
+      "bytes": 610,
+      "rows": null
+    },
+    "goal_groups.json": {
+      "sha256": "6d80f6b331ffb5d52b7109c88b46e5c807b434d7159d3fc16921fe9d87f7b24b",
+      "bytes": 181,
+      "rows": null
     }
   },
   "encryption": null

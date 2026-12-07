@@ -148,6 +148,55 @@ data class GoalEntryRow(
     val note: String? = null,
 )
 
+/** One row of `rule_results.csv` (GOAL-10): how one window of one goal ended. Amounts are in base units. */
+data class RuleResultRow(
+    val ruleUid: String,
+    /** PERIOD | DAY | WEEK. */
+    val unit: String,
+    val firstDay: LocalDate,
+    val lastDay: LocalDate,
+    /** MET | NOT_MET | RESPECTED | OVER | NO_DATA | PAUSED | INACTIVE. */
+    val status: String,
+    val amount: Long?,
+    val target: Long?,
+    val metByPartUid: String?,
+    /** FINAL | BACKFILL | RECALC. */
+    val source: String,
+    val computedAtMs: Long,
+    /** The goal's definition when the result was made, as JSON. */
+    val definition: String,
+)
+
+/** ACH-06: an earned achievement; names are copied, so it reads well without its goal, category or group. */
+@Serializable
+data class ExportedAchievement(
+    val uid: String,
+    /** COMPLETIONS | PERFECT_DAYS | PERFECT_WEEKS | PERFECT_MONTHS | PERFECT_RUN | STREAK. */
+    val kind: String,
+    /** RULE | SCREEN_TIME | FITNESS | PERSONAL | COMBINED | CATEGORY | GROUP | TOTAL. */
+    val scope: String,
+    val threshold: Int,
+    val earnedDay: String,
+    val earnedAt: String,
+    /** FINAL | BACKFILL | RECALC. */
+    val source: String,
+    val ruleUid: String? = null,
+    val ruleName: String? = null,
+    /** Category uid or group uid. */
+    val scopeRef: String? = null,
+    val scopeName: String? = null,
+)
+
+/** ACH-07: a goal group with its goals' uids. */
+@Serializable
+data class ExportedGoalGroup(
+    val uid: String,
+    val name: String,
+    val icon: String? = null,
+    val createdAt: String,
+    val ruleUids: List<String> = emptyList(),
+)
+
 /** Everything a valid archive holds, after [ArchiveReader] has checked it. */
 data class ExportArchive(
     val manifest: Manifest,
@@ -156,4 +205,7 @@ data class ExportArchive(
     val rules: List<ExportedRule>,
     val sessions: List<SessionRow>,
     val goalEntries: List<GoalEntryRow>,
+    val ruleResults: List<RuleResultRow> = emptyList(),
+    val achievements: List<ExportedAchievement> = emptyList(),
+    val goalGroups: List<ExportedGoalGroup> = emptyList(),
 )

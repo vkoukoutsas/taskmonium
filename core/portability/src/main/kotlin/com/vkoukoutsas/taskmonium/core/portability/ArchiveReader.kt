@@ -24,6 +24,7 @@ import java.util.zip.ZipInputStream
  *    unique by (device_id, package_name, start_ms); categories, rules and entries reference what exists.
  * Unknown JSON fields and CSV columns are ignored (§7). Any failure throws [ExportFormatException].
  */
+@Suppress("TooManyFunctions") // one parser per file of the format
 class ArchiveReader(private val limits: Limits = Limits()) {
 
     data class Limits(val maxEntries: Int = DEFAULT_MAX_ENTRIES, val maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES)
@@ -48,7 +49,21 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             .flatMap { (name, month) -> sessions(name, month, listed.getValue(name), manifest) }
         val goalEntries = listed[ExportFormat.GOAL_ENTRIES]?.let { goalEntries(it) }.orEmpty()
 
-        val archive = ExportArchive(manifest, apps, categories, rules, sessions, goalEntries)
+        val ruleResults = listed[ExportFormat.RULE_RESULTS]?.let { ruleResults(it, manifest) }.orEmpty()
+        val achievements = decode(ExportFormat.ACHIEVEMENTS, listed[ExportFormat.ACHIEVEMENTS], ACHIEVEMENTS).orEmpty()
+        val groups = decode(ExportFormat.GOAL_GROUPS, listed[ExportFormat.GOAL_GROUPS], GOAL_GROUPS).orEmpty()
+
+        val archive = ExportArchive(
+            manifest,
+            apps,
+            categories,
+            rules,
+            sessions,
+            goalEntries,
+            ruleResults,
+            achievements,
+            groups,
+        )
         checkReferences(archive)
         return archive
     }
@@ -165,6 +180,26 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         }
     }
 
+    private fun ruleResults(bytes: ByteArray, manifest: Manifest): List<RuleResultRow> {
+        val name = ExportFormat.RULE_RESULTS
+        val expected = manifest.files.getValue(name).rows
+        return table(name, bytes, ExportFormat.RULE_RESULT_COLUMNS, expected) { get ->
+            RuleResultRow(
+                ruleUid = strings.intern(get("rule_uid")),
+                unit = strings.intern(get("unit")),
+                firstDay = day(name, get("first_day")),
+                lastDay = day(name, get("last_day")),
+                status = strings.intern(get("status")),
+                amount = get("amount").ifEmpty { null }?.let { long(name, it) },
+                target = get("target").ifEmpty { null }?.let { long(name, it) },
+                metByPartUid = get("met_by_part_uid").ifEmpty { null },
+                source = strings.intern(get("source")),
+                computedAtMs = long(name, get("computed_at_ms")),
+                definition = get("definition"),
+            )
+        }.onEach { ensure(it.firstDay <= it.lastDay) { "$name: a window ends before it starts" } }
+    }
+
     /** Rows by column name: missing required columns fail, extra ones are ignored. */
     private fun <T> table(
         name: String,
@@ -209,6 +244,22 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         archive.goalEntries.forEach {
             ensure(it.ruleUid in ruleUids) { "A goal entry's goal isn't exported" }
         }
+        // Results and achievements may name deleted goals (they outlive them); groups name exported goals only.
+        unique("goal result", archive.ruleResults.map { Triple(it.ruleUid, it.unit, it.firstDay) })
+        unique("achievement", archive.achievements.map { it.uid })
+        archive.achievements.forEach {
+            day(ExportFormat.ACHIEVEMENTS, it.earnedDay)
+            instant(it.earnedAt)
+        }
+        unique("goal group", archive.goalGroups.map { it.uid })
+        archive.goalGroups.forEach { group ->
+            instant(group.createdAt)
+            ensure(
+                group.ruleUids.all {
+                    it in ruleUids
+                },
+            ) { "Goal group ${group.name} names a goal that isn't exported" }
+        }
         archive.manifest.range?.let {
             ensure(day(ExportFormat.MANIFEST, it.firstDay) <= day(ExportFormat.MANIFEST, it.lastDay)) {
                 "manifest.json: range ends before it starts"
@@ -223,6 +274,8 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val APPS = ListSerializer(ExportedApp.serializer())
         val CATEGORIES = ListSerializer(ExportedCategory.serializer())
         val RULES = ListSerializer(ExportedRule.serializer())
+        val ACHIEVEMENTS = ListSerializer(ExportedAchievement.serializer())
+        val GOAL_GROUPS = ListSerializer(ExportedGoalGroup.serializer())
     }
 }
 

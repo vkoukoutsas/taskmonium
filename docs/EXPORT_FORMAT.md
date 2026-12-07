@@ -39,6 +39,9 @@ apps.json              # app metadata (labels, categories, hidden flags)
 categories.json        # user categories
 rules.json             # goals & limits
 goal_entries.csv       # what was logged by hand for custom goals
+rule_results.csv       # how each finished goal window ended (GOAL-10), since 2026-12
+achievements.json      # achievements earned (ACH-06), since 2026-12
+goal_groups.json       # goal groups and their goals (ACH-07), since 2026-12
 sessions/
   2026-11.csv          # all sessions whose local day is in Nov 2026
   2026-12.csv
@@ -192,6 +195,42 @@ e0000000-0000-4000-8000-000000000001,a1f0c9e2-0000-4000-8000-000000000002,2026-1
 | `amount` | Integer in the goal's unit (1 for a check) |
 | `note` | Optional text; empty = none |
 
+### `rule_results.csv` (additive, 2026-12)
+
+How each finished window of a goal ended (GOAL-10). Results are kept when a goal is deleted, so `rule_uid` may name a
+goal that is not in `rules.json`. Identity key (`rule_uid`, `unit`, `first_day`).
+
+```csv
+rule_uid,unit,first_day,last_day,status,amount,target,met_by_part_uid,source,computed_at_ms,definition
+a1f0c9e2-0000-4000-8000-000000000002,PERIOD,2026-11-30,2026-11-30,MET,2,2,,BACKFILL,1764580000000,"{""type"":""MIN_GOAL""}"
+```
+
+| Column | Meaning |
+|--------|---------|
+| `unit` | `PERIOD` (the goal's own window), `DAY` or `WEEK` |
+| `first_day`, `last_day` | The window, local days, inclusive |
+| `status` | `MET`, `NOT_MET`, `RESPECTED`, `OVER`, `NO_DATA`, `PAUSED` or `INACTIVE` |
+| `amount`, `target` | In the metric's base unit (ms, steps, sessions, the custom unit); empty when unknown |
+| `met_by_part_uid` | For a combined "any" goal, the part that reached it; empty otherwise |
+| `source` | `FINAL`, `BACKFILL` (worked out from history) or `RECALC` (recalculated on request) |
+| `computed_at_ms` | When it was worked out (epoch ms) |
+| `definition` | The goal's definition when it was worked out, as JSON |
+
+### `achievements.json` and `goal_groups.json` (additive, 2026-12)
+
+```json
+[{ "uid": "…", "kind": "STREAK", "scope": "RULE", "threshold": 7, "earnedDay": "2026-12-05",
+   "earnedAt": "2026-12-06T03:00:00Z", "source": "FINAL", "ruleUid": "…", "ruleName": "Walk",
+   "scopeRef": null, "scopeName": null }]
+```
+
+- `kind`: `COMPLETIONS`, `PERFECT_DAYS`, `PERFECT_WEEKS`, `PERFECT_MONTHS`, `PERFECT_RUN` or `STREAK`. `scope`: `RULE`,
+  `SCREEN_TIME`, `FITNESS`, `PERSONAL`, `COMBINED`, `CATEGORY`, `GROUP` or `TOTAL`.
+- `ruleUid` (for `COMPLETIONS` and `STREAK`) may name a deleted goal; `ruleName` and `scopeName` are the names when it
+  was earned. `scopeRef` is a category `uid` (`CATEGORY`) or group `uid` (`GROUP`); `null` when that category was
+  deleted. `uid`s are unique.
+- `goal_groups.json`: `[{ "uid", "name", "icon", "createdAt", "ruleUids": [...] }]`; every `ruleUids` entry is a goal
+  in `rules.json`.
 ## 6. Writing rules (Android side)
 
 1. **Atomic files:** write `name.tmp`, then rename it to the final name, replacing the old file.
@@ -240,7 +279,10 @@ as an ingestion. Importing the same file again adds nothing.
   category could not be matched is added as a disabled draft. A **combined goal** new to this phone brings its links
   to its parts; a link is written only when both goals exist after the import, and a combined goal left with fewer
   than two parts is read as a paused draft. A combined goal this phone already has keeps the parts it has here.
-
+- **Results, achievements and groups** (ACH-06) are added; this phone's own win: a result for the same window, an
+  achievement already earned here (same kind, goal, scope and threshold) and a group with the same `uid` stay as they
+  are. Imported achievements are not celebrated again. A category achievement whose category was deleted before the
+  export is skipped. A group's goal is linked only when that goal exists after the import.
 ## 7. Versioning
 - **Additive changes** (new optional JSON fields, new CSV columns **appended at the end**, new files): same
   `formatVersion`. Readers **must ignore** unknown fields, columns and files.
@@ -280,10 +322,6 @@ Do-not-track is not implemented yet, so version 1 has none of this. When it ship
   applicable policy permits daily totals.
 - `untracked_daily.csv` (optional): `device_id,package_name,day,foreground_ms`, one row per not-tracked app per day.
   Identity key (`device_id`, `package_name`, `day`). Readers show these as an "Other" group.
-
-## Planned additive files
-- `rule_results.csv` (with GOAL-10, ADR-0013): `rule_uid,day,used_ms,limit_minutes,type,status`. These are daily
-  snapshots, so history imported on another device shows the same streaks.
 
 ## Open questions
 - Store the UTC offset per session (exact local time-of-day across time-zone travel)? It would be an appended CSV

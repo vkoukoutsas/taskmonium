@@ -18,6 +18,7 @@ import java.util.zip.ZipOutputStream
  *
  * Entries get a fixed timestamp, so the same data always gives the same archive bytes.
  */
+@Suppress("TooManyFunctions") // one writer per file of the format
 class ArchiveWriter(out: OutputStream) : Closeable {
     private val zip = ZipOutputStream(out)
     private val files = linkedMapOf<String, FileEntry>()
@@ -55,6 +56,38 @@ class ArchiveWriter(out: OutputStream) : Closeable {
             listOf(it.uid, it.ruleUid, it.day.toString(), it.loggedAtMs.toString(), it.amount.toString(), it.note)
         }
     }
+
+    /** GOAL-10 results, sorted by goal, unit and window. */
+    fun writeRuleResults(rows: List<RuleResultRow>) {
+        val sorted = rows.sortedWith(compareBy({ it.ruleUid }, { it.unit }, { it.firstDay }))
+        writeCsv(ExportFormat.RULE_RESULTS, ExportFormat.RULE_RESULT_COLUMNS, sorted) {
+            listOf(
+                it.ruleUid,
+                it.unit,
+                it.firstDay.toString(),
+                it.lastDay.toString(),
+                it.status,
+                it.amount?.toString(),
+                it.target?.toString(),
+                it.metByPartUid,
+                it.source,
+                it.computedAtMs.toString(),
+                it.definition,
+            )
+        }
+    }
+
+    fun writeAchievements(achievements: List<ExportedAchievement>) = writeJson(
+        ExportFormat.ACHIEVEMENTS,
+        ListSerializer(ExportedAchievement.serializer()),
+        achievements.sortedWith(compareBy({ it.earnedDay }, { it.uid })),
+    )
+
+    fun writeGoalGroups(groups: List<ExportedGoalGroup>) = writeJson(
+        ExportFormat.GOAL_GROUPS,
+        ListSerializer(ExportedGoalGroup.serializer()),
+        groups.sortedBy { it.uid }.map { it.copy(ruleUids = it.ruleUids.sorted()) },
+    )
 
     /** Writes the manifest, listing every file written before, and ends the zip. Returns the manifest written. */
     fun finish(manifest: Manifest): Manifest {

@@ -1,20 +1,27 @@
 package com.vkoukoutsas.taskmonium.core.data.export
 
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedAchievement
 import com.vkoukoutsas.taskmonium.core.database.model.ImportedApp
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedGroup
 import com.vkoukoutsas.taskmonium.core.database.model.ImportedRule
 import com.vkoukoutsas.taskmonium.core.database.model.SessionWindow
 import com.vkoukoutsas.taskmonium.core.model.ImportCounts
 import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
+import com.vkoukoutsas.taskmonium.core.portability.ExportedAchievement
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
+import com.vkoukoutsas.taskmonium.core.portability.RuleResultRow
 import com.vkoukoutsas.taskmonium.core.portability.SessionRow
 import com.vkoukoutsas.taskmonium.core.portability.parseArgbColor
 import java.time.DayOfWeek
@@ -90,6 +97,13 @@ internal class ImportPlanner(
             rules = rules.first,
             goalEntries = entries.first,
             ruleParts = ruleParts(rules.first),
+            ruleResults = archive.ruleResults.map { it.toEntity() },
+            achievements = archive.achievements.mapNotNull { it.toImported(categories.uidMap) },
+            goalGroups = archive.goalGroups.map { group ->
+                val entity =
+                    GoalGroupEntity(group.uid, group.name, group.icon, Instant.parse(group.createdAt).toEpochMilli())
+                ImportedGroup(entity, group.ruleUids)
+            },
         )
         val counts = ImportCounts(
             sessionsAdded = sessions.added,
@@ -275,6 +289,43 @@ private fun SessionRow.toEntity(deviceId: String?, endMs: Long) = UsageSessionEn
     dayEpoch = day.toEpochDay(),
     deviceId = deviceId,
 )
+
+private fun RuleResultRow.toEntity() = RuleResultEntity(
+    ruleUid = ruleUid,
+    unit = unit,
+    windowStartDay = firstDay.toEpochDay(),
+    windowEndDay = lastDay.toEpochDay(),
+    status = status,
+    amount = amount,
+    target = target,
+    metByPartUid = metByPartUid,
+    definition = definition,
+    source = source,
+    computedAtMs = computedAtMs,
+)
+
+/**
+ * ACH-06: imported achievements were celebrated on the phone that earned them (A-EXP-3). A CATEGORY one is matched to
+ * this phone's category (by uid or name, as categories are); one without a category reference is skipped (A-EXP-2).
+ */
+private fun ExportedAchievement.toImported(uidMap: Map<String, String>): ImportedAchievement? {
+    val categoryUid = if (scope == CATEGORY) scopeRef?.let(uidMap::get) ?: return null else null
+    val entity = AchievementEntity(
+        uid = uid,
+        kind = kind,
+        ruleUid = ruleUid.orEmpty(),
+        ruleName = ruleName,
+        scope = scope,
+        scopeRef = if (categoryUid != null) "" else scopeRef.orEmpty(),
+        scopeName = scopeName,
+        threshold = threshold,
+        earnedDay = LocalDate.parse(earnedDay).toEpochDay(),
+        earnedAtMs = Instant.parse(earnedAt).toEpochMilli(),
+        source = source,
+        celebrated = true,
+    )
+    return ImportedAchievement(entity, categoryUid)
+}
 
 /** The reverse of `UsageRuleEntity.toExported`; the category is resolved in the import transaction. */
 internal fun ExportedRule.toEntity() = UsageRuleEntity(

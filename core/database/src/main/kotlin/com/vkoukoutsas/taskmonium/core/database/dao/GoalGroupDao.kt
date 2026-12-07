@@ -19,6 +19,12 @@ interface GoalGroupDao {
     @Query("SELECT * FROM goal_group_members")
     fun observeMembers(): Flow<List<GoalGroupMemberEntity>>
 
+    @Query("SELECT * FROM goal_groups")
+    suspend fun allGroups(): List<GoalGroupEntity>
+
+    @Query("SELECT * FROM goal_group_members")
+    suspend fun allMembers(): List<GoalGroupMemberEntity>
+
     @Upsert
     suspend fun upsertGroup(group: GoalGroupEntity)
 

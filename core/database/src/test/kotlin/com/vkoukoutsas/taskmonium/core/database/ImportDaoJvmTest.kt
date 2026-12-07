@@ -5,15 +5,21 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedAchievement
 import com.vkoukoutsas.taskmonium.core.database.model.ImportedApp
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedGroup
 import com.vkoukoutsas.taskmonium.core.database.model.ImportedRule
 import com.vkoukoutsas.taskmonium.core.database.model.SessionWindow
 import kotlinx.coroutines.flow.first
@@ -138,6 +144,62 @@ class ImportDaoJvmTest {
 
         assertThat(db.usageRuleDao().allParts().map { it.partUid }).containsExactly("steps")
     }
+
+    @Test
+    fun `results, achievements and groups keep what this phone has, and importing twice adds nothing`() = runTest {
+        val categoryId = db.importDao().insertCategories(
+            listOf(CategoryEntity(name = "Social", colorArgb = 0, uid = "cat")),
+        )
+            .single()
+        db.importDao().insertRule(rule("walk", "FITNESS"))
+        db.ruleResultDao().insertNew(listOf(result("walk", "MET")))
+        db.achievementDao().insertNew(listOf(achievement("mine", "RULE", ruleUid = "walk")))
+        db.goalGroupDao().saveGroup(GoalGroupEntity("g1", "Mine", null, 1), emptyList())
+        val batch = ImportBatch(
+            ruleResults = listOf(result("walk", "NOT_MET"), result("gone", "OVER")),
+            achievements = listOf(
+                ImportedAchievement(achievement("theirs", "RULE", ruleUid = "walk")), // same key as "mine"
+                ImportedAchievement(achievement("cat", "CATEGORY"), categoryUid = "cat"),
+                ImportedAchievement(achievement("lost", "CATEGORY", threshold = 7), categoryUid = "unknown"),
+            ),
+            goalGroups = listOf(
+                ImportedGroup(GoalGroupEntity("g1", "Theirs", null, 2), listOf("walk")),
+                ImportedGroup(GoalGroupEntity("g2", "Evening", null, 3), listOf("walk", "missing")),
+            ),
+        )
+        db.importDao().apply(batch)
+        db.importDao().apply(batch)
+
+        val results = db.ruleResultDao().all().associate { it.ruleUid to it.status }
+        assertThat(results).containsExactly("walk", "MET", "gone", "OVER")
+        val achievements = db.achievementDao().all().associateBy { it.uid }
+        assertThat(achievements.keys).containsExactly("mine", "cat")
+        assertThat(achievements.getValue("cat").scopeRef).isEqualTo(categoryId.toString())
+        assertThat(
+            db.goalGroupDao().allGroups().associate {
+                it.uid to it.name
+            },
+        ).containsExactly("g1", "Mine", "g2", "Evening")
+        assertThat(db.goalGroupDao().allMembers()).containsExactly(GoalGroupMemberEntity("g2", "walk"))
+    }
+
+    private fun result(uid: String, status: String) =
+        RuleResultEntity(uid, "PERIOD", DAY, DAY, status, 1, 1, null, "{}", "FINAL", 0)
+
+    private fun achievement(uid: String, scope: String, ruleUid: String = "", threshold: Int = 3) = AchievementEntity(
+        uid = uid,
+        kind = "PERFECT_DAYS",
+        ruleUid = ruleUid,
+        ruleName = null,
+        scope = scope,
+        scopeRef = "",
+        scopeName = null,
+        threshold = threshold,
+        earnedDay = DAY,
+        earnedAtMs = 0,
+        source = "FINAL",
+        celebrated = true,
+    )
 
     private fun session(device: String?, start: Long, end: Long) =
         UsageSessionEntity(packageName = "duo", startMillis = start, endMillis = end, dayEpoch = DAY, deviceId = device)

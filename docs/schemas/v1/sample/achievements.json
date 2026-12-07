@@ -1,0 +1,28 @@
+[
+  {
+    "uid": "ach-1",
+    "kind": "COMPLETIONS",
+    "scope": "RULE",
+    "threshold": 1,
+    "earnedDay": "2026-11-30",
+    "earnedAt": "2026-12-01T09:00:00Z",
+    "source": "BACKFILL",
+    "ruleUid": "a1f0c9e2-0000-4000-8000-000000000002",
+    "ruleName": "Water",
+    "scopeRef": null,
+    "scopeName": null
+  },
+  {
+    "uid": "ach-2",
+    "kind": "PERFECT_DAYS",
+    "scope": "GROUP",
+    "threshold": 1,
+    "earnedDay": "2026-11-30",
+    "earnedAt": "2026-12-01T09:00:00Z",
+    "source": "BACKFILL",
+    "ruleUid": null,
+    "ruleName": null,
+    "scopeRef": "g-1",
+    "scopeName": "Morning"
+  }
+]

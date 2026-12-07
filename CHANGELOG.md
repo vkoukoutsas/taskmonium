@@ -7,6 +7,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Backups keep your progress:** exports now include each goal's day-by-day results, your achievements and your
+  goal groups, and importing brings them back without celebrating them again or duplicating ones you already have
+  (ACH-06).
 - **Streaks:** a goal's editor (and a personal goal's log sheet) shows its streak, best streak, how often it was
   reached and its last 14 days or weeks. Paused days, days it doesn't run and days without data don't break a streak.
   3, 7, 14, 30 and 100 in a row earn achievements (GOAL-03, CUS-11, ACH-05).
