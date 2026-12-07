@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
@@ -46,12 +47,14 @@ import javax.inject.Singleton
  *    Every goal whose window ends on D gets a result; a daily goal on another weekday is [ResultStatus.INACTIVE].
  *  - The first run is the one-time backfill over all history with today's goal definitions ([ResultSource.BACKFILL],
  *    C12, GOAL-18). After it, daily runs only add new final windows ([ResultSource.FINAL]) and skip goals made after
- *    the window ended. A stored result is never rewritten, except by [recalculate] (GOAL-19).
+ *    the window ended. A stored result is never rewritten, except by [recalculate] (GOAL-19), which replaces the
+ *    results and drops windows that no longer exist; a recalculation stopped half-way is resumed as one (REV-05).
  *  - Paused goals are stored as [ResultStatus.PAUSED]; archived goals and parts made inside a combined goal get none;
  *    an open-ended one-off goal has no window end, so it gets none either.
  * Runs one at a time; [progress] is set while a run covers more than a few days.
  */
 @Singleton
+@Suppress("LongParameterList") // every area's pipeline and data source the results depend on
 class FinalizeRuleResultsUseCase @Inject constructor(
     private val evaluateRules: EvaluateUsageRulesUseCase,
     private val evaluateFitnessRules: EvaluateFitnessRulesUseCase,
@@ -62,6 +65,8 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     private val timeSource: TimeSource,
     /** ACH-02 / ACH-03: earned from the results after each run that stored any; null in tests that don't need it. */
     private val earnAchievements: EarnAchievementsUseCase? = null,
+    /** REV-05: personal-goal entries, where a backfill of personal goals starts; null in tests that don't need it. */
+    private val goalEntries: GoalEntryRepository? = null,
 ) {
     private val mutex = Mutex()
     private val progressFlow = MutableStateFlow<ResultsProgress?>(null)
@@ -69,13 +74,16 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     /** GOAL-18 / GOAL-19: the history calculation while it runs; null otherwise. */
     val progress: StateFlow<ResultsProgress?> = progressFlow.asStateFlow()
 
-    /** Stores every window that became final since the last run. Returns how many days were worked through. */
-    suspend operator fun invoke(): Int = mutex.withLock { run(recalc = false).also { earn(it) } }
+    /**
+     * Stores every window that became final since the last run. Returns how many days were worked through. REV-05: a
+     * recalculation that was stopped half-way is finished first, still replacing results.
+     */
+    suspend operator fun invoke(): Int = mutex.withLock { run().also { earn(it) } }
 
     /** GOAL-19: works out the whole history again with today's definitions and replaces the stored results. */
     suspend fun recalculate(): Int = mutex.withLock {
-        results.resetCursor()
-        run(recalc = true).also { earn(it) }
+        results.startRecalculation()
+        run().also { earn(it) }
     }
 
     /** A1: a recalculation can add achievements, never remove them. */
@@ -83,22 +91,30 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         if (days > 0) earnAchievements?.invoke()
     }
 
-    private suspend fun run(recalc: Boolean): Int {
+    private suspend fun run(): Int {
         val zone = timeSource.zone()
         val today = ClockSnapshot(timeSource.nowMillis(), zone).today
         val cursor = results.finalThroughDay.first()
+        val recalc = results.recalculating.first()
         val set = evaluateRules.ruleSets().first()
         val last = lastFinalDay(today, set.rules, zone)
-        val first = cursor?.plusDays(1) ?: (firstDataDay(zone) ?: last)
-        if (first.isAfter(last)) return 0
+        val first = cursor?.plusDays(1) ?: (firstDataDay(set.rules, today, zone) ?: last)
+        if (first.isAfter(last)) {
+            // A recalculation stopped after storing its last day: nothing is left to replace.
+            if (recalc && cursor != null) results.finishRecalculation()
+            return 0
+        }
         val source = when {
             recalc -> ResultSource.RECALC
             cursor == null -> ResultSource.BACKFILL
             else -> ResultSource.FINAL
         }
+        // REV-05: a recalculation replaces these goals' results day range by day range, stale windows included.
+        val recalculated = set.rules.filter { !it.isArchived && !it.partOnly }.map { it.uid }.toSet().takeIf { recalc }
         val total = (last.toEpochDay() - first.toEpochDay() + 1).toInt()
         val showProgress = total > PROGRESS_AFTER_DAYS
         var day = first
+        var batchFrom = first
         var done = 0
         val batch = mutableListOf<RuleResult>()
         try {
@@ -106,16 +122,37 @@ class FinalizeRuleResultsUseCase @Inject constructor(
                 batch += resultsFor(set, day, zone, source, batch)
                 done++
                 if (done % BATCH_DAYS == 0 || day == last) {
-                    results.store(batch.toList(), day, replace = recalc)
+                    storeBatch(batch.toList(), batchFrom, day, last, recalculated)
                     batch.clear()
+                    batchFrom = day.plusDays(1)
                     if (showProgress) progressFlow.value = ResultsProgress(done, total, source)
                 }
                 day = day.plusDays(1)
             }
+            if (recalc) results.finishRecalculation()
         } finally {
             progressFlow.value = null
         }
         return total
+    }
+
+    /**
+     * Stores the results of the days `[from, day]`. REV-05: in a recalculation ([recalculated] = its goals) they replace
+     * those goals' results ending in these days, stale windows included; the last batch also clears what an older run
+     * made final after [last].
+     */
+    private suspend fun storeBatch(
+        batch: List<RuleResult>,
+        from: LocalDate,
+        day: LocalDate,
+        last: LocalDate,
+        recalculated: Set<String>?,
+    ) {
+        if (recalculated == null) {
+            results.store(batch, day)
+        } else {
+            results.storeRecalculated(batch, recalculated, from, day, if (day == last) LocalDate.MAX else day)
+        }
     }
 
     /**
@@ -136,7 +173,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
             .toMap()
         val periodEnds = counted.any { it.repeat != null && endingWindow(it, day, set.weekFields) != null }
         if (ending.isEmpty() && !periodEnds) return emptyList()
-        val clock = ClockSnapshot(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1, zone)
+        val clock = endOfDayClock(day, zone)
         val ruleSet = RuleSet(set.rules.map { if (it.repeat != null) it.unitCopy() else it }, set.weekFields)
         val byUid = counted.associateBy { it.uid }
         val progress = combine(
@@ -178,9 +215,14 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         var last = today.minusDays(FINAL_AFTER_DAYS)
         val domains = measuredDomains(rules)
         if (TrackingDomain.SCREEN_TIME in domains) {
-            usageRepository.lastRefreshedAt.first()?.let { last = minOf(last, dayOf(it, zone).minusDays(1)) }
+            // REV-05: never copied (first start, or just restored): wait, rather than store "nothing used".
+            val refreshed = usageRepository.lastRefreshedAt.first() ?: return today.minusYears(YEARS_BACK)
+            last = minOf(last, dayOf(refreshed, zone).minusDays(1))
         }
         if (TrackingDomain.FITNESS in domains) {
+            // REV-05: a worker's process hasn't read the connection yet (it starts as "no permissions"); read it now,
+            // so a connected phone is never taken for a disconnected one.
+            fitnessRepository.refreshConnection()
             val status = fitnessRepository.status.first()
             // Connected but never synced: wait, rather than store "no data" for days Health Connect has.
             if (status.connected && status.enabled) {
@@ -199,11 +241,22 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         }.toSet()
     }
 
-    /** The first day with any screen time or fitness data: where the backfill starts. */
-    private suspend fun firstDataDay(zone: ZoneId): LocalDate? = listOfNotNull(
-        usageRepository.observeFirstDay().first(),
-        fitnessRepository.observeFirstDataMillis().first()?.let { dayOf(it, zone) },
-    ).minOrNull()
+    /** The first day with any screen time, fitness data or personal-goal entry: where the backfill starts. */
+    private suspend fun firstDataDay(rules: List<UsageRule>, today: LocalDate, zone: ZoneId): LocalDate? =
+        listOfNotNull(
+            usageRepository.observeFirstDay().first(),
+            fitnessRepository.observeFirstDataMillis().first()?.let { dayOf(it, zone) },
+            firstEntryDay(rules, today),
+        ).minOrNull()
+
+    /** REV-05: the first day anything was logged for a personal goal, so a user with only those gets all of it. */
+    private suspend fun firstEntryDay(rules: List<UsageRule>, today: LocalDate): LocalDate? {
+        val entries = goalEntries ?: return null
+        val everything = DateWindow(LocalDate.ofEpochDay(0), today)
+        return rules.filter { it.target is RuleTarget.Custom }
+            .mapNotNull { rule -> entries.observeEntries(rule.uid, everything).first().minOfOrNull { it.day } }
+            .minOrNull()
+    }
 
     @Suppress("TooManyFunctions") // the pure parts of finalizing, tested directly
     companion object {

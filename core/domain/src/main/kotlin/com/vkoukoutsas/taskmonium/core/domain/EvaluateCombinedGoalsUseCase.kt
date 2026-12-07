@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.temporal.WeekFields
 import javax.inject.Inject
 
@@ -40,7 +39,7 @@ class EvaluateCombinedGoalsUseCase @Inject constructor(
         // Running goals use the clock; dated goals whose days are over are measured as of the end of their last day.
         val groups = combined.withIndex().groupBy { (_, rule) -> endedOn(rule, clock.today) }
         val flows = groups.map { (endedDay, indexed) ->
-            val groupClock = endedDay?.let { endOfDay(it, clock.zone) } ?: clock
+            val groupClock = endedDay?.let { endOfDayClock(it, clock.zone) } ?: clock
             val parts = indexed.flatMap { (index, rule) -> measuredParts(index, rule, byUid) }
             partProgress(RuleSet(parts, set.weekFields), groupClock)
         }
@@ -155,9 +154,5 @@ class EvaluateCombinedGoalsUseCase @Inject constructor(
         /** The last day of a dated goal whose days are over; null while it runs or for other periods. */
         private fun endedOn(rule: UsageRule, today: LocalDate): LocalDate? =
             (rule.period as? RulePeriod.Once)?.let { it.due ?: it.start }?.takeIf { today.isAfter(it) }
-
-        /** The last millisecond of [day]. */
-        private fun endOfDay(day: LocalDate, zone: ZoneId): ClockSnapshot =
-            ClockSnapshot(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1, zone)
     }
 }

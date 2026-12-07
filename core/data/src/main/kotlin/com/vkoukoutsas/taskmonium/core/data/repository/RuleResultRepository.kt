@@ -9,24 +9,46 @@ import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import javax.inject.Inject
 
 /**
  * GOAL-10: how each goal's windows ended, stored once they are final (GOAL-20). A stored result is never rewritten by
- * the daily run; only a recalculation (GOAL-19) replaces results.
+ * the daily run; only a recalculation (GOAL-19) replaces results ([storeRecalculated]).
  */
 interface RuleResultRepository {
     /** The last day whose windows are final; null = goal history not worked out yet (GOAL-18). */
     val finalThroughDay: Flow<LocalDate?>
 
-    /** Stores [results] (existing ones are kept, or replaced when [replace]), then moves the cursor to [throughDay]. */
-    suspend fun store(results: List<RuleResult>, throughDay: LocalDate, replace: Boolean = false)
+    /** REV-05: a recalculation (GOAL-19) started and hasn't reached its last day; the next run resumes it. */
+    val recalculating: Flow<Boolean>
+
+    /** Stores [results] (existing ones are kept), then moves the cursor forward to [throughDay]. */
+    suspend fun store(results: List<RuleResult>, throughDay: LocalDate)
+
+    /**
+     * REV-05, a recalculation: the results of [ruleUids] whose window ends in `[fromDay, clearThrough]` become
+     * [results] (stale windows go, in one transaction), then the cursor moves forward to [throughDay].
+     */
+    suspend fun storeRecalculated(
+        results: List<RuleResult>,
+        ruleUids: Set<String>,
+        fromDay: LocalDate,
+        throughDay: LocalDate,
+        clearThrough: LocalDate = throughDay,
+    )
 
     /** GOAL-19: forget the cursor, so the next run works out the whole history again. Results are kept until then. */
     suspend fun resetCursor()
+
+    /**
+     * GOAL-19 / REV-05: forget the cursor and mark a recalculation as running, in one step; runs replace results until
+     * [finishRecalculation], also after the app was stopped half-way.
+     */
+    suspend fun startRecalculation()
+
+    suspend fun finishRecalculation()
 
     /** Results of one goal whose window starts in [window], oldest first. */
     fun observe(ruleUid: String, unit: ResultUnit, window: DateWindow): Flow<List<RuleResult>>
@@ -43,17 +65,32 @@ internal class DefaultRuleResultRepository @Inject constructor(
 ) : RuleResultRepository {
     override val finalThroughDay: Flow<LocalDate?> = cursor.finalThroughDay.map { it?.let(LocalDate::ofEpochDay) }
 
-    override suspend fun store(results: List<RuleResult>, throughDay: LocalDate, replace: Boolean) {
+    override val recalculating: Flow<Boolean> = cursor.recalculating
+
+    override suspend fun store(results: List<RuleResult>, throughDay: LocalDate) {
         val rows = results.map { it.toEntity() }
-        if (rows.isNotEmpty()) {
-            if (replace) dao.replace(rows) else dao.insertNew(rows)
-        }
-        // Only forward: a late, slower run never moves the cursor back.
-        val current = cursor.finalThroughDay.first()
-        if (current == null || throughDay.toEpochDay() > current) cursor.setFinalThroughDay(throughDay.toEpochDay())
+        if (rows.isNotEmpty()) dao.insertNew(rows)
+        // Only forward, read and written in one edit: a late run never moves the cursor back or undoes a reset.
+        cursor.advanceFinalThroughDay(throughDay.toEpochDay())
+    }
+
+    override suspend fun storeRecalculated(
+        results: List<RuleResult>,
+        ruleUids: Set<String>,
+        fromDay: LocalDate,
+        throughDay: LocalDate,
+        clearThrough: LocalDate,
+    ) {
+        val rows = results.map { it.toEntity() }
+        dao.replaceEnding(ruleUids.toList(), fromDay.toEpochDay(), clearThrough.toEpochDay(), rows)
+        cursor.advanceFinalThroughDay(throughDay.toEpochDay())
     }
 
     override suspend fun resetCursor() = cursor.setFinalThroughDay(null)
+
+    override suspend fun startRecalculation() = cursor.startRecalculation()
+
+    override suspend fun finishRecalculation() = cursor.finishRecalculation()
 
     override fun observe(ruleUid: String, unit: ResultUnit, window: DateWindow): Flow<List<RuleResult>> =
         dao.observe(ruleUid, unit.name, window.first.toEpochDay(), window.last.toEpochDay())

@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
 
 /**
@@ -50,7 +49,7 @@ class EvaluateRepeatGoalsUseCase @Inject constructor(
         val partUids = repeating.flatMap { (it.target as? RuleTarget.Combined)?.partUids.orEmpty() }.toSet()
         val parts = set.rules.filter { it.uid in partUids }
         val live = plans.flatMap { it.live }.groupBy { it.end }.map { (end, units) ->
-            val unitClock = if (end == null) clock else endOfDay(end, clock.zone)
+            val unitClock = if (end == null) clock else endOfDayClock(end, clock.zone)
             evaluate(RuleSet(units.map { it.rule } + parts, set.weekFields), unitClock)
         }
         val liveFlow = if (live.isEmpty()) flowOf(emptyList()) else combine(live) { lists -> lists.flatMap { it } }
@@ -185,8 +184,5 @@ class EvaluateRepeatGoalsUseCase @Inject constructor(
             !repeat.isPossible -> RuleStatus.EXCEEDED
             else -> RuleStatus.ON_TRACK
         }
-
-        private fun endOfDay(day: LocalDate, zone: ZoneId): ClockSnapshot =
-            ClockSnapshot(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1, zone)
     }
 }

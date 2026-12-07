@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /** In-memory [RuleResultRepository], keyed like the table: (goal, unit, window start). */
+@Suppress("TooManyFunctions") // fakes the whole RuleResultRepository API plus setters
 class TestRuleResultRepository : RuleResultRepository {
     private val rows = MutableStateFlow<Map<Triple<String, ResultUnit, LocalDate>, RuleResult>>(emptyMap())
     private val cursor = MutableStateFlow<LocalDate?>(null)
@@ -17,21 +18,63 @@ class TestRuleResultRepository : RuleResultRepository {
     /** Every store() call's days, for asserting on batches and resumes. */
     val storedThrough = mutableListOf<LocalDate>()
 
+    private val recalc = MutableStateFlow(false)
+
     override val finalThroughDay: Flow<LocalDate?> = cursor
 
-    override suspend fun store(results: List<RuleResult>, throughDay: LocalDate, replace: Boolean) {
+    override val recalculating: Flow<Boolean> = recalc
+
+    override suspend fun store(results: List<RuleResult>, throughDay: LocalDate) {
         val next = rows.value.toMutableMap()
         results.forEach { result ->
             val key = Triple(result.ruleUid, result.unit, result.window.first)
-            if (replace || key !in next) next[key] = result
+            if (key !in next) next[key] = result
         }
         rows.value = next
+        advance(throughDay)
+    }
+
+    override suspend fun storeRecalculated(
+        results: List<RuleResult>,
+        ruleUids: Set<String>,
+        fromDay: LocalDate,
+        throughDay: LocalDate,
+        clearThrough: LocalDate,
+    ) {
+        val next = rows.value.filterValues { row ->
+            row.ruleUid !in ruleUids || row.window.last.isBefore(fromDay) || row.window.last.isAfter(clearThrough)
+        }.toMutableMap()
+        results.forEach { result -> next[Triple(result.ruleUid, result.unit, result.window.first)] = result }
+        rows.value = next
+        advance(throughDay)
+    }
+
+    private fun advance(throughDay: LocalDate) {
         storedThrough += throughDay
         if (cursor.value?.isBefore(throughDay) != false) cursor.value = throughDay
     }
 
     override suspend fun resetCursor() {
         cursor.value = null
+    }
+
+    override suspend fun startRecalculation() {
+        cursor.value = null
+        recalc.value = true
+    }
+
+    override suspend fun finishRecalculation() {
+        recalc.value = false
+    }
+
+    /** REV-05: as if a recalculation had been stopped half-way (or is cleared). */
+    fun setRecalculating(running: Boolean) {
+        recalc.value = running
+    }
+
+    /** Puts [result] in directly (e.g. a stale row from older settings), replacing one with the same key. */
+    fun put(result: RuleResult) {
+        rows.value = rows.value + (Triple(result.ruleUid, result.unit, result.window.first) to result)
     }
 
     fun setCursor(day: LocalDate?) {

@@ -31,6 +31,23 @@ class EvaluateUsageRulesUseCaseTest {
     )
 
     @Test
+    fun `REV-05 an end-of-day clock reaches the next midnight, a running clock stops at now`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val window = DateWindow(monday, monday)
+        val midnight = monday.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val ended = window.rangeUntil(endOfDayClock(monday, zone))
+        assertThat(ended.toMillis).isEqualTo(midnight) // [start, next midnight): nothing of the day is cut off
+        assertThat(ended.lastDay).isEqualTo(monday)
+        assertThat(endOfDayClock(monday, zone).today).isEqualTo(monday)
+
+        val noon = monday.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        assertThat(window.rangeUntil(ClockSnapshot(noon, zone)).toMillis).isEqualTo(noon)
+        // A clock already in the next day still ends the window at its midnight.
+        assertThat(window.rangeUntil(ClockSnapshot(midnight + 5, zone)).toMillis).isEqualTo(midnight)
+    }
+
+    @Test
     fun `DNT-08 Other counts toward total screen time only, for the window's recorded days`() = runTest {
         val zone = ZoneId.of("UTC")
         fun at(h: Int, m: Int = 0) = monday.atTime(h, m).atZone(zone).toInstant().toEpochMilli()

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.WeekFields
 import javax.inject.Inject
 
@@ -144,10 +145,23 @@ class EvaluateUsageRulesUseCase @Inject constructor(
     }
 }
 
-/** The window's days from their first local midnight up to now (a window never reaches into the future). */
+/**
+ * The window's days from their first local midnight up to now (a window never reaches into the future). REV-05: a
+ * clock at the last millisecond of its day ([endOfDayClock]) stands for the whole day, so the range ends at the next
+ * midnight (exclusive) and a session ending exactly at midnight counts in full.
+ */
 internal fun DateWindow.rangeUntil(clock: ClockSnapshot): TimeRange {
     val from = first.atStartOfDay(clock.zone).toInstant().toEpochMilli()
     val end = last.plusDays(1).atStartOfDay(clock.zone).toInstant().toEpochMilli()
-    val to = minOf(end, clock.nowMillis).coerceAtLeast(from)
+    val nextMidnight = clock.today.plusDays(1).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+    val now = if (clock.nowMillis == nextMidnight - 1) nextMidnight else clock.nowMillis
+    val to = minOf(end, now).coerceAtLeast(from)
     return TimeRange(from, to, first, minOf(last, clock.today).coerceAtLeast(first))
 }
+
+/**
+ * REV-05: the clock as of the end of [day]: its "today" is [day], and ranges evaluated with it reach the next
+ * midnight ([rangeUntil]), so nothing of the day's last millisecond is cut off.
+ */
+internal fun endOfDayClock(day: LocalDate, zone: ZoneId): ClockSnapshot =
+    ClockSnapshot(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1, zone)
