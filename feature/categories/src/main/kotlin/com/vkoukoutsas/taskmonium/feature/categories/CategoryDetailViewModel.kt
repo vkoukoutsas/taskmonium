@@ -73,7 +73,14 @@ sealed interface CategoryDetailEvent {
     data class Undo(val previous: Map<String, Long?>) : CategoryDetailEvent
 }
 
-data class CategoryDetailMessage(val text: String, val undo: CategoryDetailEvent.Undo)
+/** A snackbar after moving apps; the screen words it in the user's language (I18N-01). */
+data class CategoryDetailMessage(val change: Change, val undo: CategoryDetailEvent.Undo) {
+    sealed interface Change {
+        data class Removed(val appLabel: String, val categoryName: String) : Change
+
+        data class Added(val count: Int, val categoryName: String) : Change
+    }
+}
 
 /** CAT-01 drill-down, CAT-03 bulk assignment, CAT-05 edit and delete. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,7 +174,7 @@ class CategoryDetailViewModel @Inject constructor(
 
             is CategoryDetailEvent.Remove -> shown?.category?.let { from ->
                 val previous = mapOf(event.app.packageName to event.app.categoryId)
-                move(previous.keys, null, previous, "${event.app.label} removed from ${from.name}")
+                move(previous.keys, null, previous, CategoryDetailMessage.Change.Removed(event.app.label, from.name))
             }
 
             is CategoryDetailEvent.Undo -> viewModelScope.launch {
@@ -184,14 +191,18 @@ class CategoryDetailViewModel @Inject constructor(
             .filter { it.app.packageName in packageNames }
             .associate { it.app.packageName to it.app.categoryId }
         if (previous.isEmpty()) return
-        val count = if (previous.size == 1) "1 app" else "${previous.size} apps"
-        move(previous.keys, target.id, previous, "Added $count to ${target.name}")
+        move(previous.keys, target.id, previous, CategoryDetailMessage.Change.Added(previous.size, target.name))
     }
 
-    private fun move(packages: Set<String>, to: Long?, previous: Map<String, Long?>, text: String) {
+    private fun move(
+        packages: Set<String>,
+        to: Long?,
+        previous: Map<String, Long?>,
+        change: CategoryDetailMessage.Change,
+    ) {
         viewModelScope.launch {
             appRepository.setCategory(packages, to)
-            _messages.send(CategoryDetailMessage(text, CategoryDetailEvent.Undo(previous)))
+            _messages.send(CategoryDetailMessage(change, CategoryDetailEvent.Undo(previous)))
         }
     }
 

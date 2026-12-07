@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Categories texts. Greek in values-el. -->
+<resources>
+    <string name="categories_title">Screen time</string>
+    <string name="categories_new">New category</string>
+    <string name="categories_so_far">" so far"</string>
+    <string name="categories_footnote">Totals use current categories, also for past days. Hidden apps are not counted.</string>
+    <string name="categories_uncategorized">Uncategorized</string>
+    <plurals name="categories_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="categories_row_description">%1$s, %2$s, %3$d percent, %4$s</string>
+    <string name="categories_undo">Undo</string>
+    <string name="categories_back">Back</string>
+    <string name="categories_edit">Edit category</string>
+    <string name="categories_delete">Delete category</string>
+    <string name="categories_add_apps">Add apps</string>
+    <string name="categories_alerts">Alerts</string>
+    <string name="categories_paused">Paused</string>
+    <string name="categories_add_goal">Add a goal for this category</string>
+    <string name="categories_all_have_category">Every used app has a category</string>
+    <string name="categories_no_apps">No apps yet</string>
+    <string name="categories_uncategorized_hint">Apps without a category that were used in this period appear here.</string>
+    <string name="categories_empty_hint">Add apps to see their time together and to set goals for the whole group.</string>
+    <string name="categories_give_category_hint">Open an app to give it a category, or add apps from a category.</string>
+    <string name="categories_remove_app">Remove %s</string>
+    <plurals name="categories_delete_apps">
+        <item quantity="one">Its app becomes Uncategorized. Usage history is kept.</item>
+        <item quantity="other">Its %d apps become Uncategorized. Usage history is kept.</item>
+    </plurals>
+    <string name="categories_delete_title">Delete %s?</string>
+    <plurals name="categories_goals_use">
+        <item quantity="one">%d goal uses this category:</item>
+        <item quantity="other">%d goals use this category:</item>
+    </plurals>
+    <string name="categories_pause_or_delete">Pause keeps them so you can choose another category later. Delete removes them.</string>
+    <string name="categories_delete_button">Delete</string>
+    <string name="categories_delete_goals">Delete goals</string>
+    <string name="categories_pause_goals">Pause goals</string>
+    <string name="categories_cancel">Cancel</string>
+    <string name="categories_add_apps_to">Add apps to %s</string>
+    <string name="categories_search">Search</string>
+    <string name="categories_add">Add</string>
+    <string name="categories_add_count">Add %d</string>
+    <string name="categories_in">In %s</string>
+    <string name="categories_removed_from">%1$s removed from %2$s</string>
+    <plurals name="categories_added_to">
+        <item quantity="one">Added %1$d app to %2$s</item>
+        <item quantity="other">Added %1$d apps to %2$s</item>
+    </plurals>
+</resources>

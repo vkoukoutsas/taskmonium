@@ -103,7 +103,7 @@ class CategoryDetailViewModelTest {
                 .inOrder()
 
             val message = vm.messages.first()
-            assertThat(message.text).isEqualTo("Added 2 apps to German learning")
+            assertThat(message.change).isEqualTo(CategoryDetailMessage.Change.Added(2, "German learning"))
             vm.onEvent(message.undo)
             while (state.members.size > 2) state = awaitItem() as CategoryDetailUiState.Success
             cancelAndIgnoreRemainingEvents()
@@ -121,7 +121,8 @@ class CategoryDetailViewModelTest {
             vm.onEvent(CategoryDetailEvent.Remove(state.members.first().app))
             assertThat((awaitItem() as CategoryDetailUiState.Success).members.map { it.app.label })
                 .containsExactly("Babbel")
-            assertThat(vm.messages.first().text).isEqualTo("Duolingo removed from German learning")
+            assertThat(vm.messages.first().change)
+                .isEqualTo(CategoryDetailMessage.Change.Removed("Duolingo", "German learning"))
         }
         assertThat(apps.observeApp("duo").first()?.categoryId).isNull()
     }

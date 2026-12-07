@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -90,7 +92,7 @@ internal fun CategoriesContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Column {
-                TopAppBar(title = { Text("Screen time") }, scrollBehavior = scrollBehavior)
+                TopAppBar(title = { Text(stringResource(R.string.categories_title)) }, scrollBehavior = scrollBehavior)
                 // FIT-10: Categories live inside the Screen time tab.
                 ScreenTimeViewSwitch(
                     showingCategories = true,
@@ -105,7 +107,7 @@ internal fun CategoriesContent(
                 ExtendedFloatingActionButton(
                     onClick = { showCreate = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("New category") },
+                    text = { Text(stringResource(R.string.categories_new)) },
                 )
             }
         },
@@ -184,7 +186,10 @@ private fun CategoryList(
         }
         item {
             Text(
-                formatDurationText(total, suffix = if (state.isCurrent) " so far" else ""),
+                formatDurationText(
+                    total,
+                    suffix = if (state.isCurrent) stringResource(R.string.categories_so_far) else "",
+                ),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -203,7 +208,7 @@ private fun CategoryList(
         item {
             // CAT-06 / ADR-0013: regrouping an app changes past totals too.
             Text(
-                "Totals use current categories, also for past days. Hidden apps are not counted.",
+                stringResource(R.string.categories_footnote),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
@@ -214,17 +219,23 @@ private fun CategoryList(
 
 @Composable
 private fun CategoryRow(group: CategoryUsage, total: Long, modifier: Modifier, onClick: () -> Unit) {
-    val name = group.category?.name ?: "Uncategorized"
+    val name = group.category?.name ?: stringResource(R.string.categories_uncategorized)
     val fraction = if (total > 0) group.foregroundMillis.toFloat() / total else 0f
     val percent = (fraction * 100).roundToInt()
-    val apps = if (group.apps.size == 1) "1 app" else "${group.apps.size} apps"
+    val apps = pluralStringResource(R.plurals.categories_apps, group.apps.size, group.apps.size)
+    val description = stringResource(
+        R.string.categories_row_description,
+        name,
+        formatDurationForAccessibility(group.foregroundMillis),
+        percent,
+        apps,
+    )
     val color = group.category?.colorArgb
     ListItem(
         modifier = modifier
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = "$name, ${formatDurationForAccessibility(group.foregroundMillis)}, " +
-                    "$percent percent, $apps"
+                contentDescription = description
             },
         leadingContent = { CategoryDot(color, size = 16.dp) },
         content = { Text(name) },

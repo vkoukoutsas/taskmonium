@@ -46,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,10 +84,24 @@ internal fun CategoryDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val res = LocalResources.current
     EditorMessageEffect(editorMessages, snackbar)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            val result = snackbar.showSnackbar(message.text, actionLabel = "Undo", withDismissAction = true)
+            val text = when (val change = message.change) {
+                is CategoryDetailMessage.Change.Removed ->
+                    res.getString(R.string.categories_removed_from, change.appLabel, change.categoryName)
+
+                is CategoryDetailMessage.Change.Added ->
+                    res.getQuantityString(
+                        R.plurals.categories_added_to,
+                        change.count,
+                        change.count,
+                        change.categoryName,
+                    )
+            }
+            val undo = res.getString(R.string.categories_undo)
+            val result = snackbar.showSnackbar(text, actionLabel = undo, withDismissAction = true)
             if (result == SnackbarResult.ActionPerformed) viewModel.onEvent(message.undo)
         }
     }
@@ -120,19 +136,22 @@ internal fun CategoryDetailContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(category?.name ?: "Uncategorized") },
+                title = { Text(category?.name ?: stringResource(R.string.categories_uncategorized)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.categories_back),
+                        )
                     }
                 },
                 actions = {
                     if (category != null) {
                         IconButton(onClick = { dialog = DetailDialog.EDIT }) {
-                            Icon(Icons.Outlined.Edit, contentDescription = "Edit category")
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.categories_edit))
                         }
                         IconButton(onClick = { dialog = DetailDialog.DELETE }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Delete category")
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.categories_delete))
                         }
                     }
                 },
@@ -143,7 +162,7 @@ internal fun CategoryDetailContent(
                 ExtendedFloatingActionButton(
                     onClick = { dialog = DetailDialog.ADD },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Add apps") },
+                    text = { Text(stringResource(R.string.categories_add_apps)) },
                 )
             }
         },
@@ -237,10 +256,8 @@ private fun MemberList(
                     supportingContent = {
                         Text(
                             listOfNotNull(
-                                if (rule.type.alerts) "Alerts" else null,
-                                "Paused".takeUnless {
-                                    rule.enabled
-                                },
+                                stringResource(R.string.categories_alerts).takeIf { rule.type.alerts },
+                                stringResource(R.string.categories_paused).takeUnless { rule.enabled },
                             ).joinToString(" · "),
                         )
                     },
@@ -250,7 +267,7 @@ private fun MemberList(
             item {
                 ListItem(
                     leadingContent = { Icon(Icons.Outlined.Flag, contentDescription = null) },
-                    content = { Text("Add a goal for this category") },
+                    content = { Text(stringResource(R.string.categories_add_goal)) },
                     modifier = Modifier.clickable(onClick = onAddRule),
                 )
                 HorizontalDivider()
@@ -260,11 +277,15 @@ private fun MemberList(
             item {
                 EmptyState(
                     icon = Icons.Filled.Add,
-                    title = if (state.category == null) "Every used app has a category" else "No apps yet",
-                    body = if (state.category == null) {
-                        "Apps without a category that were used in this period appear here."
+                    title = if (state.category == null) {
+                        stringResource(R.string.categories_all_have_category)
                     } else {
-                        "Add apps to see their time together and to set goals for the whole group."
+                        stringResource(R.string.categories_no_apps)
+                    },
+                    body = if (state.category == null) {
+                        stringResource(R.string.categories_uncategorized_hint)
+                    } else {
+                        stringResource(R.string.categories_empty_hint)
                     },
                     modifier = Modifier.padding(vertical = 24.dp),
                 )
@@ -282,7 +303,7 @@ private fun MemberList(
         if (state.category == null) {
             item {
                 Text(
-                    "Open an app to give it a category, or add apps from a category.",
+                    stringResource(R.string.categories_give_category_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -309,7 +330,10 @@ private fun MemberRow(
         trailingContent = {
             if (canRemove) {
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = "Remove ${usage.app.label}")
+                    Icon(
+                        Icons.Outlined.RemoveCircleOutline,
+                        contentDescription = stringResource(R.string.categories_remove_app, usage.app.label),
+                    )
                 }
             }
         },
@@ -324,25 +348,19 @@ private fun DeleteDialog(
     onConfirm: (deleteRules: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val apps = if (appCount == 1) "Its app becomes" else "Its $appCount apps become"
+    val res = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete ${category.name}?") },
+        title = { Text(stringResource(R.string.categories_delete_title, category.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("$apps Uncategorized. Usage history is kept.")
+                Text(res.getQuantityString(R.plurals.categories_delete_apps, appCount, appCount))
                 if (rules.isNotEmpty()) {
                     // CAT-07: the user sees which goals and limits are affected and chooses what happens to them.
-                    Text(
-                        if (rules.size == 1) {
-                            "1 goal uses this category:"
-                        } else {
-                            "${rules.size} goals use this category:"
-                        },
-                    )
+                    Text(res.getQuantityString(R.plurals.categories_goals_use, rules.size, rules.size))
                     rules.forEach { rule -> Text("• ${ruleAmountText(rule)}") }
                     Text(
-                        "Pause keeps them so you can choose another category later. Delete removes them.",
+                        stringResource(R.string.categories_pause_or_delete),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -350,15 +368,15 @@ private fun DeleteDialog(
         },
         confirmButton = {
             if (rules.isEmpty()) {
-                TextButton(onClick = { onConfirm(false) }) { Text("Delete") }
+                TextButton(onClick = { onConfirm(false) }) { Text(stringResource(R.string.categories_delete_button)) }
             } else {
                 Row {
-                    TextButton(onClick = { onConfirm(true) }) { Text("Delete goals") }
-                    TextButton(onClick = { onConfirm(false) }) { Text("Pause goals") }
+                    TextButton(onClick = { onConfirm(true) }) { Text(stringResource(R.string.categories_delete_goals)) }
+                    TextButton(onClick = { onConfirm(false) }) { Text(stringResource(R.string.categories_pause_goals)) }
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.categories_cancel)) } },
     )
 }
 
@@ -376,16 +394,25 @@ private fun AddAppsSheet(
     val shown = candidates.filter { query.isBlank() || it.app.label.contains(query.trim(), ignoreCase = true) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Add apps to $categoryName", style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.categories_add_apps_to, categoryName),
+                style = MaterialTheme.typography.titleMedium,
+            )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search") },
+                label = { Text(stringResource(R.string.categories_search)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(onClick = { onAdd(selected) }, enabled = selected.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                Text(if (selected.isEmpty()) "Add" else "Add ${selected.size}")
+                Text(
+                    if (selected.isEmpty()) {
+                        stringResource(R.string.categories_add)
+                    } else {
+                        stringResource(R.string.categories_add_count, selected.size)
+                    },
+                )
             }
         }
         LazyColumn(Modifier.padding(bottom = 16.dp)) {
@@ -397,7 +424,9 @@ private fun AddAppsSheet(
                     modifier = Modifier.clickable(role = Role.Checkbox, onClick = toggle),
                     leadingContent = { AppIcon(pkg) },
                     content = { Text(candidate.app.label) },
-                    supportingContent = candidate.currentCategory?.let { { Text("In ${it.name}") } },
+                    supportingContent = candidate.currentCategory?.let { current ->
+                        { Text(stringResource(R.string.categories_in, current.name)) }
+                    },
                     trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
                 )
             }

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Greek Categories texts (first draft, needs a native review: A-I18N-01). -->
+<resources>
+    <string name="categories_title">Χρόνος οθόνης</string>
+    <string name="categories_new">Νέα κατηγορία</string>
+    <string name="categories_so_far">" μέχρι τώρα"</string>
+    <string name="categories_footnote">Τα σύνολα χρησιμοποιούν τις τρέχουσες κατηγορίες, και για παλιές ημέρες. Οι κρυφές εφαρμογές δεν μετρούν.</string>
+    <string name="categories_uncategorized">Χωρίς κατηγορία</string>
+    <plurals name="categories_apps">
+        <item quantity="one">%d εφαρμογή</item>
+        <item quantity="other">%d εφαρμογές</item>
+    </plurals>
+    <string name="categories_row_description">%1$s, %2$s, %3$d τοις εκατό, %4$s</string>
+    <string name="categories_undo">Αναίρεση</string>
+    <string name="categories_back">Πίσω</string>
+    <string name="categories_edit">Επεξεργασία κατηγορίας</string>
+    <string name="categories_delete">Διαγραφή κατηγορίας</string>
+    <string name="categories_add_apps">Προσθήκη εφαρμογών</string>
+    <string name="categories_alerts">Ειδοποιήσεις</string>
+    <string name="categories_paused">Σε παύση</string>
+    <string name="categories_add_goal">Προσθήκη στόχου για αυτή την κατηγορία</string>
+    <string name="categories_all_have_category">Κάθε εφαρμογή που χρησιμοποιήθηκε έχει κατηγορία</string>
+    <string name="categories_no_apps">Δεν υπάρχουν ακόμα εφαρμογές</string>
+    <string name="categories_uncategorized_hint">Εδώ εμφανίζονται οι εφαρμογές χωρίς κατηγορία που χρησιμοποιήθηκαν σε αυτή την περίοδο.</string>
+    <string name="categories_empty_hint">Προσθέστε εφαρμογές για να δείτε τον χρόνο τους μαζί και να ορίσετε στόχους για όλη την ομάδα.</string>
+    <string name="categories_give_category_hint">Ανοίξτε μια εφαρμογή για να της δώσετε κατηγορία ή προσθέστε εφαρμογές από μια κατηγορία.</string>
+    <string name="categories_remove_app">Αφαίρεση του %s</string>
+    <plurals name="categories_delete_apps">
+        <item quantity="one">Η εφαρμογή της μένει χωρίς κατηγορία. Το ιστορικό χρήσης διατηρείται.</item>
+        <item quantity="other">Οι %d εφαρμογές της μένουν χωρίς κατηγορία. Το ιστορικό χρήσης διατηρείται.</item>
+    </plurals>
+    <string name="categories_delete_title">Διαγραφή της κατηγορίας %s;</string>
+    <plurals name="categories_goals_use">
+        <item quantity="one">%d στόχος χρησιμοποιεί αυτή την κατηγορία:</item>
+        <item quantity="other">%d στόχοι χρησιμοποιούν αυτή την κατηγορία:</item>
+    </plurals>
+    <string name="categories_pause_or_delete">Η παύση τους κρατά για να διαλέξετε άλλη κατηγορία αργότερα. Η διαγραφή τους αφαιρεί.</string>
+    <string name="categories_delete_button">Διαγραφή</string>
+    <string name="categories_delete_goals">Διαγραφή στόχων</string>
+    <string name="categories_pause_goals">Παύση στόχων</string>
+    <string name="categories_cancel">Ακύρωση</string>
+    <string name="categories_add_apps_to">Προσθήκη εφαρμογών στην κατηγορία %s</string>
+    <string name="categories_search">Αναζήτηση</string>
+    <string name="categories_add">Προσθήκη</string>
+    <string name="categories_add_count">Προσθήκη %d</string>
+    <string name="categories_in">Στην κατηγορία %s</string>
+    <string name="categories_removed_from">Το %1$s αφαιρέθηκε από την κατηγορία %2$s</string>
+    <plurals name="categories_added_to">
+        <item quantity="one">Προστέθηκε %1$d εφαρμογή στην κατηγορία %2$s</item>
+        <item quantity="other">Προστέθηκαν %1$d εφαρμογές στην κατηγορία %2$s</item>
+    </plurals>
+</resources>
