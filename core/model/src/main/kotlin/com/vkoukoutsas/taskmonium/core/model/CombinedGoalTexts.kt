@@ -14,7 +14,7 @@ object CombinedGoalTexts {
         val amount = rule.formatAmount(rule.targetAmount, locale)
         return when {
             target is RuleTarget.Fitness && target.metric == RuleMetric.ACTIVITY_SESSIONS && rule.amount == 1 ->
-                oneActivity(target.group)
+                TextsHolder.current.oneActivity(target.group)
 
             target is RuleTarget.Fitness && target.metric == RuleMetric.STEPS -> amount
 
@@ -22,9 +22,10 @@ object CombinedGoalTexts {
 
             target is RuleTarget.Custom && target.kind == CustomKind.CHECK && rule.amount == 1 -> name
 
-            target is RuleTarget.Custom -> "$name: $amount"
+            target is RuleTarget.Custom -> TextsHolder.current.namedAmount(name, amount)
 
-            rule.metric.isTime -> "$amount of ${if (target is RuleTarget.Fitness) name.lowercase(locale) else name}"
+            rule.metric.isTime ->
+                TextsHolder.current.amountOf(amount, if (target is RuleTarget.Fitness) name.lowercase(locale) else name)
 
             else -> name
         }
@@ -33,16 +34,11 @@ object CombinedGoalTexts {
     /** "5,000 steps or a ride today", "30m of German or a walk this week", "… on 9 Dec". */
     fun goal(parts: List<String>, period: RulePeriod, locale: Locale = Locale.getDefault()): String {
         val window = when {
-            period is RulePeriod.Once && period.due == period.start -> "on ${shortDate(period.start, locale)}"
+            period is RulePeriod.Once && period.due == period.start ->
+                TextsHolder.current.onDate(shortDate(period.start, locale))
+
             else -> period.windowPhrase(locale)
         }
-        return "${parts.joinToString(" or ")} $window"
-    }
-
-    /** "a ride", "a walk", "an activity". */
-    private fun oneActivity(group: ActivityGroup?): String = when (group) {
-        ActivityGroup.CYCLING -> "a ride"
-        ActivityGroup.WALKING_HIKING -> "a walk"
-        null -> "an activity"
+        return TextsHolder.current.combinedGoal(parts, window)
     }
 }

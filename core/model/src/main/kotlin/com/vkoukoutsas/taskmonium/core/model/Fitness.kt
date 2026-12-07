@@ -40,9 +40,9 @@ enum class ActivityType(val key: String) {
 }
 
 /** What goals and the Fitness tab group activities by. Stored by name in `usage_rules.target_activity`. */
-enum class ActivityGroup(val types: Set<ActivityType>, val label: String) {
-    WALKING_HIKING(setOf(ActivityType.WALKING, ActivityType.HIKING), "Walking & hiking"),
-    CYCLING(setOf(ActivityType.BIKING, ActivityType.BIKING_STATIONARY), "Cycling"),
+enum class ActivityGroup(val types: Set<ActivityType>) {
+    WALKING_HIKING(setOf(ActivityType.WALKING, ActivityType.HIKING)),
+    CYCLING(setOf(ActivityType.BIKING, ActivityType.BIKING_STATIONARY)),
 }
 
 /**

@@ -5,21 +5,19 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Platform-free text pieces shared by the UI (core:ui) and notifications (GOAL-06). */
+/** Platform-free text pieces shared by the UI (core:ui) and notifications (GOAL-06). Words come from [TextsHolder]. */
 object Durations {
-    /**
-     * "2h 05m", "45m", "<1m". Compact, fixed style used everywhere a duration is shown.
-     * TODO(I18N-01): localized units via plurals/MeasureFormat when translations are added.
-     */
+    /** "2h 05m", "45m", "<1m". Compact, fixed style used everywhere a duration is shown; units follow the language. */
     fun format(millis: Long): String {
+        val texts = TextsHolder.current
         val totalMinutes = millis / MINUTE_MS
         val hours = totalMinutes / MINUTES_PER_HOUR
         val minutes = totalMinutes % MINUTES_PER_HOUR
         return when {
-            millis <= 0 -> "0m"
-            totalMinutes == 0L -> "<1m"
-            hours == 0L -> "${minutes}m"
-            else -> "${hours}h %02dm".format(minutes)
+            millis <= 0 -> texts.durationNone()
+            totalMinutes == 0L -> texts.durationUnderMinute()
+            hours == 0L -> texts.durationMinutes(minutes)
+            else -> texts.durationHoursMinutes(hours, minutes)
         }
     }
 
@@ -40,27 +38,19 @@ object Amounts {
         }
 
     /** CUS-01: "1 time", "3 times" (done / not done), "8 glasses", "12" (an amount without a unit). */
-    fun custom(value: Long, target: RuleTarget.Custom, locale: Locale = Locale.getDefault()): String {
-        val unit = if (target.kind == CustomKind.CHECK) {
-            if (value == 1L) "time" else "times"
+    fun custom(value: Long, target: RuleTarget.Custom, locale: Locale = Locale.getDefault()): String =
+        if (target.kind == CustomKind.CHECK) {
+            TextsHolder.current.times(value, number(value, locale))
         } else {
-            target.unit?.trim()?.takeIf { it.isNotEmpty() }
+            listOfNotNull(number(value, locale), target.unit?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" ")
         }
-        return listOfNotNull(number(value, locale), unit).joinToString(" ")
-    }
 
     fun steps(value: Long, locale: Locale = Locale.getDefault()): String =
-        "${number(value, locale)} ${if (value == 1L) "step" else "steps"}"
+        TextsHolder.current.steps(value, number(value, locale))
 
     /** "1 ride", "3 walks", "2 activities". */
-    fun sessions(value: Long, group: ActivityGroup?, locale: Locale = Locale.getDefault()): String {
-        val (one, many) = when (group) {
-            ActivityGroup.CYCLING -> "ride" to "rides"
-            ActivityGroup.WALKING_HIKING -> "walk" to "walks"
-            null -> "activity" to "activities"
-        }
-        return "${number(value, locale)} ${if (value == 1L) one else many}"
-    }
+    fun sessions(value: Long, group: ActivityGroup?, locale: Locale = Locale.getDefault()): String =
+        TextsHolder.current.sessions(value, group, number(value, locale))
 
     /** "8,412" with the locale's grouping. */
     fun number(value: Long, locale: Locale = Locale.getDefault()): String =
@@ -75,30 +65,36 @@ fun UsageRule.formatAmount(value: Long, locale: Locale = Locale.getDefault()): S
 
 /** "Steps", "Walking & hiking", "Cycling", "Any activity": how a fitness target is named. */
 val RuleTarget.Fitness.displayName: String
-    get() = when {
-        metric == RuleMetric.STEPS -> "Steps"
-        group != null -> group.label
-        else -> "Any activity"
+    get() = TextsHolder.current.fitnessName(metric, group)
+
+/** The calendar word of a plain period; null for dated ones. */
+private val RulePeriod.word: PeriodWord?
+    get() = when (this) {
+        RulePeriod.Daily -> PeriodWord.DAY
+        RulePeriod.Weekly -> PeriodWord.WEEK
+        RulePeriod.Monthly -> PeriodWord.MONTH
+        RulePeriod.Yearly -> PeriodWord.YEAR
+        is RulePeriod.Custom, is RulePeriod.Once -> null
     }
 
 /** "a day", "a week", "a month", "from 1 Dec to 14 Dec": what the amount is for. */
-fun RulePeriod.amountSuffix(locale: Locale = Locale.getDefault()): String = when (this) {
-    RulePeriod.Daily -> "a day"
-    RulePeriod.Weekly -> "a week"
-    RulePeriod.Monthly -> "a month"
-    RulePeriod.Yearly -> "a year"
-    is RulePeriod.Custom -> "from ${shortDate(start, locale)} to ${shortDate(end, locale)}"
-    is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "in total"
+fun RulePeriod.amountSuffix(locale: Locale = Locale.getDefault()): String {
+    val texts = TextsHolder.current
+    return when (this) {
+        is RulePeriod.Custom -> texts.fromTo(shortDate(start, locale), shortDate(end, locale))
+        is RulePeriod.Once -> due?.let { texts.byDate(shortDate(it, locale)) } ?: texts.inTotal()
+        else -> texts.amountPer(requireNotNull(word))
+    }
 }
 
 /** "today", "this week", "this month", "by 14 Dec", "so far": the window a progress line talks about. */
-fun RulePeriod.windowPhrase(locale: Locale = Locale.getDefault()): String = when (this) {
-    RulePeriod.Daily -> "today"
-    RulePeriod.Weekly -> "this week"
-    RulePeriod.Monthly -> "this month"
-    RulePeriod.Yearly -> "this year"
-    is RulePeriod.Custom -> "by ${shortDate(end, locale)}"
-    is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "so far"
+fun RulePeriod.windowPhrase(locale: Locale = Locale.getDefault()): String {
+    val texts = TextsHolder.current
+    return when (this) {
+        is RulePeriod.Custom -> texts.byDate(shortDate(end, locale))
+        is RulePeriod.Once -> due?.let { texts.byDate(shortDate(it, locale)) } ?: texts.soFar()
+        else -> texts.windowOf(requireNotNull(word))
+    }
 }
 
 /** "1 Dec": day and short month in [locale]. */
@@ -107,20 +103,20 @@ fun shortDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
 
 /** CMB-07: "on 5 days a week", "in 3 weeks a month": how often a repeat-count goal must be met. */
 fun RuleRepeat.phrase(period: RulePeriod): String {
-    val what = when (unit) {
-        RepeatUnit.DAY -> if (count == 1) "on 1 day" else "on $count days"
-        RepeatUnit.WEEK -> if (count == 1) "in 1 week" else "in $count weeks"
+    val texts = TextsHolder.current
+    val window = period.amountSuffix()
+    return when (unit) {
+        RepeatUnit.DAY -> texts.repeatOnDays(count, window)
+        RepeatUnit.WEEK -> texts.repeatInWeeks(count, window)
     }
-    return "$what ${period.amountSuffix()}"
 }
 
 /** CMB-07: "3 of 5 days · 4 days left", "No longer possible this week", "Done: 5 of 5 days". */
 fun RepeatProgress.summary(period: RulePeriod): String {
-    val units = if (unit == RepeatUnit.DAY) "days" else "weeks"
-    val one = if (unit == RepeatUnit.DAY) "day" else "week"
+    val texts = TextsHolder.current
     return when {
-        isMet -> "Done: $done of $count $units"
-        !isPossible -> "No longer possible ${period.windowPhrase()}"
-        else -> "$done of $count $units · ${if (left == 1) "1 $one" else "$left $units"} left"
+        isMet -> texts.repeatDone(done, count, unit)
+        !isPossible -> texts.repeatImpossible(period.windowPhrase())
+        else -> texts.repeatLeft(done, count, left, unit)
     }
 }

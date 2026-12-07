@@ -290,4 +290,92 @@
     <string name="ui_combined_custom_part">%1$s: %2$s</string>
     <string name="ui_combined_time_part">%1$s of %2$s</string>
     <string name="ui_combined_goal">%1$s %2$s</string>
+
+    <!-- I18N-01: phrases built below the UI (durations, amounts, goal phrases) via ResourceTexts. Prefix txt_. -->
+    <string name="txt_duration_none">0m</string>
+    <string name="txt_duration_under_minute">&lt;1m</string>
+    <string name="txt_duration_minutes">%1$dm</string>
+    <string name="txt_duration_hours_minutes">%1$dh %2$02dm</string>
+    <plurals name="txt_steps">
+        <item quantity="one">%1$s step</item>
+        <item quantity="other">%1$s steps</item>
+    </plurals>
+    <plurals name="txt_sessions_ride">
+        <item quantity="one">%1$s ride</item>
+        <item quantity="other">%1$s rides</item>
+    </plurals>
+    <plurals name="txt_sessions_walk">
+        <item quantity="one">%1$s walk</item>
+        <item quantity="other">%1$s walks</item>
+    </plurals>
+    <plurals name="txt_sessions_activity">
+        <item quantity="one">%1$s activity</item>
+        <item quantity="other">%1$s activities</item>
+    </plurals>
+    <plurals name="txt_times">
+        <item quantity="one">%1$s time</item>
+        <item quantity="other">%1$s times</item>
+    </plurals>
+    <string name="txt_fitness_steps">Steps</string>
+    <string name="txt_fitness_walking_hiking">Walking &amp; hiking</string>
+    <string name="txt_fitness_cycling">Cycling</string>
+    <string name="txt_fitness_any">Any activity</string>
+    <string name="txt_one_ride">a ride</string>
+    <string name="txt_one_walk">a walk</string>
+    <string name="txt_one_activity">an activity</string>
+    <string name="txt_per_day">a day</string>
+    <string name="txt_per_week">a week</string>
+    <string name="txt_per_month">a month</string>
+    <string name="txt_per_year">a year</string>
+    <string name="txt_window_day">today</string>
+    <string name="txt_window_week">this week</string>
+    <string name="txt_window_month">this month</string>
+    <string name="txt_window_year">this year</string>
+    <string name="txt_from_to">from %1$s to %2$s</string>
+    <string name="txt_by_date">by %1$s</string>
+    <string name="txt_on_date">on %1$s</string>
+    <string name="txt_in_total">in total</string>
+    <string name="txt_so_far">so far</string>
+    <string name="txt_or_separator">" or "</string>
+    <string name="txt_combined_goal">%1$s %2$s</string>
+    <string name="txt_amount_of">%1$s of %2$s</string>
+    <string name="txt_named_amount">%1$s: %2$s</string>
+    <string name="txt_done">Done</string>
+    <string name="txt_untitled_goal">Untitled goal</string>
+    <plurals name="txt_repeat_on_days">
+        <item quantity="one">on %1$d day %2$s</item>
+        <item quantity="other">on %1$d days %2$s</item>
+    </plurals>
+    <plurals name="txt_repeat_in_weeks">
+        <item quantity="one">in %1$d week %2$s</item>
+        <item quantity="other">in %1$d weeks %2$s</item>
+    </plurals>
+    <plurals name="txt_repeat_days_done">
+        <item quantity="one">Done: %1$d of %2$d day</item>
+        <item quantity="other">Done: %1$d of %2$d days</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_done">
+        <item quantity="one">Done: %1$d of %2$d week</item>
+        <item quantity="other">Done: %1$d of %2$d weeks</item>
+    </plurals>
+    <plurals name="txt_repeat_days_of">
+        <item quantity="one">%1$d of %2$d day</item>
+        <item quantity="other">%1$d of %2$d days</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_of">
+        <item quantity="one">%1$d of %2$d week</item>
+        <item quantity="other">%1$d of %2$d weeks</item>
+    </plurals>
+    <plurals name="txt_repeat_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_left">
+        <item quantity="one">%1$d week left</item>
+        <item quantity="other">%1$d weeks left</item>
+    </plurals>
+    <string name="txt_repeat_progress">%1$s · %2$s</string>
+    <string name="txt_repeat_impossible">No longer possible %1$s</string>
+    <string name="txt_month_reached">%1$d of %2$d days reached</string>
+    <string name="txt_month_nothing">Nothing counted this month</string>
 </resources>

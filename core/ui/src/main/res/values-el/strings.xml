@@ -283,4 +283,92 @@
     <string name="ui_combined_custom_part">%1$s: %2$s</string>
     <string name="ui_combined_time_part">%1$s %2$s</string>
     <string name="ui_combined_goal">%1$s %2$s</string>
+
+    <!-- I18N-01: φράσεις που χτίζονται κάτω από το UI (διάρκειες, ποσά, φράσεις στόχων) μέσω ResourceTexts. -->
+    <string name="txt_duration_none">0λ</string>
+    <string name="txt_duration_under_minute">&lt;1λ</string>
+    <string name="txt_duration_minutes">%1$dλ</string>
+    <string name="txt_duration_hours_minutes">%1$dω %2$02dλ</string>
+    <plurals name="txt_steps">
+        <item quantity="one">%1$s βήμα</item>
+        <item quantity="other">%1$s βήματα</item>
+    </plurals>
+    <plurals name="txt_sessions_ride">
+        <item quantity="one">%1$s βόλτα με ποδήλατο</item>
+        <item quantity="other">%1$s βόλτες με ποδήλατο</item>
+    </plurals>
+    <plurals name="txt_sessions_walk">
+        <item quantity="one">%1$s περπάτημα</item>
+        <item quantity="other">%1$s περπατήματα</item>
+    </plurals>
+    <plurals name="txt_sessions_activity">
+        <item quantity="one">%1$s δραστηριότητα</item>
+        <item quantity="other">%1$s δραστηριότητες</item>
+    </plurals>
+    <plurals name="txt_times">
+        <item quantity="one">%1$s φορά</item>
+        <item quantity="other">%1$s φορές</item>
+    </plurals>
+    <string name="txt_fitness_steps">Βήματα</string>
+    <string name="txt_fitness_walking_hiking">Περπάτημα και πεζοπορία</string>
+    <string name="txt_fitness_cycling">Ποδηλασία</string>
+    <string name="txt_fitness_any">Οποιαδήποτε δραστηριότητα</string>
+    <string name="txt_one_ride">μια βόλτα με ποδήλατο</string>
+    <string name="txt_one_walk">ένα περπάτημα</string>
+    <string name="txt_one_activity">μια δραστηριότητα</string>
+    <string name="txt_per_day">την ημέρα</string>
+    <string name="txt_per_week">την εβδομάδα</string>
+    <string name="txt_per_month">τον μήνα</string>
+    <string name="txt_per_year">τον χρόνο</string>
+    <string name="txt_window_day">σήμερα</string>
+    <string name="txt_window_week">αυτή την εβδομάδα</string>
+    <string name="txt_window_month">αυτόν τον μήνα</string>
+    <string name="txt_window_year">φέτος</string>
+    <string name="txt_from_to">από %1$s έως %2$s</string>
+    <string name="txt_by_date">έως %1$s</string>
+    <string name="txt_on_date">στις %1$s</string>
+    <string name="txt_in_total">συνολικά</string>
+    <string name="txt_so_far">μέχρι τώρα</string>
+    <string name="txt_or_separator">" ή "</string>
+    <string name="txt_combined_goal">%1$s %2$s</string>
+    <string name="txt_amount_of">%1$s σε %2$s</string>
+    <string name="txt_named_amount">%1$s: %2$s</string>
+    <string name="txt_done">Έγινε</string>
+    <string name="txt_untitled_goal">Στόχος χωρίς όνομα</string>
+    <plurals name="txt_repeat_on_days">
+        <item quantity="one">σε %1$d ημέρα %2$s</item>
+        <item quantity="other">σε %1$d ημέρες %2$s</item>
+    </plurals>
+    <plurals name="txt_repeat_in_weeks">
+        <item quantity="one">σε %1$d εβδομάδα %2$s</item>
+        <item quantity="other">σε %1$d εβδομάδες %2$s</item>
+    </plurals>
+    <plurals name="txt_repeat_days_done">
+        <item quantity="one">Έγινε: %1$d από %2$d ημέρα</item>
+        <item quantity="other">Έγινε: %1$d από %2$d ημέρες</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_done">
+        <item quantity="one">Έγινε: %1$d από %2$d εβδομάδα</item>
+        <item quantity="other">Έγινε: %1$d από %2$d εβδομάδες</item>
+    </plurals>
+    <plurals name="txt_repeat_days_of">
+        <item quantity="one">%1$d από %2$d ημέρα</item>
+        <item quantity="other">%1$d από %2$d ημέρες</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_of">
+        <item quantity="one">%1$d από %2$d εβδομάδα</item>
+        <item quantity="other">%1$d από %2$d εβδομάδες</item>
+    </plurals>
+    <plurals name="txt_repeat_days_left">
+        <item quantity="one">απομένει %1$d ημέρα</item>
+        <item quantity="other">απομένουν %1$d ημέρες</item>
+    </plurals>
+    <plurals name="txt_repeat_weeks_left">
+        <item quantity="one">απομένει %1$d εβδομάδα</item>
+        <item quantity="other">απομένουν %1$d εβδομάδες</item>
+    </plurals>
+    <string name="txt_repeat_progress">%1$s · %2$s</string>
+    <string name="txt_repeat_impossible">Δεν είναι πλέον εφικτό %1$s</string>
+    <string name="txt_month_reached">%1$d από %2$d ημέρες πέτυχαν τον στόχο</string>
+    <string name="txt_month_nothing">Δεν μετρήθηκε τίποτα αυτόν τον μήνα</string>
 </resources>

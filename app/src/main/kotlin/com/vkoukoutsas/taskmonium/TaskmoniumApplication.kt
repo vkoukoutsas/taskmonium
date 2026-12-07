@@ -12,6 +12,8 @@ import com.vkoukoutsas.taskmonium.core.common.log.AppLog
 import com.vkoukoutsas.taskmonium.core.common.log.LogLevel
 import com.vkoukoutsas.taskmonium.core.common.log.LogcatSink
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
+import com.vkoukoutsas.taskmonium.core.model.TextsHolder
+import com.vkoukoutsas.taskmonium.core.ui.ResourceTexts
 import com.vkoukoutsas.taskmonium.core.work.WorkInitializer
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +54,8 @@ class TaskmoniumApplication :
         AppLog.install(LogcatSink(if (debuggable) LogLevel.DEBUG else LogLevel.WARN))
         if (debuggable) enableStrictMode()
         super.onCreate()
+        // I18N-01: durations, amounts and goal phrases built below the UI follow the app language.
+        TextsHolder.install(ResourceTexts { resources })
         startBackgroundInit()
     }
 

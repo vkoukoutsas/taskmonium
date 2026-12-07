@@ -32,7 +32,8 @@ object MonthCalendar {
         val own = marks.filterKeys { YearMonth.from(it) == month }.values
         val counted = own.count { it != DayMark.NOT_COUNTED }
         val reached = own.count { it == DayMark.REACHED }
-        return if (counted == 0) "Nothing counted this month" else "$reached of $counted days reached"
+        val texts = TextsHolder.current
+        return if (counted == 0) texts.monthNothing() else texts.monthReached(reached, counted)
     }
 
     private const val DAYS_IN_WEEK = 7

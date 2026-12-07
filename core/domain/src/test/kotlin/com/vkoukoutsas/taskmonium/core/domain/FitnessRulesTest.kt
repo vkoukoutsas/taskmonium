@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.displayName
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -138,17 +139,7 @@ class FitnessRulesTest {
         hasData: Boolean = true,
     ) = RuleProgressItem(
         RuleProgress(rule, used, status, rule.period.windowFor(wednesday), daysLeft, hasData),
-        RuleTargetInfo(
-            (rule.target as RuleTarget.Fitness).let {
-                if (it.metric ==
-                    RuleMetric.STEPS
-                ) {
-                    "Steps"
-                } else {
-                    it.group?.label ?: "Any activity"
-                }
-            },
-        ),
+        RuleTargetInfo((rule.target as RuleTarget.Fitness).displayName),
     )
 
     private fun plan(vararg items: RuleProgressItem, celebrate: Boolean = false) = RuleNotificationPlanner.plan(

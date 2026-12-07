@@ -19,11 +19,11 @@ data class GoalEntry(
 data class GoalTotal(val total: Long, val lastDay: LocalDate)
 
 /** A custom goal's name: its `targetLabel`, or a placeholder for a broken row. */
-val UsageRule.customName: String get() = targetLabel?.takeIf { it.isNotBlank() } ?: "Untitled goal"
+val UsageRule.customName: String get() = targetLabel?.takeIf { it.isNotBlank() } ?: TextsHolder.current.untitledGoal()
 
 /** CUS-06: what one tap on the quick button adds: 1 for done / not done, otherwise the goal's step. */
 val RuleTarget.Custom.quickAmount: Int get() = if (kind == CustomKind.CHECK) 1 else step
 
 /** "1 glass", "+2 pages", "Done": what a quick log adds, for buttons, snackbars and TalkBack. */
 fun RuleTarget.Custom.quickLabel(): String =
-    if (kind == CustomKind.CHECK) "Done" else "+${Amounts.custom(step.toLong(), this)}"
+    if (kind == CustomKind.CHECK) TextsHolder.current.done() else "+${Amounts.custom(step.toLong(), this)}"
