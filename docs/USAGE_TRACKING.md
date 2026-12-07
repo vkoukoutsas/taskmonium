@@ -151,7 +151,7 @@ is in the app. In increasing order of power, cost and policy risk:
 3. **Predicted hit time (GOAL-06b):** after each ingestion, if a limited app is currently in front (an open session at
    "now"), schedule a one-time work at `now + remaining`. When it fires: ingest, evaluate, notify. The lag drops to
    seconds or minutes with no constant polling. It can't react to an app being *opened* (no event reaches us), so it
-   combines with (2).
+   combines with (2). Implemented: `PredictLimitHitUseCase` and `RuleCheckWorker` (A-GOAL-06b).
 4. **Foreground watcher (GOAL-07, optional):** a short-lived foreground service (`specialUse`) polling
    `queryEvents` every ~5 s *only while a limited app is open*. When the limit is exceeded, show a full-screen
    "time's up" overlay (`SYSTEM_ALERT_WINDOW`) with "close app" (go to the home screen) / "5 more minutes".

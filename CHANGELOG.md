@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Faster limit alerts:** while an app with a limit is open, the 80 % and 100 % notifications arrive close to the
+  moment instead of up to 15 minutes later (GOAL-06b).
 - **Month calendar:** a daily goal's History card can show a month at a time, one dot per day reached, missed or
   not counted (CUS-11).
 - **Achievements on each goal:** the goal editor shows that goal's badges with the dates earned and how many more

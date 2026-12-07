@@ -35,6 +35,7 @@ class RuleCheckScheduler @Inject constructor(
             )
         } else {
             workManager.cancelUniqueWork(RuleCheckWorker.UNIQUE_PERIODIC)
+            workManager.cancelUniqueWork(RuleCheckWorker.UNIQUE_PREDICTED) // GOAL-06b
         }
     }
 
