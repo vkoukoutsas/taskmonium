@@ -69,6 +69,8 @@ internal object DatabaseModule {
     @Singleton
     fun providesSensitiveDatabase(@ApplicationContext context: Context): SensitiveHealthDatabase =
         Room.databaseBuilder(context, SensitiveHealthDatabase::class.java, SensitiveHealthDatabase.NAME)
+            // DNT-05 / REV-15: deleted rows are overwritten in the file, not only unlinked.
+            .addCallback(SecureDeleteCallback)
             // NEVER fallbackToDestructiveMigration(): add a migration with each version.
             .build()
 

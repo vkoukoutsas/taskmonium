@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
+import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
@@ -94,6 +95,28 @@ class PrivacyDaoJvmTest {
         assertThat(dao.policyOf("unknown")).isNull()
     }
 
+    @Test
+    fun `REV-15 eraseAndExclude and keepDailyTotals remove achievements for the app's rules`() = runTest {
+        populate()
+        db.usageRuleDao().upsert(rule("docs-limit", "APP", "docs"))
+        db.achievementDao().insertNew(
+            listOf(
+                achievement("a-insta", ruleUid = "insta-limit", ruleName = "Instagram"),
+                achievement("a-docs", ruleUid = "docs-limit", ruleName = "Docs"),
+                achievement("a-total", ruleUid = "total", ruleName = "All screen time"),
+                achievement("a-cat", scope = "CATEGORY", scopeRef = "1"),
+            ),
+        )
+
+        dao.eraseAndExclude("insta", now = 4_000)
+        assertThat(db.achievementDao().all().map { it.uid })
+            .containsExactly("a-docs", "a-total", "a-cat")
+
+        dao.keepDailyTotals("docs", now = 5_000)
+        assertThat(db.achievementDao().all().map { it.uid })
+            .containsExactly("a-total", "a-cat")
+    }
+
     private fun session(pkg: String, start: Long, end: Long, day: Long, device: String? = null) =
         UsageSessionEntity(packageName = pkg, startMillis = start, endMillis = end, dayEpoch = day, deviceId = device)
 
@@ -110,4 +133,25 @@ class PrivacyDaoJvmTest {
         UsageRuleEntity(uid = uid, targetType = targetType, targetPackage = pkg, type = "LIMIT", minutesPerDay = 60)
 
     private fun result(uid: String) = RuleResultEntity(uid, "PERIOD", 1, 1, "OVER", 1, 1, null, "{}", "FINAL", 0)
+
+    private fun achievement(
+        uid: String,
+        ruleUid: String = "",
+        ruleName: String? = null,
+        scope: String = "RULE",
+        scopeRef: String = "",
+    ) = AchievementEntity(
+        uid = uid,
+        kind = "STREAK",
+        ruleUid = ruleUid,
+        ruleName = ruleName,
+        scope = scope,
+        scopeRef = scopeRef,
+        scopeName = null,
+        threshold = 3,
+        earnedDay = 1L,
+        earnedAtMs = 1_000L,
+        source = "FINAL",
+        celebrated = true,
+    )
 }

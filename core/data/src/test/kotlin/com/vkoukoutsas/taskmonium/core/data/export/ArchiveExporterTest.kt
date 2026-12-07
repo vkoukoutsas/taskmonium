@@ -2,15 +2,21 @@ package com.vkoukoutsas.taskmonium.core.data.export
 
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
@@ -20,8 +26,11 @@ import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.portability.AppInfo
 import com.vkoukoutsas.taskmonium.core.portability.ArchiveReader
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
+import com.vkoukoutsas.taskmonium.core.portability.ExportedAchievement
 import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
+import com.vkoukoutsas.taskmonium.core.portability.FitnessTables
+import com.vkoukoutsas.taskmonium.core.portability.HealthTables
 import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
 import com.vkoukoutsas.taskmonium.core.portability.RuleTarget
 import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
@@ -422,6 +431,125 @@ class ArchiveExporterTest {
         assertThat(byUid.getValue("r-untouched").enabled).isTrue()
     }
 
+    @Test
+    fun `REV-15 LocalPolicies apply strips achievements referencing excluded or reduced apps`() = runTest {
+        val archive = exportAndRead().copy(
+            rules = listOf(
+                ExportedRule(
+                    uid = "r-chat",
+                    target = RuleTarget("APP", packageName = "chat"),
+                    type = "LIMIT",
+                    metric = "SCREEN_TIME",
+                    amount = 30,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                ),
+                ExportedRule(
+                    uid = "r-insta",
+                    target = RuleTarget("APP", packageName = "insta"),
+                    type = "LIMIT",
+                    metric = "SCREEN_TIME",
+                    amount = 30,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                ),
+            ),
+            achievements = listOf(
+                ExportedAchievement(
+                    uid = "a-chat",
+                    kind = "STREAK",
+                    scope = "RULE",
+                    threshold = 3,
+                    earnedDay = "2026-12-01",
+                    earnedAt = "2026-12-02T09:00:00Z",
+                    source = "FINAL",
+                    ruleUid = "r-chat",
+                    ruleName = "Secret Chat",
+                ),
+                ExportedAchievement(
+                    uid = "a-insta",
+                    kind = "STREAK",
+                    scope = "RULE",
+                    threshold = 3,
+                    earnedDay = "2026-12-01",
+                    earnedAt = "2026-12-02T09:00:00Z",
+                    source = "FINAL",
+                    ruleUid = "r-insta",
+                    ruleName = "Instagram",
+                ),
+                ExportedAchievement(
+                    uid = "a-total",
+                    kind = "PERFECT_DAYS",
+                    scope = "TOTAL",
+                    threshold = 3,
+                    earnedDay = "2026-12-01",
+                    earnedAt = "2026-12-02T09:00:00Z",
+                    source = "FINAL",
+                    ruleUid = null,
+                    ruleName = null,
+                ),
+            ),
+        )
+
+        val filtered = LocalPolicies(listOf(TrackingPolicyEntity("chat", "EXCLUDE", 100L, 0L))).apply(archive)
+
+        assertThat(filtered.achievements.map { it.uid }).containsExactly("a-insta", "a-total").inOrder()
+    }
+
+    @Test
+    fun `REV-15 soft-deleted Health Connect rows are excluded from exported archives`() = runTest {
+        source.fitnessTables = fitnessTables(
+            hours = emptyList(),
+            sessions = listOf(
+                ActivitySessionEntity("keep-walk", 100, 200, 0, 79, "walking", "Walk", "fit", 1, 100, 1, 1),
+                ActivitySessionEntity(
+                    "del-walk", 300, 400, 0, 79, "walking", "Secret", "fit", 1, 100, 1, 1, deletedInHcMs = 500L,
+                ),
+            ),
+            values = listOf(
+                ActivitySessionValueEntity("keep-walk", "steps", 100.0),
+                ActivitySessionValueEntity("del-walk", "steps", 999.0),
+            ),
+            hidden = emptyList(),
+        )
+        source.healthTables = healthTables(
+            records = listOf(
+                HealthRecordEntity(
+                    "keep-bp", "blood_pressure", 10, 10, 0, 0, "cuff", null, null, null, null, null, 1, 1,
+                ),
+                HealthRecordEntity(
+                    "del-bp", "blood_pressure", 20, 20, 0, 0, "cuff", null, null, null, null, null, 1, 1,
+                    deletedInHcMs = 500L,
+                ),
+            ),
+            values = listOf(
+                HealthRecordValueEntity("keep-bp", "systolic", 120.0),
+                HealthRecordValueEntity("del-bp", "systolic", 180.0),
+            ),
+            sleep = listOf(
+                SleepSessionEntity("keep-sleep", 0, 10, 0, 0, null, null, "ring", null, null, 1, 1),
+                SleepSessionEntity(
+                    "del-sleep", 20, 30, 0, 0, null, null, "ring", null, null, 1, 1, deletedInHcMs = 500L,
+                ),
+            ),
+            stages = listOf(
+                SleepStageEntity("keep-sleep", 0, 10, 4),
+                SleepStageEntity("del-sleep", 20, 30, 4),
+            ),
+        )
+
+        val archive = exportAndRead()
+
+        assertThat(archive.fitness.sessions.map { it.hcId }).containsExactly("keep-walk")
+        assertThat(archive.fitness.values.map { it.hcId }).containsExactly("keep-walk")
+        assertThat(archive.health.records.map { it.hcId }).containsExactly("keep-bp")
+        assertThat(archive.health.values.map { it.hcId }).containsExactly("keep-bp")
+        assertThat(archive.health.sleep.map { it.hcId }).containsExactly("keep-sleep")
+        assertThat(archive.health.stages.map { it.hcId }).containsExactly("keep-sleep")
+    }
+
     private class FakeSource : ExportSource {
         val policies = mutableListOf<TrackingPolicyEntity>()
         val totals = mutableListOf<RetainedDailyTotalEntity>()
@@ -436,6 +564,8 @@ class ArchiveExporterTest {
         val entries = mutableListOf<GoalEntryEntity>()
         val sessions = mutableListOf<UsageSessionEntity>()
         val devices = mutableListOf<DeviceEntity>()
+        var fitnessTables = FitnessTables()
+        var healthTables = HealthTables()
 
         override suspend fun apps() = apps
         override suspend fun categories() = categories
@@ -455,6 +585,8 @@ class ArchiveExporterTest {
         override suspend fun goalGroupMembers() = members
         override suspend fun trackingPolicies() = policies
         override suspend fun retainedTotals() = totals
+        override suspend fun fitness() = fitnessTables
+        override suspend fun health() = healthTables
     }
 
     private companion object {

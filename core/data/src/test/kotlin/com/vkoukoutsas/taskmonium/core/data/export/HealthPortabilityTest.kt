@@ -45,4 +45,27 @@ class HealthPortabilityTest {
     fun `another phone's health data is not imported`() {
         assertThat(ImportBatch().withHealth(tables, fromThisPhone = false, syncedAtMs = 99)).isEqualTo(ImportBatch())
     }
+
+    @Test
+    fun `REV-15 healthTables excludes soft-deleted health records, sleep sessions, and their children`() {
+        val deletedRecord = record.copy(hcId = "w-del", deletedInHcMs = 10L)
+        val deletedSleep = sleep.copy(hcId = "s-del", deletedInHcMs = 10L)
+        val filtered = healthTables(
+            records = listOf(record, deletedRecord),
+            values = listOf(
+                HealthRecordValueEntity("w1", "kg", 70.0),
+                HealthRecordValueEntity("w-del", "kg", 90.0),
+            ),
+            sleep = listOf(sleep, deletedSleep),
+            stages = listOf(
+                SleepStageEntity("s1", 0, 10, 4),
+                SleepStageEntity("s-del", 0, 10, 2),
+            ),
+        )
+
+        assertThat(filtered.records.map { it.hcId }).containsExactly("w1")
+        assertThat(filtered.values.map { it.hcId }).containsExactly("w1")
+        assertThat(filtered.sleep.map { it.hcId }).containsExactly("s1")
+        assertThat(filtered.stages.map { it.hcId }).containsExactly("s1")
+    }
 }

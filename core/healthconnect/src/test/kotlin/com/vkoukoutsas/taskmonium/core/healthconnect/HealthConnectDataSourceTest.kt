@@ -6,6 +6,9 @@ import androidx.health.connect.client.permission.PermissionController
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.common.log.AppLog
+import com.vkoukoutsas.taskmonium.core.common.log.LogLevel
+import com.vkoukoutsas.taskmonium.core.common.log.LogSink
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
@@ -26,6 +29,7 @@ class HealthConnectDataSourceTest {
     private var aggregateCalls = 0
     private var nowMillis = 1_700_000_123_456L
     private var capturedReadRequest: ReadRecordsRequest<*>? = null
+    private var readRecordsError: Throwable = IllegalStateException("captured")
     private var grantedPermissions: Set<String> = setOf(HealthPermissionNames.READ_STEPS)
 
     private val timeSource = object : TimeSource {
@@ -67,7 +71,7 @@ class HealthConnectDataSourceTest {
 
             "readRecords" -> {
                 capturedReadRequest = args?.firstOrNull() as? ReadRecordsRequest<*>
-                throw IllegalStateException("captured")
+                throw readRecordsError
             }
 
             "aggregate" -> {
@@ -146,5 +150,33 @@ class HealthConnectDataSourceTest {
 
         assertThat(result).isEqualTo(HealthRead.Ok(emptyMap<String, Double>()))
         assertThat(aggregateCalls).isEqualTo(0)
+    }
+
+    @Test
+    fun `REV-15 read failures log exception class names without raw Throwable messages`() = runTest {
+        sdkStatus = HealthConnectClient.SDK_AVAILABLE
+        readRecordsError = IllegalStateException(
+            "secret weight=72.5kg",
+            IllegalArgumentException("secret package com.cycle.app"),
+        )
+        val logged = mutableListOf<Triple<LogLevel, String, Throwable?>>()
+        AppLog.install(LogSink { level, _, message, error -> logged += Triple(level, message, error) })
+        try {
+            val result = dataSource.oldestRecordMillis(HealthDataType.STEPS)
+
+            assertThat(result).isInstanceOf(HealthRead.Failed::class.java)
+            assertThat(logged).hasSize(1)
+            val (level, message, error) = logged.single()
+            assertThat(level).isEqualTo(LogLevel.WARN)
+            assertThat(error).isNull()
+            assertThat(message).contains("oldest steps")
+            assertThat(message).contains("java.lang.IllegalStateException")
+            assertThat(message).contains("java.lang.IllegalArgumentException")
+            assertThat(message).doesNotContain("72.5kg")
+            assertThat(message).doesNotContain("com.cycle.app")
+            assertThat(message).doesNotContain("secret")
+        } finally {
+            AppLog.install(LogSink { _, _, _, _ -> })
+        }
     }
 }

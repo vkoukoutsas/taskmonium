@@ -155,7 +155,8 @@ internal class LocalDiagnosticsRepository @Inject constructor(
     private fun readExits(): List<ProcessExit> = runCatching {
         val manager = context.getSystemService(ActivityManager::class.java)
         manager.getHistoricalProcessExitReasons(context.packageName, 0, MAX_EXITS).map { info ->
-            ProcessExit(info.timestamp, exitReason(info.reason), info.description?.take(MAX_DESCRIPTION))
+            // REV-15: never keep ApplicationExitInfo.description, which can contain raw exception messages.
+            ProcessExit(info.timestamp, exitReason(info.reason), description = null)
         }
     }.getOrDefault(emptyList())
 
@@ -163,7 +164,6 @@ internal class LocalDiagnosticsRepository @Inject constructor(
         const val ENTRY = "@@crash "
         const val MAX_CRASHES = 5
         const val MAX_EXITS = 10
-        const val MAX_DESCRIPTION = 160
     }
 }
 

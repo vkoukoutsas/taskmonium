@@ -50,4 +50,22 @@ class FitnessPortabilityTest {
     fun `another phone's fitness is not imported`() {
         assertThat(ImportBatch().withFitness(tables, fromThisPhone = false, syncedAtMs = 500)).isEqualTo(ImportBatch())
     }
+
+    @Test
+    fun `REV-15 fitnessTables excludes soft-deleted sessions and their values`() {
+        val deleted = session.copy(hcId = "deleted", deletedInHcMs = 123L)
+        val filtered = fitnessTables(
+            hours = listOf(FitnessHourEntity("steps", 0, 100.0, 9)),
+            sessions = listOf(session, deleted),
+            values = listOf(
+                ActivitySessionValueEntity("a", "steps", 12.0),
+                ActivitySessionValueEntity("deleted", "steps", 99.0),
+            ),
+            hidden = listOf(HiddenActivitySessionEntity("deleted", 77)),
+        )
+
+        assertThat(filtered.sessions.map { it.hcId }).containsExactly("a")
+        assertThat(filtered.values.map { it.hcId }).containsExactly("a")
+        assertThat(filtered.hours).hasSize(1)
+    }
 }

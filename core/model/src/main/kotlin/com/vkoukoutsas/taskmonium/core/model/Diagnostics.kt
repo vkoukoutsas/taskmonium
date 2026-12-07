@@ -17,8 +17,11 @@ data class WorkerStatus(
     val lastError: String? = null,
 )
 
-/** Why Android ended the app's process (`ApplicationExitInfo`), for crashes, ANRs and kills. */
-data class ProcessExit(val timeMillis: Long, val reason: String, val description: String?)
+/**
+ * Why Android ended the app's process (`ApplicationExitInfo`), for crashes, ANRs and kills.
+ * [description] is retained only for compatibility and is never shared (REV-15).
+ */
+data class ProcessExit(val timeMillis: Long, val reason: String, val description: String? = null)
 
 /** A crash recorded by the app itself. [trace] has class names and code lines only, no messages or user data. */
 data class CrashRecord(val timeMillis: Long, val thread: String, val trace: String)
@@ -63,7 +66,7 @@ fun DiagnosticsReport.toShareText(zone: ZoneId = ZoneId.systemDefault()): String
     appendLine()
     appendLine("Process exits (Android)")
     if (exits.isEmpty()) appendLine("  none recorded")
-    exits.forEach { appendLine("  ${time(it.timeMillis)} ${it.reason}" + (it.description?.let { d -> ": $d" } ?: "")) }
+    exits.forEach { appendLine("  ${time(it.timeMillis)} ${it.reason}") }
     appendLine()
     appendLine("Crashes")
     if (crashes.isEmpty()) appendLine("  none recorded")

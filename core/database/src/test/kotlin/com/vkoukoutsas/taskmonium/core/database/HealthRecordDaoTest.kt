@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.ExerciseSegmentEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import kotlinx.coroutines.flow.first
@@ -146,6 +147,7 @@ class HealthRecordDaoTest {
         val fitness = db.fitnessDao()
         fitness.upsertHours(listOf(FitnessHourEntity("steps", 0, 10.0, 0)))
         fitness.upsertSessions(listOf(session("ride")))
+        fitness.hide(HiddenActivitySessionEntity("ride", hiddenAtMs = 50L))
         dao.replaceExerciseDetails(listOf("ride"), listOf(ExerciseSegmentEntity("ride", 0, 10, 1, 0)), emptyList())
         dao.replaceRoute("ride", listOf(point("ride", 1)))
         dao.upsertRecordsWithValues(listOf(record("bp", 10)), listOf(value("bp", "systolic", 120.0)))
@@ -155,6 +157,7 @@ class HealthRecordDaoTest {
 
         assertThat(fitness.hourCount()).isEqualTo(0)
         assertThat(fitness.sessionCount()).isEqualTo(0)
+        assertThat(fitness.allHidden()).isEmpty()
         assertThat(dao.recordCount("blood_pressure")).isEqualTo(0)
         assertThat(dao.valuesOf(listOf("bp"))).isEmpty()
         assertThat(dao.sleepCount()).isEqualTo(0)

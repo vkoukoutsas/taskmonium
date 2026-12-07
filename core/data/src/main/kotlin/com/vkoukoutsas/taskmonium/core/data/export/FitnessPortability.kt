@@ -10,18 +10,24 @@ import com.vkoukoutsas.taskmonium.core.portability.ActivityValueRow
 import com.vkoukoutsas.taskmonium.core.portability.FitnessHourRow
 import com.vkoukoutsas.taskmonium.core.portability.FitnessTables
 
-/** FIT-16 (A-FIT-16): the stored fitness rows as export rows; a hidden session carries when it was hidden. */
+/**
+ * FIT-16 (A-FIT-16): the stored fitness rows as export rows; a hidden session carries when it was hidden.
+ * REV-15: sessions deleted in Health Connect (`deletedInHcMs != null`) and their values are excluded.
+ */
 internal fun fitnessTables(
     hours: List<FitnessHourEntity>,
     sessions: List<ActivitySessionEntity>,
     values: List<ActivitySessionValueEntity>,
     hidden: List<HiddenActivitySessionEntity>,
 ): FitnessTables {
+    val activeSessions = sessions.filter { it.deletedInHcMs == null }
+    val activeIds = activeSessions.mapTo(HashSet()) { it.hcId }
     val hiddenAt = hidden.associate { it.hcId to it.hiddenAtMs }
     return FitnessTables(
         hours = hours.map { FitnessHourRow(it.metric, it.startMs, it.value) },
-        sessions = sessions.map { it.toRow(hiddenAt[it.hcId]) },
-        values = values.map { ActivityValueRow(it.sessionId, it.metric, it.value) },
+        sessions = activeSessions.map { it.toRow(hiddenAt[it.hcId]) },
+        values = values.filter { it.sessionId in activeIds }
+            .map { ActivityValueRow(it.sessionId, it.metric, it.value) },
     )
 }
 

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.di.SecureDeleteCallback
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
@@ -15,6 +16,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.File
 
 /** FIT-03 on Room (Robolectric's SQLite): upserts never duplicate, ranges are half-open, values ride along. */
 @RunWith(AndroidJUnit4::class)
@@ -107,6 +109,61 @@ class FitnessDaoTest {
             emptyList(),
         )
         assertThat(dao.latestSessionEnd()).isEqualTo(30 * HOUR)
+    }
+
+    @Test
+    fun `REV-15 deleteAll clears hidden_activity_sessions and truncates WAL`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "fitness-delete-all-test.db"
+        context.deleteDatabase(dbName)
+        val fileDb = Room.databaseBuilder(context, TaskmoniumDatabase::class.java, dbName)
+            .addCallback(SecureDeleteCallback)
+            .build()
+        try {
+            val fileDao = fileDb.fitnessDao()
+            val sentinel = "secret-fitness-session-title"
+            fileDao.upsertSessionsWithValues(
+                listOf(session("ride", start = 0, end = HOUR).copy(title = sentinel)),
+                listOf(ActivitySessionValueEntity("ride", "steps", 500.0)),
+            )
+            fileDao.hide(HiddenActivitySessionEntity("ride", hiddenAtMs = 42L))
+            assertThat(fileDao.allHidden()).hasSize(1)
+            assertThat(fileDao.observeIsHidden("ride").first()).isTrue()
+
+            fileDao.deleteAll()
+
+            assertThat(fileDao.allHidden()).isEmpty()
+            assertThat(fileDao.observeIsHidden("ride").first()).isFalse()
+            assertThat(fileDao.sessionCount()).isEqualTo(0)
+
+            // Re-importing the same session ID must not inherit the cleared hidden marker.
+            fileDao.upsertSessionsWithValues(listOf(session("ride", start = 0, end = HOUR)), emptyList())
+            assertThat(fileDao.observeSessionsInRange(0, 2 * HOUR).first().map { it.session.hcId })
+                .containsExactly("ride")
+
+            // Wipe again and verify WAL is truncated and sentinel bytes are overwritten.
+            fileDao.deleteAll()
+            val dbFile = context.getDatabasePath(dbName)
+            val walFile = File(dbFile.path + "-wal")
+            assertThat(walFile.exists() && walFile.length() > 0L).isFalse()
+            fileDb.close()
+            val needle = sentinel.toByteArray(Charsets.UTF_8)
+            assertThat(containsBytes(dbFile.readBytes(), needle)).isFalse()
+        } finally {
+            fileDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    private fun containsBytes(haystack: ByteArray, needle: ByteArray): Boolean {
+        if (needle.isEmpty() || haystack.size < needle.size) return false
+        outer@ for (i in 0..(haystack.size - needle.size)) {
+            for (j in needle.indices) {
+                if (haystack[i + j] != needle[j]) continue@outer
+            }
+            return true
+        }
+        return false
     }
 
     private fun hour(index: Long, steps: Double, synced: Long = 1) =

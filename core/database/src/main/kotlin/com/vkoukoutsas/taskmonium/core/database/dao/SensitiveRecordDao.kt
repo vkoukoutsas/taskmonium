@@ -3,8 +3,11 @@ package com.vkoukoutsas.taskmonium.core.database.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.vkoukoutsas.taskmonium.core.database.entity.SensitiveRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SensitiveRecordValueEntity
 import kotlinx.coroutines.flow.Flow
@@ -79,10 +82,24 @@ interface SensitiveRecordDao {
     @Query("DELETE FROM sensitive_records")
     suspend fun deleteAllRecords()
 
-    /** Delete fitness data (PROD-12 B) covers this database too. */
     @Transaction
-    suspend fun deleteAll() {
+    suspend fun deleteAllRows() {
         deleteAllValues()
         deleteAllRecords()
+    }
+
+    @RawQuery
+    suspend fun pragma(query: SupportSQLiteQuery): Int
+
+    /**
+     * DNT-05 / REV-15: copy the write-ahead log into the database file and truncate it, so erased rows do not linger
+     * in the log (secure_delete overwrites them in the file). Returns 1 when a reader kept it busy.
+     */
+    suspend fun checkpointLog(): Int = pragma(SimpleSQLiteQuery("PRAGMA wal_checkpoint(TRUNCATE)"))
+
+    /** Delete fitness data (PROD-12 B) covers this database too, followed by a WAL checkpoint (REV-15). */
+    suspend fun deleteAll() {
+        deleteAllRows()
+        checkpointLog()
     }
 }

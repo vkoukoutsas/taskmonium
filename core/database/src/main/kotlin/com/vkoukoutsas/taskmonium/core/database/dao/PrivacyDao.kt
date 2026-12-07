@@ -89,6 +89,7 @@ interface PrivacyDao {
     suspend fun removeDetail(packageName: String) {
         deleteSessions(packageName)
         deleteAppRuleResults(packageName)
+        deleteAppAchievements(packageName)
         pauseCombinedUsingApp(packageName)
         deleteAppRules(packageName)
         deleteApp(packageName)
@@ -123,6 +124,12 @@ interface PrivacyDao {
             "(SELECT uid FROM usage_rules WHERE target_type = 'APP' AND target_package = :packageName)",
     )
     suspend fun deleteAppRuleResults(packageName: String)
+
+    @Query(
+        "DELETE FROM achievements WHERE rule_uid IN " +
+            "(SELECT uid FROM usage_rules WHERE target_type = 'APP' AND target_package = :packageName)",
+    )
+    suspend fun deleteAppAchievements(packageName: String)
 
     /** CMB-03: a combined goal that used one of the app's goals as a part is paused, as when the part is deleted. */
     @Query(

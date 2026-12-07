@@ -5,8 +5,11 @@ import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
@@ -88,20 +91,35 @@ interface FitnessDao {
     }
 
     /**
-     * PROD-12 B: Settings › Fitness › Delete fitness data. Every table filled from Health Connect (hours, sessions and
-     * their values, segments, laps and routes; records and their values; sleep and its stages, HCD-01), in one
-     * transaction. Children go first, so this doesn't depend on foreign-key cascades. Usage history, goals and custom
-     * goal entries are other tables and stay.
+     * PROD-12 B: Settings › Fitness › Delete fitness data. Every table filled from Health Connect (hours, sessions,
+     * values, segments, laps, routes; records and values; sleep and stages, HCD-01; hidden-session markers, FIT-19),
+     * in one transaction, followed by a WAL checkpoint (REV-15). Children go first, so this doesn't depend on
+     * foreign-key cascades. Usage history, goals and custom goal entries are other tables and stay.
      */
-    @Transaction
     suspend fun deleteAll() {
+        deleteAllRows()
+        checkpointLog()
+    }
+
+    @Transaction
+    suspend fun deleteAllRows() {
         deleteSessionValues()
         deleteSessionDetails()
+        deleteHiddenSessions()
         deleteSessions()
         deleteHours()
         deleteHealthRecords()
         deleteSleep()
     }
+
+    @RawQuery
+    suspend fun pragma(query: SupportSQLiteQuery): Int
+
+    /**
+     * DNT-05 / REV-15: copy the write-ahead log into the database file and truncate it, so erased fitness rows do not
+     * linger in the log (secure_delete overwrites them in the file). Returns 1 when a reader kept it busy.
+     */
+    suspend fun checkpointLog(): Int = pragma(SimpleSQLiteQuery("PRAGMA wal_checkpoint(TRUNCATE)"))
 
     /** The schema-v7 children of sessions: segments, laps, route points. */
     suspend fun deleteSessionDetails() {
@@ -143,6 +161,9 @@ interface FitnessDao {
 
     @Query("DELETE FROM activity_session_values")
     suspend fun deleteSessionValues()
+
+    @Query("DELETE FROM hidden_activity_sessions")
+    suspend fun deleteHiddenSessions()
 
     @Query("DELETE FROM activity_sessions")
     suspend fun deleteSessions()

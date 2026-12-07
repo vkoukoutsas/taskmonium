@@ -382,8 +382,9 @@ of Health Connect, which stays the source: after a reinstall, re-importing from 
   source_package,recording_method,active_ms,last_modified_ms,notes,device_type,has_route,planned_session_id,
   deleted_in_hc_ms,hidden_at_ms`, sorted by start. `hc_id` is the Health Connect record id (unique); `hc_type` the raw
   Health Connect exercise type and `activity` Taskmonium's key (`walking`, `hiking`, `biking`, `biking_stationary`);
-  `has_route` is `1` or `0`; `deleted_in_hc_ms` is set when the record was deleted in Health Connect (the row is kept
-  and hidden); `hidden_at_ms` when the user hid it from totals and goals (FIT-19). Empty means null.
+  `has_route` is `1` or `0`; `deleted_in_hc_ms` was set in older exports when a record had been deleted in Health
+  Connect (since REV-15, soft-deleted Health Connect rows `deleted_in_hc_ms != null` are excluded from exports);
+  `hidden_at_ms` when the user hid it from totals and goals (FIT-19). Empty means null.
 - `activity_session_values.csv`: `hc_id,metric,value`; every `hc_id` is in `activity_sessions.csv`.
 
 Import adds them only when the file was made on **this phone** (the tables have no device, so another phone's steps
@@ -392,7 +393,9 @@ synced; a hidden mark is added.
 
 ## Health records and sleep (HCD-16, additive in version 1)
 
-Written only when the phone has such data, like the fitness files; empty means null.
+Written only when the phone has such data, like the fitness files; empty means null. Rows soft-deleted in Health Connect
+(`deleted_in_hc_ms != null`) and their child values/stages are excluded from exports (since REV-15; the
+`deleted_in_hc_ms` column remains for older exports).
 
 - `health_records.csv`: `hc_id,record_type,start_ms,end_ms,start_zone_offset_s,end_zone_offset_s,source_package,
   recording_method,device_type,title,notes,payload,last_modified_ms,deleted_in_hc_ms`, sorted by start. `hc_id` is

@@ -260,7 +260,9 @@ internal class HealthConnectDataSource internal constructor(
             if (e.isRateLimit()) {
                 HealthRead.RateLimited
             } else {
-                AppLog.w(TAG, "Health Connect read failed: $what", e)
+                // REV-15: release builds log warnings to logcat; log class names only, never raw Throwable messages.
+                val context = if (what.isNotEmpty()) " ($what)" else ""
+                AppLog.w(TAG, "Health Connect read failed$context: ${errorSummary(e)}")
                 HealthRead.Failed(e)
             }
         }
@@ -275,6 +277,12 @@ internal class HealthConnectDataSource internal constructor(
         const val MAX_CHANGE_PAGES = 20
         const val ANDROID_14 = 34
         const val ANDROID_13 = 33
+        const val MAX_LOG_CAUSES = 4
+
+        fun errorSummary(error: Throwable): String =
+            generateSequence(error) { it.cause.takeIf { cause -> cause !== it } }
+                .take(MAX_LOG_CAUSES)
+                .joinToString(" <- ") { it.javaClass.name }
 
         fun between(fromMillis: Long, toMillis: Long): TimeRangeFilter =
             TimeRangeFilter.between(Instant.ofEpochMilli(fromMillis), Instant.ofEpochMilli(toMillis))

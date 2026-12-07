@@ -11,29 +11,40 @@ import com.vkoukoutsas.taskmonium.core.portability.HealthValueRow
 import com.vkoukoutsas.taskmonium.core.portability.SleepSessionExportRow
 import com.vkoukoutsas.taskmonium.core.portability.SleepStageRow
 
-/** HCD-16 (A-HCD-16): stored health records and sleep as export rows. */
+/**
+ * HCD-16 (A-HCD-16): stored health records and sleep as export rows.
+ * REV-15: rows deleted in Health Connect (`deletedInHcMs != null`) and their values/stages are excluded.
+ */
 internal fun healthTables(
     records: List<HealthRecordEntity>,
     values: List<HealthRecordValueEntity>,
     sleep: List<SleepSessionEntity>,
     stages: List<SleepStageEntity>,
-) = HealthTables(
-    records = records.map {
-        HealthRecordExportRow(
-            it.hcId, it.recordType, it.startMs, it.endMs, it.startZoneOffsetSeconds, it.endZoneOffsetSeconds,
-            it.sourcePackage, it.recordingMethod, it.deviceType, it.title, it.notes, it.payload, it.lastModifiedMs,
-            it.deletedInHcMs,
-        )
-    },
-    values = values.map { HealthValueRow(it.recordId, it.field, it.numValue, it.textValue) },
-    sleep = sleep.map {
-        SleepSessionExportRow(
-            it.hcId, it.startMs, it.endMs, it.startZoneOffsetSeconds, it.endZoneOffsetSeconds, it.title, it.notes,
-            it.sourcePackage, it.recordingMethod, it.deviceType, it.lastModifiedMs, it.deletedInHcMs,
-        )
-    },
-    stages = stages.map { SleepStageRow(it.sessionId, it.startMs, it.endMs, it.stage) },
-)
+): HealthTables {
+    val activeRecords = records.filter { it.deletedInHcMs == null }
+    val activeRecordIds = activeRecords.mapTo(HashSet()) { it.hcId }
+    val activeSleep = sleep.filter { it.deletedInHcMs == null }
+    val activeSleepIds = activeSleep.mapTo(HashSet()) { it.hcId }
+    return HealthTables(
+        records = activeRecords.map {
+            HealthRecordExportRow(
+                it.hcId, it.recordType, it.startMs, it.endMs, it.startZoneOffsetSeconds, it.endZoneOffsetSeconds,
+                it.sourcePackage, it.recordingMethod, it.deviceType, it.title, it.notes, it.payload, it.lastModifiedMs,
+                it.deletedInHcMs,
+            )
+        },
+        values = values.filter { it.recordId in activeRecordIds }
+            .map { HealthValueRow(it.recordId, it.field, it.numValue, it.textValue) },
+        sleep = activeSleep.map {
+            SleepSessionExportRow(
+                it.hcId, it.startMs, it.endMs, it.startZoneOffsetSeconds, it.endZoneOffsetSeconds, it.title, it.notes,
+                it.sourcePackage, it.recordingMethod, it.deviceType, it.lastModifiedMs, it.deletedInHcMs,
+            )
+        },
+        stages = stages.filter { it.sessionId in activeSleepIds }
+            .map { SleepStageRow(it.sessionId, it.startMs, it.endMs, it.stage) },
+    )
+}
 
 /** HCD-16 (A-HCD-16): like fitness (FIT-16), only from this phone's own archive; [syncedAtMs] marks them restored. */
 internal fun ImportBatch.withHealth(tables: HealthTables, fromThisPhone: Boolean, syncedAtMs: Long): ImportBatch {

@@ -49,6 +49,7 @@ internal class LocalPolicies(policies: List<TrackingPolicyEntity>) {
             sessions = archive.sessions.filter(::allowsSession),
             goalEntries = archive.goalEntries.filter { it.ruleUid !in dropped },
             ruleResults = archive.ruleResults.filter { it.ruleUid !in dropped },
+            achievements = archive.achievements.filter { it.ruleUid == null || it.ruleUid !in dropped },
             goalGroups = archive.goalGroups.map { it.copy(ruleUids = it.ruleUids - dropped) },
             untrackedDaily = archive.untrackedDaily.filter { allowsTotals(it.packageName) },
         )
