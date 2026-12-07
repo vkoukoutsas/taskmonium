@@ -10,8 +10,8 @@
 #   Kotlin 2.4.21 + KSP 2.3.14 (latest; KSP2 is versioned independently of Kotlin)
 # Bumping one of these usually means checking the other two (and the Android Studio version).
 agp = "9.5.3"                      # AGP 9 has BUILT-IN Kotlin: no org.jetbrains.kotlin.android plugin
-kotlin = "2.4.21"
-ksp = "2.3.14"                     # KSP2: versioned independently of Kotlin since 2.3.0
+kotlin = "2.5.0"
+ksp = "2.3.15"                     # KSP2: versioned independently of Kotlin since 2.3.0
 # SDK levels (ADR-0011)
 compileSdk = "37"                  # Android 17 - the latest stable platform (Nov 2026)
 compileSdkMinor = "2"              # -> compile against 37.2 (platforms;android-37.2); Compose 1.13 needs >= 37.1
