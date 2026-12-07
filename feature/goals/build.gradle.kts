@@ -8,4 +8,5 @@ android {
 
 dependencies {
     implementation(libs.androidx.activity.compose) // notification permission request (GOAL-06)
+    testImplementation(libs.robolectric) // REV-02: notification permission per API level
 }

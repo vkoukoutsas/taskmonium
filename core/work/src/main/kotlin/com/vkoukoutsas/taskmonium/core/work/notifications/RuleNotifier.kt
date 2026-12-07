@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -28,8 +29,15 @@ import javax.inject.Inject
 class RuleNotifier @Inject constructor(@ApplicationContext private val context: Context) {
 
     /** Notifications allowed: the runtime permission (Android 13+) and the app's notification switch. */
-    fun canPost(): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun canPost(): Boolean = hasPostPermission() && NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /** REV-02: POST_NOTIFICATIONS is a runtime permission only from Android 13; on 12/12L it is always granted. */
+    private fun hasPostPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
 
     fun ensureChannels() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

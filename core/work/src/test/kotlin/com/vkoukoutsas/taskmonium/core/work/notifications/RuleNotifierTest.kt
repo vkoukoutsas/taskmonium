@@ -32,6 +32,40 @@ class RuleNotifierTest {
     }
 
     @Test
+    @Config(sdk = [33])
+    fun `on Android 13 the runtime permission is checked`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertThat(notifier.canPost()).isFalse()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertThat(notifier.canPost()).isTrue()
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `on Android 12 notifications post without the runtime permission`() = assertPostsWithoutRuntimePermission()
+
+    @Test
+    @Config(sdk = [32])
+    fun `on Android 12L notifications post without the runtime permission`() = assertPostsWithoutRuntimePermission()
+
+    @Test
+    @Config(sdk = [31])
+    fun `on Android 12 the app notification switch still applies`() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        assertThat(notifier.canPost()).isFalse()
+        assertThat(notifier.post(listOf(limit(11)))).isEmpty()
+    }
+
+    /** REV-02: before Android 13 the permission is install-time; a denied runtime check must not matter. */
+    private fun assertPostsWithoutRuntimePermission() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertThat(notifier.canPost()).isTrue()
+        val sent = listOf(limit(10))
+        assertThat(notifier.post(sent)).isEqualTo(sent)
+        assertThat(shadowOf(manager).allNotifications).hasSize(1)
+    }
+
+    @Test
     fun `each area posts on its own channel`() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val sent = listOf(
