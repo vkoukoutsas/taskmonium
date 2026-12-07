@@ -14,6 +14,7 @@ import androidx.room.PrimaryKey
  *  - target_type FITNESS  -> metric + optional target_activity (schema v4, FIT-12)
  *  - target_type CUSTOM   -> custom_kind, custom_unit, custom_step, icon; name in target_label (schema v5, CUS-02);
  *    period_type ONCE uses period_start and an optional period_end (the due day)
+ *  - target_type COMBINED -> its parts in `rule_parts` (schema v10, CMB-01); amount is always 100 (percent)
  * active_days_mask: bit 0 = Monday ... bit 6 = Sunday (java.time.DayOfWeek.ordinal).
  * The ON DELETE SET NULL is a safety net: CategoryDao.deleteWithRules disables or deletes the rules first, in the same
  * transaction, so no enabled rule is ever left without a target.
@@ -66,4 +67,6 @@ data class UsageRuleEntity(
     @ColumnInfo(name = "reminder_minute") val reminderMinute: Int? = null,
     /** Epoch millis when archived; NULL = active. */
     @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
+    /** Schema v10 (CMB-01): made inside a combined goal; no tile or reminder of its own, deleted with it. */
+    @ColumnInfo(name = "part_only", defaultValue = "0") val partOnly: Boolean = false,
 )

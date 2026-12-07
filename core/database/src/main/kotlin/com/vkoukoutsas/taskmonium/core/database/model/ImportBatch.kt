@@ -5,6 +5,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 
@@ -37,6 +38,8 @@ data class ImportBatch(
     val appHidden: List<Pair<String, Boolean>> = emptyList(),
     val rules: List<ImportedRule> = emptyList(),
     val goalEntries: List<GoalEntryEntity> = emptyList(),
+    /** CMB-06: the parts of new combined goals; a link is written only when both goals exist after the import. */
+    val ruleParts: List<RulePartEntity> = emptyList(),
 )
 
 /** What [ImportDao.apply] actually wrote. */

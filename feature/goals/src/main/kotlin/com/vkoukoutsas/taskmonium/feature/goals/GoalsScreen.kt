@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -41,12 +43,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -96,6 +100,9 @@ internal fun GoalsScreen(
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
     onUseTemplate: (GoalTemplate) -> Unit = {},
+    onEditCombined: (Long) -> Unit = {},
+    /** C9: opened from a combined goal's notification: start on the Combined tab. */
+    openCombined: Boolean = false,
     editorMessages: SavedStateHandle? = null,
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
@@ -104,6 +111,7 @@ internal fun GoalsScreen(
     val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     EditorMessageEffect(editorMessages, snackbar)
+    LaunchedEffect(openCombined) { if (openCombined) viewModel.onEvent(GoalsEvent.SelectTab(GoalsTab.COMBINED)) }
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(GoalsEvent.Resumed)
         onPauseOrDispose { }
@@ -119,7 +127,7 @@ internal fun GoalsScreen(
     GoalsContent(
         uiState,
         viewModel::onEvent,
-        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness, onUseTemplate),
+        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness, onUseTemplate, onEditCombined),
         notifications = rememberNotificationPermission(notificationsAskedBefore) {
             viewModel.onEvent(GoalsEvent.NotificationPermissionAsked)
         },
@@ -136,7 +144,12 @@ internal data class GoalsActions(
     val onOpenFitness: () -> Unit,
     /** UX-32: an example from the empty state opens the editor prefilled. */
     val onUseTemplate: (GoalTemplate) -> Unit = {},
-)
+    /** CMB-05: a combined goal opens its own editor. */
+    val onEditCombined: (Long) -> Unit = {},
+) {
+    /** The editor of [rule]: the combined editor for a combined goal. */
+    fun edit(rule: UsageRule) = if (rule.target is RuleTarget.Combined) onEditCombined(rule.id) else onEditRule(rule.id)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,6 +166,7 @@ internal fun GoalsContent(
     val success = uiState as? GoalsUiState.Success
     val reordering = success?.reordering == true
     val archivedShown = success?.showsArchived == true
+    val combinedTab = success?.tab == GoalsTab.COMBINED
     var adding by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = reordering) { onEvent(GoalsEvent.SetReordering(false)) }
     BackHandler(enabled = archivedShown) { onEvent(GoalsEvent.ShowArchived(false)) }
@@ -162,33 +176,37 @@ internal fun GoalsContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                scrollBehavior = scrollBehavior,
-                title = {
-                    Text(
-                        when {
-                            reordering -> "Order"
-                            archivedShown -> "Archived goals"
-                            else -> "Goals"
-                        },
-                    )
-                },
-                navigationIcon = {
-                    if (archivedShown) {
-                        IconButton(onClick = { onEvent(GoalsEvent.ShowArchived(false)) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Column {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    title = {
+                        Text(
+                            when {
+                                reordering -> "Order"
+                                archivedShown -> "Archived goals"
+                                else -> "Goals"
+                            },
+                        )
+                    },
+                    navigationIcon = {
+                        if (archivedShown) {
+                            IconButton(onClick = { onEvent(GoalsEvent.ShowArchived(false)) }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
                         }
-                    }
-                },
-                actions = { TopBarActions(success, onEvent) },
-            )
+                    },
+                    actions = { TopBarActions(success, onEvent, actions) },
+                )
+                if (success != null && !reordering && !archivedShown) GoalsTabs(success.tab, onEvent)
+            }
         },
         floatingActionButton = {
             // UX-32: always here, also when empty, so the main action never moves. UX-10 A: it opens
             // the sheet of blank goals and examples.
             if (success != null && !reordering && !archivedShown) {
                 ExtendedFloatingActionButton(
-                    onClick = { adding = true },
+                    // C9: on the Combined tab "Add" combines two goals.
+                    onClick = { if (combinedTab) actions.onAddRule(TrackingDomain.COMBINED) else adding = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("Add") },
                 )
@@ -202,6 +220,9 @@ internal fun GoalsContent(
 
             is GoalsUiState.Success -> when {
                 uiState.showsArchived -> ArchivedList(uiState.archived, onEvent, actions, Modifier.padding(padding))
+
+                uiState.items.isEmpty() && uiState.completed.isEmpty() && uiState.tab == GoalsTab.COMBINED ->
+                    EmptyCombined(Modifier.padding(padding))
 
                 uiState.items.isEmpty() && uiState.completed.isEmpty() ->
                     EmptyGoals(uiState, actions, Modifier.padding(padding))
@@ -241,9 +262,36 @@ internal fun GoalsContent(
     }
 }
 
+/** C9: "Goals" and "Combined". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GoalsTabs(selected: GoalsTab, onEvent: (GoalsEvent) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+        GoalsTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == selected,
+                onClick = { onEvent(GoalsEvent.SelectTab(tab)) },
+                text = { Text(if (tab == GoalsTab.GOALS) "Goals" else "Combined") },
+            )
+        }
+    }
+}
+
+/** C9: the Combined tab without combined goals. */
+@Composable
+private fun EmptyCombined(modifier: Modifier) {
+    EmptyState(
+        icon = Icons.AutoMirrored.Outlined.AltRoute,
+        title = "No combined goals yet",
+        body = "Combine two goals so that either one counts, like “5,000 steps or a ride today”. " +
+            "Tap Add to choose them.",
+        modifier = modifier,
+    )
+}
+
 /** Reorder, and ⋮ with the archived goals (CUS-10). */
 @Composable
-private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) -> Unit) {
+private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) -> Unit, actions: GoalsActions) {
     var menu by remember { mutableStateOf(false) }
     when {
         state == null || state.showsArchived -> Unit
@@ -261,6 +309,13 @@ private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) ->
                     Icon(Icons.Filled.MoreVert, contentDescription = "More options")
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Combine two goals") },
+                        onClick = {
+                            menu = false
+                            actions.onAddRule(TrackingDomain.COMBINED)
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("Archived goals (${state.archived.size})") },
                         onClick = {
@@ -326,7 +381,7 @@ private fun RuleList(
             if (item.domain == TrackingDomain.CUSTOM) {
                 onEvent(GoalsEvent.ShowLogSheet(item.rule.id))
             } else {
-                actions.onEditRule(item.rule.id)
+                actions.edit(item.rule)
             }
         },
         onQuickLog = { onEvent(GoalsEvent.QuickLog(it)) },
@@ -447,16 +502,18 @@ private fun ArchivedList(
         items(archived, key = { it.id }) { rule ->
             ListItem(
                 leadingContent = { RuleTargetIcon(null, null, false, rule.target) },
-                content = { Text(rule.customName) },
+                content = { Text(if (rule.target is RuleTarget.Combined) combinedName(rule) else rule.customName) },
                 supportingContent = { Text(ruleAmountText(rule)) },
                 trailingContent = {
                     TextButton(onClick = { onEvent(GoalsEvent.Restore(rule.id)) }) { Text("Restore") }
                 },
-                modifier = Modifier.animateItem().clickable { actions.onEditRule(rule.id) },
+                modifier = Modifier.animateItem().clickable { actions.edit(rule) },
             )
         }
     }
 }
+
+private fun combinedName(rule: UsageRule): String = rule.targetLabel?.takeIf { it.isNotBlank() } ?: "Combined goal"
 
 private fun LazyListScope.screenTimeBanners(
     state: GoalsUiState.Success,

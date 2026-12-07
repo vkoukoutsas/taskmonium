@@ -85,7 +85,7 @@ class EvaluateUsageRulesUseCase @Inject constructor(
 
             RuleTarget.TotalScreenTime -> apps.sumOf { it.foregroundMillis }
 
-            RuleTarget.NoTarget, is RuleTarget.Fitness, is RuleTarget.Custom -> 0
+            RuleTarget.NoTarget, is RuleTarget.Fitness, is RuleTarget.Custom, is RuleTarget.Combined -> 0
         }
 
         /**

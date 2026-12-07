@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -63,6 +64,7 @@ private val TrackingDomain.areaName: String
         TrackingDomain.SCREEN_TIME -> "Screen time"
         TrackingDomain.FITNESS -> "Fitness"
         TrackingDomain.CUSTOM -> "Personal"
+        TrackingDomain.COMBINED -> "Combined"
     }
 
 private val TrackingDomain.blankLabel: String
@@ -70,6 +72,7 @@ private val TrackingDomain.blankLabel: String
         TrackingDomain.SCREEN_TIME -> "Your own screen time goal"
         TrackingDomain.FITNESS -> "Your own fitness goal"
         TrackingDomain.CUSTOM -> "Your own personal goal"
+        TrackingDomain.COMBINED -> "Combine two goals"
     }
 
 private val TrackingDomain.icon: ImageVector
@@ -77,4 +80,5 @@ private val TrackingDomain.icon: ImageVector
         TrackingDomain.SCREEN_TIME -> Icons.Outlined.PhoneAndroid
         TrackingDomain.FITNESS -> Icons.AutoMirrored.Outlined.DirectionsWalk
         TrackingDomain.CUSTOM -> Icons.Outlined.TaskAlt
+        TrackingDomain.COMBINED -> Icons.AutoMirrored.Outlined.AltRoute
     }

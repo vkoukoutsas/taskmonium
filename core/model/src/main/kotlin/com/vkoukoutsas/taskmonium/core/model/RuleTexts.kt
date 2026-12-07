@@ -36,6 +36,7 @@ object Amounts {
             RuleMetric.STEPS -> steps(value, locale)
             RuleMetric.ACTIVITY_SESSIONS -> sessions(value, group, locale)
             RuleMetric.CUSTOM_COUNT -> number(value, locale)
+            RuleMetric.COMBINED -> "${number(value, locale)} %"
         }
 
     /** CUS-01: "1 time", "3 times" (done / not done), "8 glasses", "12" (an amount without a unit). */

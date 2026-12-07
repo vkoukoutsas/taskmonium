@@ -27,7 +27,9 @@
     "custom": null,
     "icon": null,
     "reminderMinute": null,
-    "archivedAt": null
+    "archivedAt": null,
+    "parts": [],
+    "partOnly": false
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000003",
@@ -59,7 +61,9 @@
     "custom": null,
     "icon": null,
     "reminderMinute": null,
-    "archivedAt": "2026-12-01T10:00:00Z"
+    "archivedAt": "2026-12-01T10:00:00Z",
+    "parts": [],
+    "partOnly": false
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000004",
@@ -91,7 +95,9 @@
     "custom": null,
     "icon": null,
     "reminderMinute": 1080,
-    "archivedAt": null
+    "archivedAt": null,
+    "parts": [],
+    "partOnly": false
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000002",
@@ -127,6 +133,8 @@
     },
     "icon": "💧",
     "reminderMinute": null,
-    "archivedAt": null
+    "archivedAt": null,
+    "parts": [],
+    "partOnly": false
   }
 ]

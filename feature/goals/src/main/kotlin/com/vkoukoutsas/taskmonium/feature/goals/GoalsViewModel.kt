@@ -70,12 +70,21 @@ sealed interface GoalsUiState {
         val showsArchived: Boolean = false,
         /** CUS-07: the personal goal whose log sheet is open. */
         val logSheet: RuleProgressItem? = null,
+        /** C9: the "Goals" or the "Combined" tab. */
+        val tab: GoalsTab = GoalsTab.GOALS,
     ) : GoalsUiState {
-        /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). */
+        /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). Not Combined (C9). */
         val domains: List<TrackingDomain>
-            get() = TrackingDomain.entries.filter { it != TrackingDomain.FITNESS || fitness?.enabled == true }
+            get() = TrackingDomain.entries.filter {
+                it != TrackingDomain.COMBINED && (it != TrackingDomain.FITNESS || fitness?.enabled == true)
+            }
 
-        private val shown: List<RuleProgressItem> get() = allItems.filter { it.domain in domains }
+        /** C9: combined goals on their own tab; every other area on the Goals tab. */
+        private val shown: List<RuleProgressItem>
+            get() = when (tab) {
+                GoalsTab.GOALS -> allItems.filter { it.domain in domains }
+                GoalsTab.COMBINED -> allItems.filter { it.domain == TrackingDomain.COMBINED }
+            }
 
         /** CUS-10: one-off goals done before today: in the collapsed "Completed" group, newest first. */
         val completed: List<RuleProgressItem>
@@ -96,8 +105,13 @@ sealed interface GoalsUiState {
          */
         fun measured(domain: TrackingDomain): Boolean = when (domain) {
             TrackingDomain.SCREEN_TIME -> hasUsageAccess
+
             TrackingDomain.FITNESS -> fitness?.connected != false
+
             TrackingDomain.CUSTOM -> true
+
+            // CMB-02: each part is measured (or not) on its own; "No data yet" comes from the parts.
+            TrackingDomain.COMBINED -> true
         }
 
         /** GOAL-15: the user has put the goals in an order of their own. */
@@ -126,12 +140,23 @@ internal fun applyUserOrder(items: List<RuleProgressItem>, order: List<String>):
     return items.sortedBy { position[it.rule.uid] ?: Int.MAX_VALUE }
 }
 
+/** C9: the Goals tab's two tabs. */
+enum class GoalsTab { GOALS, COMBINED }
+
 private val INACTIVE = setOf(RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY)
 
-/** CUS-10 (D5): a one-off goal reached on an earlier day; reached today it stays in the list until tomorrow. */
-private fun RuleProgressItem.isCompletedBefore(today: LocalDate): Boolean = rule.period is RulePeriod.Once &&
-    progress.status == RuleStatus.REACHED &&
-    progress.lastEntryDay?.isBefore(today) != false
+/**
+ * CUS-10 (D5): a one-off goal reached on an earlier day; reached today it stays in the list until tomorrow.
+ * CMB-02: a dated combined goal is done once its day has passed, reached or missed.
+ */
+private fun RuleProgressItem.isCompletedBefore(today: LocalDate): Boolean {
+    val once = rule.period as? RulePeriod.Once ?: return false
+    return if (rule.target is RuleTarget.Combined) {
+        (once.due ?: once.start).isBefore(today)
+    } else {
+        progress.status == RuleStatus.REACHED && progress.lastEntryDay?.isBefore(today) != false
+    }
+}
 
 /**
  * GOAL-16: over a limit or overdue, near a limit, goals in progress, limits on track, reached goals, then not active
@@ -186,6 +211,9 @@ sealed interface GoalsEvent {
 
     /** UX-22: the system prompt for notifications was shown; remembered across restarts. */
     data object NotificationPermissionAsked : GoalsEvent
+
+    /** C9: the Goals or the Combined tab. */
+    data class SelectTab(val tab: GoalsTab) : GoalsEvent
 
     /** CUS-10: show or leave the archived goals. */
     data class ShowArchived(val show: Boolean) : GoalsEvent
@@ -242,16 +270,17 @@ class GoalsViewModel @Inject constructor(
     private val reordering = MutableStateFlow(false)
     private val showsArchived = MutableStateFlow(false)
     private val logSheetRuleId = MutableStateFlow<Long?>(null)
+    private val tab = MutableStateFlow(GoalsTab.GOALS)
     private val messageChannel = Channel<GoalsMessage>(Channel.BUFFERED)
     private var refreshing = false
 
     val messages: Flow<GoalsMessage> = messageChannel.receiveAsFlow()
 
     private val archived = ruleRepository.observeRules().map { rules ->
-        rules.filter { it.domain == TrackingDomain.CUSTOM && it.isArchived }.sortedByDescending { it.archivedAt }
+        rules.filter { it.domain in ARCHIVABLE && it.isArchived }.sortedByDescending { it.archivedAt }
     }
 
-    private val custom = combine(archived, showsArchived, logSheetRuleId, ::Triple)
+    private val custom = combine(archived, showsArchived, logSheetRuleId, tab, ::ListState)
 
     val uiState: StateFlow<GoalsUiState> = observeClock(ticks).flatMapLatest { snapshot ->
         combine(
@@ -260,7 +289,13 @@ class GoalsViewModel @Inject constructor(
             fitnessRepository.status,
             combine(ruleRepository.observeRuleOrder(), reordering, ::Pair),
             custom,
-        ) { items, (access, lastRefreshed), fitness, (order, reorder), (archivedRules, showArchived, sheetId) ->
+        ) {
+                items,
+                (access, lastRefreshed),
+                fitness,
+                (order, reorder),
+                (archivedRules, showArchived, sheetId, shownTab),
+            ->
             GoalsUiState.Success(
                 allItems = applyUserOrder(items, order),
                 order = order,
@@ -273,6 +308,7 @@ class GoalsViewModel @Inject constructor(
                 archived = archivedRules,
                 showsArchived = showArchived,
                 logSheet = sheetId?.let { id -> items.firstOrNull { it.rule.id == id } },
+                tab = shownTab,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
@@ -322,6 +358,8 @@ class GoalsViewModel @Inject constructor(
                 viewModelScope.launch { userDataRepository.setNotificationPermissionAsked() }
 
             is GoalsEvent.ShowArchived -> showsArchived.value = event.show
+
+            is GoalsEvent.SelectTab -> tab.value = event.tab
 
             is GoalsEvent.Restore -> restore(event.ruleId)
 
@@ -399,7 +437,17 @@ class GoalsViewModel @Inject constructor(
         }
     }
 
+    private data class ListState(
+        val archived: List<UsageRule>,
+        val showsArchived: Boolean,
+        val logSheet: Long?,
+        val tab: GoalsTab,
+    )
+
     companion object {
+        /** CUS-10 / CMB-05: the areas whose goals can be archived. */
+        private val ARCHIVABLE = setOf(TrackingDomain.CUSTOM, TrackingDomain.COMBINED)
+
         /** Same as the usage screen: two missed hourly runs. */
         const val STALE_AFTER_MILLIS = 2 * 60 * 60 * 1000L
     }

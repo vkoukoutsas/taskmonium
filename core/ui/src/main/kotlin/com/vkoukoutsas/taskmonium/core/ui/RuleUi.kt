@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
@@ -109,6 +110,12 @@ fun RuleTargetIcon(packageName: String?, categoryColorArgb: Long?, isMissing: Bo
             Text(emoji, fontSize = EMOJI_SIZE.sp, modifier = Modifier.clearAndSetSemantics { })
         } ?: Icon(Icons.Outlined.TaskAlt, contentDescription = null, modifier = Modifier.size(24.dp))
 
+        target is RuleTarget.Combined -> Icon(
+            Icons.AutoMirrored.Outlined.AltRoute,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+        )
+
         target is RuleTarget.Fitness -> Icon(
             fitnessIcon(target),
             contentDescription = null,
@@ -151,7 +158,8 @@ private fun RuleProgressDetails(progress: RuleProgress, measured: Boolean, statu
     val dimmed = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
     val showProgress = measured && !dimmed
     // A done / not-done goal shows only its status ("Done", "Not done yet"), no bar or "0 times of 1 time".
-    val showNumbers = showProgress && !rule.isSingleCheck
+    // CMB-05: a combined goal's numbers are its parts', shown on its tile; the row shows its status only.
+    val showNumbers = showProgress && !rule.isSingleCheck && rule.target !is RuleTarget.Combined
     val color = ruleStatusColor(progress)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(ruleAmountText(rule) + days)

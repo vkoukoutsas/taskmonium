@@ -4,15 +4,17 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.feature.goals.CombinedEditorScreen
 import com.vkoukoutsas.taskmonium.feature.goals.GoalTemplate
 import com.vkoukoutsas.taskmonium.feature.goals.GoalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.RuleEditorScreen
 import kotlinx.serialization.Serializable
 
 /**
- * The Goals tab. Since Direction B (D-5) all areas are one list, so [domain] (a TrackingDomain name, from notification
- * and widget links) is accepted but no longer changes what is shown. Kept so existing links still open the tab.
+ * The Goals tab. Since Direction B (D-5) all areas are one list; [domain] (a TrackingDomain name, from notification
+ * and widget links) opens the **Combined** tab for COMBINED (C9) and the goals list otherwise.
  */
 @Serializable
 data class GoalsRoute(val domain: String? = null)
@@ -31,6 +33,12 @@ data class RuleEditorRoute(
     val template: String? = null,
 )
 
+/** CMB-05: the combined goal editor; [ruleId] 0 = new ("Combine two goals"). */
+@Serializable
+data class CombinedEditorRoute(val ruleId: Long = 0)
+
+fun NavController.navigateToCombinedEditor(ruleId: Long = 0) = navigate(CombinedEditorRoute(ruleId))
+
 fun NavController.navigateToGoals(domain: TrackingDomain? = null, navOptions: NavOptions? = null) =
     navigate(GoalsRoute(domain?.name), navOptions)
 
@@ -48,15 +56,18 @@ fun NavGraphBuilder.goalsScreen(
     onGrantAccessClick: () -> Unit,
     onOpenFitness: () -> Unit,
     onUseTemplate: (GoalTemplate) -> Unit,
+    onEditCombined: (Long) -> Unit = {},
 ) {
     composable<GoalsRoute> { entry ->
         GoalsScreen(
             editorMessages = entry.savedStateHandle,
             onAddRule = onAddRule,
             onEditRule = onEditRule,
+            onEditCombined = onEditCombined,
             onGrantAccessClick = onGrantAccessClick,
             onOpenFitness = onOpenFitness,
             onUseTemplate = onUseTemplate,
+            openCombined = entry.toRoute<GoalsRoute>().domain == TrackingDomain.COMBINED.name,
         )
     }
 }
@@ -64,4 +75,5 @@ fun NavGraphBuilder.goalsScreen(
 /** [onClose] gets a confirmation ("Goal saved") for the previous screen, or null when closed without a change. */
 fun NavGraphBuilder.ruleEditorScreen(onClose: (message: String?) -> Unit) {
     composable<RuleEditorRoute> { RuleEditorScreen(onClose = onClose) }
+    composable<CombinedEditorRoute> { CombinedEditorScreen(onClose = onClose) }
 }

@@ -200,6 +200,37 @@ class ImportPlannerTest {
         assertThat(plan.counts.entriesSkipped).isEqualTo(1)
     }
 
+    @Test
+    fun `a new combined goal brings its links in order, a known one keeps the links it has here`() {
+        fun goal(uid: String, type: String, parts: List<String> = emptyList(), partOnly: Boolean = false) =
+            ExportedRule(
+                uid = uid,
+                target = RuleTarget(type),
+                type = "MIN_GOAL",
+                metric = if (type == "COMBINED") "COMBINED" else "STEPS",
+                amount = if (type == "COMBINED") 100 else 5000,
+                period = RulePeriod("DAY"),
+                activeDays = listOf("MON"),
+                enabled = true,
+                parts = parts,
+                partOnly = partOnly,
+            )
+        val archive = archive(
+            rules = listOf(
+                goal("steps", "FITNESS"),
+                goal("ride", "FITNESS", partOnly = true),
+                goal("either", "COMBINED", parts = listOf("steps", "ride")),
+                goal("known", "COMBINED", parts = listOf("steps", "ride")),
+            ),
+        )
+
+        val plan = ImportPlanner(archive, local(ruleUids = setOf("known")), ImportSource.OTHER_PHONE).plan()
+
+        assertThat(plan.batch.ruleParts.map { Triple(it.combinedUid, it.partUid, it.position) })
+            .containsExactly(Triple("either", "steps", 0), Triple("either", "ride", 1)).inOrder()
+        assertThat(plan.batch.rules.single { it.rule.uid == "ride" }.rule.partOnly).isTrue()
+    }
+
     private fun archive(
         source: String = OLD,
         devices: List<DeviceEntry> = listOf(DeviceEntry(OLD, "Pixel 8 Pro")),

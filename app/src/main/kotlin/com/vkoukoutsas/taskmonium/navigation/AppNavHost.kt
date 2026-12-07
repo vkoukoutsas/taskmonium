@@ -18,6 +18,7 @@ import com.vkoukoutsas.taskmonium.feature.fitness.navigation.activityDetailScree
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.fitnessScreen
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.navigateToActivityDetail
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToCombinedEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToRuleEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
@@ -98,8 +99,15 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
         )
         activityDetailScreen(onBack = navController::popBackStack)
         goalsScreen(
-            onAddRule = { domain -> navController.navigateToRuleEditor(domain = domain) },
+            onAddRule = { domain ->
+                if (domain == TrackingDomain.COMBINED) {
+                    navController.navigateToCombinedEditor()
+                } else {
+                    navController.navigateToRuleEditor(domain = domain)
+                }
+            },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+            onEditCombined = { ruleId -> navController.navigateToCombinedEditor(ruleId) },
             onGrantAccessClick = { navController.navigateToOnboarding() },
             onUseTemplate = { template -> navController.navigateToRuleEditor(template = template) },
             onOpenFitness = {

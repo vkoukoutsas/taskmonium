@@ -4,6 +4,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
@@ -88,6 +89,7 @@ internal class ImportPlanner(
             appHidden = apps.hidden,
             rules = rules.first,
             goalEntries = entries.first,
+            ruleParts = ruleParts(rules.first),
         )
         val counts = ImportCounts(
             sessionsAdded = sessions.added,
@@ -241,6 +243,14 @@ internal class ImportPlanner(
         return new.map { ImportedRule(it.toEntity(), it.target.categoryUid?.let(uidMap::get)) } to known.size
     }
 
+    /** CMB-06: the links of each new combined goal, in order; known combined goals keep the parts they have here. */
+    private fun ruleParts(added: List<ImportedRule>): List<RulePartEntity> {
+        val newUids = added.mapTo(HashSet()) { it.rule.uid }
+        return archive.rules.filter { it.uid in newUids }.flatMap { rule ->
+            rule.parts.mapIndexed { position, part -> RulePartEntity(rule.uid, part, position) }
+        }
+    }
+
     /** New log entries (of a goal this phone has or gets) and how many are skipped. */
     private fun goalEntries(): Pair<List<GoalEntryEntity>, Int> {
         val goals = local.ruleUids + archive.rules.map { it.uid }
@@ -288,6 +298,7 @@ internal fun ExportedRule.toEntity() = UsageRuleEntity(
     icon = icon,
     reminderMinute = reminderMinute,
     archivedAt = archivedAt?.let { Instant.parse(it).toEpochMilli() },
+    partOnly = partOnly,
 )
 
 private const val DAY_LETTERS = 3

@@ -5,6 +5,7 @@ package com.vkoukoutsas.taskmonium.core.data.mapping
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
@@ -53,10 +54,11 @@ internal fun Category.toEntity() = CategoryEntity(id, name, colorArgb, iconKey, 
 
 /**
  * Unknown/corrupt rows (unknown target type or rule type) map to null and are skipped rather than crashing.
- * A CATEGORY row without a category (CAT-07 draft) maps to [RuleTarget.NoTarget], and is never enabled.
+ * A CATEGORY row without a category (CAT-07 draft) maps to [RuleTarget.NoTarget], and is never enabled. A COMBINED row
+ * gets [partUids] (CMB-01); with fewer than two parts (one was deleted) it is a draft and never enabled.
  */
-internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
-    val target = toRuleTarget()
+internal fun UsageRuleEntity.toUsageRule(partUids: List<String> = emptyList()): UsageRule? {
+    val target = if (targetType == TARGET_COMBINED) RuleTarget.Combined(partUids) else toRuleTarget()
     val ruleType = RuleType.entries.firstOrNull { it.name == type }
     val period = toRulePeriod()
     if (target == null || ruleType == null || period == null) return null
@@ -67,12 +69,19 @@ internal fun UsageRuleEntity.toUsageRule(): UsageRule? {
         amount = minutesPerDay,
         period = period,
         activeDays = DayOfWeek.entries.filter { activeDaysMask and (1 shl it.ordinal) != 0 }.toSet(),
-        enabled = enabled && target != RuleTarget.NoTarget,
+        enabled = enabled && target != RuleTarget.NoTarget && (target as? RuleTarget.Combined)?.isValid(true) != false,
         uid = uid,
         targetLabel = targetLabel,
         reminderMinute = reminderMinute,
         archivedAt = archivedAt,
+        partOnly = partOnly,
     )
+}
+
+/** CMB-01: rules with their parts; [parts] are all `rule_parts` rows, in order. */
+internal fun List<UsageRuleEntity>.toUsageRules(parts: List<RulePartEntity>): List<UsageRule> {
+    val partsByCombined = parts.groupBy({ it.combinedUid }, { it.partUid })
+    return mapNotNull { it.toUsageRule(partsByCombined[it.uid].orEmpty()) }
 }
 
 private fun UsageRuleEntity.toRulePeriod(): RulePeriod? = when (periodType) {
@@ -134,6 +143,7 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         RuleTarget.NoTarget -> Triple(TARGET_CATEGORY, null, null)
         is RuleTarget.Fitness -> Triple(TARGET_FITNESS, null, null)
         is RuleTarget.Custom -> Triple(TARGET_CUSTOM, null, null)
+        is RuleTarget.Combined -> Triple(TARGET_COMBINED, null, null)
     }
     val fitness = target as? RuleTarget.Fitness
     val custom = target as? RuleTarget.Custom
@@ -173,6 +183,7 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         icon = custom?.icon?.takeIf { it.isNotBlank() },
         reminderMinute = reminderMinute,
         archivedAt = archivedAt,
+        partOnly = partOnly,
     )
 }
 
@@ -202,6 +213,7 @@ private const val TARGET_CATEGORY = "CATEGORY"
 private const val TARGET_TOTAL = "TOTAL"
 private const val TARGET_FITNESS = "FITNESS"
 private const val TARGET_CUSTOM = "CUSTOM"
+private const val TARGET_COMBINED = "COMBINED"
 private const val PERIOD_ONCE = "ONCE"
 private const val PERIOD_DAY = "DAY"
 private const val PERIOD_WEEK = "WEEK"

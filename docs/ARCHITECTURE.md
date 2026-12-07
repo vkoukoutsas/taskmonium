@@ -208,6 +208,24 @@ flowchart LR
 - Custom goals are `UsageRule`s in `TrackingDomain.CUSTOM`; progress is the sum of `goal_entries` per local day.
 - `GoalLogReceiver` handles the notification's "Done"/"+1" action: one log per reminder (token), never unchecks.
 
+## Combined goals (MG, implemented 2026-12-07)
+
+```mermaid
+flowchart LR
+    ED[feature:goals<br/>Combined tab · CombinedEditor] --> REPO[UsageRuleRepository<br/>upsertCombined] --> DB[(Room v10<br/>usage_rules · rule_parts)]
+    DB --> OBS[ObserveRuleProgressUseCase] --> ECB[EvaluateCombinedGoalsUseCase]
+    ECB -->|parts copied with the combined goal's period and weekdays| EU[EvaluateUsageRules] & EF[EvaluateFitnessRules] & EC[EvaluateCustomGoals]
+    OBS --> UI[tiles with parts] & RC[RuleNotificationPlanner<br/>one reminder, parts muted]
+```
+
+- A combined goal is a `UsageRule` with `RuleTarget.Combined(partUids)` in `TrackingDomain.COMBINED`; its parts are
+  rows of `rule_parts`, linked live by uid (C3). It is met when either part is met (C1).
+- Each part is re-evaluated by its own area's pipeline as a copy with a negative id, the combined goal's period and
+  weekdays (C8), so windows, zones and statuses match the rest of the app. Dated goals whose day has passed are
+  evaluated as of the end of that day.
+- Deleting a part pauses the combined goal (a draft with one part); deleting a combined goal deletes the `part_only`
+  goals made inside it. Assumptions: [ASSUMPTIONS.md](ASSUMPTIONS.md).
+
 ## Threading
 
 - Coroutines everywhere. Room and DataStore are main-safe. `queryEvents` runs on the injected IO dispatcher and

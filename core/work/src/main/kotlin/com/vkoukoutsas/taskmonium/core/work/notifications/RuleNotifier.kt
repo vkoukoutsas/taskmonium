@@ -103,7 +103,10 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
             .setAutoCancel(true)
             .setCategory(if (reminder) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_STATUS)
         notification.quickAction?.let { label -> builder.addAction(0, label, logAction(notification)) }
-        if (notification.domain == TrackingDomain.CUSTOM) builder.hideOnLockScreen()
+        // CMB-05: a combined goal can name a personal goal, so it is hidden the same way.
+        if (notification.domain == TrackingDomain.CUSTOM || notification.domain == TrackingDomain.COMBINED) {
+            builder.hideOnLockScreen()
+        }
         return builder.build()
     }
 

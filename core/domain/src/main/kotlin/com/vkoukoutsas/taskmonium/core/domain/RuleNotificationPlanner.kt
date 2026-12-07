@@ -60,8 +60,12 @@ data class RuleNotification(
  *  - **Custom goals** (CUS-08) remind only when the user turned it on: once a day at the chosen time (sent until an
  *    hour later) or at the shared random time. A one-off goal with a due day reminds the day before and on it, then
  *    once "overdue". "Stay under" custom goals stay silent. Each carries a "log it" action (CUS-09).
+ *  - **Combined goals** (CMB-05): one reminder at the shared random time while neither part is met ("5,000 steps or a
+ *    ride today"). C7: the reminders of goals that are parts of an enabled combined goal are muted ([mutedParts]);
+ *    limit alerts and "Goal reached" are not reminders and stay.
  * Paused rules, other weekdays and dates outside a custom window send nothing.
  */
+@Suppress("TooManyFunctions") // one function per kind of notification
 object RuleNotificationPlanner {
     val REMINDER_FROM: LocalTime = LocalTime.of(10, 30)
     val REMINDER_UNTIL: LocalTime = LocalTime.of(18, 30)
@@ -74,18 +78,37 @@ object RuleNotificationPlanner {
         now: LocalDateTime,
         sent: Set<String>,
         celebrateFitness: Boolean = false,
+        muted: Set<String> = mutedParts(items),
     ): List<RuleNotification> = items.mapNotNull { item ->
         val progress = item.progress
         when {
             progress.window == null -> null
+
+            progress.rule.domain == TrackingDomain.COMBINED -> combinedReminder(item, now, sent)
+
+            // C7: a part of an enabled combined goal reminds through the combined goal only.
+            progress.rule.uid in muted && progress.rule.type == RuleType.MIN_GOAL &&
+                progress.status != RuleStatus.REACHED -> null
+
             progress.rule.domain == TrackingDomain.CUSTOM -> customReminder(item, now, sent)
+
             progress.status == RuleStatus.REACHED -> if (celebrateFitness) celebration(item, sent) else null
+
             progress.status !in ACTIVE -> null
+
             progress.rule.type == RuleType.LIMIT -> limitNotification(item, sent)
+
             progress.rule.type == RuleType.MIN_GOAL -> reminder(item, now, sent)
+
             else -> null
         }
     }
+
+    /** C7: uids of the goals that are parts of an enabled, not archived combined goal among [items]. */
+    fun mutedParts(items: List<RuleProgressItem>): Set<String> = items
+        .filter { it.rule.enabled && !it.rule.isArchived }
+        .flatMap { (it.rule.target as? RuleTarget.Combined)?.partUids.orEmpty() }
+        .toSet()
 
     /** The day's reminder time for a rule: random, but the same on every check of that day. */
     fun reminderTime(ruleUid: String, date: LocalDate): LocalTime {
@@ -179,6 +202,18 @@ object RuleNotificationPlanner {
             "$name ${progress.rule.period.windowPhrase()}: $used of $goal" to
                 "Only $left left, ${pace(progress)}. $motivation"
         }
+    }
+
+    /** CMB-05: "5,000 steps or a ride today", with the closest part's progress, while neither part is met. */
+    private fun combinedReminder(item: RuleProgressItem, now: LocalDateTime, sent: Set<String>): RuleNotification? {
+        val rule = item.rule
+        val today = now.toLocalDate()
+        val key = "${rule.uid}|remind|$today"
+        val due = !now.toLocalTime().isBefore(reminderTime(rule.uid, today)) && now.toLocalTime().isBefore(LATEST_SEND)
+        val pending = item.progress.status == RuleStatus.ON_TRACK && rule.type == RuleType.MIN_GOAL
+        if (!pending || key in sent || !due) return null
+        val (title, text) = CombinedNotificationTexts.reminder(item)
+        return RuleNotification(rule.id, RuleNotificationKind.GOAL_REMINDER, title, text, listOf(key), rule.domain)
     }
 
     /** CUS-08: a custom goal's reminder, or its one "overdue" notice. */

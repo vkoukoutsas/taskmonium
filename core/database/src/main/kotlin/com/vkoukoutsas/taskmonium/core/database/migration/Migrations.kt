@@ -267,6 +267,25 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/**
+ * 9 -> 10 (CMB-01, combined goals): `usage_rules.part_only` (0 for every existing goal) and the `rule_parts` table that
+ * links a combined goal to its parts by uid. Additive: existing goals keep every value and get no parts.
+ */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `part_only` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `rule_parts` (`combined_uid` TEXT NOT NULL, `part_uid` TEXT NOT NULL,
+                `position` INTEGER NOT NULL, PRIMARY KEY(`combined_uid`, `part_uid`),
+                FOREIGN KEY(`combined_uid`) REFERENCES `usage_rules`(`uid`) ON UPDATE NO ACTION ON DELETE CASCADE ,
+                FOREIGN KEY(`part_uid`) REFERENCES `usage_rules`(`uid`) ON UPDATE NO ACTION ON DELETE CASCADE )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rule_parts_part` ON `rule_parts` (`part_uid`)")
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -277,4 +296,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_6_7,
     MIGRATION_7_8,
     MIGRATION_8_9,
+    MIGRATION_9_10,
 )

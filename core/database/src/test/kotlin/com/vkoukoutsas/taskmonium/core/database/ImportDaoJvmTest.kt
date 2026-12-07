@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
@@ -118,6 +119,24 @@ class ImportDaoJvmTest {
         assertThat(rules.getValue("r2").enabled).isFalse() // a draft, as CAT-07 leaves it
         assertThat(rules.getValue("r3").enabled).isTrue()
         assertThat(db.importDao().goalEntryUids()).containsExactly("e1")
+    }
+
+    @Test
+    fun `a combined goal's links are written only when both goals exist, and only once`() = runTest {
+        val batch = ImportBatch(
+            rules = listOf(
+                ImportedRule(rule("steps", "FITNESS"), null),
+                ImportedRule(rule("either", "COMBINED"), null),
+            ),
+            ruleParts = listOf(
+                RulePartEntity("either", "steps", 0),
+                RulePartEntity("either", "missing", 1), // not in the file nor here: no link, no error
+            ),
+        )
+        db.importDao().apply(batch)
+        db.importDao().apply(batch)
+
+        assertThat(db.usageRuleDao().allParts().map { it.partUid }).containsExactly("steps")
     }
 
     private fun session(device: String?, start: Long, end: Long) =

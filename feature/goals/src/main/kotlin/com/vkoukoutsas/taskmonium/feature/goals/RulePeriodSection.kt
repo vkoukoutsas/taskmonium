@@ -42,7 +42,8 @@ private val MONTHLY_PRESETS = listOf(300, 600, 1200, 1800, 2400, 3600)
 /**
  * Every day, each week, each month, or custom dates (GOAL periods). A daily goal can stay low while a weekly or
  * monthly one asks for more in total, so a busy day can be made up later. Custom goals ([allowOnce]) can also be
- * done once, with an optional due day (CUS-05).
+ * done once, with an optional due day (CUS-05). Combined goals ([allowDated], CMB-02) can be for today only or for one
+ * chosen day: [RulePeriod.Once] with start = due.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -52,12 +53,28 @@ internal fun PeriodSection(
     showError: Boolean,
     onEvent: (RuleEditorEvent) -> Unit,
     allowOnce: Boolean = false,
+    allowDated: Boolean = false,
 ) {
     var pickDates by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
+    var pickDay by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val dated = (period as? RulePeriod.Once)?.takeIf { allowDated }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("How often", inset = false)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (allowDated) {
+                FilterChip(
+                    selected = dated != null && dated.start == today,
+                    onClick = { onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(today, today))) },
+                    label = { Text("Today only") },
+                )
+                FilterChip(
+                    selected = dated != null && dated.start != today,
+                    onClick = { pickDay = true },
+                    label = { Text("On a day") },
+                )
+            }
             if (allowOnce) {
                 FilterChip(
                     selected = period is RulePeriod.Once,
@@ -102,13 +119,19 @@ internal fun PeriodSection(
                 is RulePeriod.Custom -> "From ${shortDate(period.start)} to ${shortDate(period.end)}. " +
                     "Tap Dates to change them."
 
-                is RulePeriod.Once -> period.due?.let { "Done once, by ${shortDate(it)}. Overdue after that." }
-                    ?: "Done once, whenever you get to it."
+                is RulePeriod.Once -> when {
+                    allowDated && period.start == today -> "Only today."
+
+                    allowDated -> "Only on ${shortDate(period.start)}."
+
+                    else -> period.due?.let { "Done once, by ${shortDate(it)}. Overdue after that." }
+                        ?: "Done once, whenever you get to it."
+                }
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (period is RulePeriod.Once) {
+        if (period is RulePeriod.Once && !allowDated) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { pickDue = true }) {
                     Text(if (period.due == null) "Add a due date" else "Change due date")
@@ -140,6 +163,16 @@ internal fun PeriodSection(
                 pickDue = false
             },
             onDismiss = { pickDue = false },
+        )
+    }
+    if (pickDay) {
+        DueDateDialog(
+            initial = dated?.start ?: today.plusDays(1),
+            onPick = { day ->
+                onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(day, day)))
+                pickDay = false
+            },
+            onDismiss = { pickDay = false },
         )
     }
     if (pickDates) {

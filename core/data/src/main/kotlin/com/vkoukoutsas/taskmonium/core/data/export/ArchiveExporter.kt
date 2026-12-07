@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -42,6 +43,7 @@ internal interface ExportSource {
     suspend fun apps(): List<AppEntity>
     suspend fun categories(): List<CategoryEntity>
     suspend fun rules(): List<UsageRuleEntity>
+    suspend fun ruleParts(): List<RulePartEntity>
     suspend fun goalEntries(): List<GoalEntryEntity>
     suspend fun dayBounds(): DayBoundsRow
     suspend fun sessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
@@ -60,6 +62,7 @@ internal class RoomExportSource @Inject constructor(
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
     override suspend fun rules() = ruleDao.all()
+    override suspend fun ruleParts() = ruleDao.allParts()
     override suspend fun goalEntries() = goalEntryDao.all()
     override suspend fun dayBounds() = sessionDao.dayBounds()
     override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = sessionDao.sessionsOfDays(fromDay, toDay)
@@ -103,7 +106,9 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         val writer = ArchiveWriter(out)
         writer.writeApps(source.apps().map { it.toExported(uidOf) })
         writer.writeCategories(categories.map { it.toExported() })
-        writer.writeRules(source.rules().map { it.toExported(uidOf) })
+        val parts = source.ruleParts().groupBy({ it.combinedUid }) { it }
+            .mapValues { (_, rows) -> rows.sortedBy { it.position }.map { it.partUid } }
+        writer.writeRules(source.rules().map { it.toExported(uidOf, parts[it.uid].orEmpty()) })
         onProgress(1, total)
         months.forEachIndexed { i, month ->
             val rows = source.sessionsOfDays(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
@@ -180,7 +185,7 @@ internal fun CategoryEntity.toExported() = ExportedCategory(
     sortOrder = sortOrder,
 )
 
-internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>) = ExportedRule(
+internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>, parts: List<String> = emptyList()) = ExportedRule(
     uid = uid,
     target = RuleTarget(
         type = targetType,
@@ -204,6 +209,8 @@ internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>) = ExportedRule
     icon = icon,
     reminderMinute = reminderMinute,
     archivedAt = archivedAt?.let { Instant.ofEpochMilli(it).toString() },
+    parts = parts,
+    partOnly = partOnly,
 )
 
 /** [thisDeviceId] for a session this phone recorded (`device_id` NULL); another phone's keeps its id. */

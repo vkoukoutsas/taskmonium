@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // the tile, the ring and their small shared parts
+
 package com.vkoukoutsas.taskmonium.core.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,7 +66,39 @@ data class RuleTileTarget(
     val packageName: String? = null,
     val categoryColorArgb: Long? = null,
     val isMissing: Boolean = false,
+    /** CMB-05: a combined goal's parts, in order; empty for other goals. */
+    val parts: List<RuleTilePart> = emptyList(),
 )
+
+/**
+ * CMB-05: one part of a combined goal on its tile: [label] as it reads in the goal ("5,000 steps", "a ride"),
+ * [numbers] so far ("3,200 / 5,000 steps"; null = not measured, never zero) and whether it [met] the goal.
+ */
+data class RuleTilePart(val label: String, val numbers: String?, val met: Boolean) {
+    /** The line on the tile: "✓ a ride", "3,200 / 5,000 steps", "5,000 steps: no data yet". */
+    val line: String
+        get() = when {
+            met -> "✓ $label"
+            numbers != null -> numbers
+            else -> "$label: no data yet"
+        }
+
+    /** What TalkBack reads for it: "5,000 steps, 3,200 / 5,000 steps", "a ride, done". */
+    val spoken: String
+        get() = when {
+            met -> "$label, done"
+            numbers != null -> "$label, $numbers"
+            else -> "$label, no data yet"
+        }
+}
+
+/** CMB-05: "Reached with a ride", "Either one counts"; null for other goals or other statuses. */
+fun combinedStatusText(progress: RuleProgress, parts: List<RuleTilePart>): String? = when {
+    parts.isEmpty() -> null
+    progress.status == RuleStatus.REACHED -> parts.firstOrNull { it.met }?.let { "Reached with ${it.label}" }
+    progress.status == RuleStatus.ON_TRACK -> "Either one counts"
+    else -> null
+}
 
 /**
  * GOAL-13: one goal or limit as a rounded tile whose background fills with its progress. Goals turn green with a check
@@ -81,7 +115,7 @@ fun RuleTile(
     onQuickLog: (() -> Unit)? = null,
 ) {
     val look = tileLook(progress)
-    val description = tileDescription(progress, target.name)
+    val description = tileDescription(progress, target.name, target.parts)
     val content: @Composable () -> Unit = {
         TileContent(
             progress,
@@ -166,7 +200,18 @@ private fun TileContent(
                     Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = UsageColors.OnTrack)
             }
         }
-        if (look.showsNumbers && !progress.rule.isSingleCheck) {
+        if (target.parts.isNotEmpty() && look.showsNumbers) {
+            // CMB-05: both parts, the one that met the goal checked.
+            target.parts.forEach { part ->
+                Text(
+                    part.line,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (part.met) UsageColors.OnTrack else textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else if (look.showsNumbers && !progress.rule.isSingleCheck) {
             Row(verticalAlignment = Alignment.Bottom) {
                 FittingNumber(
                     bigNumber(progress, progress.used),
@@ -185,7 +230,7 @@ private fun TileContent(
             }
         }
         Text(
-            tileStatusText(progress),
+            combinedStatusText(progress, target.parts) ?: tileStatusText(progress),
             style = MaterialTheme.typography.bodySmall,
             color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -207,7 +252,10 @@ fun RuleHeroRing(
     onQuickLog: (() -> Unit)? = null,
 ) {
     val look = tileLook(progress)
-    val description = tileDescription(progress, target.name)
+    val description = tileDescription(progress, target.name, target.parts)
+    // CMB-04: a combined goal shows its part closest to done.
+    val shown = progress.closestPart ?: progress
+    val combined = target.parts.isNotEmpty()
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(TILE_CORNER.dp),
@@ -248,19 +296,19 @@ fun RuleHeroRing(
                     Modifier.padding(horizontal = (RING_STROKE + RING_TEXT_INSET).dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val single = progress.rule.isSingleCheck
+                    val single = shown.rule.isSingleCheck || (combined && shown === progress)
                     FittingNumber(
                         when {
                             !look.showsNumbers -> "–"
                             single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
-                            else -> bigNumber(progress, progress.used)
+                            else -> bigNumber(shown, shown.used)
                         },
                         MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                         LocalContentColor.current,
                     )
                     if (!single) {
                         FittingNumber(
-                            "of ${bigNumber(progress, progress.targetAmount)}",
+                            "of ${bigNumber(shown, shown.targetAmount)}",
                             MaterialTheme.typography.bodySmall,
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -279,7 +327,8 @@ fun RuleHeroRing(
                 onQuickLog?.let { QuickLogButton(progress, target.name, it) }
             }
             Text(
-                "${periodTitle(progress.rule.period)} · ${tileStatusText(progress)}",
+                "${periodTitle(progress.rule.period)} · " +
+                    (combinedStatusText(progress, target.parts) ?: tileStatusText(progress)),
                 style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
                 color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -379,9 +428,19 @@ fun tileStatusText(progress: RuleProgress): String = when {
     else -> statusText(progress) ?: ""
 }
 
-/** One spoken summary: "Steps, 4,235 steps of 5,000 steps, 765 steps to go". */
-fun tileDescription(progress: RuleProgress, name: String): String {
+/**
+ * One spoken summary: "Steps, 4,235 steps of 5,000 steps, 765 steps to go". CMB-05: a combined goal reads both parts
+ * and which one is done: "Steps or Cycling goal, either 5,000 steps, 3,200 / 5,000 steps, or a ride, done, Reached…".
+ */
+fun tileDescription(progress: RuleProgress, name: String, parts: List<RuleTilePart> = emptyList()): String {
     val inactive = progress.status == RuleStatus.PAUSED || progress.status == RuleStatus.NOT_ACTIVE_TODAY
+    if (parts.isNotEmpty()) {
+        return listOfNotNull(
+            "$name goal",
+            ("either " + parts.joinToString(", or ") { it.spoken }).takeIf { !inactive },
+            (combinedStatusText(progress, parts) ?: tileStatusText(progress)).takeIf { it.isNotEmpty() },
+        ).joinToString(", ")
+    }
     val amounts = if (progress.rule.metric.isTime) {
         "${formatDurationForAccessibility(progress.used)} of ${formatDurationForAccessibility(progress.targetAmount)}"
     } else {

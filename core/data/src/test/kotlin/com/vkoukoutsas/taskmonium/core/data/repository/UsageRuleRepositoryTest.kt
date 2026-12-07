@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
@@ -214,6 +215,54 @@ class UsageRuleRepositoryTest {
         assertThat(dao.rows).isEmpty()
     }
 
+    @Test
+    fun `a combined goal is saved with its parts, read back in order, and checked`() = runTest {
+        val steps = repository.saveRule(rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 5000))
+        val ride = repository.saveRule(
+            rule(RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING), RuleType.MIN_GOAL, 1),
+        )
+        val limit = repository.saveRule(rule(RuleTarget.TotalScreenTime, RuleType.LIMIT, 60))
+        val (stepsUid, rideUid, limitUid) = listOf(steps, ride, limit).map { dao.rows.getValue(it).uid }
+        val combined = combined(listOf(rideUid, stepsUid))
+
+        val id = repository.saveRule(combined)
+
+        assertThat(dao.rows.getValue(id).targetType).isEqualTo("COMBINED")
+        assertThat(dao.parts.map { it.partUid }).containsExactly(rideUid, stepsUid).inOrder()
+        assertThat(repository.observeRule(id).first()?.target).isEqualTo(RuleTarget.Combined(listOf(rideUid, stepsUid)))
+        // A limit is not a part (C1: "at least" goals only); one part is not enough while on.
+        listOf(combined(listOf(stepsUid, limitUid)), combined(listOf(stepsUid)), combined(listOf(stepsUid, "gone")))
+            .forEach { invalid ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    kotlinx.coroutines.runBlocking { repository.saveRule(invalid) }
+                }
+            }
+    }
+
+    @Test
+    fun `deleting a part pauses the combined goal, which keeps the other part as a draft`() = runTest {
+        val steps = repository.saveRule(rule(RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 5000))
+        val ride = repository.saveRule(
+            rule(RuleTarget.Fitness(RuleMetric.ACTIVITY_SESSIONS, ActivityGroup.CYCLING), RuleType.MIN_GOAL, 1),
+        )
+        val stepsUid = dao.rows.getValue(steps).uid
+        val id = repository.saveRule(combined(listOf(stepsUid, dao.rows.getValue(ride).uid)))
+
+        repository.deleteRule(ride)
+
+        val left = repository.observeRule(id).first()!!
+        assertThat(left.enabled).isFalse()
+        assertThat(left.target).isEqualTo(RuleTarget.Combined(listOf(stepsUid)))
+    }
+
+    private fun combined(parts: List<String>) = UsageRule(
+        id = 0,
+        target = RuleTarget.Combined(parts),
+        type = RuleType.MIN_GOAL,
+        amount = UsageRule.COMBINED_AMOUNT,
+        activeDays = DayOfWeek.entries.toSet(),
+    )
+
     private fun rule(target: RuleTarget, type: RuleType, minutes: Int) =
         UsageRule(id = 0, target = target, type = type, amount = minutes, activeDays = DayOfWeek.entries.toSet())
 
@@ -262,6 +311,39 @@ class UsageRuleRepositoryTest {
         override suspend fun setArchivedAt(id: Long, archivedAt: Long?) {
             rows[id] = rows.getValue(id).copy(archivedAt = archivedAt)
             changes.value++
+        }
+
+        val parts = mutableListOf<RulePartEntity>()
+
+        private fun uidOf(id: Long) = rows[id]?.uid
+
+        override fun observeParts(): Flow<List<RulePartEntity>> = changes.map { parts.toList() }
+        override suspend fun allParts(): List<RulePartEntity> = parts.toList()
+        override suspend fun insertParts(parts: List<RulePartEntity>) {
+            this.parts += parts
+            changes.value++
+        }
+
+        override suspend fun deletePartsOf(combinedUid: String) {
+            parts.removeAll { it.combinedUid == combinedUid }
+        }
+
+        override suspend fun pauseCombinedUsing(id: Long) {
+            val uid = uidOf(id)
+            val combined = parts.filter { it.partUid == uid }.map { it.combinedUid }.toSet()
+            rows.replaceAll { _, row -> if (row.uid in combined) row.copy(enabled = false) else row }
+        }
+
+        override suspend fun deletePartOnlyEntriesOf(id: Long) = Unit
+
+        override suspend fun deletePartOnlyOf(id: Long) {
+            val made = parts.filter { it.combinedUid == uidOf(id) }.map { it.partUid }.toSet()
+            rows.values.removeAll { it.partOnly && it.uid in made }
+        }
+
+        override suspend fun deleteLinksOf(id: Long) {
+            val uid = uidOf(id)
+            parts.removeAll { it.combinedUid == uid || it.partUid == uid }
         }
     }
 }

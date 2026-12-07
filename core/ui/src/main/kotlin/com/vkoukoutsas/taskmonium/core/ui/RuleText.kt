@@ -39,10 +39,24 @@ fun ruleAmountText(rule: UsageRule): String {
     val suffix = rule.period.amountSuffix()
     val custom = rule.target as? RuleTarget.Custom
     return when {
+        // CMB-05: "Either of 2 goals, each day", "Either of 2 goals, on 9 Dec".
+        rule.target is RuleTarget.Combined ->
+            "Either of ${(rule.target as RuleTarget.Combined).partUids.size} goals, ${combinedSuffix(rule)}"
+
         custom != null && rule.type == RuleType.MIN_GOAL -> customGoalText(rule, custom, amount, suffix)
+
         rule.type != RuleType.MIN_GOAL -> "At most $amount $suffix"
+
         else -> "At least $amount $suffix"
     }
+}
+
+private fun combinedSuffix(rule: UsageRule): String = when (val period = rule.period) {
+    RulePeriod.Daily -> "each day"
+    RulePeriod.Weekly -> "each week"
+    RulePeriod.Monthly -> "each month"
+    is RulePeriod.Custom -> period.amountSuffix()
+    is RulePeriod.Once -> "on ${shortDate(period.start)}"
 }
 
 /** CUS-05: "Every day", "Once a week", "3 times a week", "By 5 Dec", "8 glasses a day", "100 books in total". */
@@ -84,7 +98,16 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
 
     RuleStatus.NOT_ACTIVE_TODAY -> when (val period = progress.rule.period) {
         is RulePeriod.Custom -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
-        is RulePeriod.Once -> if (today.isBefore(period.start)) "Starts ${shortDate(period.start)}" else "Ended"
+
+        is RulePeriod.Once -> when {
+            today.isBefore(period.start) -> "Starts ${shortDate(period.start)}"
+
+            // CMB-02: a dated combined goal whose day passed without either part met.
+            progress.rule.target is RuleTarget.Combined -> "Missed"
+
+            else -> "Ended"
+        }
+
         else -> "Not today"
     }
 
@@ -98,6 +121,8 @@ fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): Stri
 
     RuleStatus.ON_TRACK -> when {
         progress.rule.type != RuleType.MIN_GOAL -> null
+
+        progress.rule.target is RuleTarget.Combined -> if (progress.hasData) "Either one counts" else "No data yet"
 
         // A goal over several days: what it takes per day from here, so a low day can be made up later.
         // Fitness: no step in Health Connect yet is "no data", not "0 steps".

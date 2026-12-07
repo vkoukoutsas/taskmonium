@@ -4,9 +4,10 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * The app's areas (FIT-10): app usage, fitness from Health Connect, and (CUS-01) the user's own goals, logged by hand.
+ * The app's areas (FIT-10): app usage, fitness from Health Connect, (CUS-01) the user's own goals, logged by hand, and
+ * (CMB-01) combined goals, met by either of two goals of any area.
  */
-enum class TrackingDomain { SCREEN_TIME, FITNESS, CUSTOM }
+enum class TrackingDomain { SCREEN_TIME, FITNESS, CUSTOM, COMBINED }
 
 /**
  * Values Health Connect aggregates over time, stored per hour under [key] (`fitness_hourly.metric`). Only steps are

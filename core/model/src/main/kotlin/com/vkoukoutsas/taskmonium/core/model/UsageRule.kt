@@ -40,6 +40,11 @@ data class UsageRule(
     val reminderMinute: Int? = null,
     /** CUS-10: when the user archived it (epoch millis); archived rules leave tiles, summary and reminders. */
     val archivedAt: Long? = null,
+    /**
+     * CMB-01: made inside a combined goal; it has no tile, reminder or achievement of its own and is deleted with the
+     * combined goal.
+     */
+    val partOnly: Boolean = false,
 ) {
     val metric: RuleMetric get() = target.metric
     val domain: TrackingDomain get() = metric.domain
@@ -51,8 +56,9 @@ data class UsageRule(
      * silent, and personal goals notify only with a reminder.
      */
     val canNotify: Boolean
-        get() = enabled && !isArchived && when (domain) {
+        get() = enabled && !isArchived && !partOnly && when (domain) {
             TrackingDomain.CUSTOM -> type == RuleType.MIN_GOAL && reminderMinute != null
+            TrackingDomain.COMBINED -> type == RuleType.MIN_GOAL
             else -> type != RuleType.MAX_GOAL
         }
 
@@ -66,7 +72,13 @@ data class UsageRule(
         if (period is RulePeriod.Once && !period.isValid) add(RuleProblem.INVALID_DATES)
         if (domain == TrackingDomain.FITNESS && type != RuleType.MIN_GOAL) add(RuleProblem.UNSUPPORTED_TYPE)
         if (domain == TrackingDomain.CUSTOM && type == RuleType.LIMIT) add(RuleProblem.UNSUPPORTED_TYPE)
-        if (period is RulePeriod.Once && domain != TrackingDomain.CUSTOM) add(RuleProblem.UNSUPPORTED_TYPE)
+        if (domain == TrackingDomain.COMBINED && type != RuleType.MIN_GOAL) add(RuleProblem.UNSUPPORTED_TYPE)
+        if (period is RulePeriod.Once && domain !in ONE_OFF_DOMAINS) add(RuleProblem.UNSUPPORTED_TYPE)
+        // CMB-02: a dated combined goal is for its days only, so it needs the last one.
+        if (period is RulePeriod.Once && domain == TrackingDomain.COMBINED && period.due == null) {
+            add(RuleProblem.INVALID_DATES)
+        }
+        (target as? RuleTarget.Combined)?.let { if (!it.isValid(enabled)) add(RuleProblem.INVALID_PARTS) }
         if (reminderMinute != null && reminderMinute !in REMINDER_ANY_TIME until MAX_MINUTES) {
             add(RuleProblem.INVALID_REMINDER)
         }
@@ -99,6 +111,12 @@ data class UsageRule(
 
         /** CUS-08: [reminderMinute] for "any time in the shared reminder window". */
         const val REMINDER_ANY_TIME = -1
+
+        /** CMB-01: a combined goal's amount: percent of its closest part, done at 100. */
+        const val COMBINED_AMOUNT = 100
+
+        /** Areas whose goals can be one-off ([RulePeriod.Once]): personal goals and combined goals (CMB-02). */
+        private val ONE_OFF_DOMAINS = setOf(TrackingDomain.CUSTOM, TrackingDomain.COMBINED)
     }
 }
 
@@ -117,6 +135,12 @@ enum class RuleProblem {
 
     /** CUS-08: the reminder time is not a minute of the day. */
     INVALID_REMINDER,
+
+    /**
+     * CMB-01: a combined goal's parts: fewer than two while enabled, more than [RuleTarget.Combined.MAX_PARTS],
+     * the same goal twice, a combined goal as a part, or a part that is not valid on its own.
+     */
+    INVALID_PARTS,
 }
 
 /**
@@ -143,6 +167,9 @@ enum class RuleMetric(
 
     /** CUS-01: what the user logged by hand for a custom goal: times done, or an amount in the goal's unit. */
     CUSTOM_COUNT(TrackingDomain.CUSTOM, 1, 1, MAX_CUSTOM_PER_DAY),
+
+    /** CMB-01: percent of a combined goal's closest part; the amount is always [UsageRule.COMBINED_AMOUNT]. */
+    COMBINED(TrackingDomain.COMBINED, 1, UsageRule.COMBINED_AMOUNT, UsageRule.COMBINED_AMOUNT),
     ;
 
     /** Progress is a duration in milliseconds (screen time, activity minutes). */
@@ -286,13 +313,52 @@ sealed interface RuleTarget {
         }
     }
 
+    /**
+     * CMB-01: met when either part is met (C1). [partUids] are other rules' uids in their order, linked live (C3):
+     * editing a part's own goal changes the combined goal. A part is measured over the combined goal's window with its
+     * own amount (C8). One part left (its other part was deleted) is a disabled draft.
+     */
+    data class Combined(val partUids: List<String>) : RuleTarget {
+        override val metric: RuleMetric get() = RuleMetric.COMBINED
+
+        /** Two different parts, or one or none while [enabled] is false (a draft). */
+        fun isValid(enabled: Boolean): Boolean = partUids.size <= MAX_PARTS &&
+            partUids.none { it.isBlank() } &&
+            partUids.distinct().size == partUids.size &&
+            (!enabled || partUids.size >= MIN_PARTS)
+
+        companion object {
+            const val MIN_PARTS = 2
+
+            /** Two parts in v1; up to 4 later (CMB-01). */
+            const val MAX_PARTS = 2
+        }
+    }
+
     /** Whether [app]'s minutes count toward this target (DET-05): its own rules, its category's, the total. */
     fun appliesTo(app: TrackedApp): Boolean = when (this) {
         is App -> packageName == app.packageName
         is CategoryTarget -> app.categoryId == categoryId
         TotalScreenTime -> !app.isExcluded
-        NoTarget, is Fitness, is Custom -> false
+        NoTarget, is Fitness, is Custom, is Combined -> false
     }
+}
+
+/**
+ * CMB-01: what keeps [parts] (resolved from the combined goal's part uids, null = not found) from being parts:
+ * a missing goal, a combined goal, a goal that is not "at least", a goal without a target, or one that isn't valid
+ * on its own.
+ * Parts may come from any area (C2). Empty = valid.
+ */
+fun combinedPartProblems(parts: List<UsageRule?>): Set<RuleProblem> {
+    val invalid = parts.any { part ->
+        part == null ||
+            part.target is RuleTarget.Combined ||
+            part.target == RuleTarget.NoTarget ||
+            part.type != RuleType.MIN_GOAL ||
+            part.problems().isNotEmpty()
+    }
+    return if (invalid) setOf(RuleProblem.INVALID_PARTS) else emptySet()
 }
 
 /** CUS-01: how a custom goal is logged. */
@@ -320,7 +386,19 @@ data class RuleProgress(
     val hasData: Boolean = true,
     /** CUS-10: custom goals: the last day with an entry in [window]; null for other rules or nothing logged. */
     val lastEntryDay: LocalDate? = null,
+    /**
+     * CMB-04: a combined goal's parts, each measured over this goal's [window] with its own amount, in order; empty for
+     * other rules. A part without data ([hasData] false) is "not measured", never zero.
+     */
+    val parts: List<RuleProgress> = emptyList(),
 ) {
+    /** CMB-04: the part that met the combined goal (the first one, if both did). */
+    val metPart: RuleProgress? get() = parts.firstOrNull { it.status == RuleStatus.REACHED }
+
+    /** CMB-04: the measured part closest to done: what the tile and ring show. */
+    val closestPart: RuleProgress?
+        get() = metPart ?: parts.filter { it.hasData }.maxByOrNull { it.fraction }
+
     val targetAmount: Long get() = rule.targetAmount
     val fraction: Float get() = if (targetAmount == 0L) 0f else used.toFloat() / targetAmount
 

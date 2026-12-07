@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import kotlinx.coroutines.flow.first
 import java.time.Instant
@@ -33,7 +34,13 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     private val userDataRepository: UserDataRepository,
 ) {
     suspend fun due(): List<RuleNotification> {
-        val domains = ruleRepository.observeRules().first().filter { it.enabled }.map { it.domain }.toSet()
+        val rules = ruleRepository.observeRules().first()
+        val byUid = rules.associateBy { it.uid }
+        // CMB-05: a combined goal needs the areas of its parts refreshed.
+        val domains = rules.filter { it.enabled }.flatMap { rule ->
+            val parts = (rule.target as? RuleTarget.Combined)?.partUids.orEmpty().mapNotNull { byUid[it]?.domain }
+            parts + rule.domain
+        }.toSet()
         val preferences = userDataRepository.userPreferences.first()
         val fresh = buildSet {
             if (TrackingDomain.SCREEN_TIME in domains && usageIsFresh()) add(TrackingDomain.SCREEN_TIME)
@@ -49,8 +56,13 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     private suspend fun plan(fresh: Set<TrackingDomain>, celebrateFitness: Boolean): List<RuleNotification> {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMillis), clock.zone)
-        val items = observeRuleProgress(clock).first().filter { it.domain in fresh }
-        return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateFitness)
+        val all = observeRuleProgress(clock).first()
+        // CMB-05: a combined goal only when every part's area is fresh, so a stale part can't look unmet.
+        val items = all.filter { item ->
+            if (item.domain == TrackingDomain.COMBINED) item.parts.all { it.domain in fresh } else item.domain in fresh
+        }
+        val muted = RuleNotificationPlanner.mutedParts(all)
+        return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateFitness, muted)
     }
 
     suspend fun markPosted(notifications: List<RuleNotification>) {

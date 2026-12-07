@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_5_6
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_6_7
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_7_8
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_8_9
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_9_10
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,7 +65,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            9,
+            10,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -74,7 +75,16 @@ class MigrationTest {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         ).use { db ->
+            db.query("SELECT part_only FROM usage_rules").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0)) // v10 (CMB-01): existing goals are not part-only
+            }
+            db.query("SELECT COUNT(*) FROM rule_parts").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
             db.query("SELECT COUNT(*) FROM usage_sessions WHERE device_id IS NULL").use {
                 it.moveToFirst()
                 assertEquals(1, it.getInt(0)) // v9 (DATA-08): every stored session is this phone's

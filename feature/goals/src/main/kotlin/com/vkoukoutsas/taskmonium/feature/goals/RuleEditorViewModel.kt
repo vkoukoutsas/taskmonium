@@ -408,7 +408,7 @@ class RuleEditorViewModel @Inject constructor(
         is RuleTarget.CategoryTarget -> TargetKind.CATEGORY
         RuleTarget.TotalScreenTime -> TargetKind.TOTAL
         RuleTarget.NoTarget -> TargetKind.CATEGORY
-        is RuleTarget.Fitness, is RuleTarget.Custom -> null
+        is RuleTarget.Fitness, is RuleTarget.Custom, is RuleTarget.Combined -> null
     }
 
     internal companion object {
@@ -450,6 +450,8 @@ internal object AmountPresets {
             is RulePeriod.Once -> listOf(1, 10, 50, 100)
             else -> listOf(1, 4, 10, 20, 30)
         }
+
+        RuleMetric.COMBINED -> listOf(UsageRule.COMBINED_AMOUNT)
     }
 
     /** The usual amount when a metric is picked: 8,000 steps a day, 150 minutes a week, 3 sessions a week… */
@@ -459,13 +461,14 @@ internal object AmountPresets {
         RuleMetric.ACTIVITY_MINUTES -> presets(metric, period)[1]
         RuleMetric.ACTIVITY_SESSIONS -> if (period == RulePeriod.Daily) 1 else presets(metric, period)[2]
         RuleMetric.CUSTOM_COUNT -> 1
+        RuleMetric.COMBINED -> UsageRule.COMBINED_AMOUNT
     }
 
     /** −/+ step for [amount]: 5 / 15 / 60 minutes, 500 / 1,000 steps, 1 session. */
     fun step(metric: RuleMetric, amount: Int): Int = when (metric) {
         RuleMetric.STEPS -> if (amount < 10_000) 500 else 1_000
 
-        RuleMetric.ACTIVITY_SESSIONS -> 1
+        RuleMetric.ACTIVITY_SESSIONS, RuleMetric.COMBINED -> 1
 
         RuleMetric.CUSTOM_COUNT -> when {
             amount < 20 -> 1

@@ -282,6 +282,9 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
                 TargetSection(state, onEvent)
                 AimSection(form.type, onEvent)
             }
+
+            // Combined goals have their own editor (CMB-05).
+            TrackingDomain.COMBINED -> Unit
         }
         PeriodSection(
             form.period,
@@ -504,7 +507,7 @@ private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
+internal fun DaysSection(days: Set<DayOfWeek>, showError: Boolean, onEvent: (RuleEditorEvent) -> Unit) {
     val locale = currentLocale()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("Days", inset = false)

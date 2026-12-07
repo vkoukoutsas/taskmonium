@@ -53,6 +53,8 @@ interface ImportDao {
             }
             insertRule(resolved) != NOT_INSERTED
         }
+        // CMB-06: after the goals, so both ends of a link exist; a combined goal missing a part stays a draft.
+        batch.ruleParts.forEach { insertRulePartIfBothExist(it.combinedUid, it.partUid, it.position) }
         val entriesAdded = insertGoalEntries(batch.goalEntries).count { it != NOT_INSERTED }
         return ImportOutcome(sessionsAdded, removed, categoriesAdded, appsAdded, rulesAdded, entriesAdded)
     }
@@ -112,4 +114,15 @@ interface ImportDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertGoalEntries(entries: List<GoalEntryEntity>): List<Long>
+
+    /** A foreign key error is not ignored by OR IGNORE, so the link is written only when both goals exist. */
+    @Query(
+        """
+        INSERT OR IGNORE INTO rule_parts (combined_uid, part_uid, position)
+        SELECT :combinedUid, :partUid, :position
+        WHERE EXISTS (SELECT 1 FROM usage_rules WHERE uid = :combinedUid)
+          AND EXISTS (SELECT 1 FROM usage_rules WHERE uid = :partUid)
+        """,
+    )
+    suspend fun insertRulePartIfBothExist(combinedUid: String, partUid: String, position: Int)
 }

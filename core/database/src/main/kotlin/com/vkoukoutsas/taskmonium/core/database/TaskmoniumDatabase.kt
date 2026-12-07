@@ -23,6 +23,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -48,6 +49,8 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *       unique index: [MIGRATION_7_8].
  *   9 - usage_sessions device_id (NULL = this phone) with a unique (device_id, package_name, start_ms) index, and the
  *       devices table of imported phones (DATA-08, DATA-09a). Additive: [MIGRATION_8_9].
+ *  10 - combined goals (CMB-01): rule_parts (combined_uid, part_uid, position; FKs to usage_rules.uid, cascade) and
+ *       usage_rules part_only. Additive: [MIGRATION_9_10].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */
@@ -69,6 +72,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
         ExerciseLapEntity::class,
         ExerciseRoutePointEntity::class,
         DeviceEntity::class,
+        RulePartEntity::class,
     ],
     version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,

@@ -94,7 +94,7 @@ class EvaluateFitnessRulesUseCase @Inject constructor(
                 .count { it.startMillis in data.range }
                 .toLong()
 
-            RuleMetric.SCREEN_TIME, RuleMetric.CUSTOM_COUNT -> 0
+            RuleMetric.SCREEN_TIME, RuleMetric.CUSTOM_COUNT, RuleMetric.COMBINED -> 0
         }
 
         /** Activities of [group] (null = any tracked activity), overlapping recordings merged. */

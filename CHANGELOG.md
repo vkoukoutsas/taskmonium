@@ -7,6 +7,11 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Combined goals:** Goals has a new **Combined** tab. "Combine two goals" makes one goal that is met when either
+  of two "at least" goals is, from any area: "5,000 steps or a ride today", "20m of Duolingo or a logged swim". It can
+  be for today only, for a chosen day, or repeat. The tile shows both parts and which one made it; one reminder
+  replaces the two goals' own reminders while it is on. Deleting one of its goals pauses it. Backups include it. The
+  database is upgraded once, history is kept (schema 10, CMB-01 to CMB-06).
 - Settings › Data & backup › **Export backup** saves your screen time, apps, categories, goals and goal log as a zip
   of CSV and JSON files where you choose, with progress and a summary when done. The format is open and documented
   (docs/EXPORT_FORMAT.md); fitness data is not included yet (DATA-01, DATA-04, DATA-05, DATA-14).

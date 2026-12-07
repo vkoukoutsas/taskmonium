@@ -12,7 +12,7 @@
         "type": "object",
         "required": ["type"],
         "properties": {
-          "type": { "enum": ["APP", "CATEGORY", "TOTAL", "FITNESS", "CUSTOM"] },
+          "type": { "enum": ["APP", "CATEGORY", "TOTAL", "FITNESS", "CUSTOM", "COMBINED"] },
           "packageName": { "type": ["string", "null"], "description": "APP" },
           "categoryUid": { "type": ["string", "null"], "description": "CATEGORY; null for a draft whose category was deleted" },
           "label": { "type": ["string", "null"], "description": "Target name when saved; a custom goal's name" },
@@ -20,7 +20,7 @@
         }
       },
       "type": { "enum": ["LIMIT", "MAX_GOAL", "MIN_GOAL"] },
-      "metric": { "type": "string", "description": "SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM" },
+      "metric": { "type": "string", "description": "SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM | COMBINED (amount 100 = percent)" },
       "amount": { "type": "integer", "description": "For the whole period, in the metric's unit" },
       "period": {
         "type": "object",
@@ -44,7 +44,14 @@
       },
       "icon": { "type": ["string", "null"] },
       "reminderMinute": { "type": ["integer", "null"], "minimum": 0, "maximum": 1439 },
-      "archivedAt": { "type": ["string", "null"], "format": "date-time" }
+      "archivedAt": { "type": ["string", "null"], "format": "date-time" },
+      "parts": {
+        "type": "array",
+        "items": { "type": "string" },
+        "maxItems": 2,
+        "description": "COMBINED: the uids of its two goals, 'either' first; empty for other goals. Added in app 0.3 (schema 10), optional"
+      },
+      "partOnly": { "type": "boolean", "description": "Made only as a part of a combined goal; optional, default false" }
     }
   }
 }

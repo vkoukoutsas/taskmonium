@@ -75,7 +75,7 @@ data class ExportedRule(
     val target: RuleTarget,
     /** LIMIT | MAX_GOAL | MIN_GOAL. */
     val type: String,
-    /** SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM. */
+    /** SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM | COMBINED. */
     val metric: String,
     /** For the whole period, in the metric's unit: minutes, steps, sessions, or the custom goal's unit. */
     val amount: Int,
@@ -89,11 +89,15 @@ data class ExportedRule(
     val reminderMinute: Int? = null,
     /** Instant; null = active. */
     val archivedAt: String? = null,
+    /** CMB-06: a COMBINED goal's parts, by goal uid, "either" first. Empty for other goals. */
+    val parts: List<String> = emptyList(),
+    /** CMB-06: made only as a part of a combined goal; not shown on its own. */
+    val partOnly: Boolean = false,
 )
 
 @Serializable
 data class RuleTarget(
-    /** APP | CATEGORY | TOTAL | FITNESS | CUSTOM. */
+    /** APP | CATEGORY | TOTAL | FITNESS | CUSTOM | COMBINED. */
     val type: String,
     val packageName: String? = null,
     val categoryUid: String? = null,

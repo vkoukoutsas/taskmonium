@@ -161,6 +161,10 @@ device_id,package_name,start_ms,end_ms,day
 - `custom`: for `CUSTOM` targets, `{ "kind": "CHECK" | "AMOUNT", "unit": …, "step": … }`; `icon` is an emoji.
 - `reminderMinute`: minute of the day (0–1439), `null` = a random time in the shared window. `archivedAt`: instant,
   `null` = active.
+- **Combined goals (CMB-06, additive):** `target.type` `COMBINED`, `type` `MIN_GOAL`, `metric` `COMBINED` with
+  `amount` 100 (percent of the closest part). `parts` lists the uids of its two goals, "either" first; it is empty
+  (or absent, in older files) for other goals. A goal with `partOnly: true` exists only as a part of a combined goal
+  and is not shown on its own; absent = `false`. A dated combined goal is `ONCE` with `startDay` = `endDay`.
 - Categories and rules are referenced by stable `uid` (UUID), never by database row id (DATA-06; categories have a
   uid since database version 8).
 - `hidden` = effective value; `hiddenByUser` = explicit user choice (`null` = default).
@@ -229,7 +233,9 @@ as an ingestion. Importing the same file again adds nothing.
 - **Categories** match by `uid`, then by name (case and surrounding spaces ignored); unmatched ones are added after
   this phone's. **Apps** missing here are added; for apps this phone has, an imported category or hidden choice is
   applied only where this phone has none. **Goals** and **log entries** are added by `uid`; a category goal whose
-  category could not be matched is added as a disabled draft.
+  category could not be matched is added as a disabled draft. A **combined goal** new to this phone brings its links
+  to its parts; a link is written only when both goals exist after the import, and a combined goal left with fewer
+  than two parts is read as a paused draft. A combined goal this phone already has keeps the parts it has here.
 
 ## 7. Versioning
 - **Additive changes** (new optional JSON fields, new CSV columns **appended at the end**, new files): same

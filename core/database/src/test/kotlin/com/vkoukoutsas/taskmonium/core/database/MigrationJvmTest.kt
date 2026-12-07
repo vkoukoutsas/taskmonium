@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -349,6 +350,63 @@ class MigrationJvmTest {
         }
     }
 
+    /** CMB-01: existing goals keep every value, are not part-only and have no parts; parts link and cascade. */
+    @Test
+    fun `9 to 10 keeps every goal and adds an empty parts table that links goals`() = runTest {
+        createVersion(9) { db ->
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "FITNESS")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 5000)
+                    put("active_days_mask", 0b0011111)
+                    put("enabled", 1)
+                    put("period_type", "DAY")
+                    put("metric", "STEPS")
+                },
+            )
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 2)
+                    put("uid", "u-2")
+                    put("target_type", "TOTAL")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 30)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 1)
+                },
+            )
+        }
+        withMigratedRoom { room ->
+            val dao = room.usageRuleDao()
+            val rules = dao.all()
+            assertThat(rules.map { it.uid }).containsExactly("u-1", "u-2").inOrder()
+            assertThat(rules.map { it.partOnly }).containsExactly(false, false)
+            assertThat(rules.first().minutesPerDay).isEqualTo(5000)
+            assertThat(rules.first().activeDaysMask).isEqualTo(0b0011111)
+            assertThat(dao.allParts()).isEmpty()
+            // The new table links by uid and cascades: deleting a part's goal pauses the combined goal.
+            val combined = UsageRuleEntity(
+                uid = "c-1",
+                targetType = "COMBINED",
+                type = "MIN_GOAL",
+                minutesPerDay = 100,
+                metric = "COMBINED",
+            )
+            dao.upsertCombined(combined, listOf("u-1", "u-2"))
+            assertThat(dao.allParts().map { it.partUid }).containsExactly("u-1", "u-2").inOrder()
+            dao.deleteWithEntries(1)
+            assertThat(dao.allParts().map { it.partUid }).containsExactly("u-2")
+            assertThat(dao.all().single { it.uid == "c-1" }.enabled).isFalse()
+        }
+    }
+
     @Test
     fun `a v1 database migrates through every version to the latest`() = runTest {
         createV1 { db ->
@@ -361,6 +419,8 @@ class MigrationJvmTest {
             assertThat(rule.metric).isEqualTo("SCREEN_TIME")
             assertThat(rule.periodType).isEqualTo("DAY")
             assertThat(rule.customStep).isEqualTo(1)
+            assertThat(rule.partOnly).isFalse()
+            assertThat(room.usageRuleDao().allParts()).isEmpty()
             val day = DAY.toEpochDay()
             val total = room.usageSessionDao().observeTotalInRange(0, DAY_MS, day - 1, day + 1, null).first()
             assertThat(total.foregroundMs).isEqualTo(1_000)

@@ -14,11 +14,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.CombinedGoalTexts
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.ui.RuleHeroRing
 import com.vkoukoutsas.taskmonium.core.ui.RuleTile
+import com.vkoukoutsas.taskmonium.core.ui.RuleTilePart
 import com.vkoukoutsas.taskmonium.core.ui.RuleTileTarget
+import com.vkoukoutsas.taskmonium.core.ui.progressText
 
 /** What a tile does: open the rule (editor, or a custom goal's log sheet) and the quick log of a custom goal. */
 internal data class TileClicks(val onOpen: (RuleProgressItem) -> Unit, val onQuickLog: (Long) -> Unit)
@@ -93,8 +97,22 @@ private fun RuleProgressItem.shownProgress(state: GoalsUiState.Success): RulePro
 private fun RuleProgressItem.quickLog(clicks: TileClicks): (() -> Unit)? =
     if (domain == TrackingDomain.CUSTOM) ({ clicks.onQuickLog(rule.id) }) else null
 
-private fun RuleProgressItem.tileTarget() =
-    RuleTileTarget(target.name, target.packageName, target.categoryColorArgb, target.isMissing)
+internal fun RuleProgressItem.tileTarget() = RuleTileTarget(
+    target.name,
+    target.packageName,
+    target.categoryColorArgb,
+    target.isMissing,
+    parts.map {
+        it.tilePart()
+    },
+)
+
+/** CMB-05: "a ride" with ✓ once met, or its numbers so far; no numbers without data (never a zero). */
+internal fun RuleProgressItem.tilePart() = RuleTilePart(
+    label = CombinedGoalTexts.part(rule, target.name),
+    numbers = progress.takeIf { it.hasData }?.let(::progressText),
+    met = progress.status == RuleStatus.REACHED,
+)
 
 private const val GAP = 12
 private const val COLUMNS = 2

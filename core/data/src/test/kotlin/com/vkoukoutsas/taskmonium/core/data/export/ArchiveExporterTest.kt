@@ -5,6 +5,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -119,6 +120,46 @@ class ArchiveExporterTest {
     }
 
     @Test
+    fun `a combined goal is written with its parts in order, a part-only goal is marked`() = runTest {
+        source.rules += UsageRuleEntity(
+            id = 1,
+            uid = "steps",
+            targetType = "FITNESS",
+            type = "MIN_GOAL",
+            minutesPerDay = 5000,
+            metric = "STEPS",
+        )
+        source.rules += UsageRuleEntity(
+            id = 2,
+            uid = "ride",
+            targetType = "FITNESS",
+            type = "MIN_GOAL",
+            minutesPerDay = 1,
+            metric = "ACTIVITY_SESSIONS",
+            targetActivity = "CYCLING",
+            partOnly = true,
+        )
+        source.rules += UsageRuleEntity(
+            id = 3,
+            uid = "either",
+            targetType = "COMBINED",
+            type = "MIN_GOAL",
+            minutesPerDay = 100,
+            metric = "COMBINED",
+        )
+        source.parts += RulePartEntity("either", "ride", 1)
+        source.parts += RulePartEntity("either", "steps", 0)
+
+        val rules = exportAndRead().rules.associateBy { it.uid }
+
+        assertThat(rules.getValue("either").parts).containsExactly("steps", "ride").inOrder()
+        assertThat(rules.getValue("either").target.type).isEqualTo("COMBINED")
+        assertThat(rules.getValue("ride").partOnly).isTrue()
+        assertThat(rules.getValue("steps").parts).isEmpty()
+        assertThat(rules.getValue("steps").partOnly).isFalse()
+    }
+
+    @Test
     fun `an empty database still makes a valid archive without range or coverage`() = runTest {
         val archive = exportAndRead()
         assertThat(archive.sessions).isEmpty()
@@ -162,6 +203,7 @@ class ArchiveExporterTest {
         val apps = mutableListOf<AppEntity>()
         val categories = mutableListOf<CategoryEntity>()
         val rules = mutableListOf<UsageRuleEntity>()
+        val parts = mutableListOf<RulePartEntity>()
         val entries = mutableListOf<GoalEntryEntity>()
         val sessions = mutableListOf<UsageSessionEntity>()
         val devices = mutableListOf<DeviceEntity>()
@@ -169,6 +211,7 @@ class ArchiveExporterTest {
         override suspend fun apps() = apps
         override suspend fun categories() = categories
         override suspend fun rules() = rules
+        override suspend fun ruleParts() = parts
         override suspend fun goalEntries() = entries
         override suspend fun dayBounds() =
             DayBoundsRow(sessions.minOfOrNull { it.dayEpoch }, sessions.maxOfOrNull { it.dayEpoch })
