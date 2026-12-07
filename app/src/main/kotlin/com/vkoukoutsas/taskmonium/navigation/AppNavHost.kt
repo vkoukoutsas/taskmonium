@@ -21,6 +21,7 @@ import com.vkoukoutsas.taskmonium.feature.goals.navigation.achievementsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToCombinedEditor
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToGoalGroups
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToRuleEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
 import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
@@ -49,7 +50,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *                  Fitness ──► Activity detail
  *                  Goals (Screen time | Fitness) | Settings   (tabs)
  *                  Goals / Fitness / App detail / Category detail ──► Rule editor
- *                  Goals ──► Achievements (ACH-04)
+ *                  Goals ──► Achievements (ACH-04) / Goal groups (ACH-07)
  *                                       Settings ──► Tracking / Notifications / Fitness & Health Connect /
  *                                                    Appearance / Privacy & about ──► Licenses   (UX-19 A)
  *                                       Settings ──► Hidden apps / Data & backup / Diagnostics
@@ -112,6 +113,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
             onEditCombined = { ruleId -> navController.navigateToCombinedEditor(ruleId) },
             onOpenAchievements = { navController.navigateToAchievements() },
+            onOpenGroups = { navController.navigateToGoalGroups() },
             onGrantAccessClick = { navController.navigateToOnboarding() },
             onUseTemplate = { template -> navController.navigateToRuleEditor(template = template) },
             onOpenFitness = {

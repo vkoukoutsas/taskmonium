@@ -105,6 +105,7 @@ internal fun GoalsScreen(
     onUseTemplate: (GoalTemplate) -> Unit = {},
     onEditCombined: (Long) -> Unit = {},
     onOpenAchievements: () -> Unit = {},
+    onOpenGroups: () -> Unit = {},
     /** C9: opened from a combined goal's notification: start on the Combined tab. */
     openCombined: Boolean = false,
     editorMessages: SavedStateHandle? = null,
@@ -144,6 +145,7 @@ internal fun GoalsScreen(
             onUseTemplate,
             onEditCombined,
             onOpenAchievements,
+            onOpenGroups,
         ),
         notifications = rememberNotificationPermission(notificationsAskedBefore) {
             viewModel.onEvent(GoalsEvent.NotificationPermissionAsked)
@@ -165,6 +167,8 @@ internal data class GoalsActions(
     val onEditCombined: (Long) -> Unit = {},
     /** ACH-04. */
     val onOpenAchievements: () -> Unit = {},
+    /** ACH-07. */
+    val onOpenGroups: () -> Unit = {},
 ) {
     /** The editor of [rule]: the combined editor for a combined goal. */
     fun edit(rule: UsageRule) = if (rule.target is RuleTarget.Combined) onEditCombined(rule.id) else onEditRule(rule.id)
@@ -340,6 +344,13 @@ private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) ->
                         onClick = {
                             menu = false
                             actions.onOpenAchievements()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Goal groups") },
+                        onClick = {
+                            menu = false
+                            actions.onOpenGroups()
                         },
                     )
                     DropdownMenuItem(
