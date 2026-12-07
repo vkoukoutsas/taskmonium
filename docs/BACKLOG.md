@@ -349,7 +349,7 @@ DATA-01, DATA-08, DATA-09a, DATA-14, DATA-18), automation after (phase B: DATA-0
 | DATA-15 | Scheduled archive backups: weekly `.zip` into the mirror folder, keep the last N (default 4) | Runs in the ingestion worker chain; old archives pruned. Interim done 2026-12-06: weekly database copy (`taskmonium-auto-<date>.db`) to a chosen folder, newest 4 kept, daily `AutoBackupWorker` check. 2026-12-07: each weekly run also writes the export (`taskmonium-auto-<date>.zip`), newest 4 of each kind kept. Moving it to the mirror folder waits for DATA-07 | P2 | S | M4 | ◐ |
 | DATA-13 | Cloud backup guide + verification: Google Drive (one-shot export), a synced local folder (e.g. Syncthing, FolderSync, Autosync), providers that support folder trees (Nextcloud, Dropbox...) | `docs/BACKUP.md` table of what works on the Pixel 9, tested | P2 | S | M4 | ☐ |
 | DATA-03 | Exercise current Android cloud backup and device transfer separately (DATA-17). Re-run after provenance changes | Record populated v1 restore, absent checkpoint, first nonempty refresh, retention of recent/old history and access re-grant on safe test installations | P1 | M | M1 | ☐ |
-| DATA-11 | Raw SQLite snapshot (`VACUUM INTO`) for an exact same-app restore | Restorable by DATA-08 | P3 | S | — | ☐ |
+| DATA-11 | Raw SQLite snapshot (`VACUUM INTO`) for an exact same-app restore | Restorable by DATA-08 | P3 | S | — | ✓ (already delivered: Data & backup › Back up now writes `VACUUM INTO`, Restore from a backup reads it; see A-DATA-11) |
 | DATA-12 | Optional encryption of archives/mirror (password, AES-256-GCM, key from Argon2id/PBKDF2) | Format v1 `encryption` block in manifest; wrong password → clear error | P3 | M | — | ☐ |
 
 **Import & multiple devices**
