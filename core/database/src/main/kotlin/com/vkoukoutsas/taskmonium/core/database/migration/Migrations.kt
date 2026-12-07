@@ -346,6 +346,27 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+/**
+ * DNT-01: tracking policies and the daily totals kept for apps not tracked in detail. Additive: no app has a policy
+ * yet.
+ */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `tracking_policies` (`package_name` TEXT NOT NULL, `mode` TEXT NOT NULL, " +
+                "`effective_ms` INTEGER NOT NULL, `counted_until_ms` INTEGER NOT NULL, PRIMARY KEY(`package_name`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `retained_daily_totals` (`package_name` TEXT NOT NULL, " +
+                "`day_epoch` INTEGER NOT NULL, `foreground_ms` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`package_name`, `day_epoch`))",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_retained_daily_totals_day` ON `retained_daily_totals` (`day_epoch`)",
+        )
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -359,4 +380,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_9_10,
     MIGRATION_10_11,
     MIGRATION_11_12,
+    MIGRATION_12_13,
 )

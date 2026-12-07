@@ -2,6 +2,8 @@ package com.vkoukoutsas.taskmonium.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.vkoukoutsas.taskmonium.core.database.SensitiveHealthDatabase
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
@@ -13,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
@@ -26,6 +29,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+
+/** DNT-05: per connection, so erased usage does not stay readable in free pages of the file. */
+internal object SecureDeleteCallback : RoomDatabase.Callback() {
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        db.query("PRAGMA secure_delete = ON").close()
+    }
+}
 
 // One provider per DAO.
 @Suppress("TooManyFunctions")
@@ -42,6 +52,8 @@ internal object DatabaseModule {
             .addMigrations(*ALL_MIGRATIONS)
             // RES-01: a damaged file is moved aside, never deleted.
             .openHelperFactory(KeepDamagedOpenHelperFactory(context))
+            // DNT-05: deleted rows are overwritten in the file, not only unlinked.
+            .addCallback(SecureDeleteCallback)
             // NEVER fallbackToDestructiveMigration(): history older than a few days exists ONLY here.
             .build()
     }
@@ -83,4 +95,6 @@ internal object DatabaseModule {
     @Provides fun providesAchievementDao(db: TaskmoniumDatabase): AchievementDao = db.achievementDao()
 
     @Provides fun providesGoalGroupDao(db: TaskmoniumDatabase): GoalGroupDao = db.goalGroupDao()
+
+    @Provides fun providesPrivacyDao(db: TaskmoniumDatabase): PrivacyDao = db.privacyDao()
 }

@@ -5,8 +5,11 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -55,6 +58,7 @@ class UsageIngestorTest {
     private val sessionDao = FakeUsageSessionDao()
     private val appDao = FakeAppDao()
     private val clock = FakeTimeSource(zone, at(today, 12, 0))
+    private val policies = FakePolicies()
     private var checkpointFiles = 0
     private var checkpoint = newCheckpoint()
 
@@ -73,6 +77,7 @@ class UsageIngestorTest {
         sessionDao = sessionDao,
         appDao = appDao,
         checkpoint = checkpoint,
+        policies = policies,
         timeSource = clock,
         defaultDispatcher = UnconfinedTestDispatcher(),
     )
@@ -91,6 +96,37 @@ class UsageIngestorTest {
         assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L, "video", 45L)
         assertThat(appDao.rows.keys).containsExactly("chat", "video")
         assertThat(checkpoint.lastIngestedAtNow()).isEqualTo(clock.now)
+    }
+
+    @Test
+    fun `DNT-02 daily totals count only time not counted yet, and store no session or metadata`() = runTest {
+        policies.rows["chat"] =
+            TrackingPolicyEntity("chat", PrivacyDao.DAILY_TOTALS, 0, countedUntilMs = at(today, 9, 15))
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        os.use("video", from = at(today, 10, 0), to = at(today, 10, 45))
+        val ingestor = ingestor()
+
+        ingestor.ingest()
+        ingestor.ingest() // the same window again: nothing counted twice
+
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("video", 45L)
+        assertThat(appDao.rows.keys).containsExactly("video")
+        assertThat(policies.totals).containsExactly("chat" to today.toEpochDay(), 15L * 60_000)
+        assertThat(policies.rows.getValue("chat").countedUntilMs).isEqualTo(at(today, 9, 30))
+    }
+
+    @Test
+    fun `DNT-02 an excluded app stores nothing, an app tracked again starts at the cutoff`() = runTest {
+        policies.rows["chat"] = TrackingPolicyEntity("chat", PrivacyDao.EXCLUDE, 0, 0)
+        policies.rows["video"] = TrackingPolicyEntity("video", PrivacyDao.TRACKED, at(today, 10, 15), at(today, 10, 15))
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        os.use("video", from = at(today, 10, 0), to = at(today, 10, 45))
+
+        ingestor().ingest()
+
+        assertThat(sessionDao.minutesPerPackage()).containsExactly("video", 30L)
+        assertThat(appDao.rows.keys).containsExactly("video")
+        assertThat(policies.totals).isEmpty()
     }
 
     @Test
@@ -340,6 +376,18 @@ class UsageIngestorTest {
 
     private fun at(date: LocalDate, hour: Int, minute: Int): Long =
         LocalDateTime.of(date, java.time.LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
+
+    private class FakePolicies : IngestionPolicies {
+        val rows = LinkedHashMap<String, TrackingPolicyEntity>()
+        val totals = HashMap<Pair<String, Long>, Long>()
+
+        override suspend fun current() = rows.values.toList()
+
+        override suspend fun addCounted(totals: List<RetainedDailyTotalEntity>, countedUntil: Map<String, Long>) {
+            totals.forEach { this.totals.merge(it.packageName to it.dayEpoch, it.foregroundMs, Long::plus) }
+            countedUntil.forEach { (pkg, until) -> rows[pkg] = rows.getValue(pkg).copy(countedUntilMs = until) }
+        }
+    }
 
     private class FakeTimeSource(private val zone: ZoneId, var now: Long) : TimeSource {
         override fun nowMillis() = now

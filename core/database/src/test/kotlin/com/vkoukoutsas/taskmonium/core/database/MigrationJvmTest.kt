@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
@@ -553,6 +554,20 @@ class MigrationJvmTest {
             assertThat(achievements.all()).hasSize(2)
             groups.deleteGroup("g-1")
             assertThat(groups.observeGroups().first()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `12 to 13 keeps sessions and adds empty policy and totals tables`() = runTest {
+        createVersion(12) { db -> db.insertOrThrow("usage_sessions", null, piece("duo", 0, 60_000, 0)) }
+        withMigratedRoom { room ->
+            val privacy = room.privacyDao()
+            assertThat(privacy.policies()).isEmpty()
+            assertThat(privacy.allTotals()).isEmpty()
+            privacy.keepDailyTotals("duo", now = 100_000)
+            assertThat(privacy.allTotals().single().foregroundMs).isEqualTo(60_000)
+            assertThat(privacy.policyOf("duo")?.mode).isEqualTo(PrivacyDao.DAILY_TOTALS)
+            assertThat(room.usageSessionDao().latestSessionEnd()).isNull()
         }
     }
 

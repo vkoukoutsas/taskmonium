@@ -63,6 +63,7 @@ class UsageIngestor @Inject constructor(
     private val sessionDao: UsageSessionDao,
     private val appDao: AppDao,
     private val checkpoint: IngestionCheckpointDataSource,
+    private val policies: IngestionPolicies,
     private val timeSource: TimeSource,
     @Dispatcher(AppDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
@@ -74,15 +75,25 @@ class UsageIngestor @Inject constructor(
     /** DATA-08: runs [block] while no ingestion runs, so an import and a refresh never interleave. */
     suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
 
-    suspend fun ingest(): IngestResult = mutex.withLock {
-        if (!usageAccessChecker.hasUsageAccess()) return IngestResult.NoUsageAccess
+    /**
+     * DNT-04 / DNT-07: refreshes (best effort) and then runs [block] before any other ingestion, so a change of
+     * tracking policy starts from up-to-date data and no run assembled before it can write after it.
+     */
+    suspend fun <T> afterIngest(block: suspend () -> T): T = mutex.withLock {
+        runCatching { ingestLocked() }
+        block()
+    }
 
+    suspend fun ingest(): IngestResult = mutex.withLock { ingestLocked() }
+
+    private suspend fun ingestLocked(): IngestResult {
+        if (!usageAccessChecker.hasUsageAccess()) return IngestResult.NoUsageAccess
         val now = timeSource.nowMillis()
         val zone = timeSource.zone()
         val lastIngestedAt = checkpoint.lastIngestedAtNow()
         val queryFrom = fromDay(lastIngestedAt, timeSource.today(), zone).atStartOfDay(zone).toInstant().toEpochMilli()
         val events = readEvents(queryFrom, now)
-        when {
+        return when {
             events == null -> IngestResult.NoUsageAccess
 
             // Guard: an empty log must never wipe stored days. Without access the OS also returns an empty log, so
@@ -119,10 +130,13 @@ class UsageIngestor @Inject constructor(
             today = today,
             zone = zone,
         )
-        val sessions = withContext(defaultDispatcher) {
+        val computed = withContext(defaultDispatcher) {
             UsageSessionizer.sessionize(events, plan.sessionizeFrom, now, zone)
                 .mapNotNull { it.startingNoEarlierThan(plan.replaceFrom) }
         }
+        // DNT-02: the current policies, read under the same lock that every policy change takes.
+        val outcome = TrackingPolicies.apply(computed, policies.current())
+        val sessions = outcome.sessions
         // Metadata first: if the session write fails, extra app rows are harmless; the reverse would leave sessions
         // without labels/exclusion flags that no later run refreshes.
         refreshMetadata(sessions.map { it.packageName }.toSet(), now)
@@ -139,6 +153,9 @@ class UsageIngestor @Inject constructor(
                 )
             },
         )
+        if (outcome.totals.isNotEmpty() || outcome.countedUntil.isNotEmpty()) {
+            policies.addCounted(outcome.totals, outcome.countedUntil)
+        }
         // Checkpoint last, after the data is durable.
         checkpoint.recordSuccess(now, protectedUntil = if (plan.trusted) null else plan.replaceFrom)
         return IngestResult.Success(sessions.size)
