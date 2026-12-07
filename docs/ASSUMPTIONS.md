@@ -84,3 +84,8 @@ Mark a line ✔ (keep) or ✘ (change) and I'll pick it up. Newest last.
 | A-EXP-2 | A CATEGORY achievement names its category by uid in the file; on import it is matched like categories (uid, then name). One whose category was deleted before the export is written without a reference and **skipped** on import. | Category ids differ per phone; an achievement with no category cannot be shown under one. | Keep it under its copied name. |
 | A-EXP-3 | Imported achievements are marked celebrated; one this phone already earned (same kind, goal, scope, threshold) is kept, not duplicated. Imported results never replace this phone's result for the same window. | ACH-06 "not duplicated"; local data wins as for every import (DATA-16). | Prefer the newer result. |
 | A-EXP-4 | A group with a uid this phone has keeps its name and members here; a new group gets the goals that exist after the import. The import summary does not count results, achievements or groups. | Same rule as combined goals (CMB-06); smallest change to the confirm dialog. | Merge members; show counts. |
+## LOG: Logging (2026-12-07)
+
+| ID | Assumption | Why | To change |
+|----|------------|-----|-----------|
+| A-LOG-1 | Logging is a small `AppLog` facade with a `LogSink` interface in core:common instead of Timber: no new dependency, and JVM tests drop lines by default. Debug builds log everything to logcat; release logs warnings and errors only. Messages must not carry package names, goal names or amounts. | INFRA-11 asks for "behind an interface"; Timber adds nothing the facade needs. | Swap the sink for Timber. |

@@ -30,7 +30,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | INFRA-08 | Establish Kover baseline for ingestion and domain, then enforce ≥ 80 % once fixtures cover critical branches. Publish coverage and test skips in CI | P2 | M | M2 | ☐ |
 | INFRA-09 | Baseline Profile + Macrobenchmark (startup, Today scroll) | P3 | L | M5 | ☐ |
 | INFRA-10 | StrictMode in debug builds (log only; ARCH-10) | P2 | S | M5 | ☑ |
-| INFRA-11 | Logging (Timber) behind an interface; no crash SDK (no INTERNET permission, see ADR-0004) | P2 | S | M5 | ☐ |
+| INFRA-11 | Logging (Timber) behind an interface; no crash SDK (no INTERNET permission, see ADR-0004) | P2 | S | M5 | ✓ (`AppLog` + `LogSink` in core:common, logcat sink installed by the app; no Timber: A-LOG-1) |
 | INFRA-13 | Compose screenshot tests (Roborazzi) for designsystem/core:ui | P3 | M | — | ☐ |
 | INFRA-14 | With the first Room change, verify schema JSON in CI and run on-device migrations from all supported schemas using populated history, app metadata and user choices. Include retry and restored-v1 ingestion. Schema v2 (GOAL-11) landed: `MigrationJvmTest` (Robolectric) builds populated v1 files from 1.json and lets Room migrate and validate them on every JVM run (mutation-checked); device `MigrationTest` rewritten, pending the TRK-09 freeze; CI schema check and restored-v1 ingestion open | P1 | M | First schema change | ◐ |
 

@@ -2,7 +2,6 @@ package com.vkoukoutsas.taskmonium.core.healthconnect
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.changes.DeletionChange
@@ -23,6 +22,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
+import com.vkoukoutsas.taskmonium.core.common.log.AppLog
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
@@ -251,7 +251,7 @@ internal class HealthConnectDataSource @Inject constructor(
             if (e.isRateLimit()) {
                 HealthRead.RateLimited
             } else {
-                Log.w(TAG, "Health Connect read failed: $what", e)
+                AppLog.w(TAG, "Health Connect read failed: $what", e)
                 HealthRead.Failed(e)
             }
         }
