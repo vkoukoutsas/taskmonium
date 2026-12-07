@@ -15,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestAchievementRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
@@ -22,6 +23,9 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultReposito
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementCelebrator
+import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementNotifier
+import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -46,6 +50,7 @@ class WorkerResultTest {
         override fun nowMillis() = TODAY.atTime(9, 0).atZone(zone()).toInstant().toEpochMilli()
         override fun zone(): ZoneId = ZoneId.of("Europe/Berlin")
     }
+    private val achievements = TestAchievementRepository()
     private val finalize = FinalizeRuleResultsUseCase(
         EvaluateUsageRulesUseCase(usage, rules, userData),
         EvaluateFitnessRulesUseCase(fitness, rules, userData),
@@ -68,6 +73,7 @@ class WorkerResultTest {
                 usage,
                 diagnostics,
                 finalize,
+                AchievementCelebrator(achievements, AchievementNotifier(appContext, RuleNotifier(appContext))),
             )
 
             FitnessSyncWorker::class.java.name -> FitnessSyncWorker(

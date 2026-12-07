@@ -45,6 +45,8 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
                     .apply { description = "Step and activity goal reminders, and reached fitness goals" },
                 NotificationChannel(CHANNEL_PERSONAL, "Personal reminders", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Reminders for the personal goals you turned them on for" },
+                NotificationChannel(CHANNEL_ACHIEVEMENTS, "Achievements", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "When you earn an achievement for your goals" },
             ),
         )
     }
@@ -155,6 +157,7 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL_GOALS = NotificationChannelIds.GOALS
         const val CHANNEL_FITNESS = NotificationChannelIds.FITNESS
         const val CHANNEL_PERSONAL = NotificationChannelIds.PERSONAL
+        const val CHANNEL_ACHIEVEMENTS = NotificationChannelIds.ACHIEVEMENTS
 
         /** What a locked screen shows instead of a personal reminder's text (SEC-08). */
         const val PUBLIC_TITLE = "Personal reminder"

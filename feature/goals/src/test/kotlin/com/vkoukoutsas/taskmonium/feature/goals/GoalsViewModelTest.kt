@@ -25,6 +25,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestAchievementRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
@@ -82,6 +83,8 @@ class GoalsViewModelTest {
 
     private fun at(hour: Int, minute: Int = 0) = today.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
 
+    private val achievements = TestAchievementRepository()
+
     private fun viewModel() = GoalsViewModel(
         usage,
         ObserveRuleProgressUseCase(
@@ -107,6 +110,7 @@ class GoalsViewModelTest {
             TestRuleResultRepository(),
             time,
         ),
+        achievements,
     )
 
     @Test

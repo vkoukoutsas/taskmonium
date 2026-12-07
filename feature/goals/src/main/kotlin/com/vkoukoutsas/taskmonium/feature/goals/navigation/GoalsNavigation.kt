@@ -6,6 +6,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.feature.goals.AchievementsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.CombinedEditorScreen
 import com.vkoukoutsas.taskmonium.feature.goals.GoalTemplate
 import com.vkoukoutsas.taskmonium.feature.goals.GoalsScreen
@@ -39,6 +40,16 @@ data class CombinedEditorRoute(val ruleId: Long = 0)
 
 fun NavController.navigateToCombinedEditor(ruleId: Long = 0) = navigate(CombinedEditorRoute(ruleId))
 
+/** ACH-04: the Achievements page (Goals ⋮, a celebration or its notification). */
+@Serializable
+data object AchievementsRoute
+
+fun NavController.navigateToAchievements(navOptions: NavOptions? = null) = navigate(AchievementsRoute, navOptions)
+
+fun NavGraphBuilder.achievementsScreen(onBack: () -> Unit) {
+    composable<AchievementsRoute> { AchievementsScreen(onBack = onBack) }
+}
+
 fun NavController.navigateToGoals(domain: TrackingDomain? = null, navOptions: NavOptions? = null) =
     navigate(GoalsRoute(domain?.name), navOptions)
 
@@ -57,6 +68,7 @@ fun NavGraphBuilder.goalsScreen(
     onOpenFitness: () -> Unit,
     onUseTemplate: (GoalTemplate) -> Unit,
     onEditCombined: (Long) -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
 ) {
     composable<GoalsRoute> { entry ->
         GoalsScreen(
@@ -67,6 +79,7 @@ fun NavGraphBuilder.goalsScreen(
             onGrantAccessClick = onGrantAccessClick,
             onOpenFitness = onOpenFitness,
             onUseTemplate = onUseTemplate,
+            onOpenAchievements = onOpenAchievements,
             openCombined = entry.toRoute<GoalsRoute>().domain == TrackingDomain.COMBINED.name,
         )
     }

@@ -10,8 +10,10 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 - **Achievements (groundwork):** the app now earns achievements from your goal history: milestones for how often
   each goal was reached or a limit kept (1, 5, 10 ... times), perfect days, weeks and months per area, category, goal
   group and in total, and runs of perfect days. They are kept even if the goal is deleted, and earned from your history
-  too. Showing them comes next. The database is upgraded once, history is kept (schema 12, ACH-01, ACH-02, ACH-03,
-  ACH-07).
+  too. The database is upgraded once, history is kept (schema 12, ACH-01, ACH-02, ACH-03, ACH-07).
+- Goals › ⋮ › **Achievements** lists what you earned, newest first, and which goals are closest to their next
+  milestone ("2 more for 10"). New achievements are celebrated once: on Goals with "See", or with a notification on
+  the new "Achievements" channel (listed in Settings › Notifications) (ACH-04).
 - **Goals on some days:** weekly, monthly and yearly goals can count days or weeks instead of the whole period:
   "8,000 steps on 5 days a week", "under 2 h on 5 of 7 days", "the gym twice a week, in 3 weeks a month". The tile
   shows "3 of 5 days · 4 days left", "Done: 5 of 5 days" or "No longer possible this week"; reminders are about

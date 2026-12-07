@@ -66,7 +66,11 @@ class SettingsSummariesTest {
     @Test
     fun `notification kinds list fitness only while fitness is shown`() {
         val ids = listOf(NotificationChannelIds.LIMITS, NotificationChannelIds.GOALS, NotificationChannelIds.PERSONAL)
-        assertEquals(ids, notificationChannelRows(fitnessShown = false).map { it.id })
-        assertEquals(ids + NotificationChannelIds.FITNESS, notificationChannelRows(fitnessShown = true).map { it.id })
+        val achievements = NotificationChannelIds.ACHIEVEMENTS
+        assertEquals(ids + achievements, notificationChannelRows(fitnessShown = false).map { it.id })
+        assertEquals(
+            ids + NotificationChannelIds.FITNESS + achievements,
+            notificationChannelRows(fitnessShown = true).map { it.id },
+        )
     }
 }

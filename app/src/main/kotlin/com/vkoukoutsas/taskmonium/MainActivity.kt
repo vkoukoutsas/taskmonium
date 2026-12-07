@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
+import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementNotifier
 import com.vkoukoutsas.taskmonium.core.work.notifications.RuleNotifier
 import com.vkoukoutsas.taskmonium.ui.TaskmoniumApp
 import dagger.hilt.android.AndroidEntryPoint
@@ -32,11 +33,17 @@ class MainActivity : ComponentActivity() {
     /** FIT-13: a notification tap asks to open the Goals tab on its area (screen time or fitness). */
     private var openGoals by mutableStateOf<TrackingDomain?>(null)
 
+    /** ACH-04: an achievement notification asks to open the Achievements page. */
+    private var openAchievements by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) openGoals = intent.goalsDomain()
+        if (savedInstanceState == null) {
+            openGoals = intent.goalsDomain()
+            openAchievements = intent.opensAchievements()
+        }
 
         // Keep the system splash until we know whether to show onboarding (one DataStore read, a few ms).
         splash.setKeepOnScreenCondition { viewModel.uiState.value is MainActivityUiState.Loading }
@@ -59,6 +66,8 @@ class MainActivity : ComponentActivity() {
                         fitnessEnabled = prefs.fitnessEnabled,
                         openGoals = openGoals,
                         onGoalsOpened = { openGoals = null },
+                        openAchievements = openAchievements,
+                        onAchievementsOpened = { openAchievements = false },
                     )
                 }
             }
@@ -68,7 +77,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.goalsDomain()?.let { openGoals = it }
+        if (intent.opensAchievements()) openAchievements = true
     }
+
+    private fun Intent.opensAchievements(): Boolean =
+        getBooleanExtra(AchievementNotifier.EXTRA_OPEN_ACHIEVEMENTS, false)
 
     private fun Intent.goalsDomain(): TrackingDomain? = getStringExtra(RuleNotifier.EXTRA_OPEN_GOALS)?.let { name ->
         TrackingDomain.entries.firstOrNull {

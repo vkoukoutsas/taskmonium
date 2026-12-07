@@ -1,0 +1,74 @@
+package com.vkoukoutsas.taskmonium.feature.goals
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
+import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase
+import com.vkoukoutsas.taskmonium.core.domain.EarnAchievementsUseCase.GoalMilestone
+import com.vkoukoutsas.taskmonium.core.model.Achievement
+import com.vkoukoutsas.taskmonium.core.model.AchievementKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/** ACH-04: the Achievements page. */
+sealed interface AchievementsUiState {
+    data object Loading : AchievementsUiState
+
+    data class Success(
+        val total: Int,
+        /** "Next up": goals closest to their next milestone. */
+        val next: List<GoalMilestone>,
+        val sections: List<AchievementSection>,
+    ) : AchievementsUiState
+}
+
+/** A titled list of achievements, newest first. */
+data class AchievementSection(val title: String, val achievements: List<Achievement>)
+
+@HiltViewModel
+class AchievementsViewModel @Inject constructor(
+    private val achievements: AchievementRepository,
+    private val earn: EarnAchievementsUseCase,
+) : ViewModel() {
+    private val next = MutableStateFlow<List<GoalMilestone>?>(null)
+
+    val uiState: StateFlow<AchievementsUiState> = combine(achievements.observeAll(), next) { all, upcoming ->
+        if (upcoming == null) {
+            AchievementsUiState.Loading
+        } else {
+            AchievementsUiState.Success(all.size, upcoming.take(NEXT_SHOWN), sections(all))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AchievementsUiState.Loading)
+
+    init {
+        viewModelScope.launch {
+            next.value = earn.progress()
+            // Seen here: no snackbar or notification for them later (A-ACH-10).
+            val pending = achievements.uncelebrated()
+            if (pending.isNotEmpty()) achievements.markCelebrated(pending.map { it.uid })
+        }
+    }
+
+    companion object {
+        private const val NEXT_SHOWN = 5
+
+        /** Goals, perfect periods and runs; newest first, the bigger milestone first on the same day. */
+        fun sections(all: List<Achievement>): List<AchievementSection> {
+            val order = compareByDescending<Achievement> { it.earnedDay }.thenByDescending { it.threshold }
+            fun section(title: String, vararg kinds: AchievementKind) =
+                AchievementSection(title, all.filter { it.kind in kinds }.sortedWith(order))
+            return listOf(
+                section("Goals", AchievementKind.COMPLETIONS, AchievementKind.STREAK),
+                section("Perfect days", AchievementKind.PERFECT_DAYS),
+                section("Perfect weeks and months", AchievementKind.PERFECT_WEEKS, AchievementKind.PERFECT_MONTHS),
+                section("Runs", AchievementKind.PERFECT_RUN),
+            ).filter { it.achievements.isNotEmpty() }
+        }
+    }
+}

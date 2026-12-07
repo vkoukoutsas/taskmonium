@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
+import com.vkoukoutsas.taskmonium.core.work.notifications.AchievementCelebrator
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
@@ -30,6 +31,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     private val usageRepository: UsageRepository,
     private val diagnostics: DiagnosticsRepository,
     private val finalizeResults: FinalizeRuleResultsUseCase,
+    private val celebrateAchievements: AchievementCelebrator,
 ) : CoroutineWorker(appContext, params) {
 
     // Cancellation propagates from refresh(): WorkManager stopped us (constraints no longer met) and reschedules.
@@ -47,6 +49,7 @@ internal class UsageIngestionWorker @AssistedInject constructor(
         // A failed goal-history run is recorded and tried again next hour; it never fails the usage copy.
         diagnostics.recordRun(GOAL_HISTORY, runAttemptCount, maxAttempts = 0) {
             finalizeResults()
+            celebrateAchievements() // ACH-04: what that run earned
             RunResult.Done
         }
         return result

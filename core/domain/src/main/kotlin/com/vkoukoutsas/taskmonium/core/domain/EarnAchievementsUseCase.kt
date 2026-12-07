@@ -42,16 +42,27 @@ class EarnAchievementsUseCase @Inject constructor(
     suspend operator fun invoke(): List<Achievement> {
         val all = results.all()
         if (all.isEmpty()) return emptyList()
+        return achievements.addNew(earned(all, context()), timeSource.nowMillis())
+    }
+
+    /** ACH-04: each goal's completions so far and its next milestone ("3 more for 10"). */
+    suspend fun progress(): List<GoalMilestone> = milestones(results.all(), context().names)
+
+    private suspend fun context(): Context {
         val ruleList = rules.observeRules().first()
         val appCategories = apps.observeApps().first().associate { it.packageName to it.categoryId }
         val categoryNames = categories.observeCategories().first().associate { it.id to it.name }
-        val context = Context(
+        return Context(
             names = names(ruleList, appCategories.keys, categoryNames),
             appCategories = appCategories,
             categoryNames = categoryNames,
             groups = groups.observeGroups().first(),
         )
-        return achievements.addNew(earned(all, context), timeSource.nowMillis())
+    }
+
+    /** ACH-04: a goal's completions and the milestone after them. */
+    data class GoalMilestone(val ruleUid: String, val name: String, val completions: Int, val next: Int) {
+        val left: Int get() = next - completions
     }
 
     /** What the counting needs besides the results: current goal names, apps' categories, groups. */
@@ -68,6 +79,16 @@ class EarnAchievementsUseCase @Inject constructor(
         fun earned(results: List<RuleResult>, context: Context): List<Achievement> {
             val periods = results.filter { it.unit == ResultUnit.PERIOD }
             return completions(periods, context.names) + perfectPeriods(periods, context)
+        }
+
+        /** ACH-04: completions so far and the next milestone of every goal in [names], closest first. */
+        fun milestones(results: List<RuleResult>, names: Map<String, String>): List<GoalMilestone> {
+            val counts = results.filter { it.unit == ResultUnit.PERIOD && it.isSuccess }.groupingBy { it.ruleUid }
+                .eachCount()
+            return names.map { (uid, name) ->
+                val count = counts[uid] ?: 0
+                GoalMilestone(uid, name, count, Milestones.next(count))
+            }.sortedWith(compareBy<GoalMilestone> { it.left }.thenBy { it.name })
         }
 
         /** ACH-02 (A2, A3): the n-th window reached (or limit kept) of each goal earns milestone n on its last day. */

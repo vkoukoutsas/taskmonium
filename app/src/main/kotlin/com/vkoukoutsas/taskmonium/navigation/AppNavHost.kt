@@ -17,7 +17,9 @@ import com.vkoukoutsas.taskmonium.feature.fitness.navigation.FitnessRoute
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.activityDetailScreen
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.fitnessScreen
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.navigateToActivityDetail
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.achievementsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToCombinedEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToRuleEditor
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.ruleEditorScreen
@@ -47,6 +49,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *                  Fitness ──► Activity detail
  *                  Goals (Screen time | Fitness) | Settings   (tabs)
  *                  Goals / Fitness / App detail / Category detail ──► Rule editor
+ *                  Goals ──► Achievements (ACH-04)
  *                                       Settings ──► Tracking / Notifications / Fitness & Health Connect /
  *                                                    Appearance / Privacy & about ──► Licenses   (UX-19 A)
  *                                       Settings ──► Hidden apps / Data & backup / Diagnostics
@@ -108,6 +111,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
             onEditCombined = { ruleId -> navController.navigateToCombinedEditor(ruleId) },
+            onOpenAchievements = { navController.navigateToAchievements() },
             onGrantAccessClick = { navController.navigateToOnboarding() },
             onUseTemplate = { template -> navController.navigateToRuleEditor(template = template) },
             onOpenFitness = {
@@ -118,6 +122,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
                 }
             },
         )
+        achievementsScreen(onBack = navController::popBackStack)
         ruleEditorScreen(
             onClose = { message ->
                 // UX-31: the screen underneath shows it (EditorMessageEffect).

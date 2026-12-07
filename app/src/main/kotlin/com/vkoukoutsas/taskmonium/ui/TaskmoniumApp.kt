@@ -15,8 +15,10 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navOptions
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.GoalsRoute
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.navigation.AppNavHost
 import com.vkoukoutsas.taskmonium.navigation.TopLevelDestination
@@ -32,6 +34,9 @@ fun TaskmoniumApp(
     fitnessEnabled: Boolean = true,
     openGoals: TrackingDomain? = null,
     onGoalsOpened: () -> Unit = {},
+    /** ACH-04: an achievement notification was tapped. */
+    openAchievements: Boolean = false,
+    onAchievementsOpened: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -44,6 +49,16 @@ fun TaskmoniumApp(
                 launchSingleTop = true
             }
             onGoalsOpened()
+        }
+    }
+    LaunchedEffect(openAchievements) {
+        if (openAchievements && !startWithOnboarding) {
+            navController.navigate(GoalsRoute()) {
+                popUpTo(TodayRoute) { saveState = false }
+                launchSingleTop = true
+            }
+            navController.navigateToAchievements(navOptions { launchSingleTop = true })
+            onAchievementsOpened()
         }
     }
 

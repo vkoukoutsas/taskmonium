@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.goals
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.data.repository.AchievementRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
@@ -14,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.QuickLogResult
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.Celebrations
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
@@ -234,10 +236,10 @@ sealed interface GoalsEvent {
     data class DeleteCopy(val ruleId: Long) : GoalsEvent
 }
 
-/** One-shot messages for the snackbar, each with an Undo (UX-31). */
+/** One-shot messages for the snackbar, with an Undo (UX-31) or, for a celebration, "See". */
 sealed interface GoalsMessage {
     val text: String
-    val undo: GoalsEvent
+    val undo: GoalsEvent?
 
     /** After a quick log: "Logged 1 glass" with Undo. */
     data class Logged(override val text: String, val result: QuickLogResult) : GoalsMessage {
@@ -246,6 +248,11 @@ sealed interface GoalsMessage {
 
     /** After Restore or Do again: "Restored Vitamin D". */
     data class Changed(override val text: String, override val undo: GoalsEvent) : GoalsMessage
+
+    /** ACH-04 (A7): "Achievement earned: Walk: 10 times" with See. */
+    data class Earned(override val text: String) : GoalsMessage {
+        override val undo: GoalsEvent? get() = null
+    }
 }
 
 /**
@@ -264,6 +271,7 @@ class GoalsViewModel @Inject constructor(
     private val entryRepository: GoalEntryRepository,
     private val userDataRepository: UserDataRepository,
     private val finalizeResults: FinalizeRuleResultsUseCase,
+    private val achievements: AchievementRepository,
 ) : ViewModel() {
 
     /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
@@ -438,11 +446,21 @@ class GoalsViewModel @Inject constructor(
                 fitnessRepository.sync()
                 // GOAL-20: store goal windows that became final (the first time: the whole history, GOAL-18).
                 finalizeResults()
+                celebrate()
             } finally {
                 // ARCH-07: a run that stored data moves lastRefreshedAt, which the clock follows.
                 refreshing = false
             }
         }
+    }
+
+    /** ACH-04 (A7): what was earned and not celebrated yet, as one snackbar; then it is celebrated. */
+    private suspend fun celebrate() {
+        val pending = achievements.uncelebrated()
+        val celebration = Celebrations.of(pending) ?: return
+        achievements.markCelebrated(pending.map { it.uid })
+        val text = if (pending.size == 1) "${celebration.title}: ${celebration.text}" else celebration.title
+        messageChannel.send(GoalsMessage.Earned(text))
     }
 
     private data class ListState(

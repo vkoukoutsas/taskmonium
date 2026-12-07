@@ -118,6 +118,7 @@ internal fun notificationChannelRows(fitnessShown: Boolean): List<ChannelRow> = 
     ChannelRow(NotificationChannelIds.PERSONAL, "Personal reminders", "For the personal goals you set a reminder on"),
     ChannelRow(NotificationChannelIds.FITNESS, "Fitness reminders", "Step and activity goals, and reached goals")
         .takeIf { fitnessShown },
+    ChannelRow(NotificationChannelIds.ACHIEVEMENTS, "Achievements", "When you earn an achievement for your goals"),
 )
 
 /**

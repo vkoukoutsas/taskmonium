@@ -104,6 +104,7 @@ internal fun GoalsScreen(
     onOpenFitness: () -> Unit,
     onUseTemplate: (GoalTemplate) -> Unit = {},
     onEditCombined: (Long) -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
     /** C9: opened from a combined goal's notification: start on the Combined tab. */
     openCombined: Boolean = false,
     editorMessages: SavedStateHandle? = null,
@@ -123,14 +124,27 @@ internal fun GoalsScreen(
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(message.text, "Undo", duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) viewModel.onEvent(message.undo)
+            // ACH-04: a celebration offers "See" (the Achievements page) instead of Undo.
+            val action = if (message is GoalsMessage.Earned) "See" else "Undo"
+            val duration = if (message is GoalsMessage.Earned) SnackbarDuration.Long else SnackbarDuration.Short
+            val result = snackbar.showSnackbar(message.text, action, duration = duration)
+            if (result == SnackbarResult.ActionPerformed) {
+                message.undo?.let(viewModel::onEvent) ?: onOpenAchievements()
+            }
         }
     }
     GoalsContent(
         uiState,
         viewModel::onEvent,
-        GoalsActions(onAddRule, onEditRule, onGrantAccessClick, onOpenFitness, onUseTemplate, onEditCombined),
+        GoalsActions(
+            onAddRule,
+            onEditRule,
+            onGrantAccessClick,
+            onOpenFitness,
+            onUseTemplate,
+            onEditCombined,
+            onOpenAchievements,
+        ),
         notifications = rememberNotificationPermission(notificationsAskedBefore) {
             viewModel.onEvent(GoalsEvent.NotificationPermissionAsked)
         },
@@ -149,6 +163,8 @@ internal data class GoalsActions(
     val onUseTemplate: (GoalTemplate) -> Unit = {},
     /** CMB-05: a combined goal opens its own editor. */
     val onEditCombined: (Long) -> Unit = {},
+    /** ACH-04. */
+    val onOpenAchievements: () -> Unit = {},
 ) {
     /** The editor of [rule]: the combined editor for a combined goal. */
     fun edit(rule: UsageRule) = if (rule.target is RuleTarget.Combined) onEditCombined(rule.id) else onEditRule(rule.id)
@@ -317,6 +333,13 @@ private fun TopBarActions(state: GoalsUiState.Success?, onEvent: (GoalsEvent) ->
                         onClick = {
                             menu = false
                             actions.onAddRule(TrackingDomain.COMBINED)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Achievements") },
+                        onClick = {
+                            menu = false
+                            actions.onOpenAchievements()
                         },
                     )
                     DropdownMenuItem(

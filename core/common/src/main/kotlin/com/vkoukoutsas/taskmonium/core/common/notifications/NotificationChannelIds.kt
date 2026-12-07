@@ -10,4 +10,7 @@ object NotificationChannelIds {
     const val GOALS = "goal_reminders"
     const val FITNESS = "fitness_reminders"
     const val PERSONAL = "personal_reminders"
+
+    /** ACH-04 (A7). */
+    const val ACHIEVEMENTS = "achievements"
 }

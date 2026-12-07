@@ -12,7 +12,11 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
+import com.vkoukoutsas.taskmonium.core.model.Achievement
+import com.vkoukoutsas.taskmonium.core.model.AchievementKind
+import com.vkoukoutsas.taskmonium.core.model.AchievementScope
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
@@ -22,6 +26,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestAchievementRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
@@ -54,6 +59,8 @@ class PersonalGoalsViewModelTest {
     }
     private val log = LogCustomGoalUseCase(entries, rules, userData, time)
 
+    private val achievements = TestAchievementRepository()
+
     private fun viewModel() = GoalsViewModel(
         usage,
         ObserveRuleProgressUseCase(
@@ -79,6 +86,7 @@ class PersonalGoalsViewModelTest {
             TestRuleResultRepository(),
             time,
         ),
+        achievements,
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =
@@ -129,7 +137,7 @@ class PersonalGoalsViewModelTest {
         // UX-31: Undo removes the copy again.
         val message = vm.messages.first()
         assertThat(message.text).isEqualTo("Added Vitamin D again")
-        vm.onEvent(message.undo)
+        vm.onEvent(message.undo!!)
         assertThat(rules.observeRules().first { it.size == 1 }.single().id).isEqualTo(id)
     }
 
@@ -149,7 +157,7 @@ class PersonalGoalsViewModelTest {
         // UX-31: Undo archives it again, at the old time.
         val message = vm.messages.first()
         assertThat(message.text).isEqualTo("Restored Vitamin D")
-        vm.onEvent(message.undo)
+        vm.onEvent(message.undo!!)
         assertThat(rules.observeRules().first { it.single().isArchived }.single().archivedAt).isEqualTo(1L)
     }
 
@@ -281,4 +289,21 @@ class PersonalGoalsViewModelTest {
 
     private suspend fun RuleEditorViewModel.editing(check: (RuleEditorUiState.Editing) -> Boolean) =
         uiState.first { it is RuleEditorUiState.Editing && check(it) } as RuleEditorUiState.Editing
+
+    @Test
+    fun `achievements not celebrated yet show one snackbar with See and are then celebrated (ACH-04)`() = runTest {
+        val earned = listOf(
+            Achievement(AchievementKind.COMPLETIONS, AchievementScope.RULE, 5, today, ResultSource.FINAL, "u", "Walk"),
+        )
+        achievements.addNew(earned, 0)
+        val vm = viewModel()
+        vm.success()
+
+        vm.onEvent(GoalsEvent.Resumed)
+
+        val message = vm.messages.first() as GoalsMessage.Earned
+        assertThat(message.text).isEqualTo("Achievement earned: Walk: 5 times")
+        assertThat(message.undo).isNull()
+        assertThat(achievements.uncelebrated()).isEmpty()
+    }
 }
