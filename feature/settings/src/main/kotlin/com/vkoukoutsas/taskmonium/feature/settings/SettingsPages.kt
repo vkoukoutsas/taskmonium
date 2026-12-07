@@ -176,7 +176,7 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
         },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
         modifier = Modifier.clickable {
-            context.startActivity(
+            context.startActivityOrNotify(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
             )
@@ -193,11 +193,12 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
             stringResource(channel.title),
             stringResource(if (off) R.string.settings_off else channel.description),
         ) {
-            context.startActivity(
-                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, channel.id),
-            )
+            val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channel.id)
+            val appIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            context.tryStartActivity(channelIntent) || context.startActivityOrNotify(appIntent)
         }
     }
     if (fitnessShown) {

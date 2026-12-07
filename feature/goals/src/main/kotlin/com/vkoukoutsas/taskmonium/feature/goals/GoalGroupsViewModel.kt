@@ -40,6 +40,7 @@ sealed interface GoalGroupsUiState {
         /** Goals by uid, in the order offered. */
         val goals: List<GoalChoice>,
         val draft: GroupDraft? = null,
+        val confirmDelete: GoalGroup? = null,
     ) : GoalGroupsUiState {
         private val names = goals.associate { it.uid to it.name }
 
@@ -78,6 +79,10 @@ sealed interface GoalGroupsEvent {
 
     data object Cancel : GoalGroupsEvent
 
+    data class RequestDelete(val uid: String) : GoalGroupsEvent
+
+    data object DismissDelete : GoalGroupsEvent
+
     data class Delete(val uid: String) : GoalGroupsEvent
 }
 
@@ -91,6 +96,7 @@ class GoalGroupsViewModel @Inject constructor(
     private val timeSource: TimeSource,
 ) : ViewModel() {
     private val draft = MutableStateFlow<GroupDraft?>(null)
+    private val confirmDeleteUid = MutableStateFlow<String?>(null)
 
     private val goals = combine(rules.observeRules(), apps.observeApps(), categories.observeCategories()) {
             ruleList,
@@ -106,15 +112,24 @@ class GoalGroupsViewModel @Inject constructor(
         active.mapNotNull { rule -> names[rule.uid]?.let { GoalChoice(rule.uid, it) } }
     }
 
-    val uiState: StateFlow<GoalGroupsUiState> = combine(groups.observeGroups(), goals, draft) { list, choices, open ->
-        GoalGroupsUiState.Success(list.sortedBy { it.name.lowercase() }, choices, open)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalGroupsUiState.Loading)
+    val uiState: StateFlow<GoalGroupsUiState> =
+        combine(groups.observeGroups(), goals, draft, confirmDeleteUid) { list, choices, open, deleteUid ->
+            val sorted = list.sortedBy { it.name.lowercase() }
+            val pendingDelete = deleteUid?.let { uid -> sorted.firstOrNull { it.uid == uid } }
+            GoalGroupsUiState.Success(sorted, choices, open, pendingDelete)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalGroupsUiState.Loading)
 
     fun onEvent(event: GoalGroupsEvent) {
         when (event) {
-            GoalGroupsEvent.New -> draft.value = GroupDraft()
+            GoalGroupsEvent.New -> {
+                confirmDeleteUid.value = null
+                draft.value = GroupDraft()
+            }
 
-            is GoalGroupsEvent.Edit -> edit(event.uid)
+            is GoalGroupsEvent.Edit -> {
+                confirmDeleteUid.value = null
+                edit(event.uid)
+            }
 
             is GoalGroupsEvent.SetName ->
                 draft.value = draft.value?.copy(name = event.name.take(GoalGroup.MAX_NAME_LENGTH))
@@ -126,11 +141,19 @@ class GoalGroupsViewModel @Inject constructor(
 
             GoalGroupsEvent.Save -> save()
 
-            GoalGroupsEvent.Cancel -> draft.value = null
-
-            is GoalGroupsEvent.Delete -> viewModelScope.launch {
+            GoalGroupsEvent.Cancel -> {
+                confirmDeleteUid.value = null
                 draft.value = null
-                groups.delete(event.uid)
+            }
+
+            is GoalGroupsEvent.RequestDelete -> confirmDeleteUid.value = event.uid
+
+            GoalGroupsEvent.DismissDelete -> confirmDeleteUid.value = null
+
+            is GoalGroupsEvent.Delete -> {
+                confirmDeleteUid.value = null
+                draft.value = null
+                viewModelScope.launch { groups.delete(event.uid) }
             }
         }
     }
@@ -142,9 +165,11 @@ class GoalGroupsViewModel @Inject constructor(
 
     private fun save() {
         val open = draft.value?.takeIf { it.canSave } ?: return
+        val trimmedName = open.name.trim()
+        confirmDeleteUid.value = null
         draft.value = null
         viewModelScope.launch {
-            val group = GoalGroup(open.uid, open.name, ruleUids = open.ruleUids, createdAtMs = open.createdAtMs)
+            val group = GoalGroup(open.uid, trimmedName, ruleUids = open.ruleUids, createdAtMs = open.createdAtMs)
             groups.save(group, timeSource.nowMillis())
         }
     }

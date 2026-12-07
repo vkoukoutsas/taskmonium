@@ -58,6 +58,7 @@ import com.vkoukoutsas.taskmonium.core.model.BackupSummary
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopy
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopyKind
 import com.vkoukoutsas.taskmonium.core.model.formatBytes
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -258,6 +259,7 @@ internal fun DataBackupContent(
 
 @Composable
 private fun DamagedNotice(copy: DatabaseCopy) {
+    val timeFormat = rememberTimeFormatter()
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -265,7 +267,7 @@ private fun DamagedNotice(copy: DatabaseCopy) {
         ListItem(
             content = { Text(stringResource(R.string.settings_damaged_title)) },
             supportingContent = {
-                Text(stringResource(R.string.settings_damaged_body, formatTime(copy.createdAtMillis)))
+                Text(stringResource(R.string.settings_damaged_body, formatTime(copy.createdAtMillis, timeFormat)))
             },
             leadingContent = { Icon(Icons.Outlined.Warning, contentDescription = null) },
             colors = androidx.compose.material3.ListItemDefaults.colors(
@@ -278,9 +280,12 @@ private fun DamagedNotice(copy: DatabaseCopy) {
 /** D-2: the weekly copy to a folder; tap to choose (or change) the folder. */
 @Composable
 private fun AutoBackupRow(status: AutoBackupStatus, enabled: Boolean, onChoose: () -> Unit, onTurnOff: () -> Unit) {
+    val timeFormat = rememberTimeFormatter()
     ListItem(
         content = { Text(stringResource(R.string.settings_auto_backup)) },
-        supportingContent = { Text(autoBackupText(LocalResources.current, status) { formatTime(it) }) },
+        supportingContent = {
+            Text(autoBackupText(LocalResources.current, status) { formatTime(it, timeFormat) })
+        },
         leadingContent = { Icon(Icons.Outlined.EventRepeat, contentDescription = null) },
         trailingContent = {
             if (status.enabled) {
@@ -293,9 +298,12 @@ private fun AutoBackupRow(status: AutoBackupStatus, enabled: Boolean, onChoose: 
 
 @Composable
 private fun CopyRow(copy: DatabaseCopy, enabled: Boolean, onSave: () -> Unit, onRestore: () -> Unit) {
+    val timeFormat = rememberTimeFormatter()
     ListItem(
         content = { Text(copy.title(LocalResources.current)) },
-        supportingContent = { Text("${formatTime(copy.createdAtMillis)} · ${formatBytes(copy.sizeBytes)}") },
+        supportingContent = {
+            Text("${formatTime(copy.createdAtMillis, timeFormat)} · ${formatBytes(copy.sizeBytes)}")
+        },
         trailingContent = {
             Row {
                 TextButton(onClick = onSave, enabled = enabled) { Text(stringResource(R.string.settings_save)) }
@@ -342,12 +350,17 @@ private fun DeleteAllDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 private fun RestoreDialog(summary: BackupSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val dayFormat = rememberDayFormatter()
     val first = summary.firstDay
     val last = summary.lastDay
     val days = when {
         first == null -> stringResource(R.string.settings_restore_no_history)
-        last == null || first == last -> stringResource(R.string.settings_restore_usage_day, first.format(DAY))
-        else -> stringResource(R.string.settings_restore_usage_range, first.format(DAY), last.format(DAY))
+
+        last == null || first == last ->
+            stringResource(R.string.settings_restore_usage_day, first.format(dayFormat))
+
+        else ->
+            stringResource(R.string.settings_restore_usage_range, first.format(dayFormat), last.format(dayFormat))
     }
     val goalCount = summary.goalCount.toInt()
     val goals = pluralStringResource(R.plurals.settings_goals, goalCount, goalCount)
@@ -371,7 +384,22 @@ private fun DatabaseCopy.title(res: Resources): String = when (kind) {
     DatabaseCopyKind.BEFORE_RESTORE -> res.getString(R.string.settings_copy_before_restore)
 }
 
-private fun formatTime(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(TIME)
+@Composable
+private fun rememberTimeFormatter(): DateTimeFormatter {
+    val locale = currentLocale()
+    return remember(locale) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    }
+}
+
+@Composable
+private fun rememberDayFormatter(): DateTimeFormatter {
+    val locale = currentLocale()
+    return remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+}
+
+private fun formatTime(millis: Long, formatter: DateTimeFormatter): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(formatter)
 
 /** The database file was replaced: start a fresh process so no screen or worker keeps the old one. */
 private fun restartApp(context: Context) {
@@ -385,8 +413,6 @@ private const val ZIP_MIME = "application/zip"
 
 /** Some providers label a zip differently, or not at all. */
 private val IMPORT_MIMES = arrayOf(ZIP_MIME, "application/x-zip-compressed", "application/octet-stream")
-private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 @Preview
 @Composable

@@ -78,6 +78,7 @@
     <string name="fitness_entry">Entry</string>
     <string name="fitness_recorded_by">Recorded by</string>
     <string name="fitness_open_in">Open in %1$s</string>
+    <string name="fitness_open_app_failed">Couldn\'t open %1$s</string>
     <string name="fitness_read_only">Read from Health Connect. Taskmonium doesn\'t change or delete it there.</string>
     <string name="fitness_hidden_note">Hidden. This activity doesn\'t count toward totals or goals.</string>
     <string name="fitness_show_in_totals">Show in totals and goals</string>

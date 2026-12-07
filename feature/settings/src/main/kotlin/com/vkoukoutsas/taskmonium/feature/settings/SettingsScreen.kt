@@ -1,8 +1,11 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.provider.Settings
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -37,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,7 @@ import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
 import kotlinx.coroutines.launch
+import com.vkoukoutsas.taskmonium.core.ui.R as UiR
 
 /** UX-19 A: the subpages of Settings. Data & backup, Diagnostics and Hidden apps have their own screens. */
 enum class SettingsPage(@StringRes val title: Int) {
@@ -91,10 +96,28 @@ internal fun SettingsScreen(
         onEvent = viewModel::onEvent,
         actions = SettingsActions(
             navigation = navigation,
-            onUsageAccessClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+            onUsageAccessClick = { context.openUsageAccessSettings() },
             onConnectHealth = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
         ),
     )
+}
+
+internal fun Context.tryStartActivity(intent: Intent): Boolean = try {
+    startActivity(intent)
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+}
+
+internal fun Context.startActivityOrNotify(intent: Intent): Boolean {
+    if (tryStartActivity(intent)) return true
+    Toast.makeText(this, UiR.string.ui_no_app_can_open, Toast.LENGTH_SHORT).show()
+    return false
+}
+
+internal fun Context.openUsageAccessSettings(): Boolean {
+    val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, "package:$packageName".toUri())
+    return tryStartActivity(direct) || startActivityOrNotify(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
 }
 
 /** Navigation plus the actions that leave the app (Android settings, the Health Connect dialog). */

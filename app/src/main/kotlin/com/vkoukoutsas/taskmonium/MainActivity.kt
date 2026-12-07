@@ -1,13 +1,17 @@
 package com.vkoukoutsas.taskmonium
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,15 +59,13 @@ class MainActivity : ComponentActivity() {
             val ready = uiState as? MainActivityUiState.Ready
             if (ready != null) {
                 val prefs = ready.preferences
-                val darkTheme = when (prefs.themeMode) {
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.DARK -> true
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                }
                 // Start destination is decided ONCE; later preference changes (theme, onboarding) must not reset
                 // navigation, while showOnboarding stays live so deep links work immediately after onboarding ends.
                 val startWithOnboarding = rememberSaveable { ready.showOnboarding }
-                TaskmoniumTheme(darkTheme = darkTheme, dynamicColor = prefs.useDynamicColor) {
+                TaskmoniumThemedContent(
+                    themeMode = prefs.themeMode,
+                    useDynamicColor = prefs.useDynamicColor,
+                ) {
                     TaskmoniumApp(
                         startWithOnboarding = startWithOnboarding,
                         showOnboarding = ready.showOnboarding,
@@ -104,4 +106,29 @@ class MainActivity : ComponentActivity() {
                 name
         }
     }
+}
+
+internal fun resolveDarkTheme(themeMode: ThemeMode, systemDarkTheme: Boolean): Boolean = when (themeMode) {
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+    ThemeMode.SYSTEM -> systemDarkTheme
+}
+
+/**
+ * Applies [TaskmoniumTheme] and keeps status/navigation bar icon contrast aligned with the active [themeMode],
+ * even when the in-app theme overrides the OS dark-mode setting (REV-22).
+ */
+@Composable
+internal fun ComponentActivity.TaskmoniumThemedContent(
+    themeMode: ThemeMode,
+    useDynamicColor: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val darkTheme = resolveDarkTheme(themeMode, isSystemInDarkTheme())
+    DisposableEffect(darkTheme) {
+        val barStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        onDispose {}
+    }
+    TaskmoniumTheme(darkTheme = darkTheme, dynamicColor = useDynamicColor, content = content)
 }

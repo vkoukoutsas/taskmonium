@@ -1,5 +1,14 @@
 package com.vkoukoutsas.taskmonium.feature.settings.navigation
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
@@ -12,6 +21,7 @@ import com.vkoukoutsas.taskmonium.feature.settings.NotTrackedAppsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsNavigation
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsPage
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsScreen
+import com.vkoukoutsas.taskmonium.feature.settings.SettingsViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -60,6 +70,7 @@ fun NavGraphBuilder.settingsScreen(
     onPageClick: (SettingsPage) -> Unit = {},
     onBack: () -> Unit = {},
     onNotTrackedAppsClick: () -> Unit = {},
+    navController: NavController? = null,
 ) {
     val navigation = SettingsNavigation(
         onPageClick = onPageClick,
@@ -69,11 +80,40 @@ fun NavGraphBuilder.settingsScreen(
         onBack = onBack,
         onNotTrackedAppsClick = onNotTrackedAppsClick,
     )
-    composable<SettingsRoute> { SettingsScreen(navigation) }
+    composable<SettingsRoute> { entry ->
+        SettingsScreen(navigation, viewModel = sharedSettingsViewModel(entry, navController))
+    }
     composable<SettingsPageRoute> { entry ->
         val page = SettingsPage.entries.firstOrNull { it.name == entry.toRoute<SettingsPageRoute>().page }
-        SettingsScreen(navigation, page ?: SettingsPage.TRACKING)
+        SettingsScreen(
+            navigation = navigation,
+            page = page ?: SettingsPage.TRACKING,
+            viewModel = sharedSettingsViewModel(entry, navController),
+        )
     }
+}
+
+@Composable
+private fun sharedSettingsViewModel(entry: NavBackStackEntry, navController: NavController?): SettingsViewModel {
+    val context = LocalContext.current
+    val owner = remember(entry, navController, context) {
+        sharedSettingsViewModelOwner(entry, navController, context.findComponentActivity())
+    }
+    return hiltViewModel(owner)
+}
+
+internal fun sharedSettingsViewModelOwner(
+    entry: ViewModelStoreOwner,
+    navController: NavController?,
+    activity: ViewModelStoreOwner?,
+): ViewModelStoreOwner = navController?.let {
+    runCatching { it.getBackStackEntry<SettingsRoute>() }.getOrNull()
+} ?: activity ?: entry
+
+private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findComponentActivity()
+    else -> null
 }
 
 fun NavGraphBuilder.hiddenAppsScreen(onBack: () -> Unit) {

@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.UsageColors
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectInStore
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectSettings
@@ -53,6 +55,7 @@ internal fun HealthConnectSection(
     counts: Map<HealthDataType, Int>,
     onEvent: (SettingsEvent) -> Unit,
     onConnect: () -> Unit,
+    today: LocalDate? = null,
 ) {
     val context = LocalContext.current
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
@@ -86,7 +89,7 @@ internal fun HealthConnectSection(
                 onClick = onConnect,
             )
         }
-        ImportRow(status, onReimport = { onEvent(SettingsEvent.ReimportHistory) })
+        ImportRow(status, onReimport = { onEvent(SettingsEvent.ReimportHistory) }, today = today)
         Row(
             stringResource(R.string.settings_last_update),
             lastUpdateText(LocalResources.current, status),
@@ -193,9 +196,11 @@ private fun StatusRow(status: FitnessSyncStatus, onConnect: () -> Unit, onOpenSt
 }
 
 @Composable
-private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit) {
+private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit, today: LocalDate? = null) {
     val import = status.import
-    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val locale = currentLocale()
+    val format = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val currentToday = today ?: remember { LocalDate.now() }
     val res = LocalResources.current
     val text = when {
         import.running && import.pausedByRateLimit -> res.getString(R.string.settings_hc_import_paused)
@@ -216,7 +221,7 @@ private fun ImportRow(status: FitnessSyncStatus, onReimport: () -> Unit) {
             Column {
                 Text(text)
                 if (import.running) {
-                    val fraction = import.fraction(LocalDate.now())
+                    val fraction = import.fraction(currentToday)
                     if (fraction != null) {
                         LinearProgressIndicator(
                             progress = { fraction },

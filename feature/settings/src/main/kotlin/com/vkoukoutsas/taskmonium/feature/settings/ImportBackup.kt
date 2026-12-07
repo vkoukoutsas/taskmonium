@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.model.ImportPreview
 import com.vkoukoutsas.taskmonium.core.model.ImportSource
+import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -54,12 +56,16 @@ internal fun ImportDialog(preview: ImportPreview, onConfirm: (ImportSource) -> U
     var source by rememberSaveable(preview) { mutableStateOf(preview.knownSource ?: preview.suggestedSource) }
     val counts = preview.counts(source)
     val res = LocalResources.current
+    val locale = currentLocale()
+    val madeFormat = remember(locale) {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_import_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(fileText(res, preview))
+                Text(fileText(res, preview, madeFormat))
                 if (preview.knownSource == null) {
                     SourceChoice(source, onChoose = { source = it })
                 } else if (preview.knownSource == ImportSource.OTHER_PHONE) {
@@ -109,8 +115,8 @@ private fun SourceOption(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun fileText(res: Resources, preview: ImportPreview): String {
-    val made = Instant.ofEpochMilli(preview.exportedAtMillis).atZone(ZoneId.systemDefault()).format(MADE)
+private fun fileText(res: Resources, preview: ImportPreview, madeFormat: DateTimeFormatter): String {
+    val made = Instant.ofEpochMilli(preview.exportedAtMillis).atZone(ZoneId.systemDefault()).format(madeFormat)
     val sessions = res.count(R.plurals.settings_sessions, preview.sessionsInFile)
     val first = preview.firstDay
     val last = preview.lastDay
@@ -120,4 +126,3 @@ private fun fileText(res: Resources, preview: ImportPreview): String {
         res.getString(R.string.settings_import_file, preview.sourceLabel, made, sessions)
     }
 }
-private val MADE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)

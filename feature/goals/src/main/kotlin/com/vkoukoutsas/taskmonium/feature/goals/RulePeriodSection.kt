@@ -18,6 +18,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -58,11 +59,12 @@ internal fun PeriodSection(
     onEvent: (RuleEditorEvent) -> Unit,
     allowOnce: Boolean = false,
     allowDated: Boolean = false,
+    today: LocalDate? = null,
 ) {
     var pickDates by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
-    val today = LocalDate.now()
+    val currentToday = today ?: remember { LocalDate.now() }
     val locale = currentLocale()
     val dated = (period as? RulePeriod.Once)?.takeIf { allowDated }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -70,12 +72,12 @@ internal fun PeriodSection(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (allowDated) {
                 FilterChip(
-                    selected = dated != null && dated.start == today,
-                    onClick = { onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(today, today))) },
+                    selected = dated != null && dated.start == currentToday,
+                    onClick = { onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(currentToday, currentToday))) },
                     label = { Text(stringResource(R.string.goals_period_today_only)) },
                 )
                 FilterChip(
-                    selected = dated != null && dated.start != today,
+                    selected = dated != null && dated.start != currentToday,
                     onClick = { pickDay = true },
                     label = { Text(stringResource(R.string.goals_period_on_a_day)) },
                 )
@@ -85,7 +87,7 @@ internal fun PeriodSection(
                     selected = period is RulePeriod.Once,
                     onClick = {
                         if (period !is RulePeriod.Once) {
-                            onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(LocalDate.now())))
+                            onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(currentToday)))
                         }
                     },
                     label = { Text(stringResource(R.string.goals_period_once)) },
@@ -126,7 +128,8 @@ internal fun PeriodSection(
                 )
 
                 is RulePeriod.Once -> when {
-                    allowDated && period.start == today -> stringResource(R.string.goals_period_desc_today_only)
+                    allowDated && period.start == currentToday ->
+                        stringResource(R.string.goals_period_desc_today_only)
 
                     allowDated -> stringResource(
                         R.string.goals_period_desc_on_date,
@@ -176,7 +179,7 @@ internal fun PeriodSection(
     }
     if (pickDue && period is RulePeriod.Once) {
         DueDateDialog(
-            initial = period.due ?: LocalDate.now(),
+            initial = period.due ?: currentToday,
             onPick = { due ->
                 // A due date before the start moves the start, so the goal stays valid.
                 onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(minOf(period.start, due), due)))
@@ -187,7 +190,7 @@ internal fun PeriodSection(
     }
     if (pickDay) {
         DueDateDialog(
-            initial = dated?.start ?: today.plusDays(1),
+            initial = dated?.start ?: currentToday.plusDays(1),
             onPick = { day ->
                 onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Once(day, day)))
                 pickDay = false
@@ -198,6 +201,7 @@ internal fun PeriodSection(
     if (pickDates) {
         DateRangeDialog(
             initial = period as? RulePeriod.Custom,
+            today = currentToday,
             onPick = { start, end ->
                 onEvent(RuleEditorEvent.SetPeriod(RulePeriod.Custom(start, end)))
                 pickDates = false
@@ -212,10 +216,10 @@ internal fun PeriodSection(
 @Composable
 private fun DateRangeDialog(
     initial: RulePeriod.Custom?,
+    today: LocalDate,
     onPick: (LocalDate, LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val today = LocalDate.now()
     val state = rememberDateRangePickerState(
         initialSelectedStartDateMillis = (initial?.start ?: today).utcMillis(),
         initialSelectedEndDateMillis = (initial?.end ?: today.plusDays(DEFAULT_CUSTOM_DAYS - 1L)).utcMillis(),

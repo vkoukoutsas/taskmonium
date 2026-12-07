@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.feature.goals
 
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.model.GoalGroup
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -87,8 +88,50 @@ class GoalGroupsViewModelTest {
         assertThat(renamed.createdAtMs).isEqualTo(10L)
 
         vm.onEvent(GoalGroupsEvent.Edit(uid))
+        vm.onEvent(GoalGroupsEvent.RequestDelete(uid))
+        val confirming = vm.success { it.confirmDelete != null }
+        assertThat(confirming.confirmDelete?.uid).isEqualTo(uid)
+        assertThat(confirming.groups).hasSize(1)
+
+        vm.onEvent(GoalGroupsEvent.DismissDelete)
+        val dismissed = vm.success { it.confirmDelete == null }
+        assertThat(dismissed.groups).hasSize(1)
+        assertThat(dismissed.draft).isNotNull()
+
+        vm.onEvent(GoalGroupsEvent.RequestDelete(uid))
         vm.onEvent(GoalGroupsEvent.Delete(uid))
-        assertThat(vm.success { it.groups.isEmpty() }.draft).isNull()
+        val deleted = vm.success { it.groups.isEmpty() }
+        assertThat(deleted.draft).isNull()
+        assertThat(deleted.confirmDelete).isNull()
+    }
+
+    @Test
+    fun `save trims leading and trailing whitespace before calling repository`() = runTest {
+        val savedNames = mutableListOf<String>()
+        val recordingGroups = object : GoalGroupRepository {
+            override fun observeGroups() = groups.observeGroups()
+            override suspend fun save(group: GoalGroup, nowMillis: Long): String {
+                savedNames += group.name
+                return groups.save(group, nowMillis)
+            }
+
+            override suspend fun delete(uid: String) = groups.delete(uid)
+        }
+        val vm = GoalGroupsViewModel(
+            recordingGroups,
+            rules,
+            TestAppRepository(),
+            TestCategoryRepository(),
+            time,
+        )
+        vm.success()
+
+        vm.onEvent(GoalGroupsEvent.New)
+        vm.onEvent(GoalGroupsEvent.SetName("   Evening routine   "))
+        vm.onEvent(GoalGroupsEvent.Save)
+        vm.success { it.groups.isNotEmpty() }
+
+        assertThat(savedNames).containsExactly("Evening routine")
     }
 
     @Test

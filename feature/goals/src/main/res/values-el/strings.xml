@@ -369,4 +369,6 @@
     <string name="goals_groups_add_first">Προσθέστε πρώτα στόχους και μετά βάλτε τους σε ομάδες.</string>
     <string name="goals_groups_no_goals">Δεν υπάρχουν στόχοι ακόμη</string>
     <string name="goals_groups_members_more">%1$s και %2$d ακόμη</string>
+    <string name="goals_groups_delete_title">Διαγραφή «%1$s»;</string>
+    <string name="goals_groups_delete_body">Οι στόχοι της και το ιστορικό τους μένουν όπως είναι.</string>
 </resources>

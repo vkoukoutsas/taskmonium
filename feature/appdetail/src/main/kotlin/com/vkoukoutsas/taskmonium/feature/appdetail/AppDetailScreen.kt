@@ -326,6 +326,14 @@ private fun DetailList(
     onEditRule: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val locale = currentLocale()
+    val sessionDateFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    }
+    val sessionsNewestFirst = remember(state.sessions) { keyedSessionsNewestFirst(state.sessions) }
+    val usedBucketsNewestFirst = remember(state.usage.buckets) {
+        state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
+    }
     LazyColumn(modifier.fillMaxSize()) {
         item {
             PeriodSelector(
@@ -349,9 +357,9 @@ private fun DetailList(
         item { Header(state) }
         ruleRows(state, onAddRule, onEditRule)
         if (state.showsSessions) {
-            sessionRows(state)
+            sessionRows(state, sessionsNewestFirst, sessionDateFormatter)
         } else {
-            bucketRows(state)
+            bucketRows(state, usedBucketsNewestFirst)
         }
     }
 }
@@ -396,12 +404,38 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
     }
 }
 
-private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
+internal data class KeyedSession(val key: String, val session: UsageSession)
+
+/**
+ * Newest first, with a unique composite key per session even if another device recorded the same
+ * [UsageSession.packageName] at the exact same [UsageSession.startMillis].
+ */
+internal fun keyedSessionsNewestFirst(sessions: List<UsageSession>): List<KeyedSession> {
+    if (sessions.isEmpty()) return emptyList()
+    val seen = HashMap<String, Int>(sessions.size)
+    val keyed = ArrayList<KeyedSession>(sessions.size)
+    for (session in sessions) {
+        val baseKey = "${session.startMillis}:${session.packageName}"
+        val occurrence = seen[baseKey] ?: 0
+        seen[baseKey] = occurrence + 1
+        val key = if (occurrence == 0) baseKey else "$baseKey:$occurrence"
+        keyed.add(KeyedSession(key, session))
+    }
+    keyed.reverse()
+    return keyed
+}
+
+private fun LazyListScope.sessionRows(
+    state: AppDetailUiState.Success,
+    sessionsNewestFirst: List<KeyedSession>,
+    dateFormatter: DateTimeFormatter,
+) {
     item { SectionHeader(stringResource(R.string.appdetail_sessions)) }
-    if (state.sessions.isEmpty()) {
+    if (sessionsNewestFirst.isEmpty()) {
         item { ListItem(content = { Text(stringResource(R.string.appdetail_not_used)) }) }
     }
-    items(state.sessions.reversed(), key = { it.startMillis }) { session ->
+    items(sessionsNewestFirst, key = { it.key }) { item ->
+        val session = item.session
         ListItem(
             content = {
                 // Tabular figures keep the times of stacked rows aligned (DES-02).
@@ -411,7 +445,7 @@ private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
                 )
             },
             supportingContent = if (state.period !is UsagePeriod.Day) {
-                { Text(session.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))) }
+                { Text(session.day.format(dateFormatter)) }
             } else {
                 null
             },
@@ -424,8 +458,7 @@ private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
 }
 
 /** Week / Month / 7 d: one row per day; Year: one row per month. Newest first, only buckets with usage. */
-private fun LazyListScope.bucketRows(state: AppDetailUiState.Success) {
-    val used = state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
+private fun LazyListScope.bucketRows(state: AppDetailUiState.Success, used: List<BucketTotal>) {
     item {
         SectionHeader(
             stringResource(

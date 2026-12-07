@@ -91,6 +91,13 @@ internal fun GoalGroupsContent(uiState: GoalGroupsUiState, onEvent: (GoalGroupsE
                     GroupList(uiState, onEvent, Modifier.padding(padding))
                 }
                 uiState.draft?.let { GroupDialog(it, uiState.goals, onEvent) }
+                uiState.confirmDelete?.let { group ->
+                    DeleteGroupDialog(
+                        groupName = group.name,
+                        onConfirm = { onEvent(GoalGroupsEvent.Delete(group.uid)) },
+                        onDismiss = { onEvent(GoalGroupsEvent.DismissDelete) },
+                    )
+                }
             }
         }
     }
@@ -158,7 +165,7 @@ private fun GroupDialog(draft: GroupDraft, goals: List<GoalChoice>, onEvent: (Go
         dismissButton = {
             Row {
                 if (draft.uid.isNotEmpty()) {
-                    TextButton(onClick = { onEvent(GoalGroupsEvent.Delete(draft.uid)) }) {
+                    TextButton(onClick = { onEvent(GoalGroupsEvent.RequestDelete(draft.uid)) }) {
                         Text(stringResource(R.string.goals_delete))
                     }
                 }
@@ -167,5 +174,16 @@ private fun GroupDialog(draft: GroupDraft, goals: List<GoalChoice>, onEvent: (Go
                 }
             }
         },
+    )
+}
+
+@Composable
+private fun DeleteGroupDialog(groupName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.goals_groups_delete_title, groupName)) },
+        text = { Text(stringResource(R.string.goals_groups_delete_body)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.goals_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.goals_cancel)) } },
     )
 }

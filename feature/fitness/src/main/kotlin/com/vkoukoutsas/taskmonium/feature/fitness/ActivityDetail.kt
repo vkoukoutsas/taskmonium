@@ -20,15 +20,20 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -45,12 +50,13 @@ import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.openApp
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -93,7 +99,11 @@ internal fun ActivityDetailScreen(onBack: () -> Unit, viewModel: ActivityDetailV
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val session = (uiState as? ActivityDetailUiState.Success)?.session
     val title = session?.let { it.title ?: stringResource(activityNameRes(it.type)) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val res = LocalResources.current
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(title ?: stringResource(R.string.fitness_activity)) },
@@ -124,6 +134,12 @@ internal fun ActivityDetailScreen(onBack: () -> Unit, viewModel: ActivityDetailV
                 session = state.session,
                 isHidden = state.isHidden,
                 onSetHidden = viewModel::setHidden,
+                onOpenAppFailed = { appLabel ->
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(res.getString(R.string.fitness_open_app_failed, appLabel))
+                    }
+                },
                 modifier = Modifier.padding(padding),
             )
         }
@@ -135,29 +151,32 @@ private fun SessionDetails(
     session: ActivitySession,
     isHidden: Boolean,
     onSetHidden: (Boolean) -> Unit,
+    onOpenAppFailed: (String) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val locale = currentLocale()
-    val appLabel = remember(session.sourcePackage) {
-        try {
-            val info = context.packageManager.getApplicationInfo(session.sourcePackage, 0)
-            context.packageManager.getApplicationLabel(info).toString()
-        } catch (_: PackageManager.NameNotFoundException) {
-            session.sourcePackage
+    val appLabel by produceState(initialValue = session.sourcePackage, session.sourcePackage, context) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                val info = context.packageManager.getApplicationInfo(session.sourcePackage, 0)
+                context.packageManager.getApplicationLabel(info).toString()
+            } catch (_: PackageManager.NameNotFoundException) {
+                session.sourcePackage
+            }
         }
     }
     val zone = ZoneId.systemDefault()
     val start = Instant.ofEpochMilli(session.startMillis).atZone(zone)
     val end = Instant.ofEpochMilli(session.endMillis).atZone(zone)
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+    val time = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+    val date = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
     val recordedOffset = session.zoneOffsetSeconds?.let(ZoneOffset::ofTotalSeconds)
     val elsewhere = recordedOffset != null && recordedOffset != start.offset
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
         Row(stringResource(R.string.fitness_date), start.format(date))
         Row(stringResource(R.string.fitness_time), "${start.format(time)} – ${end.format(time)}")
         if (elsewhere) {
@@ -181,7 +200,11 @@ private fun SessionDetails(
             supportingContent = { Text(stringResource(R.string.fitness_recorded_by)) },
         )
         OutlinedButton(
-            onClick = { openApp(context, session.sourcePackage) },
+            onClick = {
+                if (!openApp(context, session.sourcePackage)) {
+                    onOpenAppFailed(appLabel)
+                }
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         ) { Text(stringResource(R.string.fitness_open_in, appLabel)) }
         HiddenControl(isHidden, onSetHidden)

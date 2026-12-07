@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,10 @@ internal fun NotTrackedAppsContent(
     onBack: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    var confirmErase by remember { mutableStateOf<TrackingPolicy?>(null) }
+    var confirmErasePkg by rememberSaveable { mutableStateOf<String?>(null) }
+    val confirmErase = confirmErasePkg?.let { pkg ->
+        (uiState as? NotTrackedAppsUiState.Success)?.apps?.firstOrNull { it.packageName == pkg }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -105,7 +109,7 @@ internal fun NotTrackedAppsContent(
                         )
                     }
                     items(uiState.apps, key = { it.packageName }) { app ->
-                        PolicyRow(app, onEvent, onErase = { confirmErase = app })
+                        PolicyRow(app, onEvent, onErase = { confirmErasePkg = app.packageName })
                     }
                 }
             }
@@ -113,19 +117,19 @@ internal fun NotTrackedAppsContent(
     }
     confirmErase?.let { app ->
         AlertDialog(
-            onDismissRequest = { confirmErase = null },
+            onDismissRequest = { confirmErasePkg = null },
             title = { Text(stringResource(R.string.settings_erase_title, app.displayName)) },
             text = { Text(stringResource(R.string.settings_erase_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmErase = null
+                        confirmErasePkg = null
                         onEvent(NotTrackedAppsEvent.EraseAndExclude(app))
                     },
                 ) { Text(stringResource(R.string.settings_erase)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmErase = null }) { Text(stringResource(R.string.settings_cancel)) }
+                TextButton(onClick = { confirmErasePkg = null }) { Text(stringResource(R.string.settings_cancel)) }
             },
         )
     }

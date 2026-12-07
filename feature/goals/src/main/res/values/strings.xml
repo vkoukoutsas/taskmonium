@@ -383,4 +383,6 @@
     <string name="goals_groups_add_first">Add goals first, then put them in groups.</string>
     <string name="goals_groups_no_goals">No goals yet</string>
     <string name="goals_groups_members_more">%1$s and %2$d more</string>
+    <string name="goals_groups_delete_title">Delete “%1$s”?</string>
+    <string name="goals_groups_delete_body">Its goals and their history stay as they are.</string>
 </resources>

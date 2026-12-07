@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.AltRoute
@@ -67,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -76,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
@@ -93,10 +100,14 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.customName
 import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
+import com.vkoukoutsas.taskmonium.core.ui.RuleHeroRing
 import com.vkoukoutsas.taskmonium.core.ui.RuleProgressRow
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
+import com.vkoukoutsas.taskmonium.core.ui.RuleTile
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
@@ -120,22 +131,31 @@ internal fun GoalsScreen(
     val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val res = LocalResources.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     EditorMessageEffect(editorMessages, snackbar)
-    LaunchedEffect(openCombined) { if (openCombined) viewModel.onEvent(GoalsEvent.SelectTab(GoalsTab.COMBINED)) }
+    LaunchedEffect(openCombined, lifecycleOwner) {
+        if (openCombined) viewModel.onEvent(GoalsEvent.SelectTab(GoalsTab.COMBINED))
+    }
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(GoalsEvent.Resumed)
         onPauseOrDispose { viewModel.onEvent(GoalsEvent.Left) }
     }
     // CUS-06 / UX-31: "Done: Vitamin D · Undo" after a quick log, "Restored …" and "Added … again" likewise.
     LaunchedEffect(viewModel, res) {
+        var currentSnackbarJob: Job? = null
         viewModel.messages.collect { message ->
+            currentSnackbarJob?.cancel()
             snackbar.currentSnackbarData?.dismiss()
-            // ACH-04: a celebration offers "See" (the Achievements page) instead of Undo.
-            val action = res.getString(if (message is GoalsMessage.Earned) R.string.goals_see else R.string.goals_undo)
-            val duration = if (message is GoalsMessage.Earned) SnackbarDuration.Long else SnackbarDuration.Short
-            val result = snackbar.showSnackbar(goalsMessageText(res, message), action, duration = duration)
-            if (result == SnackbarResult.ActionPerformed) {
-                message.undo?.let(viewModel::onEvent) ?: onOpenAchievements()
+            currentSnackbarJob = launch {
+                // ACH-04: a celebration offers "See" (the Achievements page) instead of Undo.
+                val action = res.getString(
+                    if (message is GoalsMessage.Earned) R.string.goals_see else R.string.goals_undo,
+                )
+                val duration = if (message is GoalsMessage.Earned) SnackbarDuration.Long else SnackbarDuration.Short
+                val result = snackbar.showSnackbar(goalsMessageText(res, message), action, duration = duration)
+                if (result == SnackbarResult.ActionPerformed) {
+                    message.undo?.let(viewModel::onEvent) ?: onOpenAchievements()
+                }
             }
         }
     }
@@ -445,6 +465,14 @@ private fun RuleList(
     val res = LocalResources.current
     var showInactive by rememberSaveable { mutableStateOf(false) }
     var showCompleted by rememberSaveable { mutableStateOf(false) }
+    val hero = state.hero
+    val columns = tileColumns(LocalDensity.current.fontScale)
+    val besideHero = remember(hero, state.tiles, columns) {
+        if (hero != null && columns > 1) state.tiles.take(TILES_BESIDE_HERO) else emptyList()
+    }
+    val restRows = remember(hero, state.tiles, besideHero.size, columns) {
+        if (hero == null) emptyList() else state.tiles.drop(besideHero.size).chunked(columns)
+    }
     LazyColumn(modifier.fillMaxSize()) {
         if (state.has(TrackingDomain.SCREEN_TIME)) screenTimeBanners(res, state, onEvent, actions.onGrantAccessClick)
         if (state.has(TrackingDomain.FITNESS)) fitnessBanners(res, state, actions.onOpenFitness)
@@ -463,7 +491,17 @@ private fun RuleList(
         }
         state.history?.let { history -> item(key = "history") { HistoryBanner(history) } }
         // GOAL-13: the tiles answer "how am I doing?" at a glance; a tap opens the goal.
-        if (state.hero != null) item(key = "tiles") { GoalTiles(state, clicks) }
+        if (hero != null) {
+            goalTileRows(
+                state = state,
+                hero = hero,
+                besideHero = besideHero,
+                restRows = restRows,
+                columns = columns,
+                clicks = clicks,
+                res = res,
+            )
+        }
         // Nothing runs today: the group is the whole list, so it is open.
         val inactiveOpen = showInactive || state.hero == null
         collapsedSection(
@@ -505,6 +543,99 @@ private fun RuleList(
         }
     }
 }
+
+@Suppress("LongParameterList")
+private fun LazyListScope.goalTileRows(
+    state: GoalsUiState.Success,
+    hero: RuleProgressItem,
+    besideHero: List<RuleProgressItem>,
+    restRows: List<List<RuleProgressItem>>,
+    columns: Int,
+    clicks: TileClicks,
+    res: android.content.res.Resources,
+) {
+    val halfGap = (TILE_GAP_DP / 2).dp
+    val heroBottom = if (restRows.isEmpty()) 8.dp else halfGap
+    item(key = "hero-${hero.rule.id}") {
+        val rowModifier = Modifier.animateItem().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = heroBottom)
+        if (columns == 1) {
+            RuleHeroRing(
+                hero.shownProgress(state),
+                hero.tileTarget(res),
+                onClick = { clicks.onOpen(hero) },
+                modifier = rowModifier.fillMaxWidth(),
+                onQuickLog = hero.quickLog(clicks),
+                gain = state.heroGain,
+            )
+        } else {
+            Row(
+                rowModifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(TILE_GAP_DP.dp),
+            ) {
+                RuleHeroRing(
+                    hero.shownProgress(state),
+                    hero.tileTarget(res),
+                    onClick = { clicks.onOpen(hero) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onQuickLog = hero.quickLog(clicks),
+                    gain = state.heroGain,
+                )
+                if (besideHero.isNotEmpty()) {
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(TILE_GAP_DP.dp),
+                    ) {
+                        besideHero.forEach {
+                            GoalTileItem(it, state, clicks, res, Modifier.weight(1f).fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+    }
+    itemsIndexed(
+        restRows,
+        key = { _, row -> "tile-row-" + row.joinToString("-") { it.rule.id.toString() } },
+    ) { index, row ->
+        val bottom = if (index == restRows.lastIndex) 8.dp else halfGap
+        Row(
+            Modifier
+                .animateItem()
+                .padding(start = 16.dp, end = 16.dp, top = halfGap, bottom = bottom)
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(TILE_GAP_DP.dp),
+        ) {
+            row.forEach { GoalTileItem(it, state, clicks, res, Modifier.weight(1f).fillMaxHeight()) }
+            if (row.size < columns) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun GoalTileItem(
+    item: RuleProgressItem,
+    state: GoalsUiState.Success,
+    clicks: TileClicks,
+    res: android.content.res.Resources,
+    modifier: Modifier,
+) {
+    RuleTile(
+        item.shownProgress(state),
+        item.tileTarget(res),
+        onClick = { clicks.onOpen(item) },
+        modifier = modifier,
+        onQuickLog = item.quickLog(clicks),
+    )
+}
+
+private fun RuleProgressItem.shownProgress(state: GoalsUiState.Success): RuleProgress =
+    if (state.measured(domain)) progress else progress.copy(hasData = false)
+
+private fun RuleProgressItem.quickLog(clicks: TileClicks): (() -> Unit)? =
+    if (domain == TrackingDomain.CUSTOM) ({ clicks.onQuickLog(rule.id) }) else null
+
+private const val TILE_GAP_DP = 12
+private const val TILES_BESIDE_HERO = 2
 
 @Composable
 private fun LazyItemScope.InactiveRow(item: RuleProgressItem, measured: Boolean, clicks: TileClicks) {

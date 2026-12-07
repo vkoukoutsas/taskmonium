@@ -78,6 +78,7 @@
     <string name="fitness_entry">Καταχώριση</string>
     <string name="fitness_recorded_by">Καταγράφηκε από</string>
     <string name="fitness_open_in">Άνοιγμα στο %1$s</string>
+    <string name="fitness_open_app_failed">Δεν ήταν δυνατό το άνοιγμα του %1$s</string>
     <string name="fitness_read_only">Διαβάστηκε από το Health Connect. Το Taskmonium δεν το αλλάζει ούτε το διαγράφει εκεί.</string>
     <string name="fitness_hidden_note">Κρυφή. Αυτή η δραστηριότητα δεν μετρά στα σύνολα ούτε στους στόχους.</string>
     <string name="fitness_show_in_totals">Εμφάνιση στα σύνολα και τους στόχους</string>
