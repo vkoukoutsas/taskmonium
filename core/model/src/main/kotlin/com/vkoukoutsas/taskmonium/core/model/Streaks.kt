@@ -1,5 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.model
 
+import java.time.LocalDate
+
 /**
  * GOAL-03 / CUS-11: a goal's history from its stored PERIOD results (GOAL-10): windows reached (or limits kept) in a
  * row. Paused, not-running and unmeasured windows neither count nor break a streak (A-STR-1); a missed one ends it.
@@ -13,6 +15,8 @@ data class GoalHistory(
     val counted: Int,
     /** The last [Streaks.RECENT] windows, oldest first. */
     val recent: List<RuleResult>,
+    /** CUS-11: every day of a daily goal with a result (empty for weekly and monthly goals). */
+    val days: Map<LocalDate, DayMark> = emptyMap(),
 ) {
     companion object {
         val EMPTY = GoalHistory(0, 0, 0, 0, emptyList())
@@ -42,6 +46,7 @@ object Streaks {
             reached = ordered.count { it.isSuccess },
             counted = counted,
             recent = ordered.takeLast(RECENT),
+            days = MonthCalendar.marks(ordered),
         )
     }
 

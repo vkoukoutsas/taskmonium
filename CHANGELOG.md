@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Month calendar:** a daily goal's History card can show a month at a time, one dot per day reached, missed or
+  not counted (CUS-11).
 - **Achievements on each goal:** the goal editor shows that goal's badges with the dates earned and how many more
   completions until the next one (ACH-04).
 - **Since you last looked:** the main goal ring on the Goals tab highlights what was added since you last left the tab

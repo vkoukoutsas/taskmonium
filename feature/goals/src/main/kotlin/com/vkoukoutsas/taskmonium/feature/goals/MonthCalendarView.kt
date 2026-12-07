@@ -1,0 +1,129 @@
+package com.vkoukoutsas.taskmonium.feature.goals
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.vkoukoutsas.taskmonium.core.model.DayMark
+import com.vkoukoutsas.taskmonium.core.model.MonthCalendar
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/**
+ * CUS-11 (A-STR-4): a daily goal's month, one dot per day (filled: reached, red: missed, outlined: not counted, none:
+ * no result yet), with arrows between the months that have results.
+ */
+@Composable
+internal fun MonthCalendarView(days: Map<LocalDate, DayMark>, modifier: Modifier = Modifier) {
+    val first = YearMonth.from(days.keys.min())
+    val last = YearMonth.from(days.keys.max())
+    var shownText by rememberSaveable { mutableStateOf(last.toString()) }
+    val shown = YearMonth.parse(shownText).coerceIn(first, last)
+    val locale = Locale.getDefault()
+    val firstDay = WeekFields.of(locale).firstDayOfWeek
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { shownText = shown.minusMonths(1).toString() }, enabled = shown > first) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(monthTitle(shown, locale), style = MaterialTheme.typography.titleSmall)
+                Text(MonthCalendar.summary(shown, days), style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = { shownText = shown.plusMonths(1).toString() }, enabled = shown < last) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            for (i in 0 until DAYS_IN_WEEK) {
+                Text(
+                    firstDay.plus(i.toLong()).getDisplayName(TextStyle.NARROW, locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(vertical = 2.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        MonthCalendar.weeks(shown, firstDay).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { date -> DayCell(date, date?.let(days::get), Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(date: LocalDate?, mark: DayMark?, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
+        if (date == null) return@Box
+        val base = Modifier.fillMaxWidth().aspectRatio(1f)
+        val dot = when (mark) {
+            DayMark.REACHED -> base.background(colors.primary, CircleShape)
+            DayMark.MISSED -> base.background(colors.error, CircleShape)
+            DayMark.NOT_COUNTED -> base.border(1.dp, colors.outline, CircleShape)
+            null -> base
+        }
+        val text = when (mark) {
+            DayMark.REACHED -> colors.onPrimary
+            DayMark.MISSED -> colors.onError
+            else -> Color.Unspecified
+        }
+        Box(
+            dot.semantics { contentDescription = dayDescription(date, mark) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${date.dayOfMonth}", style = MaterialTheme.typography.labelSmall, color = text)
+        }
+    }
+}
+
+/** "December 2026". */
+internal fun monthTitle(month: YearMonth, locale: Locale): String =
+    month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) } +
+        " ${month.year}"
+
+/** For TalkBack: "5: reached", "6: no result". */
+internal fun dayDescription(date: LocalDate, mark: DayMark?): String = "${date.dayOfMonth}: " + when (mark) {
+    DayMark.REACHED -> "reached"
+    DayMark.MISSED -> "missed"
+    DayMark.NOT_COUNTED -> "not counted"
+    null -> "no result"
+}
+
+private fun YearMonth.coerceIn(min: YearMonth, max: YearMonth): YearMonth = when {
+    this < min -> min
+    this > max -> max
+    else -> this
+}
+
+private const val DAYS_IN_WEEK = 7
