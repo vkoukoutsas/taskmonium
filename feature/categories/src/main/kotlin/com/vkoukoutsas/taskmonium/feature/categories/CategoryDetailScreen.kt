@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -397,7 +398,7 @@ private fun AddAppsSheet(
     var query by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable(
         stateSaver = listSaver(save = { it.toList() }, restore = { it.toSet() }),
-    ) { mutableStateOf(emptySet()) }
+    ) { mutableStateOf<Set<String>>(emptySet()) }
     val shown = candidates.filter { query.isBlank() || it.app.label.contains(query.trim(), ignoreCase = true) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,9 +427,13 @@ private fun AddAppsSheet(
             items(shown, key = { it.app.packageName }) { candidate ->
                 val pkg = candidate.app.packageName
                 val checked = pkg in selected
-                val toggle = { selected = if (checked) selected - pkg else selected + pkg }
+                // One focus stop and one announcement per row: the row toggles, the Checkbox is display-only.
                 ListItem(
-                    modifier = Modifier.clickable(role = Role.Checkbox, onClick = toggle),
+                    modifier = Modifier.toggleable(
+                        value = checked,
+                        role = Role.Checkbox,
+                        onValueChange = { selected = if (it) selected + pkg else selected - pkg },
+                    ),
                     leadingContent = { AppIcon(pkg) },
                     content = { Text(candidate.app.label) },
                     supportingContent = candidate.currentCategory?.let { current ->

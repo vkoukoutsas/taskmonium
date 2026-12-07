@@ -289,6 +289,7 @@ internal fun deleteCustomText(res: Resources, entries: Int): String = when (entr
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // one branch per rule-kind field
 private fun EditorForm(
     state: RuleEditorUiState.Editing,
     onEvent: (RuleEditorEvent) -> Unit,
@@ -695,10 +696,8 @@ private fun amountRangeError(res: Resources, min: Int, max: Int, locale: java.ut
     Amounts.number(max.toLong(), locale),
 )
 
-private fun Modifier.trackProblem(
-    problem: RuleProblem,
-    coords: MutableMap<RuleProblem, LayoutCoordinates>,
-): Modifier = onGloballyPositioned { coords[problem] = it }
+private fun Modifier.trackProblem(problem: RuleProblem, coords: MutableMap<RuleProblem, LayoutCoordinates>): Modifier =
+    onGloballyPositioned { coords[problem] = it }
 
 private val PROBLEM_ORDER = listOf(
     RuleProblem.NO_NAME,

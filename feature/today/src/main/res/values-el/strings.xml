@@ -41,7 +41,7 @@
         <item quantity="one">%s βήμα</item>
         <item quantity="other">%s βήματα</item>
     </plurals>
-    <string name="today_active">%s σε κίνηση</string>
+    <string name="today_active">%s ποδηλασία</string>
     <string name="today_other">Άλλες</string>
     <string name="today_show_apps">Εμφάνιση εφαρμογών</string>
     <string name="today_hide_apps">Απόκρυψη εφαρμογών</string>

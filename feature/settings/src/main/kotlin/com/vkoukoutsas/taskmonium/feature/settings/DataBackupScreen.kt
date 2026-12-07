@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // one small composable per section
+
 package com.vkoukoutsas.taskmonium.feature.settings
 
 import android.content.Context

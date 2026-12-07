@@ -379,7 +379,13 @@ class GoalsViewModelTest {
     @Test
     fun `yesterday backfill respects LogCustomGoalUseCase and GoalEntryRepository contracts`() = runTest {
         val id = rules.saveRule(
-            UsageRule(0, RuleTarget.Custom(CustomKind.AMOUNT, unit = "pages"), RuleType.MIN_GOAL, 20),
+            UsageRule(
+                0,
+                RuleTarget.Custom(CustomKind.AMOUNT, unit = "pages"),
+                RuleType.MIN_GOAL,
+                20,
+                targetLabel = "Read",
+            ),
         )
         val vm = viewModel()
 

@@ -2,6 +2,12 @@
 <!-- I18N-01: Greek Categories texts (first draft, needs a native review: A-I18N-01). -->
 <resources>
     <string name="categories_title">Χρόνος οθόνης</string>
+    <string name="categories_no_access_title">Η πρόσβαση στη χρήση είναι ανενεργή</string>
+    <string name="categories_no_access_body">Το Taskmonium δεν βλέπει τη χρήση των εφαρμογών μέχρι να επιτρέψετε την «Πρόσβαση στη χρήση» στις ρυθμίσεις του Android.</string>
+    <string name="categories_allow_access">Να επιτρέπεται η πρόσβαση στη χρήση</string>
+    <string name="categories_refresh">Ανανέωση</string>
+    <string name="categories_this_phone">Αυτό το τηλέφωνο</string>
+    <string name="categories_all_devices">Όλες οι συσκευές</string>
     <string name="categories_new">Νέα κατηγορία</string>
     <string name="categories_so_far">" μέχρι τώρα"</string>
     <string name="categories_footnote">Τα σύνολα χρησιμοποιούν τις τρέχουσες κατηγορίες, και για παλιές ημέρες. Οι κρυφές εφαρμογές δεν μετρούν.</string>

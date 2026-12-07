@@ -58,8 +58,10 @@ internal fun achievementHeadline(res: Resources, achievement: Achievement): Stri
     val scope = achievementScopeLabel(res, achievement)
     return when {
         scope != null -> res.getString(R.string.goals_ach_headline_scope, title, scope)
+
         achievement.scope == AchievementScope.TOTAL ->
             res.getString(R.string.goals_ach_headline_scope, title, res.getString(R.string.goals_ach_all_goals))
+
         else -> title
     }
 }

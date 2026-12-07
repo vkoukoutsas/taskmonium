@@ -41,7 +41,7 @@
         <item quantity="one">%s step</item>
         <item quantity="other">%s steps</item>
     </plurals>
-    <string name="today_active">%s active</string>
+    <string name="today_active">%s cycling</string>
     <string name="today_other">Other</string>
     <string name="today_show_apps">Show apps</string>
     <string name="today_hide_apps">Hide apps</string>

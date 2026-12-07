@@ -72,9 +72,7 @@ class SettingsNavigationTest {
     fun `openUsageAccessSettings and startActivityOrNotify return false when no activity handles intent`() {
         val app = RuntimeEnvironment.getApplication()
         val wrapper = object : ContextWrapper(app) {
-            override fun startActivity(intent: Intent) {
-                throw ActivityNotFoundException("missing settings")
-            }
+            override fun startActivity(intent: Intent): Unit = throw ActivityNotFoundException("missing settings")
         }
 
         assertThat(wrapper.openUsageAccessSettings()).isFalse()

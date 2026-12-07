@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.Bar
@@ -40,10 +41,13 @@ import com.vkoukoutsas.taskmonium.core.model.ActivityType
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.ui.bucketLabel
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
+import com.vkoukoutsas.taskmonium.core.ui.formatAmount
 import com.vkoukoutsas.taskmonium.core.ui.formatChange
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
+import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectInStore
 import com.vkoukoutsas.taskmonium.core.ui.periodTitle
@@ -211,7 +215,8 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (group == null) {
                 Text(
-                    summary.steps?.let { Amounts.steps(it, locale) } ?: stringResource(R.string.fitness_no_steps),
+                    summary.steps?.let { formatAmount(res, RuleMetric.STEPS, it) }
+                        ?: stringResource(R.string.fitness_no_steps),
                     style = MaterialTheme.typography.displaySmall,
                 )
                 val detail = buildList {
@@ -224,8 +229,16 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
                 if (detail.isNotEmpty()) Text(detail.joinToString(" · "), color = secondary)
             } else {
                 val totals = summary.groups.getValue(group)
-                Text(formatDuration(totals.activeMillis), style = MaterialTheme.typography.displaySmall)
-                Text(Amounts.sessions(totals.sessions.toLong(), group, locale), color = secondary)
+                val spokenActive = formatDurationForAccessibility(res, totals.activeMillis)
+                Text(
+                    formatDuration(totals.activeMillis),
+                    style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.semantics { contentDescription = spokenActive },
+                )
+                Text(
+                    formatAmount(res, RuleMetric.ACTIVITY_SESSIONS, totals.sessions.toLong(), group),
+                    color = secondary,
+                )
             }
             val size = state.period.bucketSize
             val count = summary.buckets.size
@@ -246,10 +259,10 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
                 },
                 contentDescription = "${periodTitle(res, state.period, state.today)}: " +
                     if (group == null) {
-                        summary.steps?.let { Amounts.steps(it, locale) }
+                        summary.steps?.let { formatAmount(res, RuleMetric.STEPS, it) }
                             ?: res.getString(R.string.fitness_no_steps_lower)
                     } else {
-                        formatDuration(summary.groups.getValue(group).activeMillis)
+                        formatDurationForAccessibility(res, summary.groups.getValue(group).activeMillis)
                     },
                 height = 112.dp,
             )
@@ -261,22 +274,25 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
 @Composable
 internal fun ActivityRow(cluster: ActivityCluster, today: LocalDate, modifier: Modifier = Modifier) {
     val session = cluster.primary
-    val locale = currentLocale()
     val res = LocalResources.current
     val active = cluster.activeMillisIn(cluster.startMillis, cluster.endMillis)
     val others = cluster.alsoRecordedBy.size
-    val details = listOfNotNull(
-        formatDuration(active),
-        session.steps?.let { Amounts.steps(it, locale) },
+    val extras = listOfNotNull(
+        session.steps?.let { formatAmount(res, RuleMetric.STEPS, it) },
         res.getString(R.string.fitness_added_manually).takeIf { session.isManual },
         res.getQuantityString(R.plurals.fitness_also_recorded, others, others).takeIf { others > 0 },
     )
+    val details = listOf(formatDuration(active)) + extras
     val name = session.title ?: res.getString(activityNameRes(session.type))
+    val whenText = dayAndTime(res, session.startMillis, today)
+    // TalkBack speaks the duration in words ("42 minutes") instead of "42m".
+    val spokenDuration = formatDurationForAccessibility(res, active)
+    val spoken = (listOf("$name · $whenText", spokenDuration) + extras).joinToString(", ")
     ListItem(
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
         leadingContent = { Icon(activityIcon(session.type), contentDescription = null) },
         content = {
-            Text("$name · ${dayAndTime(res, session.startMillis, today)}")
+            Text("$name · $whenText")
         },
         supportingContent = { Text(details.joinToString(" · ")) },
     )

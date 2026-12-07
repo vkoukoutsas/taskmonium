@@ -91,10 +91,10 @@ class RuleTextTest {
             steps,
             used = 0,
             status = RuleStatus.ON_TRACK,
-            repeat = RepeatProgress(RepeatUnit.DAY, done = 3, count = 5, left = 1),
+            repeat = RepeatProgress(RepeatUnit.DAY, done = 4, count = 5, left = 1),
         )
         assertThat(statusText(res, repeatProgress, today))
-            .isEqualTo("3 από 5 ημέρες · απομένει 1 ημέρα")
+            .isEqualTo("4 από 5 ημέρες · απομένει 1 ημέρα")
 
         val limit = UsageRule(2, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60)
         assertThat(ruleAmountText(res, limit)).isEqualTo("Το πολύ 1h 00m την ημέρα")

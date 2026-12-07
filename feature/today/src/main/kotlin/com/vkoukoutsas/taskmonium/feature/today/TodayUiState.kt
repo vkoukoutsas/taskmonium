@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.feature.today
 
 import com.vkoukoutsas.taskmonium.core.domain.FitnessPeriodSummary
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
@@ -74,7 +75,7 @@ sealed interface TodayUiState {
                     )
 
                     AppSortOrder.NAME -> filtered.sortedWith(
-                        compareBy<AppUsage>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                        compareBy<AppUsage, String>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
                             .thenBy { it.app.packageName },
                     )
                 }
@@ -132,12 +133,19 @@ data class RefreshStatus(
     val needsAttention: Boolean get() = lastAttemptFailed || isStale
 }
 
-/** FIT-18 (A-FIT-18): today's fitness on the Screen time tab. [steps] null = no step data today (not 0). */
+/**
+ * FIT-18 (A-FIT-18): today's fitness on the Screen time tab. [steps] null = no step data today (not 0).
+ * [activeMillis] is the time of the groups the Fitness tab shows (rides, FIT-20), so the card matches what a tap opens.
+ * Walks and hikes are still imported and count for goals, but have no place on the Fitness tab.
+ */
 data class FitnessToday(val steps: Long?, val activeMillis: Long) {
     companion object {
-        /** Null when nothing is recorded today, so the card stays away on days without a phone or watch. */
+        /** What the Fitness tab lists (FIT-20: rides only); keep in step with `FitnessView.SHOWN_GROUPS`. */
+        internal val SHOWN_GROUPS: Set<ActivityGroup> = setOf(ActivityGroup.CYCLING)
+
+        /** Null when the Fitness tab would show nothing today, so the card never opens an empty landing. */
         fun of(summary: FitnessPeriodSummary): FitnessToday? {
-            val active = summary.groups.values.sumOf { it.activeMillis }
+            val active = SHOWN_GROUPS.sumOf { summary.groups[it]?.activeMillis ?: 0L }
             return if (summary.steps == null && active == 0L) null else FitnessToday(summary.steps, active)
         }
     }

@@ -155,6 +155,7 @@ class TodayViewModel @Inject constructor(
             }
         }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per UI event
     fun onEvent(event: TodayEvent) {
         val shown = uiState.value as? TodayUiState.Success
         when (event) {

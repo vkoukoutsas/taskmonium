@@ -15,12 +15,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -108,16 +107,11 @@ internal fun FitnessContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
+            // UX-03: no refresh icon. Pull-to-refresh and the status banner's Retry remain, and TalkBack gets a
+            // "Refresh" action on the list.
             TopAppBar(
                 scrollBehavior = scrollBehavior,
                 title = { Text(stringResource(R.string.fitness_title)) },
-                actions = {
-                    if (uiState is FitnessUiState.Success && uiState.status.connected) {
-                        IconButton(onClick = { onEvent(FitnessEvent.Refresh) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.fitness_refresh))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -143,10 +137,18 @@ internal fun FitnessContent(
                 )
 
                 else -> {
+                    val refreshLabel = stringResource(R.string.fitness_refresh)
                     PullToRefreshBox(
                         isRefreshing = uiState.isSyncing,
                         onRefresh = { onEvent(FitnessEvent.Refresh) },
-                        modifier = Modifier.padding(padding),
+                        modifier = Modifier.padding(padding).semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction(refreshLabel) {
+                                    onEvent(FitnessEvent.Refresh)
+                                    true
+                                },
+                            )
+                        },
                     ) {
                         FitnessList(uiState, onEvent, onConnect, onActivityClick, onEditRule, onAddGoal) {
                             showPicker = true

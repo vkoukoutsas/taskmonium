@@ -9,12 +9,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -40,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -273,36 +278,44 @@ fun RuleHeroRing(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = modifier,
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(12.dp)
-                .semantics(mergeDescendants = true) { contentDescription = description },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-        ) {
-            val single = shown.rule.isSingleCheck || (combined && shown === progress)
-            HeroRingBody(progress, shown, look, single, gain)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        // A11Y-01: with a bounded height (a fixed row) large text scrolls instead of being clipped by the card; in a
+        // lazy list (unbounded) the card just grows, and a scrollable must not be measured with infinite height.
+        BoxWithConstraints {
+            val scroll = if (constraints.hasBoundedHeight) {
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Column(
+                scroll
+                    .padding(12.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = description },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                val single = shown.rule.isSingleCheck || (combined && shown === progress)
+                HeroRingBody(progress, shown, look, single, gain)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        target.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    onQuickLog?.let { QuickLogButton(progress, target.name, it) }
+                }
                 Text(
-                    target.name,
-                    style = MaterialTheme.typography.titleSmall,
+                    "${periodTitle(res, progress.rule.period)} · " +
+                        (combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress)),
+                    style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
+                    color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                onQuickLog?.let { QuickLogButton(progress, target.name, it) }
             }
-            Text(
-                "${periodTitle(res, progress.rule.period)} · " +
-                    (combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress)),
-                style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
-                color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -311,7 +324,9 @@ fun RuleHeroRing(
 @Composable
 private fun HeroRingBody(progress: RuleProgress, shown: RuleProgress, look: TileLook, single: Boolean, gain: Long?) {
     val res = LocalResources.current
-    Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
+    // A11Y-01: the ring grows with the font scale (up to RING_MAX_FONT_SCALE) so the numbers inside never clip.
+    val ringSize = RING_SIZE.dp * LocalDensity.current.fontScale.coerceIn(1f, RING_MAX_FONT_SCALE)
+    Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
         val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
         val fullSweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
         val sweep by animateFloatAsState(fullSweep, label = "ringSweep")
@@ -529,10 +544,15 @@ private fun bigNumber(res: Resources, progress: RuleProgress, value: Long): Stri
 /** "Today", "This week", "This month", "Until 14 Dec". */
 private fun periodTitle(res: Resources, period: RulePeriod): String = when (period) {
     RulePeriod.Daily -> res.getString(R.string.ui_period_today)
+
     RulePeriod.Weekly -> res.getString(R.string.ui_rule_period_this_week)
+
     RulePeriod.Monthly -> res.getString(R.string.ui_rule_period_this_month)
+
     RulePeriod.Yearly -> res.getString(R.string.ui_rule_period_this_year)
+
     is RulePeriod.Custom -> res.getString(R.string.ui_rule_period_until, shortDate(period.end, res.locale))
+
     is RulePeriod.Once -> period.due?.let {
         res.getString(R.string.ui_status_due, shortDate(it, res.locale))
     } ?: res.getString(R.string.ui_rule_period_in_total)
@@ -554,6 +574,7 @@ private const val BASE_ALPHA = 0.10f
 private const val FILL_ALPHA = 0.22f
 private const val PILL_ALPHA = 0.18f
 private const val RING_SIZE = 132
+private const val RING_MAX_FONT_SCALE = 1.6f
 private const val RING_STROKE = 12
 private const val RING_TEXT_INSET = 4
 private const val RING_TRACK_ALPHA = 0.18f

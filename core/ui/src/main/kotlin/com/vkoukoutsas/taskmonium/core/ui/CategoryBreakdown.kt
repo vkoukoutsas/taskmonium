@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,7 @@ fun breakdownDescription(res: Resources, segments: List<BreakdownSegment>): Stri
 /** A stacked bar of [segments] with a legend; nothing when there is no usage. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+@Suppress("CyclomaticComplexMethod") // one branch per modifier / semantics case
 fun CategoryBreakdownBar(
     segments: List<BreakdownSegment>,
     modifier: Modifier = Modifier,
@@ -89,19 +91,32 @@ fun CategoryBreakdownBar(
     val total = segments.sumOf { it.millis }
     if (total <= 0) return
     val colors = MaterialTheme.colorScheme
-    val description = breakdownDescription(LocalResources.current, segments)
+    val res = LocalResources.current
+    val description = breakdownDescription(res, segments)
     fun colorOf(segment: BreakdownSegment): Color = when (segment.kind) {
         BreakdownSegment.Kind.CATEGORY -> Color((segment.colorArgb ?: 0).toInt())
         BreakdownSegment.Kind.MORE -> colors.secondary
         BreakdownSegment.Kind.UNCATEGORIZED -> colors.outline
         BreakdownSegment.Kind.OTHER -> colors.outlineVariant
     }
+    // A11Y-01: a read-only breakdown is one node that speaks the shares. With clicks, the legend rows are the
+    // accessible controls (each speaks its own share and time) and the bar is a decorative, touch-only copy.
+    val interactive = onCategoryClick != null && segments.any { it.isNavigableCategory() }
+    val containerSemantics = if (interactive) {
+        Modifier
+    } else {
+        Modifier.semantics(mergeDescendants = true) { contentDescription = description }
+    }
     Column(
-        modifier.semantics { contentDescription = description },
+        modifier.then(containerSemantics),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(BAR_HEIGHT.dp).clip(RoundedCornerShape(BAR_HEIGHT.dp / 2)),
+            Modifier
+                .fillMaxWidth()
+                .height(BAR_HEIGHT.dp)
+                .clip(RoundedCornerShape(BAR_HEIGHT.dp / 2))
+                .clearAndSetSemantics {},
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             segments.forEach { segment ->
@@ -112,20 +127,31 @@ fun CategoryBreakdownBar(
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            modifier = if (interactive) Modifier else Modifier.clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             segments.forEach { segment ->
-                val clickModifier = segmentClickModifier(segment, onCategoryClick)
-                val rowModifier = if (onCategoryClick != null && segment.isNavigableCategory()) {
-                    Modifier.clip(RoundedCornerShape(LEGEND_CORNER_DP.dp)).then(clickModifier)
-                } else {
-                    Modifier
+                val navigable = onCategoryClick != null && segment.isNavigableCategory()
+                val spoken = segmentDescription(res, segment, total)
+                val rowModifier = when {
+                    navigable ->
+                        Modifier
+                            .clip(RoundedCornerShape(LEGEND_CORNER_DP.dp))
+                            .clickable(role = Role.Button, onClick = { onCategoryClick(segment.categoryId) })
+                            .clearAndSetSemantics { contentDescription = spoken }
+
+                    interactive -> Modifier.clearAndSetSemantics { contentDescription = spoken }
+
+                    else -> Modifier
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = rowModifier,
                 ) {
-                    Box(Modifier.size(10.dp).background(colorOf(segment), CircleShape))
+                    Box(Modifier.size(10.dp).background(colorOf(segment), CircleShape).clearAndSetSemantics {})
                     Text(
                         "${segment.label} ${formatDuration(segment.millis)}",
                         style = MaterialTheme.typography.labelMedium,
@@ -136,9 +162,17 @@ fun CategoryBreakdownBar(
     }
 }
 
+/** For TalkBack: "Social 53 %, 1 hour 20 minutes". */
+internal fun segmentDescription(res: Resources, segment: BreakdownSegment, total: Long): String {
+    val percent = (segment.millis * PERCENT / total.toDouble()).roundToInt()
+    val share = res.getString(R.string.ui_share_percent, segment.label, percent)
+    return "$share, ${formatDurationForAccessibility(res, segment.millis)}"
+}
+
 private fun BreakdownSegment.isNavigableCategory(): Boolean =
     (kind == BreakdownSegment.Kind.CATEGORY && categoryId != null) || kind == BreakdownSegment.Kind.UNCATEGORIZED
 
+/** Touch-only: the bar's segments repeat the legend rows, which carry the semantics. */
 private fun segmentClickModifier(segment: BreakdownSegment, onCategoryClick: ((Long?) -> Unit)?): Modifier =
     if (onCategoryClick != null && segment.isNavigableCategory()) {
         Modifier.clickable(role = Role.Button, onClick = { onCategoryClick(segment.categoryId) })

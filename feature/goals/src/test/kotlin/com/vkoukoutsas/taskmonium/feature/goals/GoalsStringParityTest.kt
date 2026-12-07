@@ -29,10 +29,7 @@ class GoalsStringParityTest {
         }
     }
 
-    private data class ParsedResources(
-        val strings: Map<String, String>,
-        val plurals: Map<String, Map<String, String>>,
-    )
+    private data class ParsedResources(val strings: Map<String, String>, val plurals: Map<String, Map<String, String>>)
 
     private fun parseStrings(relativePath: String): ParsedResources {
         val file = listOf("src/main/res/$relativePath", "feature/goals/src/main/res/$relativePath")
@@ -64,5 +61,5 @@ class GoalsStringParityTest {
     }
 
     private fun placeholders(text: String): Set<String> =
-        Regex("%(?:\\d+\\$)?[\\d.]*[sdf]").findAll(text).map { it.value }.toSet()
+        Regex("""%(?:\d+\$)?[\d.]*[sdf]""").findAll(text).map { it.value }.toSet()
 }

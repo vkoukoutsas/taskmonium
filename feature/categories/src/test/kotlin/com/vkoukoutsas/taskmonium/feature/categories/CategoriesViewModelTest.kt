@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
-import com.vkoukoutsas.taskmonium.core.domain.GetCategoryUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.DefaultCategories
@@ -42,7 +41,6 @@ class CategoriesViewModelTest {
         usage,
         categories,
         TestUserDataRepository(),
-        GetCategoryUsageUseCase(usage, categories),
         ObserveClockUseCase(usage, time),
         time,
     )

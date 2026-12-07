@@ -121,7 +121,6 @@
     <string name="goals_summary_alerts">alerts at 80 % and 100 %</string>
     <string name="goals_summary_daily_reminder">daily reminder</string>
     <string name="goals_summary_paused">paused</string>
-    <string name="goals_more_options">More options</string>
     <string name="goals_hide_more_options">Hide more options</string>
     <string name="goals_show_more_options">Show more options</string>
     <string name="goals_more_hint_custom">Days, at least or at most, + step, reminder, pause</string>

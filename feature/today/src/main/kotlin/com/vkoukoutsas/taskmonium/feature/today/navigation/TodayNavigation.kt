@@ -20,6 +20,7 @@ fun NavGraphBuilder.todayScreen(
     onGrantAccessClick: () -> Unit,
     onShowCategories: () -> Unit = {},
     onOpenFitness: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
 ) {
     composable<TodayRoute> {
         TodayScreen(
@@ -27,6 +28,7 @@ fun NavGraphBuilder.todayScreen(
             onGrantAccessClick = onGrantAccessClick,
             onShowCategories = onShowCategories,
             onOpenFitness = onOpenFitness,
+            onOpenGoals = onOpenGoals,
         )
     }
 }

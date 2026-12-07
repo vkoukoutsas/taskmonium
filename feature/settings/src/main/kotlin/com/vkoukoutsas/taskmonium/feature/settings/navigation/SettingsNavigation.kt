@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // one route and navigator per settings screen
+
 package com.vkoukoutsas.taskmonium.feature.settings.navigation
 
 import android.content.Context

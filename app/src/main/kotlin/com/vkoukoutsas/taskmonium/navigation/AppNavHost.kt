@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.feature.fitness.navigation.FitnessRoute
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.activityDetailScreen
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.fitnessScreen
 import com.vkoukoutsas.taskmonium.feature.fitness.navigation.navigateToActivityDetail
+import com.vkoukoutsas.taskmonium.feature.goals.navigation.GoalsRoute
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.achievementsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.goalsScreen
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
@@ -88,17 +89,27 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
                     restoreState = true
                 }
             },
+            // REV-24: the goals summary card switches to the Goals tab like its bottom-bar item.
+            onOpenGoals = {
+                navController.navigate(GoalsRoute()) {
+                    popUpTo(TodayRoute) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
         )
         appDetailScreen(
             onBack = navController::popBackStack,
             onAddRule = { packageName -> navController.navigateToRuleEditor(packageName = packageName) },
             onEditRule = { ruleId -> navController.navigateToRuleEditor(ruleId = ruleId) },
+            onCategoryClick = navController::navigateToCategoryDetail,
         )
         categoriesScreen(
             onCategoryClick = navController::navigateToCategoryDetail,
             onShowApps = {
                 if (!navController.popBackStack(TodayRoute, inclusive = false)) navController.navigateToToday()
             },
+            onGrantAccessClick = { navController.navigateToOnboarding() },
         )
         categoryDetailScreen(
             onBack = navController::popBackStack,

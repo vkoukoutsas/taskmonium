@@ -9,8 +9,8 @@
     <string name="onboarding_allow_access">Να επιτρέπεται η πρόσβαση στη χρήση</string>
     <string name="onboarding_not_now">Όχι τώρα</string>
     <string name="onboarding_access_hint">Στη λίστα, βρείτε το Taskmonium, ενεργοποιήστε την επιλογή «Να επιτρέπεται η πρόσβαση στη χρήση» και επιστρέψτε.</string>
-    <string name="onboarding_hc_title">Να καταγράφονται και βήματα, περπατήματα και ποδήλατο;</string>
-    <string name="onboarding_hc_point_read">Το Taskmonium μπορεί να διαβάζει τα βήματα, τα περπατήματα, τις πεζοπορίες και τις διαδρομές σας με ποδήλατο από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές γυμναστικής σας. Έτσι μπορείτε να ορίσετε και στόχους γυμναστικής.</string>
+    <string name="onboarding_hc_title">Να καταγράφονται και βήματα και διαδρομές με ποδήλατο;</string>
+    <string name="onboarding_hc_point_read">Το Taskmonium μπορεί να διαβάζει τα βήματα και τις διαδρομές σας με ποδήλατο από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές γυμναστικής σας. Η καρτέλα Γυμναστική δείχνει βήματα και διαδρομές. Διαβάζονται και τα περπατήματα και οι πεζοπορίες, ώστε να τα χρησιμοποιείτε σε στόχους.</string>
     <string name="onboarding_hc_point_privacy">Μόνο διαβάζει, δεν αλλάζει τίποτα στο Health Connect, και τα δεδομένα μένουν σε αυτό το τηλέφωνο.</string>
     <string name="onboarding_hc_connect">Σύνδεση</string>
     <string name="onboarding_hc_not_now">Όχι τώρα</string>

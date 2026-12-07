@@ -53,9 +53,9 @@ class TodayTextsTest {
 
     @Test
     @Config(qualifiers = "en-rUS")
-    fun `the fitness line names steps and active time`() {
-        assertThat(fitnessTodayText(res, FitnessToday(4210, 42 * 60_000L))).isEqualTo("4,210 steps · 42m active")
-        assertThat(fitnessTodayText(res, FitnessToday(null, 42 * 60_000L))).isEqualTo("42m active")
+    fun `the fitness line names steps and cycling time`() {
+        assertThat(fitnessTodayText(res, FitnessToday(4210, 42 * 60_000L))).isEqualTo("4,210 steps · 42m cycling")
+        assertThat(fitnessTodayText(res, FitnessToday(null, 42 * 60_000L))).isEqualTo("42m cycling")
         assertThat(fitnessTodayText(res, FitnessToday(1, 0))).isEqualTo("1 step")
     }
 

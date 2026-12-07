@@ -109,23 +109,32 @@ fun CategoryEditDialog(
 @Composable
 private fun ColorChoices(selected: Long, onSelect: (Long) -> Unit) {
     val res = LocalResources.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         CategoryColors.palette.forEach { argb ->
             val isSelected = argb == selected
             val name = res.getString(categoryColorName(argb))
+            // The 48 dp touch target is the outer Box; the visible circle stays 40 dp.
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(40.dp)
-                    .background(Color(argb.toInt()), CircleShape)
+                    .size(COLOR_TARGET_SIZE)
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(argb) })
                     .semantics { contentDescription = name },
             ) {
-                if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = checkTintOn(argb))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(COLOR_CIRCLE_SIZE).background(Color(argb.toInt()), CircleShape),
+                ) {
+                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = checkTintOn(argb))
+                }
             }
         }
     }
 }
+
+/** Minimum touch target for a color choice (A11Y-01). */
+internal val COLOR_TARGET_SIZE = 48.dp
+private val COLOR_CIRCLE_SIZE = 40.dp
 
 /** Spoken names for [CategoryColors.palette], in the same order (UX-09). */
 private val PaletteNames = listOf(

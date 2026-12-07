@@ -115,7 +115,6 @@
     <string name="goals_summary_alerts">ειδοποιήσεις στο 80 % και 100 %</string>
     <string name="goals_summary_daily_reminder">καθημερινή υπενθύμιση</string>
     <string name="goals_summary_paused">σε παύση</string>
-    <string name="goals_more_options">Περισσότερες επιλογές</string>
     <string name="goals_hide_more_options">Απόκρυψη επιπλέον επιλογών</string>
     <string name="goals_show_more_options">Εμφάνιση επιπλέον επιλογών</string>
     <string name="goals_more_hint_custom">Ημέρες, τουλάχιστον ή το πολύ, βήμα +, υπενθύμιση, παύση</string>

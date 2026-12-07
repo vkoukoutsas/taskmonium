@@ -188,8 +188,7 @@ class DataBackupViewModelTest {
 
     private class FakeExportRepository : ExportRepository {
         override fun suggestedFileName(): String = "export.zip"
-        override suspend fun exportTo(uri: Uri, onProgress: (Float) -> Unit): ExportSummary =
-            error("Not used in test")
+        override suspend fun exportTo(uri: Uri, onProgress: (Float) -> Unit): ExportSummary = error("Not used in test")
     }
 
     private class FakeImportRepository : ImportRepository {

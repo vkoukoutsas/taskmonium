@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // one small composable per section
+
 package com.vkoukoutsas.taskmonium.feature.appdetail
 
 import androidx.compose.foundation.clickable
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -45,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -56,6 +60,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodStats
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
@@ -88,6 +93,7 @@ internal fun AppDetailScreen(
     onBack: () -> Unit,
     onAddRule: (packageName: String) -> Unit,
     onEditRule: (ruleId: Long) -> Unit,
+    onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit = { _, _, _ -> },
     editorMessages: SavedStateHandle? = null,
     viewModel: AppDetailViewModel = hiltViewModel(),
 ) {
@@ -120,6 +126,7 @@ internal fun AppDetailScreen(
         onBack = onBack,
         onAddRule = onAddRule,
         onEditRule = onEditRule,
+        onCategoryClick = onCategoryClick,
         snackbarHostState = snackbarHostState,
         trackingMode = trackingMode,
     )
@@ -134,6 +141,7 @@ internal fun AppDetailContent(
     modifier: Modifier = Modifier,
     onAddRule: (String) -> Unit = {},
     onEditRule: (Long) -> Unit = {},
+    onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit = { _, _, _ -> },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     trackingMode: TrackingMode? = null,
 ) {
@@ -205,6 +213,9 @@ internal fun AppDetailContent(
                     onPickPeriod = { showPicker = true },
                     onAddRule = { onAddRule(uiState.app.packageName) },
                     onEditRule = onEditRule,
+                    onCategoryClick = {
+                        onCategoryClick(it, uiState.period.kind, uiState.period.anchor(uiState.today))
+                    },
                     modifier = Modifier.padding(padding),
                 )
                 CategoryDialogs(uiState, categoryDialog, onEvent, onChange = { categoryDialog = it })
@@ -324,6 +335,7 @@ private fun DetailList(
     onPickPeriod: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (Long) -> Unit,
+    onCategoryClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val locale = currentLocale()
@@ -354,7 +366,7 @@ private fun DetailList(
                 onTitleClick = onPickPeriod,
             )
         }
-        item { Header(state) }
+        item { Header(state, onCategoryClick) }
         ruleRows(state, onAddRule, onEditRule)
         if (state.showsSessions) {
             sessionRows(state, sessionsNewestFirst, sessionDateFormatter)
@@ -497,7 +509,7 @@ private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
 }
 
 @Composable
-private fun Header(state: AppDetailUiState.Success) {
+private fun Header(state: AppDetailUiState.Success, onCategoryClick: (Long) -> Unit) {
     val stats = state.usage.stats
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -511,7 +523,17 @@ private fun Header(state: AppDetailUiState.Success) {
                 )
             }
             // UX-06: category and "hidden" stay visible as data; they are changed from ⋮.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // REV-24: a real category opens its detail; the row is a 48 dp touch target.
+            val categoryId = state.category?.id
+            Row(
+                modifier = if (categoryId == null) {
+                    Modifier
+                } else {
+                    Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onCategoryClick(categoryId) }
+                },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 CategoryDot(state.category?.colorArgb, size = 12.dp)
                 Text(
                     listOfNotNull(

@@ -90,14 +90,19 @@ fun RulePeriod.amountSuffix(res: Resources): String {
     val locale = res.locale
     return when (this) {
         RulePeriod.Daily -> res.getString(R.string.ui_suffix_day)
+
         RulePeriod.Weekly -> res.getString(R.string.ui_suffix_week)
+
         RulePeriod.Monthly -> res.getString(R.string.ui_suffix_month)
+
         RulePeriod.Yearly -> res.getString(R.string.ui_suffix_year)
+
         is RulePeriod.Custom -> res.getString(
             R.string.ui_suffix_custom,
             shortDate(start, locale),
             shortDate(end, locale),
         )
+
         is RulePeriod.Once -> due?.let {
             res.getString(R.string.ui_suffix_by_date, shortDate(it, locale))
         } ?: res.getString(R.string.ui_suffix_in_total)
@@ -109,10 +114,15 @@ fun RulePeriod.windowPhrase(res: Resources): String {
     val locale = res.locale
     return when (this) {
         RulePeriod.Daily -> res.getString(R.string.ui_window_today)
+
         RulePeriod.Weekly -> res.getString(R.string.ui_window_this_week)
+
         RulePeriod.Monthly -> res.getString(R.string.ui_window_this_month)
+
         RulePeriod.Yearly -> res.getString(R.string.ui_window_this_year)
+
         is RulePeriod.Custom -> res.getString(R.string.ui_suffix_by_date, shortDate(end, locale))
+
         is RulePeriod.Once -> due?.let {
             res.getString(R.string.ui_suffix_by_date, shortDate(it, locale))
         } ?: res.getString(R.string.ui_window_so_far)
@@ -193,6 +203,7 @@ fun combinedGoalText(res: Resources, parts: List<String>, period: RulePeriod): S
     val window = when {
         period is RulePeriod.Once && period.due == period.start ->
             res.getString(R.string.ui_combined_on_date, shortDate(period.start, res.locale))
+
         else -> period.windowPhrase(res)
     }
     return res.getString(R.string.ui_combined_goal, parts.joinToString(" ${res.getString(R.string.ui_or)} "), window)
@@ -248,10 +259,15 @@ private fun customGoalText(
     if (custom.kind != CustomKind.CHECK || rule.amount != 1) return "$amount $suffix"
     return when (val period = rule.period) {
         RulePeriod.Daily -> res.getString(R.string.ui_custom_every_day)
+
         RulePeriod.Weekly -> res.getString(R.string.ui_custom_once_week)
+
         RulePeriod.Monthly -> res.getString(R.string.ui_custom_once_month)
+
         RulePeriod.Yearly -> res.getString(R.string.ui_custom_once_year)
+
         is RulePeriod.Custom -> res.getString(R.string.ui_custom_once_custom, suffix)
+
         is RulePeriod.Once -> period.due?.let {
             res.getString(R.string.ui_custom_by_date, shortDate(it, res.locale))
         } ?: res.getString(R.string.ui_custom_once)

@@ -2,6 +2,12 @@
 <!-- I18N-01: Categories texts. Greek in values-el. -->
 <resources>
     <string name="categories_title">Screen time</string>
+    <string name="categories_no_access_title">Usage access is off</string>
+    <string name="categories_no_access_body">Taskmonium can\'t see app usage until you allow \"Usage access\" in Android settings.</string>
+    <string name="categories_allow_access">Allow usage access</string>
+    <string name="categories_refresh">Refresh</string>
+    <string name="categories_this_phone">This phone</string>
+    <string name="categories_all_devices">All devices</string>
     <string name="categories_new">New category</string>
     <string name="categories_so_far">" so far"</string>
     <string name="categories_footnote">Totals use current categories, also for past days. Hidden apps are not counted.</string>

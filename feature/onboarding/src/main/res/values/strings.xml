@@ -9,8 +9,8 @@
     <string name="onboarding_allow_access">Allow usage access</string>
     <string name="onboarding_not_now">Not now</string>
     <string name="onboarding_access_hint">In the list, find Taskmonium and turn on \"Permit usage access\", then come back.</string>
-    <string name="onboarding_hc_title">Also track steps, walks and rides?</string>
-    <string name="onboarding_hc_point_read">Taskmonium can read your steps and your walks, hikes and bike rides from Health Connect, where your phone, watch and fitness apps keep them. Then you can set fitness goals too.</string>
+    <string name="onboarding_hc_title">Also track steps and rides?</string>
+    <string name="onboarding_hc_point_read">Taskmonium can read your steps and bike rides from Health Connect, where your phone, watch and fitness apps keep them. The Fitness tab shows steps and rides. Walks and hikes are read too, so you can use them in goals.</string>
     <string name="onboarding_hc_point_privacy">It only reads, never changes anything in Health Connect, and the data stays on this phone.</string>
     <string name="onboarding_hc_connect">Connect</string>
     <string name="onboarding_hc_not_now">Not now</string>

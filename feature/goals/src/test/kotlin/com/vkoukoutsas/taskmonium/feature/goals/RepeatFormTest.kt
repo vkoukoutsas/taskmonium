@@ -61,7 +61,7 @@ class RepeatFormTest {
 
     @Test
     fun `the summary says how often`() {
-        val text = editorSummary(res, steps.withRepeat(RepeatUnit.DAY, 5).withDays(weekdays), Locale.UK)
+        val text = editorSummary(res, steps.withRepeat(RepeatUnit.DAY, 5).withDays(weekdays))
         assertThat(text).startsWith("At least 8,000 steps on 5 days a week")
         assertThat(text).contains("only Mon–Fri")
     }
@@ -72,7 +72,6 @@ class RepeatFormTest {
         val text = editorSummary(
             res,
             steps.withRepeat(RepeatUnit.DAY, 5).withDays(weekdays),
-            Locale.forLanguageTag("el-GR"),
         )
         assertThat(text).contains("Τουλάχιστον 8.000 βήματα")
         assertThat(text).contains("5 ημέρες την εβδομάδα")

@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // one small composable per section
+
 package com.vkoukoutsas.taskmonium.feature.today
 
 import android.content.res.Resources
@@ -95,6 +97,7 @@ internal fun TodayScreen(
     onGrantAccessClick: () -> Unit,
     onShowCategories: () -> Unit = {},
     onOpenFitness: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
     onCategoryClick: ((categoryId: Long?, kind: PeriodKind, anchor: LocalDate) -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
@@ -110,6 +113,7 @@ internal fun TodayScreen(
         onGrantAccessClick = onGrantAccessClick,
         onShowCategories = onShowCategories,
         onOpenFitness = onOpenFitness,
+        onOpenGoals = onOpenGoals,
         onCategoryClick = onCategoryClick,
     )
 }
@@ -124,6 +128,7 @@ internal fun TodayContent(
     modifier: Modifier = Modifier,
     onShowCategories: () -> Unit = {},
     onOpenFitness: () -> Unit = {},
+    onOpenGoals: () -> Unit = {},
     onCategoryClick: ((categoryId: Long?, kind: PeriodKind, anchor: LocalDate) -> Unit)? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
@@ -180,6 +185,7 @@ internal fun TodayContent(
                         onAppClick = onAppClick,
                         onPickPeriod = { showPicker = true },
                         onOpenFitness = onOpenFitness,
+                        onOpenGoals = onOpenGoals,
                         onCategoryClick = onCategoryClick,
                     )
                 }
@@ -207,6 +213,7 @@ private fun UsageList(
     onAppClick: (String, PeriodKind, LocalDate) -> Unit,
     onPickPeriod: () -> Unit,
     onOpenFitness: () -> Unit,
+    onOpenGoals: () -> Unit,
     onCategoryClick: ((Long?, PeriodKind, LocalDate) -> Unit)?,
 ) {
     val allApps = state.usage.apps
@@ -239,7 +246,7 @@ private fun UsageList(
             item { RefreshStatusRow(state.refreshStatus, onRetry = { onEvent(TodayEvent.Refresh) }) }
         }
         item { TotalCard(state, onEvent, onCategoryClick) }
-        if (state.showsRules) item { RulesSummary(state) }
+        if (state.showsRules) item { RulesSummary(state, onOpenGoals) }
         state.fitness?.takeIf { state.showsFitness }?.let { fitness ->
             item { FitnessTodayCard(fitness, onOpenFitness) }
         }
@@ -317,12 +324,7 @@ private fun TotalCard(
 }
 
 @Composable
-private fun TodayPeriodChart(
-    usage: PeriodUsage,
-    today: LocalDate,
-    selectedIndex: Int?,
-    onBarClick: (Int) -> Unit,
-) {
+private fun TodayPeriodChart(usage: PeriodUsage, today: LocalDate, selectedIndex: Int?, onBarClick: (Int) -> Unit) {
     val res = LocalResources.current
     val locale = res.configuration.locales[0]
     val size = usage.period.bucketSize
@@ -383,11 +385,7 @@ private fun SelectedBucketReadout(
 }
 
 @Composable
-private fun SearchAndSortControls(
-    searchQuery: String,
-    sortOrder: AppSortOrder,
-    onEvent: (TodayEvent) -> Unit,
-) {
+private fun SearchAndSortControls(searchQuery: String, sortOrder: AppSortOrder, onEvent: (TodayEvent) -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,7 +474,7 @@ internal fun totalDetail(res: Resources, apps: Int, opens: Int, unlocks: Int?): 
 
 /** GOAL-04: "2 of 3 limits respected · 1 of 2 goals reached" for today. Details are on the Goals tab. */
 @Composable
-private fun RulesSummary(state: TodayUiState.Success) {
+private fun RulesSummary(state: TodayUiState.Success, onOpenGoals: () -> Unit) {
     val res = LocalResources.current
     val parts = listOfNotNull(
         state.limits.takeIf { it.isNotEmpty() }?.let {
@@ -487,11 +485,12 @@ private fun RulesSummary(state: TodayUiState.Success) {
         },
     )
     if (parts.isEmpty()) return
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    // REV-24: the summary opens the Goals tab, where the details are.
+    Card(onClick = onOpenGoals, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(16.dp),
         ) {
             Icon(Icons.Outlined.Flag, contentDescription = null)
             Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
