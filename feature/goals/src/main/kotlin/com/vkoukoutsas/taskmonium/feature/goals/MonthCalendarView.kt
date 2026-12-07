@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +48,7 @@ internal fun MonthCalendarView(days: Map<LocalDate, DayMark>, modifier: Modifier
     val last = YearMonth.from(days.keys.max())
     var shownText by rememberSaveable { mutableStateOf(last.toString()) }
     val shown = YearMonth.parse(shownText).coerceIn(first, last)
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

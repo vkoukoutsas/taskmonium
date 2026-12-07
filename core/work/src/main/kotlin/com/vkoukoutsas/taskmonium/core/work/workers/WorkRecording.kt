@@ -24,18 +24,16 @@ internal suspend fun DiagnosticsRepository.recordRun(
     } catch (e: Exception) {
         RunResult.Failed(e)
     }
-    val result = when (outcome) {
-        RunResult.Done -> ListenableWorker.Result.success()
-
-        RunResult.Retry -> ListenableWorker.Result.retry()
-
-        is RunResult.Failed ->
-            if (runAttemptCount < maxAttempts) ListenableWorker.Result.retry() else ListenableWorker.Result.failure()
+    // Decided on our own outcome: ListenableWorker.Result's subclasses are restricted API (lint RestrictedApi).
+    val recorded = when (outcome) {
+        RunResult.Done -> WorkOutcome.SUCCESS
+        RunResult.Retry -> WorkOutcome.RETRY
+        is RunResult.Failed -> if (runAttemptCount < maxAttempts) WorkOutcome.RETRY else WorkOutcome.FAILURE
     }
-    val recorded = when (result) {
-        is ListenableWorker.Result.Success -> WorkOutcome.SUCCESS
-        is ListenableWorker.Result.Retry -> WorkOutcome.RETRY
-        else -> WorkOutcome.FAILURE
+    val result = when (recorded) {
+        WorkOutcome.SUCCESS -> ListenableWorker.Result.success()
+        WorkOutcome.RETRY -> ListenableWorker.Result.retry()
+        WorkOutcome.FAILURE -> ListenableWorker.Result.failure()
     }
     runCatching { recordWork(name, recorded, (outcome as? RunResult.Failed)?.error) }
     return result
