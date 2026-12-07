@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.ActivityCluster
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.ActivitySession
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
@@ -69,6 +70,8 @@ sealed interface FitnessUiState {
         /** Today's progress of the fitness goals. */
         val goals: List<RuleProgressItem>,
         val isSyncing: Boolean,
+        /** FIT-19: sessions of this period the user hid; they stay out of [summary] and goals. */
+        val hiddenSessions: List<ActivitySession> = emptyList(),
     ) : FitnessUiState {
         val hasData: Boolean get() = summary.firstDataDay != null
 
@@ -77,6 +80,13 @@ sealed interface FitnessUiState {
             get() {
                 val groups = view.group?.let(::setOf) ?: FitnessView.SHOWN_GROUPS
                 return summary.activities.filter { cluster -> groups.any { cluster.type in it.types } }
+            }
+
+        /** FIT-19: hidden sessions of the shown activity groups, newest first. */
+        val hiddenActivities: List<ActivitySession>
+            get() {
+                val groups = view.group?.let(::setOf) ?: FitnessView.SHOWN_GROUPS
+                return hiddenSessions.filter { session -> groups.any { session.type in it.types } }
             }
 
         /** Not connected and nothing imported yet: show the connect explainer instead of empty charts. */
@@ -138,8 +148,8 @@ class FitnessViewModel @Inject constructor(
         fitnessRepository.status,
         observeRuleProgress(snapshot).map { items -> items.filter { it.domain == TrackingDomain.FITNESS } },
         view,
-        isSyncing,
-    ) { summary, status, goals, shownView, syncing ->
+        combine(isSyncing, hiddenIn(period, snapshot)) { syncing, hidden -> syncing to hidden },
+    ) { summary, status, goals, shownView, (syncing, hidden) ->
         FitnessUiState.Success(
             period = period,
             today = snapshot.today,
@@ -150,7 +160,15 @@ class FitnessViewModel @Inject constructor(
             status = status,
             goals = goals.filter { it.progress.status !in HIDDEN_GOALS },
             isSyncing = syncing,
+            hiddenSessions = hidden,
         )
+    }
+
+    private fun hiddenIn(period: UsagePeriod, snapshot: ClockSnapshot): Flow<List<ActivitySession>> {
+        val range = period.range(snapshot.nowMillis, snapshot.zone)
+        return fitnessRepository.observeHiddenSessions().map { sessions ->
+            sessions.filter { it.endMillis > range.fromMillis && it.startMillis < range.toMillis }
+        }
     }
 
     fun onEvent(event: FitnessEvent) {

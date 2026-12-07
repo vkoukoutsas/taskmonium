@@ -108,6 +108,26 @@ class FitnessViewModelTest {
         }
     }
 
+    /** FIT-19: a hidden ride leaves the list, totals and goals but stays listed as hidden for the period. */
+    @Test
+    fun `a hidden ride moves to the hidden list and leaves the totals`() = runTest {
+        fitness.setHidden("ride", hidden = true)
+        val vm = viewModel()
+        vm.uiState.test {
+            awaitItem()
+            vm.onEvent(FitnessEvent.SelectKind(PeriodKind.WEEK))
+            val state = awaitItem() as FitnessUiState.Success
+            assertThat(state.activities).isEmpty()
+            assertThat(state.summary.activities.map { it.primary.id }).containsExactly("walk")
+            assertThat(state.hiddenActivities.map { it.id }).containsExactly("ride")
+            assertThat(hiddenHeader(state.hiddenActivities.size)).isEqualTo("1 hidden ride")
+            fitness.setHidden("ride", hidden = false)
+            val shown = expectMostRecentItem() as FitnessUiState.Success
+            assertThat(shown.activities.map { it.primary.id }).containsExactly("ride")
+            assertThat(shown.hiddenActivities).isEmpty()
+        }
+    }
+
     /** FIT-20 (W1, W2): the tab shows steps and rides only; walks are kept and walking goals still count them. */
     @Test
     fun `the tab shows steps and rides only, and a walking goal still counts walks`() = runTest {

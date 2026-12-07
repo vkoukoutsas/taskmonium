@@ -20,7 +20,7 @@ object DatabaseFiles {
     const val NAME = "taskmonium.db"
 
     /** The schema version this build opens (must match `TaskmoniumDatabase`). */
-    const val CURRENT_VERSION = 14
+    const val CURRENT_VERSION = 15
 
     private val SIDE_FILES = listOf("-wal", "-shm", "-journal")
     private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")

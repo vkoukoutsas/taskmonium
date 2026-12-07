@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -54,11 +55,26 @@ class TestFitnessRepository : FitnessRepository {
             .sortedBy { it.startMillis }
     }
 
-    override fun observeSessions(range: TimeRange): Flow<List<ActivitySession>> = sessions.map { list ->
-        list.filter { it.endMillis > range.fromMillis && it.startMillis < range.toMillis }.sortedBy { it.startMillis }
-    }
+    override fun observeSessions(range: TimeRange): Flow<List<ActivitySession>> =
+        combine(sessions, hiddenIds) { list, hidden ->
+            list.filter { it.id !in hidden && it.endMillis > range.fromMillis && it.startMillis < range.toMillis }
+                .sortedBy { it.startMillis }
+        }
 
     override fun observeSession(id: String): Flow<ActivitySession?> = sessions.map { list -> list.find { it.id == id } }
+
+    /** FIT-19: ids the user hid. */
+    val hiddenIds = MutableStateFlow<Set<String>>(emptySet())
+
+    override fun observeHiddenSessions(): Flow<List<ActivitySession>> = combine(sessions, hiddenIds) { list, hidden ->
+        list.filter { it.id in hidden }.sortedByDescending { it.startMillis }
+    }
+
+    override fun observeIsHidden(id: String): Flow<Boolean> = hiddenIds.map { id in it }
+
+    override suspend fun setHidden(id: String, hidden: Boolean) {
+        hiddenIds.value = if (hidden) hiddenIds.value + id else hiddenIds.value - id
+    }
 
     override fun observeFirstDataMillis(): Flow<Long?> = hours.map { h ->
         listOfNotNull(h.minOfOrNull { it.startMillis }, sessions.value.minOfOrNull { it.startMillis }).minOrNull()

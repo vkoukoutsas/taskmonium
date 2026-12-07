@@ -21,6 +21,7 @@ Version numbers are provisional: whichever bundle lands first takes v7. Each ste
 | 2c | `taskmonium.db` | v12 (done, 2026-12-07) | Achievements and goal groups: tables `achievements` (unique on kind, rule_uid, scope, scope_ref, threshold; '' for none, A-ACH-1), `goal_groups` and `goal_group_members` (FKs cascading to `goal_groups.uid` and `usage_rules.uid`) (`MIGRATION_11_12`, ACH-01, ACH-07) | Low: `CREATE TABLE` only |
 | 2d | `taskmonium.db` | v13 (done, 2026-12-07) | Do-not-track: `tracking_policies` (package, mode, effective_ms, counted_until_ms) and `retained_daily_totals` (package, day; index on day) (`MIGRATION_12_13`, DNT-01) | Low: `CREATE TABLE` only |
 | 2e | `taskmonium.db` | v14 (done, 2026-12-07) | Unlocks: `unlock_events` (at_ms primary key) (`MIGRATION_13_14`, TRK-06) | Low: `CREATE TABLE` only |
+| 2f | `taskmonium.db` | v15 (done, 2026-12-07) | Hidden activity sessions: `hidden_activity_sessions` (hc_id primary key, hidden_at_ms) (`MIGRATION_14_15`, FIT-19) | Low: `CREATE TABLE` only |
 | 2 | `taskmonium.db` | v8 (now v12+) | Goals: combined parts, repeat counts, `created_at`, stored results, achievements, goal groups | Low: new tables and nullable/defaulted columns; the backfill is app code, not SQL |
 
 Decisions used (2026-12-06): H1 no raw samples (summaries only); H2 GPS routes stored when available; H3 no medical

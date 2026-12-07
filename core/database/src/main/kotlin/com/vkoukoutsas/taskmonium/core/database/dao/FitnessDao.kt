@@ -2,12 +2,15 @@ package com.vkoukoutsas.taskmonium.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import kotlinx.coroutines.flow.Flow
 
 /** A key (metric or record type) and its row count (HCD-12). */
@@ -157,6 +160,7 @@ interface FitnessDao {
                      WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
         FROM activity_sessions s
         WHERE s.end_ms > :fromMs AND s.start_ms < :toMs AND s.deleted_in_hc_ms IS NULL
+          AND s.hc_id NOT IN (SELECT hc_id FROM hidden_activity_sessions)
         ORDER BY s.start_ms
         """,
     )
@@ -170,6 +174,27 @@ interface FitnessDao {
         """,
     )
     fun observeSession(hcId: String): Flow<ActivitySessionRow?>
+
+    /** FIT-19: sessions the user hid, newest first (still in Health Connect's import, left out of every total). */
+    @Query(
+        """
+        SELECT s.*, (SELECT v.value FROM activity_session_values v
+                     WHERE v.session_id = s.hc_id AND v.metric = 'steps') AS steps
+        FROM activity_sessions s JOIN hidden_activity_sessions h ON h.hc_id = s.hc_id
+        WHERE s.deleted_in_hc_ms IS NULL
+        ORDER BY s.start_ms DESC
+        """,
+    )
+    fun observeHiddenSessions(): Flow<List<ActivitySessionRow>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM hidden_activity_sessions WHERE hc_id = :hcId)")
+    fun observeIsHidden(hcId: String): Flow<Boolean>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun hide(row: HiddenActivitySessionEntity)
+
+    @Query("DELETE FROM hidden_activity_sessions WHERE hc_id = :hcId")
+    suspend fun unhide(hcId: String)
 
     /**
      * End of the latest session. ARCH-15: looks only at sessions that started in the last two days of the data (the

@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Hide an activity:** open a ride and hide it from totals and goals, for example one that is wrong in Health
+  Connect. The Fitness tab lists hidden rides so you can show them again (FIT-19).
 - **Unlocks:** the usage header counts how often you unlocked the phone in the chosen period, from this version on
   (TRK-06).
 - **Categories at a glance:** Today and Categories show a bar of time per category for the chosen period

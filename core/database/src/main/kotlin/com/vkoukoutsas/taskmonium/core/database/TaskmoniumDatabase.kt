@@ -31,6 +31,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
@@ -68,6 +69,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *       Additive: [MIGRATION_10_11].
  *  13 - do-not-track (DNT-01): tracking_policies and retained_daily_totals. Additive: [MIGRATION_12_13].
  *  14 - unlocks (TRK-06): unlock_events (at_ms). Additive: [MIGRATION_13_14].
+ *  15 - hidden activity sessions (FIT-19): hidden_activity_sessions (hc_id, hidden_at_ms). Additive: [MIGRATION_14_15].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */
@@ -97,6 +99,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
         TrackingPolicyEntity::class,
         RetainedDailyTotalEntity::class,
         UnlockEventEntity::class,
+        HiddenActivitySessionEntity::class,
     ],
     version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,

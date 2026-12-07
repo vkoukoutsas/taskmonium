@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
+import com.vkoukoutsas.taskmonium.core.model.ActivityCluster
 import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
@@ -268,4 +269,21 @@ private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onAct
     items(activities, key = { "activity-${it.primary.id}" }) { cluster ->
         ActivityRow(cluster, state.today, Modifier.animateItem().clickable { onActivityClick(cluster.primary.id) })
     }
+    hiddenSection(state, onActivityClick)
 }
+
+/** FIT-19: hidden rides of this period, so they can be opened and shown again. */
+private fun LazyListScope.hiddenSection(state: FitnessUiState.Success, onActivityClick: (String) -> Unit) {
+    val hidden = state.hiddenActivities
+    if (hidden.isEmpty()) return
+    item(key = "hidden-header") { SectionHeader(hiddenHeader(hidden.size)) }
+    items(hidden, key = { "hidden-${it.id}" }) { session ->
+        ActivityRow(
+            ActivityCluster(listOf(session)),
+            state.today,
+            Modifier.animateItem().clickable { onActivityClick(session.id) },
+        )
+    }
+}
+
+internal fun hiddenHeader(count: Int): String = if (count == 1) "1 hidden ride" else "$count hidden rides"

@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,8 +46,10 @@ import com.vkoukoutsas.taskmonium.core.ui.openApp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -57,20 +60,26 @@ import javax.inject.Inject
 sealed interface ActivityDetailUiState {
     data object Loading : ActivityDetailUiState
     data object NotFound : ActivityDetailUiState
-    data class Success(val session: ActivitySession) : ActivityDetailUiState
+    data class Success(val session: ActivitySession, val isHidden: Boolean = false) : ActivityDetailUiState
 }
 
 /** FIT-09: one walk, hike or ride. [KEY_ID] is the Health Connect record id from the route. */
 @HiltViewModel
 class ActivityDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    fitnessRepository: FitnessRepository,
+    private val fitnessRepository: FitnessRepository,
 ) : ViewModel() {
     private val id: String = savedStateHandle.get<String>(KEY_ID).orEmpty()
 
-    val uiState: StateFlow<ActivityDetailUiState> = fitnessRepository.observeSession(id)
-        .map { session -> session?.let(ActivityDetailUiState::Success) ?: ActivityDetailUiState.NotFound }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityDetailUiState.Loading)
+    val uiState: StateFlow<ActivityDetailUiState> =
+        combine(fitnessRepository.observeSession(id), fitnessRepository.observeIsHidden(id)) { session, hidden ->
+            session?.let { ActivityDetailUiState.Success(it, hidden) } ?: ActivityDetailUiState.NotFound
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityDetailUiState.Loading)
+
+    /** FIT-19: leave the imported row alone; only Taskmonium's lists, totals and goals skip it. */
+    fun setHidden(hidden: Boolean) {
+        viewModelScope.launch { fitnessRepository.setHidden(id, hidden) }
+    }
 
     internal companion object {
         const val KEY_ID = "id"
@@ -106,13 +115,23 @@ internal fun ActivityDetailScreen(onBack: () -> Unit, viewModel: ActivityDetailV
                 modifier = Modifier.padding(padding),
             )
 
-            is ActivityDetailUiState.Success -> SessionDetails(state.session, Modifier.padding(padding))
+            is ActivityDetailUiState.Success -> SessionDetails(
+                session = state.session,
+                isHidden = state.isHidden,
+                onSetHidden = viewModel::setHidden,
+                modifier = Modifier.padding(padding),
+            )
         }
     }
 }
 
 @Composable
-private fun SessionDetails(session: ActivitySession, modifier: Modifier) {
+private fun SessionDetails(
+    session: ActivitySession,
+    isHidden: Boolean,
+    onSetHidden: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
     val locale = currentLocale()
     val appLabel = remember(session.sourcePackage) {
@@ -153,6 +172,7 @@ private fun SessionDetails(session: ActivitySession, modifier: Modifier) {
             onClick = { openApp(context, session.sourcePackage) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         ) { Text("Open in $appLabel") }
+        HiddenControl(isHidden, onSetHidden)
         Text(
             "Read from Health Connect. Taskmonium doesn't change or delete it there.",
             style = MaterialTheme.typography.bodySmall,
@@ -161,6 +181,25 @@ private fun SessionDetails(session: ActivitySession, modifier: Modifier) {
         )
     }
 }
+
+/** FIT-19: hiding is reversible and never deletes the imported session. */
+@Composable
+private fun HiddenControl(isHidden: Boolean, onSetHidden: (Boolean) -> Unit) {
+    if (isHidden) {
+        Text(
+            "Hidden. This activity doesn't count toward totals or goals.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    TextButton(
+        onClick = { onSetHidden(!isHidden) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) { Text(hiddenActionLabel(isHidden)) }
+}
+
+internal fun hiddenActionLabel(isHidden: Boolean): String =
+    if (isHidden) "Show in totals and goals" else "Hide from totals and goals"
 
 @Composable
 private fun Row(label: String, value: String) {

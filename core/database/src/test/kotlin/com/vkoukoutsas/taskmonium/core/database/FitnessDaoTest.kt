@@ -8,6 +8,7 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -57,6 +58,31 @@ class FitnessDaoTest {
         assertThat(dao.sessionCount()).isEqualTo(2)
         assertThat(dao.observeSession("walk").first()?.session?.endMs).isEqualTo(3 * HOUR)
         assertThat(dao.observeSession("walk").first()?.steps).isEqualTo(4980.0) // values are kept on update
+    }
+
+    /** FIT-19: a hidden session leaves the ranges, survives a re-import and comes back when shown. */
+    @Test
+    fun `hidden sessions leave the range and survive a re-import`() = runTest {
+        dao.upsertSessionsWithValues(
+            listOf(session("walk", start = 0, end = HOUR), session("ride", start = 2 * HOUR, end = 3 * HOUR)),
+            emptyList(),
+        )
+        dao.hide(HiddenActivitySessionEntity("ride", hiddenAtMs = 5))
+        dao.hide(HiddenActivitySessionEntity("ride", hiddenAtMs = 9)) // already hidden: ignored
+        assertThat(dao.observeSessionsInRange(0, 4 * HOUR).first().map { it.session.hcId }).containsExactly("walk")
+        assertThat(dao.observeHiddenSessions().first().map { it.session.hcId }).containsExactly("ride")
+        assertThat(dao.observeIsHidden("ride").first()).isTrue()
+        assertThat(dao.observeIsHidden("walk").first()).isFalse()
+
+        dao.upsertSessionsWithValues(listOf(session("ride", start = 2 * HOUR, end = 4 * HOUR)), emptyList())
+        assertThat(dao.observeSessionsInRange(0, 5 * HOUR).first().map { it.session.hcId }).containsExactly("walk")
+        assertThat(dao.observeSession("ride").first()).isNotNull() // the detail screen still opens it
+        assertThat(dao.sessionCount()).isEqualTo(2)
+
+        dao.unhide("ride")
+        assertThat(dao.observeSessionsInRange(0, 5 * HOUR).first().map { it.session.hcId })
+            .containsExactly("walk", "ride").inOrder()
+        assertThat(dao.observeHiddenSessions().first()).isEmpty()
     }
 
     /** ARCH-15: the index-walking "latest" queries still see every metric and the recent sessions. */

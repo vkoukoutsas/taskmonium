@@ -374,6 +374,16 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
+/** FIT-19: activity sessions the user hid. */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `hidden_activity_sessions` (`hc_id` TEXT NOT NULL, " +
+                "`hidden_at_ms` INTEGER NOT NULL, PRIMARY KEY(`hc_id`))",
+        )
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -389,4 +399,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_11_12,
     MIGRATION_12_13,
     MIGRATION_13_14,
+    MIGRATION_14_15,
 )

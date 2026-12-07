@@ -1,11 +1,13 @@
 package com.vkoukoutsas.taskmonium.core.data.repository
 
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthConnectSync
 import com.vkoukoutsas.taskmonium.core.database.dao.ActivitySessionRow
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.KeyCount
 import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncDataSource
 import com.vkoukoutsas.taskmonium.core.datastore.HealthSyncState
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
@@ -48,6 +50,14 @@ interface FitnessRepository {
     fun observeSessions(range: TimeRange): Flow<List<ActivitySession>>
 
     fun observeSession(id: String): Flow<ActivitySession?>
+
+    /** FIT-19: sessions the user hid, newest first. */
+    fun observeHiddenSessions(): Flow<List<ActivitySession>>
+
+    fun observeIsHidden(id: String): Flow<Boolean>
+
+    /** FIT-19: hide [id] from lists, totals and goals, or show it again. The imported row is kept either way. */
+    suspend fun setHidden(id: String, hidden: Boolean)
 
     /** First instant with any stored fitness data (null = nothing yet). */
     fun observeFirstDataMillis(): Flow<Long?>
@@ -103,6 +113,7 @@ internal class DefaultFitnessRepository @Inject constructor(
     private val syncState: HealthSyncDataSource,
     private val userPreferences: UserPreferencesDataSource,
     private val scheduler: FitnessImportScheduler,
+    private val timeSource: TimeSource,
 ) : FitnessRepository {
 
     private val connection = MutableStateFlow(Connection(HealthAvailability.AVAILABLE, HealthPermissionState.NONE))
@@ -116,6 +127,15 @@ internal class DefaultFitnessRepository @Inject constructor(
         dao.observeSessionsInRange(range.fromMillis, range.toMillis).map { rows -> rows.mapNotNull { it.toModel() } }
 
     override fun observeSession(id: String): Flow<ActivitySession?> = dao.observeSession(id).map { it?.toModel() }
+
+    override fun observeHiddenSessions(): Flow<List<ActivitySession>> =
+        dao.observeHiddenSessions().map { rows -> rows.mapNotNull { it.toModel() } }
+
+    override fun observeIsHidden(id: String): Flow<Boolean> = dao.observeIsHidden(id)
+
+    override suspend fun setHidden(id: String, hidden: Boolean) {
+        if (hidden) dao.hide(HiddenActivitySessionEntity(id, timeSource.nowMillis())) else dao.unhide(id)
+    }
 
     override fun observeFirstDataMillis(): Flow<Long?> =
         combine(dao.observeEarliestHourStart(), dao.observeEarliestSessionStart()) { hour, session ->

@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -581,6 +582,18 @@ class MigrationJvmTest {
             unlocks.insert(listOf(UnlockEventEntity(10), UnlockEventEntity(20), UnlockEventEntity(10)))
             assertThat(unlocks.observeCount(0, 15).first()).isEqualTo(1)
             assertThat(unlocks.observeCount(0, 21).first()).isEqualTo(2)
+            assertThat(room.usageSessionDao().latestSessionEnd()).isEqualTo(60_000)
+        }
+    }
+
+    @Test
+    fun `14 to 15 keeps sessions and adds the hidden-session table`() = runTest {
+        createVersion(14) { db -> db.insertOrThrow("usage_sessions", null, piece("duo", 0, 60_000, 0)) }
+        withMigratedRoom { room ->
+            val fitness = room.fitnessDao()
+            assertThat(fitness.observeHiddenSessions().first()).isEmpty()
+            fitness.hide(HiddenActivitySessionEntity("hc-1", hiddenAtMs = 1))
+            assertThat(fitness.observeIsHidden("hc-1").first()).isTrue()
             assertThat(room.usageSessionDao().latestSessionEnd()).isEqualTo(60_000)
         }
     }

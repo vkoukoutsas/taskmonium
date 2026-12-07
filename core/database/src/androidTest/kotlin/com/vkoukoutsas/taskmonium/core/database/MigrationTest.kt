@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_10_11
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_11_12
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_12_13
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_13_14
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_14_15
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
@@ -69,7 +70,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            14,
+            15,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -84,7 +85,12 @@ class MigrationTest {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
+            MIGRATION_14_15,
         ).use { db ->
+            db.query("SELECT COUNT(*) FROM hidden_activity_sessions").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0)) // v15 (FIT-19): nothing hidden yet
+            }
             db.query("SELECT COUNT(*) FROM unlock_events").use {
                 it.moveToFirst()
                 assertEquals(0, it.getInt(0)) // v14 (TRK-06): unlocks start empty
