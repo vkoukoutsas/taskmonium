@@ -1,6 +1,14 @@
 package com.vkoukoutsas.taskmonium.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -9,6 +17,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -16,12 +27,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
+import com.vkoukoutsas.taskmonium.core.common.message.AppMessage
+import com.vkoukoutsas.taskmonium.core.common.message.AppMessageAction
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.GoalsRoute
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.navigation.AppNavHost
 import com.vkoukoutsas.taskmonium.navigation.TopLevelDestination
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Root composable: app scaffold (bottom navigation bar on phones, navigation rail on tablets/foldables)
@@ -37,7 +52,22 @@ fun TaskmoniumApp(
     /** ACH-04: an achievement notification was tapped. */
     openAchievements: Boolean = false,
     onAchievementsOpened: () -> Unit = {},
+    /** UI-03: app-wide messages, shown in a snackbar over any screen; [onMessageAction] runs a message's button. */
+    messages: Flow<AppMessage> = emptyFlow(),
+    onMessageAction: (AppMessageAction) -> Unit = {},
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(messages) {
+        messages.collect { message ->
+            val result = snackbarHostState.showSnackbar(
+                message = message.text,
+                actionLabel = message.actionLabel,
+                withDismissAction = message.actionLabel == null,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) message.action?.let(onMessageAction)
+        }
+    }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topLevelDestination()
@@ -87,7 +117,13 @@ fun TaskmoniumApp(
             }
         },
     ) {
-        AppNavHost(navController = navController, startWithOnboarding = startWithOnboarding)
+        Box(Modifier.fillMaxSize()) {
+            AppNavHost(navController = navController, startWithOnboarding = startWithOnboarding)
+            SnackbarHost(
+                snackbarHostState,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
+            )
+        }
     }
 }
 

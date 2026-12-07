@@ -57,7 +57,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 |----|------|-----|------|---|--------|
 | UI-01 | Adaptive scaffold (bottom bar / rail), 4 tabs, per-tab state, bar hidden on onboarding/detail | P1 | M | M1 | ☑ |
 | UI-02 | Splash kept until start destination known; onboarding vs Today | P1 | S | M1 | ☑ |
-| UI-03 | App-wide snackbar host (e.g. "Usage access was turned off") | P2 | S | M5 | ☐ |
+| UI-03 | App-wide snackbar host (e.g. "Usage access was turned off") | P2 | S | M5 | ✓ |
 | A11Y-01 | Validate chart and selected range semantics, TalkBack, 200% font size, touch targets and dialogs on reference hardware. Cover empty, partial and error states | P1 | M | M2 | ◐ |
 | I18N-01 | Move UI text to `strings.xml` per module; plurals for durations; Greek translation | P2 | M | M5 | ☐ |
 

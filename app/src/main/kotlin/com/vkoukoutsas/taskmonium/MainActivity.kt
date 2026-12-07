@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium
 
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vkoukoutsas.taskmonium.core.common.message.AppMessageAction
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
@@ -68,10 +70,21 @@ class MainActivity : ComponentActivity() {
                         onGoalsOpened = { openGoals = null },
                         openAchievements = openAchievements,
                         onAchievementsOpened = { openAchievements = false },
+                        messages = viewModel.messages,
+                        onMessageAction = ::onMessageAction,
                     )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResume()
+    }
+
+    private fun onMessageAction(action: AppMessageAction) = when (action) {
+        AppMessageAction.OPEN_USAGE_ACCESS -> startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
     }
 
     override fun onNewIntent(intent: Intent) {

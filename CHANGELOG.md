@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Usage access warning:** if usage access is turned off in system Settings, the app tells you when you come back,
+  with a button to turn it on again (UI-03).
 - **Backups respect apps you stopped tracking:** exports leave out anything you asked not to keep and include the
   daily totals you kept; importing an older backup never brings back detail of those apps (DNT-09).
 
