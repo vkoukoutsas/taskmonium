@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: onboarding texts. Greek in values-el. -->
+<resources>
+    <string name="onboarding_title">See where your time goes</string>
+    <string name="onboarding_point_screen_time">Daily screen time per app: how long, how often, and when.</string>
+    <string name="onboarding_point_access">Android needs you to allow \"Usage access\" for Taskmonium. It\'s a system setting; the next screen opens it.</string>
+    <string name="onboarding_point_privacy">Taskmonium processes your usage on this phone. It has no account, no server and no internet permission. Android may back up or transfer your usage history and settings, depending on your device\'s backup settings.</string>
+    <string name="onboarding_access_granted">Access granted</string>
+    <string name="onboarding_allow_access">Allow usage access</string>
+    <string name="onboarding_access_hint">In the list, find Taskmonium and turn on \"Permit usage access\", then come back.</string>
+    <string name="onboarding_hc_title">Also track steps, walks and rides?</string>
+    <string name="onboarding_hc_point_read">Taskmonium can read your steps and your walks, hikes and bike rides from Health Connect, where your phone, watch and fitness apps keep them. Then you can set fitness goals too.</string>
+    <string name="onboarding_hc_point_privacy">It only reads, never changes anything in Health Connect, and the data stays on this phone.</string>
+    <string name="onboarding_hc_connect">Connect</string>
+    <string name="onboarding_hc_not_now">Not now</string>
+    <string name="onboarding_hc_later">You can connect later from the Fitness tab or Settings.</string>
+    <string name="onboarding_privacy_policy">Privacy policy</string>
+</resources>

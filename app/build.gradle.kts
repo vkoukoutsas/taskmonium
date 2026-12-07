@@ -30,6 +30,11 @@ fun signingValue(key: String, env: String): String? =
     keystoreProps.getProperty(key) ?: providers.environmentVariable(env).orNull
 
 android {
+    // I18N-01: per-app language (Android 13+ Settings › Apps › Language) from the translated values-* folders.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     // !! applicationId can NEVER change after the first Play upload (INFRA-01).
     namespace = "com.vkoukoutsas.taskmonium"
 

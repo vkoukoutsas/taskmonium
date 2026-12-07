@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -94,23 +95,26 @@ internal fun HealthConnectPage(onConnect: () -> Unit, onNotNow: () -> Unit, modi
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Also track steps, walks and rides?",
+                stringResource(R.string.onboarding_hc_title),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Point(
                 Icons.Outlined.Favorite,
-                "Taskmonium can read your steps and your walks, hikes and bike rides from Health Connect, where your " +
-                    "phone, watch and fitness apps keep them. Then you can set fitness goals too.",
+                stringResource(R.string.onboarding_hc_point_read),
             )
             Point(
                 Icons.Outlined.Lock,
-                "It only reads, never changes anything in Health Connect, and the data stays on this phone.",
+                stringResource(R.string.onboarding_hc_point_privacy),
             )
-            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("Connect") }
-            TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
+            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.onboarding_hc_connect))
+            }
+            TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.onboarding_hc_not_now))
+            }
             Text(
-                "You can connect later from the Fitness tab or Settings.",
+                stringResource(R.string.onboarding_hc_later),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -124,7 +128,7 @@ internal fun HealthConnectPage(onConnect: () -> Unit, onNotNow: () -> Unit, modi
 private fun PrivacyPolicyLink() {
     val context = LocalContext.current
     TextButton(onClick = { context.openPrivacyPolicy() }, modifier = Modifier.fillMaxWidth()) {
-        Text("Privacy policy")
+        Text(stringResource(R.string.onboarding_privacy_policy))
     }
 }
 
@@ -145,27 +149,29 @@ internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> U
                 tint = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "See where your time goes",
+                stringResource(R.string.onboarding_title),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
-            Point(Icons.Outlined.Timer, "Daily screen time per app: how long, how often, and when.")
+            Point(Icons.Outlined.Timer, stringResource(R.string.onboarding_point_screen_time))
             Point(
                 Icons.Outlined.PhoneAndroid,
-                "Android needs you to allow \"Usage access\" for Taskmonium. " +
-                    "It's a system setting; the next screen opens it.",
+                stringResource(R.string.onboarding_point_access),
             )
             Point(
                 Icons.Outlined.Lock,
-                "Taskmonium processes your usage on this phone. It has no account, no server and no internet " +
-                    "permission. Android may back up or transfer your usage history and settings, depending on " +
-                    "your device's backup settings.",
+                stringResource(R.string.onboarding_point_privacy),
             )
             Button(onClick = onGrantClick, modifier = Modifier.fillMaxWidth()) {
-                Text(if (uiState.hasUsageAccess) "Access granted" else "Allow usage access")
+                val label = if (uiState.hasUsageAccess) {
+                    R.string.onboarding_access_granted
+                } else {
+                    R.string.onboarding_allow_access
+                }
+                Text(stringResource(label))
             }
             Text(
-                "In the list, find Taskmonium and turn on \"Permit usage access\", then come back.",
+                stringResource(R.string.onboarding_access_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
