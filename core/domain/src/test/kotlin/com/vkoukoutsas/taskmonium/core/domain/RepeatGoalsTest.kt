@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -40,7 +41,7 @@ class RepeatGoalsTest {
     private val entries = TestGoalEntryRepository()
     private val userData = TestUserDataRepository()
     private val results = TestRuleResultRepository()
-    private val evaluateRules = EvaluateUsageRulesUseCase(usage, rules, userData)
+    private val evaluateRules = EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository())
     private val evaluateFitness = EvaluateFitnessRulesUseCase(fitness, rules, userData)
     private val evaluateCustom = EvaluateCustomGoalsUseCase(entries, rules, userData)
     private val repeatGoals = EvaluateRepeatGoalsUseCase(evaluateRules, evaluateFitness, evaluateCustom, results)

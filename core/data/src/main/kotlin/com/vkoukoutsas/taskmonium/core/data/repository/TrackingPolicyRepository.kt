@@ -3,11 +3,13 @@ package com.vkoukoutsas.taskmonium.core.data.repository
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
+import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
 import com.vkoukoutsas.taskmonium.core.model.TrackingMode
 import com.vkoukoutsas.taskmonium.core.model.TrackingPolicy
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -16,6 +18,9 @@ import javax.inject.Inject
  */
 interface TrackingPolicyRepository {
     fun observePolicies(): Flow<List<TrackingPolicy>>
+
+    /** DNT-08: kept daily totals of recorded days [firstDay]..[lastDay] (Other), with the apps' current labels. */
+    fun observeRetainedTotals(firstDay: LocalDate, lastDay: LocalDate): Flow<List<RetainedDailyTotal>>
 
     /** Detail goes; foreground time per day stays and later time is added per day. */
     suspend fun keepDailyTotals(packageName: String)
@@ -43,6 +48,16 @@ internal class DefaultTrackingPolicyRepository @Inject constructor(
             }
         }
     }
+
+    override fun observeRetainedTotals(firstDay: LocalDate, lastDay: LocalDate): Flow<List<RetainedDailyTotal>> =
+        dao.observeTotals(firstDay.toEpochDay(), lastDay.toEpochDay()).map { rows ->
+            val labels = rows.map { it.packageName }.distinct()
+                .associateWith { installedApps.appInfo(it)?.label }
+            rows.map {
+                val day = LocalDate.ofEpochDay(it.dayEpoch)
+                RetainedDailyTotal(it.packageName, day, it.foregroundMs, labels[it.packageName])
+            }
+        }
 
     override suspend fun keepDailyTotals(packageName: String) {
         ingestor.afterIngest { dao.keepDailyTotals(packageName, timeSource.nowMillis()) }

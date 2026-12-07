@@ -20,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -57,8 +58,8 @@ class TodayViewModelTest {
         handle,
         usage,
         prefs,
-        GetPeriodUsageUseCase(usage, time),
-        EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
+        GetPeriodUsageUseCase(usage, time, TestTrackingPolicyRepository()),
+        EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository(), TestTrackingPolicyRepository()),
         ObserveClockUseCase(usage, time),
         time,
     )

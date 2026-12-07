@@ -60,9 +60,9 @@ class AppDetailViewModelTest {
         apps,
         categories,
         prefs,
-        GetPeriodUsageUseCase(usage, time),
+        GetPeriodUsageUseCase(usage, time, TestTrackingPolicyRepository()),
         ObserveRuleProgressUseCase(
-            EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository()),
+            EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository(), TestTrackingPolicyRepository()),
             EvaluateFitnessRulesUseCase(TestFitnessRepository(), rules, TestUserDataRepository()),
             EvaluateCustomGoalsUseCase(TestGoalEntryRepository(), rules, TestUserDataRepository()),
             apps,

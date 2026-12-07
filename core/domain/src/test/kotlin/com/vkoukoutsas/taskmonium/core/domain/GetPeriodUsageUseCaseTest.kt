@@ -2,9 +2,11 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -23,7 +25,8 @@ class GetPeriodUsageUseCaseTest {
         override fun zone(): ZoneId = zone
     }
     private val usage = TestUsageRepository()
-    private val useCase = GetPeriodUsageUseCase(usage, time)
+    private val policies = TestTrackingPolicyRepository()
+    private val useCase = GetPeriodUsageUseCase(usage, time, policies)
 
     private fun millis(dateTime: LocalDateTime) = dateTime.atZone(zone).toInstant().toEpochMilli()
 
@@ -50,6 +53,46 @@ class GetPeriodUsageUseCaseTest {
         assertThat(result.buckets.sumOf { it.foregroundMillis }).isEqualTo(50 * MIN)
         assertThat(result.stats.dailyAverageMillis).isNull()
         assertThat(result.stats.isPartial).isFalse()
+    }
+
+    @Test
+    fun `DNT-08 calendar periods fold Other into the total, the average and the day bars`() = runTest {
+        usage.setFirstDay(today.minusDays(6))
+        usage.setSessions(listOf(session("a", today, 9, 30)))
+        policies.retained.value = listOf(
+            RetainedDailyTotal("game", today, 20 * MIN, "Game"),
+            RetainedDailyTotal("game", today.minusDays(1), 40 * MIN, "Game"),
+            RetainedDailyTotal("chat", today.minusDays(1), 10 * MIN),
+            RetainedDailyTotal("game", today.minusDays(9), 99 * MIN),
+        )
+
+        val week = useCase(UsagePeriod.Last7Days).first()
+        assertThat(week.stats.totalMillis).isEqualTo(100 * MIN)
+        assertThat(week.stats.opens).isEqualTo(1)
+        assertThat(week.other.totalMillis).isEqualTo(70 * MIN)
+        assertThat(week.other.apps.map { it.displayName }).containsExactly("Game", "chat").inOrder()
+        assertThat(week.buckets.sumOf { it.foregroundMillis }).isEqualTo(100 * MIN)
+        assertThat(week.buckets.last().foregroundMillis).isEqualTo(50 * MIN)
+        assertThat(week.apps.map { it.app.packageName }).containsExactly("a")
+
+        val day = useCase(UsagePeriod.Day(today)).first()
+        assertThat(day.stats.totalMillis).isEqualTo(50 * MIN)
+        assertThat(day.buckets.sumOf { it.foregroundMillis }).isEqualTo(30 * MIN) // no hourly bars for Other
+        assertThat(useCase(UsagePeriod.Day(today), packageName = "a").first().other.isEmpty).isTrue()
+    }
+
+    @Test
+    fun `DNT-10 rolling windows keep the tracked numbers exact and show Other apart`() = runTest {
+        usage.setSessions(listOf(session("a", today, 9, 30)))
+        policies.retained.value = listOf(
+            RetainedDailyTotal("game", today, 20 * MIN),
+            RetainedDailyTotal("game", today.minusDays(1), 40 * MIN),
+        )
+        val result = useCase(UsagePeriod.Rolling.Last24Hours).first()
+        assertThat(result.stats.totalMillis).isEqualTo(30 * MIN)
+        assertThat(result.buckets.sumOf { it.foregroundMillis }).isEqualTo(30 * MIN)
+        assertThat(result.other.isApproximate).isTrue()
+        assertThat(result.other.totalMillis).isEqualTo(60 * MIN) // the whole recorded days the window touches
     }
 
     @Test
@@ -173,7 +216,7 @@ class GetPeriodUsageUseCaseTest {
         val start = monday.atTime(23, 30).atZone(berlin).toInstant().toEpochMilli()
         usage.setFirstDay(LocalDate.of(2026, 11, 1))
         usage.setSessions(listOf(UsageSession("a", start, start + 20 * MIN, monday)))
-        val inAthens = GetPeriodUsageUseCase(usage, time)
+        val inAthens = GetPeriodUsageUseCase(usage, time, TestTrackingPolicyRepository())
         val week48 = UsagePeriod.Week.containing(monday)
 
         val result = inAthens(week48, clock = ClockSnapshot(now, athens)).first()

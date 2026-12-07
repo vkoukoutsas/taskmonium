@@ -1,20 +1,24 @@
 package com.vkoukoutsas.taskmonium.core.domain
 
+import com.vkoukoutsas.taskmonium.core.data.repository.TrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import java.time.LocalDate
 import java.time.temporal.WeekFields
@@ -35,6 +39,7 @@ class EvaluateUsageRulesUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
     private val ruleRepository: UsageRuleRepository,
     private val userDataRepository: UserDataRepository,
+    private val trackingPolicies: TrackingPolicyRepository,
 ) {
     operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> =
         ruleSets().flatMapLatest { forRuleSet(it, clock) }
@@ -45,7 +50,13 @@ class EvaluateUsageRulesUseCase @Inject constructor(
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
         clock = clock,
         select = { it.domain == TrackingDomain.SCREEN_TIME && it.repeat == null },
-        observeWindow = { window -> usageRepository.observeAppUsageInRange(window.rangeUntil(clock)) },
+        observeWindow = { window ->
+            val range = window.rangeUntil(clock)
+            combine(
+                usageRepository.observeAppUsageInRange(range),
+                trackingPolicies.observeRetainedTotals(range.firstDay, range.lastDay),
+            ) { apps, other -> withOther(apps, other.sumOf { it.foregroundMillis }) }
+        },
         evaluate = ::evaluate,
     )
 
@@ -75,6 +86,16 @@ class EvaluateUsageRulesUseCase @Inject constructor(
         fun evaluate(rules: List<UsageRule>, apps: List<AppUsage>, today: LocalDate): List<RuleProgress> {
             val windows = rules.mapNotNull { it.period.windowFor(today) }.distinct()
             return evaluate(rules, windows.associateWith { apps }, today)
+        }
+
+        /**
+         * DNT-08: Other (kept daily totals of the window's recorded days) joins as a stand-in row
+         * ([OtherUsage.PACKAGE], no category), so total screen-time goals count it and app and category goals don't.
+         */
+        fun withOther(apps: List<AppUsage>, otherMillis: Long): List<AppUsage> = if (otherMillis <= 0) {
+            apps
+        } else {
+            apps + AppUsage(TrackedApp(OtherUsage.PACKAGE, "Other"), otherMillis, 0, 0)
         }
 
         fun usedMillisFor(target: RuleTarget, apps: List<AppUsage>): Long = when (target) {

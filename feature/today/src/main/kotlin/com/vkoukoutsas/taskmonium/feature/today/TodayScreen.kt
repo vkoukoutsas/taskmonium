@@ -49,6 +49,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodStats
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
@@ -198,10 +199,10 @@ private fun UsageList(
         }
         item { TotalCard(state) }
         if (state.showsRules) item { RulesSummary(state) }
-        if (apps.isEmpty()) {
+        if (apps.isEmpty() && state.usage.other.isEmpty) {
             item { NoDataState(state) }
         }
-        // TODO(DNT-10): one "Other" row for not-tracked apps (daily totals only; "≈ whole days" in 24 h / 48 h).
+
         items(apps, key = { it.app.packageName }) { usage ->
             AppUsageRow(
                 usage = usage,
@@ -210,6 +211,9 @@ private fun UsageList(
                 onClick = { onAppClick(usage.app.packageName, state.period.kind, state.period.anchor(state.today)) },
                 limitBadge = state.limitBadge(usage.app.packageName),
             )
+        }
+        if (!state.usage.other.isEmpty) {
+            item(key = OtherUsage.PACKAGE) { OtherUsageRow(state.usage.other, Modifier.animateItem()) }
         }
     }
 }

@@ -1,14 +1,15 @@
 package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.repository.TrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodStats
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
-import com.vkoukoutsas.taskmonium.core.model.RangeTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeBucket
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -36,6 +38,7 @@ import javax.inject.Inject
 class GetPeriodUsageUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
     private val timeSource: TimeSource,
+    private val trackingPolicies: TrackingPolicyRepository,
 ) {
     /**
      * @param packageName null = all non-hidden apps; otherwise only that app, even when it is hidden (App detail).
@@ -57,26 +60,32 @@ class GetPeriodUsageUseCase @Inject constructor(
             usageRepository.observeAppUsageInRange(range, includeExcluded = true)
                 .map { list -> list.filter { it.app.packageName == packageName } }
         }
-        val previousTotal: Flow<RangeTotal?> =
-            previousRange?.let { usageRepository.observeTotalInRange(it, packageName) } ?: flowOf(null)
+        val other = observeOther(period, range, previousRange, packageName)
+        val previousTotal: Flow<Long?> = combine(
+            previousRange?.let { usageRepository.observeTotalInRange(it, packageName) } ?: flowOf(null),
+            other.previousMillis,
+        ) { tracked, previousOther -> tracked?.let { it.foregroundMillis + previousOther } }
 
         return combine(
             apps,
-            usageRepository.observeTotalInRange(range, packageName),
+            combine(usageRepository.observeTotalInRange(range, packageName), other.current, ::Pair),
             previousTotal,
             observeBuckets(period, range, period.buckets(now, zone), now, zone, packageName),
             usageRepository.observeFirstDay(),
-        ) { appList, total, previous, buckets, firstDay ->
+        ) { appList, (total, otherUsage), previous, buckets, firstDay ->
+            // DNT-08: calendar totals include Other; DNT-10: rolling windows keep it apart (approximate).
+            val folded = if (otherUsage.isApproximate) 0 else otherUsage.totalMillis
+            val totalMillis = total.foregroundMillis + folded
             val averageDays = averageDays(period, range, firstDay, today = localDate(now, zone))
-            val dailyAverage = averageDays.takeIf { it > 0 }?.let { total.foregroundMillis / it }
-            val basis = previousBasis(period, previousRange, previous?.foregroundMillis, firstDay, zone)
+            val dailyAverage = averageDays.takeIf { it > 0 }?.let { totalMillis / it }
+            val basis = previousBasis(period, previousRange, previous, firstDay, zone)
             PeriodUsage(
                 period = period,
                 range = range,
                 apps = appList,
-                buckets = buckets,
+                buckets = if (otherUsage.isApproximate) buckets else withOther(buckets, otherUsage, period.bucketSize),
                 stats = PeriodStats(
-                    totalMillis = total.foregroundMillis,
+                    totalMillis = totalMillis,
                     opens = total.sessionCount,
                     longestSessionMillis = total.longestSessionMillis,
                     dailyAverageMillis = dailyAverage,
@@ -86,8 +95,31 @@ class GetPeriodUsageUseCase @Inject constructor(
                     previousDailyAverageMillis = basis.dailyAverageMillis,
                 ),
                 firstRecordedDay = firstDay,
+                other = otherUsage,
             )
         }
+    }
+
+    private class OtherFlows(val current: Flow<OtherUsage>, val previousMillis: Flow<Long>)
+
+    /** DNT-08 / DNT-10: Other of the period's recorded days and of the comparison's; none for one app. */
+    private fun observeOther(
+        period: UsagePeriod,
+        range: TimeRange,
+        previousRange: TimeRange?,
+        packageName: String?,
+    ): OtherFlows {
+        if (packageName != null) return OtherFlows(flowOf(OtherUsage.NONE), flowOf(0L))
+        val rolling = period is UsagePeriod.Rolling
+        val current = trackingPolicies.observeRetainedTotals(range.firstDay, range.lastDay)
+            .map { OtherUsage.of(it, isApproximate = rolling) }
+        val previous = if (rolling || previousRange == null) {
+            flowOf(0L)
+        } else {
+            trackingPolicies.observeRetainedTotals(previousRange.firstDay, previousRange.lastDay)
+                .map { rows -> rows.sumOf { it.foregroundMillis } }
+        }
+        return OtherFlows(current, previous)
     }
 
     private fun observeBuckets(
@@ -135,6 +167,24 @@ class GetPeriodUsageUseCase @Inject constructor(
                 }
                 val opens = starts.count { it.startMillis >= b.fromMillis && it.startMillis < b.toMillis }
                 BucketTotal(b, millis, opens, b.containsInstant(now))
+            }
+        }
+
+        /** DNT-08: Other's whole recorded days added to day and month bars; hours get none (no time of day). */
+        fun withOther(buckets: List<BucketTotal>, other: OtherUsage, size: BucketSize): List<BucketTotal> {
+            if (other.isEmpty) return buckets
+            return when (size) {
+                BucketSize.HOUR -> buckets
+
+                BucketSize.DAY -> buckets.map { b ->
+                    b.copy(foregroundMillis = b.foregroundMillis + (other.byDay[b.bucket.start.toLocalDate()] ?: 0))
+                }
+
+                BucketSize.MONTH -> buckets.map { b ->
+                    val month = YearMonth.from(b.bucket.start)
+                    val extra = other.byDay.entries.filter { YearMonth.from(it.key) == month }.sumOf { it.value }
+                    b.copy(foregroundMillis = b.foregroundMillis + extra)
+                }
             }
         }
 

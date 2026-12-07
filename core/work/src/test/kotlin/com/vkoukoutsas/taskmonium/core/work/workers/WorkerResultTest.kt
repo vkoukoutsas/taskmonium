@@ -20,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestDiagnosticsReposit
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -52,7 +53,7 @@ class WorkerResultTest {
     }
     private val achievements = TestAchievementRepository()
     private val finalize = FinalizeRuleResultsUseCase(
-        EvaluateUsageRulesUseCase(usage, rules, userData),
+        EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
         EvaluateFitnessRulesUseCase(fitness, rules, userData),
         EvaluateCustomGoalsUseCase(TestGoalEntryRepository(), rules, userData),
         usage,

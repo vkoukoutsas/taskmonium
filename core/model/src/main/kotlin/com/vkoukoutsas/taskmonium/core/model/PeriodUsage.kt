@@ -58,4 +58,9 @@ data class PeriodUsage(
     val stats: PeriodStats,
     /** First day with any data (null = nothing recorded yet), for empty states and navigation bounds. */
     val firstRecordedDay: LocalDate?,
+    /**
+     * DNT-08 / DNT-10: kept daily totals of not-tracked apps. Already part of [stats] and [buckets] for calendar
+     * periods; shown apart (approximate) for rolling 24 h / 48 h. Empty for one app.
+     */
+    val other: OtherUsage = OtherUsage.NONE,
 )

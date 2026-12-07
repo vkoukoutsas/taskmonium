@@ -7,6 +7,10 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Other:** time kept for apps you stopped tracking shows as one "Other" row on Today, with each app's time when
+  you open it. It counts in day, week, month and year totals and in total screen-time goals, not in app or category
+  goals. In 24 h and 48 h it shows apart, as an estimate from whole days (DNT-08, DNT-10).
+
 - **Stop tracking an app:** from an app's ⋮ menu, choose to keep only its time per day or to erase it and store
   nothing more. Sessions, opens, its category and its own goals are deleted. Settings › Not tracked apps lists these
   apps, with Track again (from now on) and Erase (DNT-03, DNT-06).

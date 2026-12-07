@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -11,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -27,6 +29,33 @@ class EvaluateUsageRulesUseCaseTest {
         usage("tok", "TikTok", category = SOCIAL, minutes = 20),
         usage("duo", "Duolingo", minutes = 5),
     )
+
+    @Test
+    fun `DNT-08 Other counts toward total screen time only, for the window's recorded days`() = runTest {
+        val zone = ZoneId.of("UTC")
+        fun at(h: Int, m: Int = 0) = monday.atTime(h, m).atZone(zone).toInstant().toEpochMilli()
+        val usageRepository = TestUsageRepository().apply {
+            setApps(listOf(TrackedApp("duo", "Duolingo", categoryId = LEARNING)))
+            setSessions(listOf(UsageSession("duo", at(9), at(9, 10), monday)))
+        }
+        val rules = TestUsageRuleRepository().apply {
+            saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60))
+            saveRule(UsageRule(0, RuleTarget.CategoryTarget(LEARNING), RuleType.MIN_GOAL, 60))
+            saveRule(UsageRule(0, RuleTarget.App("duo"), RuleType.MIN_GOAL, 60))
+        }
+        val policies = TestTrackingPolicyRepository().apply {
+            retained.value = listOf(
+                RetainedDailyTotal("game", monday, minutes(40)),
+                RetainedDailyTotal("game", monday.minusDays(1), minutes(99)),
+            )
+        }
+        EvaluateUsageRulesUseCase(usageRepository, rules, TestUserDataRepository(), policies)(
+            ClockSnapshot(at(15), zone),
+        ).test {
+            assertThat(awaitItem().map { it.used }).containsExactly(minutes(50), minutes(10), minutes(10)).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `limit statuses follow the warning threshold`() {
@@ -159,6 +188,7 @@ class EvaluateUsageRulesUseCaseTest {
             usageRepository,
             rules,
             TestUserDataRepository(),
+            TestTrackingPolicyRepository(),
         )(ClockSnapshot(at(monday, 15), zone)).test {
             val progress = awaitItem().single()
             assertThat(progress.used).isEqualTo(minutes(50)) // 20 min after midnight + 30, hidden left out
@@ -199,7 +229,7 @@ class EvaluateUsageRulesUseCaseTest {
                 ),
             )
         }
-        EvaluateUsageRulesUseCase(usageRepository, rules, TestUserDataRepository())(
+        EvaluateUsageRulesUseCase(usageRepository, rules, TestUserDataRepository(), TestTrackingPolicyRepository())(
             ClockSnapshot(at(wednesday, 15), zone),
         ).test {
             val (daily, weekly, upcoming) = awaitItem()

@@ -21,6 +21,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalGroupRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -184,7 +185,7 @@ class EarnAchievementsTest {
             time,
         )
         val finalize = FinalizeRuleResultsUseCase(
-            EvaluateUsageRulesUseCase(usage, rules, userData),
+            EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
             EvaluateFitnessRulesUseCase(fitness, rules, userData),
             EvaluateCustomGoalsUseCase(entries, rules, userData),
             usage,
