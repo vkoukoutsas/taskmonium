@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.data.mapping.toAppUsage
 import com.vkoukoutsas.taskmonium.core.data.mapping.toRangeTotal
 import com.vkoukoutsas.taskmonium.core.data.mapping.toUsageSession
+import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
@@ -15,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import javax.inject.Inject
@@ -37,6 +39,9 @@ interface UsageRepository {
     /** First day with any data (null = nothing yet); used to stop "previous day" navigation. */
     fun observeFirstDay(): Flow<LocalDate?>
 
+    /** TRK-06: unlocks (keyguard dismissed) in [range], by instant. */
+    fun observeUnlocks(range: TimeRange): Flow<Int> = flowOf(0)
+
     /** When usage was last copied from the OS (wall clock millis). */
     val lastRefreshedAt: Flow<Long?>
 
@@ -56,7 +61,9 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     private val checkpoint: IngestionCheckpointDataSource,
     private val usageAccessChecker: UsageAccessChecker,
     private val timeSource: TimeSource,
+    private val unlockDao: UnlockEventDao,
 ) : UsageRepository {
+    override fun observeUnlocks(range: TimeRange): Flow<Int> = unlockDao.observeCount(range.fromMillis, range.toMillis)
 
     override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean): Flow<List<AppUsage>> =
         sessionDao.observeAppUsageInRange(

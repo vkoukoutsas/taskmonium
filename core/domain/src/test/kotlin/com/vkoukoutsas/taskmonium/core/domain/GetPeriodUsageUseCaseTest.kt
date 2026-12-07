@@ -82,6 +82,15 @@ class GetPeriodUsageUseCaseTest {
     }
 
     @Test
+    fun `TRK-06 unlocks are counted by instant in the period, not for one app`() = runTest {
+        usage.unlocks.value =
+            listOf(millis(today.atTime(8, 0)), millis(today.atTime(14, 59)), millis(today.atTime(15, 1)))
+        assertThat(useCase(UsagePeriod.Day(today)).first().unlocks).isEqualTo(3)
+        assertThat(useCase(UsagePeriod.Day(today.minusDays(1))).first().unlocks).isEqualTo(0)
+        assertThat(useCase(UsagePeriod.Day(today), packageName = "a").first().unlocks).isNull()
+    }
+
+    @Test
     fun `DNT-10 rolling windows keep the tracked numbers exact and show Other apart`() = runTest {
         usage.setSessions(listOf(session("a", today, 9, 30)))
         policies.retained.value = listOf(

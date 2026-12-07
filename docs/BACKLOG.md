@@ -42,7 +42,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | TRK-03 | Ingestor: whole-day recompute, checkpoint, empty-log guard, metadata refresh | P1 | M | M1 | ☑ |
 | TRK-04 | Hourly `UsageIngestionWorker` + `WorkInitializer` | P1 | S | M1 | ☑ |
 | TRK-05 | Ingestor test with fake OS + in-memory DAO fakes + real DataStore (`UsageIngestorTest`: idempotent, open session replaced, empty log never wipes, no access, old days untouched, default exclusions) | P1 | S | M1 | ☑ |
-| TRK-06 | Unlocks / pickups per day (`queryEventStats` or KEYGUARD_HIDDEN count) | P2 | S | M2 | ☐ |
+| TRK-06 | Unlocks / pickups per day (`queryEventStats` or KEYGUARD_HIDDEN count) | P2 | S | M2 | ✓ (schema 14; instrumented migration check pending, TRK-09 freeze) |
 | TRK-07 | Backfill days older than the raw log from daily buckets (`queryUsageStats`), flagged "approximate" | P3 | M | — | ☐ |
 | TRK-08 | API 35+: `queryEvents(UsageEventsQuery)` filtered by event type | P3 | S | — | ☐ |
 | TRK-09 | Seven-day Pixel 9 comparison: aggregate and top five, access/freshness, exclusions, lock/restart/midnight/split screen, and explain expected differences. Reduce unexpected results to sanitized fixtures. Seven elapsed days. Started 2026-11-30 on the owner's daily Pixel 8 Pro, the accepted device for this run. No instrumentation until TRK-09 is done and not before 2026-12-07 (AGENTS.md) | P1 | S | M1 | ◐ |

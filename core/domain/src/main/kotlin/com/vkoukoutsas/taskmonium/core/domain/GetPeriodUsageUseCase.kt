@@ -68,11 +68,16 @@ class GetPeriodUsageUseCase @Inject constructor(
 
         return combine(
             apps,
-            combine(usageRepository.observeTotalInRange(range, packageName), other.current, ::Pair),
+            combine(
+                usageRepository.observeTotalInRange(range, packageName),
+                other.current,
+                if (packageName == null) usageRepository.observeUnlocks(range) else flowOf(null),
+                ::Triple,
+            ),
             previousTotal,
             observeBuckets(period, range, period.buckets(now, zone), now, zone, packageName),
             usageRepository.observeFirstDay(),
-        ) { appList, (total, otherUsage), previous, buckets, firstDay ->
+        ) { appList, (total, otherUsage, unlocks), previous, buckets, firstDay ->
             // DNT-08: calendar totals include Other; DNT-10: rolling windows keep it apart (approximate).
             val folded = if (otherUsage.isApproximate) 0 else otherUsage.totalMillis
             val totalMillis = total.foregroundMillis + folded
@@ -96,6 +101,7 @@ class GetPeriodUsageUseCase @Inject constructor(
                 ),
                 firstRecordedDay = firstDay,
                 other = otherUsage,
+                unlocks = unlocks,
             )
         }
     }

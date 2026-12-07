@@ -367,6 +367,13 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
+/** TRK-06: unlock instants (KEYGUARD_HIDDEN), counted per range. */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `unlock_events` (`at_ms` INTEGER NOT NULL, PRIMARY KEY(`at_ms`))")
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -381,4 +388,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_10_11,
     MIGRATION_11_12,
     MIGRATION_12_13,
+    MIGRATION_13_14,
 )

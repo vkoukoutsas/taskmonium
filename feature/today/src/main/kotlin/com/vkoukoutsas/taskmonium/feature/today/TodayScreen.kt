@@ -229,7 +229,7 @@ private fun TotalCard(state: TodayUiState.Success) {
             PeriodStatsSummary(
                 stats = stats,
                 kind = state.period.kind,
-                detail = "${if (apps == 1) "1 app" else "$apps apps"} · ${stats.opens} opens",
+                detail = totalDetail(apps, stats.opens, state.usage.unlocks),
             )
             PeriodChart(usage = state.usage, today = state.today)
             // TODAY-05 / CAT-04: by category; Other (not-tracked apps) only where it is part of the total.
@@ -238,6 +238,13 @@ private fun TotalCard(state: TodayUiState.Success) {
         }
     }
 }
+
+/** "3 apps · 12 opens · 40 unlocks"; unlocks only once any are recorded (TRK-06). */
+internal fun totalDetail(apps: Int, opens: Int, unlocks: Int?): String = listOfNotNull(
+    if (apps == 1) "1 app" else "$apps apps",
+    "$opens opens",
+    unlocks?.takeIf { it > 0 }?.let { if (it == 1) "1 unlock" else "$it unlocks" },
+).joinToString(" · ")
 
 /** GOAL-04: "2 of 3 limits respected · 1 of 2 goals reached" for today. Details are on the Goals tab. */
 @Composable

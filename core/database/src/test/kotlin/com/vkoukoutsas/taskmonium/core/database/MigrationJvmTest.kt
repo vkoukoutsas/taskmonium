@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
@@ -568,6 +569,19 @@ class MigrationJvmTest {
             assertThat(privacy.allTotals().single().foregroundMs).isEqualTo(60_000)
             assertThat(privacy.policyOf("duo")?.mode).isEqualTo(PrivacyDao.DAILY_TOTALS)
             assertThat(room.usageSessionDao().latestSessionEnd()).isNull()
+        }
+    }
+
+    @Test
+    fun `13 to 14 keeps policies and adds the unlock table`() = runTest {
+        createVersion(13) { db -> db.insertOrThrow("usage_sessions", null, piece("duo", 0, 60_000, 0)) }
+        withMigratedRoom { room ->
+            val unlocks = room.unlockEventDao()
+            assertThat(unlocks.observeCount(0, Long.MAX_VALUE).first()).isEqualTo(0)
+            unlocks.insert(listOf(UnlockEventEntity(10), UnlockEventEntity(20), UnlockEventEntity(10)))
+            assertThat(unlocks.observeCount(0, 15).first()).isEqualTo(1)
+            assertThat(unlocks.observeCount(0, 21).first()).isEqualTo(2)
+            assertThat(room.usageSessionDao().latestSessionEnd()).isEqualTo(60_000)
         }
     }
 

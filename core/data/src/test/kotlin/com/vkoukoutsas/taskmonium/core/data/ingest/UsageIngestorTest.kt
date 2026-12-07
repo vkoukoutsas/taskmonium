@@ -6,10 +6,12 @@ import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
@@ -18,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppInfo
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_PAUSED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType.ACTIVITY_RESUMED
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
@@ -57,6 +60,7 @@ class UsageIngestorTest {
     private val os = FakeOs()
     private val sessionDao = FakeUsageSessionDao()
     private val appDao = FakeAppDao()
+    private val unlocks = FakeUnlockEventDao()
     private val clock = FakeTimeSource(zone, at(today, 12, 0))
     private val policies = FakePolicies()
     private var checkpointFiles = 0
@@ -78,6 +82,7 @@ class UsageIngestorTest {
         appDao = appDao,
         checkpoint = checkpoint,
         policies = policies,
+        unlocks = unlocks,
         timeSource = clock,
         defaultDispatcher = UnconfinedTestDispatcher(),
     )
@@ -96,6 +101,21 @@ class UsageIngestorTest {
         assertThat(sessionDao.minutesPerPackage()).containsExactly("chat", 30L, "video", 45L)
         assertThat(appDao.rows.keys).containsExactly("chat", "video")
         assertThat(checkpoint.lastIngestedAtNow()).isEqualTo(clock.now)
+    }
+
+    @Test
+    fun `TRK-06 unlocks are stored once each, however often the log is read`() = runTest {
+        os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
+        os.events += RawUsageEvent(at(today, 8, 59), RawEventType.KEYGUARD_HIDDEN)
+        os.events += RawUsageEvent(at(today, 9, 40), RawEventType.KEYGUARD_SHOWN)
+        os.events += RawUsageEvent(at(today, 9, 50), RawEventType.KEYGUARD_HIDDEN)
+        os.events.sortBy { it.timestampMillis }
+        val ingestor = ingestor()
+
+        ingestor.ingest()
+        ingestor.ingest()
+
+        assertThat(unlocks.stored).containsExactly(at(today, 8, 59), at(today, 9, 50)).inOrder()
     }
 
     @Test
@@ -234,7 +254,7 @@ class UsageIngestorTest {
 
     @Test
     fun `the repository turns a failed run into a Failed result and stays usable`() = runTest {
-        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os, clock)
+        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os, clock, unlocks)
         os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
         sessionDao.failNextWrite = true
 
@@ -559,4 +579,15 @@ class UsageIngestorTest {
             packageNames.forEach { setCategory(it, categoryId) }
         }
     }
+}
+
+/** TRK-06: unlock instants, de-duplicated like the table's primary key. */
+private class FakeUnlockEventDao : UnlockEventDao {
+    val stored = sortedSetOf<Long>()
+
+    override suspend fun insert(events: List<UnlockEventEntity>) {
+        events.forEach { stored += it.atMs }
+    }
+
+    override fun observeCount(fromMs: Long, toMs: Long): Flow<Int> = flowOf(stored.count { it in fromMs until toMs })
 }

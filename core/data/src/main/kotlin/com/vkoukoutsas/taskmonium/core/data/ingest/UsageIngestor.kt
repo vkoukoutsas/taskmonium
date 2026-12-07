@@ -4,14 +4,17 @@ import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppInfo
 import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
+import com.vkoukoutsas.taskmonium.core.usagestats.RawEventType
 import com.vkoukoutsas.taskmonium.core.usagestats.RawUsageEvent
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageAccessChecker
 import com.vkoukoutsas.taskmonium.core.usagestats.UsageEventsDataSource
@@ -64,6 +67,7 @@ class UsageIngestor @Inject constructor(
     private val appDao: AppDao,
     private val checkpoint: IngestionCheckpointDataSource,
     private val policies: IngestionPolicies,
+    private val unlocks: UnlockEventDao,
     private val timeSource: TimeSource,
     @Dispatcher(AppDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher,
 ) {
@@ -153,6 +157,8 @@ class UsageIngestor @Inject constructor(
                 )
             },
         )
+        // TRK-06: every unlock in the log; ones already stored are skipped, so overlapping reads count once.
+        unlocks.insert(unlockEvents(events))
         if (outcome.totals.isNotEmpty() || outcome.countedUntil.isNotEmpty()) {
             policies.addCounted(outcome.totals, outcome.countedUntil)
         }
@@ -252,3 +258,7 @@ class UsageIngestor @Inject constructor(
         }
     }
 }
+
+/** TRK-06: an unlock is the keyguard going away (KEYGUARD_HIDDEN), one per instant. */
+internal fun unlockEvents(events: List<RawUsageEvent>): List<UnlockEventEntity> =
+    events.filter { it.type == RawEventType.KEYGUARD_HIDDEN }.map { UnlockEventEntity(it.timestampMillis) }.distinct()

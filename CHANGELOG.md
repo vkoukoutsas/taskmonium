@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Unlocks:** the usage header counts how often you unlocked the phone in the chosen period, from this version on
+  (TRK-06).
 - **Categories at a glance:** Today and Categories show a bar of time per category for the chosen period
   (DES-05, CAT-04, TODAY-05).
 - **Usage access warning:** if usage access is turned off in system Settings, the app tells you when you come back,

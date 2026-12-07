@@ -63,4 +63,6 @@ data class PeriodUsage(
      * periods; shown apart (approximate) for rolling 24 h / 48 h. Empty for one app.
      */
     val other: OtherUsage = OtherUsage.NONE,
+    /** TRK-06: unlocks in the range (all apps only; null for one app). */
+    val unlocks: Int? = null,
 )

@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
@@ -36,6 +37,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
@@ -65,6 +67,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *  12 - achievements (ACH-01) and goal groups (ACH-07): achievements, goal_groups, goal_group_members.
  *       Additive: [MIGRATION_10_11].
  *  13 - do-not-track (DNT-01): tracking_policies and retained_daily_totals. Additive: [MIGRATION_12_13].
+ *  14 - unlocks (TRK-06): unlock_events (at_ms). Additive: [MIGRATION_13_14].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */
@@ -93,6 +96,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
         GoalGroupMemberEntity::class,
         TrackingPolicyEntity::class,
         RetainedDailyTotalEntity::class,
+        UnlockEventEntity::class,
     ],
     version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,
@@ -113,4 +117,5 @@ abstract class TaskmoniumDatabase : RoomDatabase() {
     abstract fun achievementDao(): AchievementDao
     abstract fun goalGroupDao(): GoalGroupDao
     abstract fun privacyDao(): PrivacyDao
+    abstract fun unlockEventDao(): UnlockEventDao
 }

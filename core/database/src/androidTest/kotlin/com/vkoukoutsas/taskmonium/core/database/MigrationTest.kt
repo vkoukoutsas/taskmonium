@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_10_11
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_11_12
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_12_13
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_13_14
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
@@ -68,7 +69,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            13,
+            14,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -82,7 +83,12 @@ class MigrationTest {
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
+            MIGRATION_13_14,
         ).use { db ->
+            db.query("SELECT COUNT(*) FROM unlock_events").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0)) // v14 (TRK-06): unlocks start empty
+            }
             db.query(
                 "SELECT (SELECT COUNT(*) FROM tracking_policies) + (SELECT COUNT(*) FROM retained_daily_totals)",
             ).use {

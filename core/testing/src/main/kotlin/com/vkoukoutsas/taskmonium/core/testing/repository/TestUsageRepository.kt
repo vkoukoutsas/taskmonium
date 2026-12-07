@@ -94,6 +94,12 @@ class TestUsageRepository : UsageRepository {
 
     override fun observeFirstDay(): Flow<LocalDate?> = firstDay
 
+    /** TRK-06: unlock instants. */
+    val unlocks = MutableStateFlow<List<Long>>(emptyList())
+
+    override fun observeUnlocks(range: TimeRange): Flow<Int> =
+        unlocks.map { list -> list.count { it >= range.fromMillis && it < range.toMillis } }
+
     override val lastRefreshedAt: Flow<Long?> = lastRefreshed
 
     override suspend fun refresh(): IngestResult {
