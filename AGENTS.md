@@ -16,7 +16,7 @@ Use the checked-in Gradle wrapper. On Windows, use `.\gradlew.bat`.
 
 - Run the smallest Gradle test task relevant to the change.
 - Before committing Kotlin/Gradle changes: `.\gradlew.bat spotlessApply detekt` (CI runs `spotlessCheck detekt`).
-- JVM suite: `.\gradlew.bat testDebugUnitTest :core:model:test`
+- JVM suite: `.\gradlew.bat testDebugUnitTest :core:model:test :core:portability:test`
 - Connected Android tests: `.\gradlew.bat connectedDebugAndroidTest`
 - **Temporary freeze (TRK-09):** run no instrumentation (`connectedDebugAndroidTest`, managed-device or any
   `androidTest` task) until TRK-09 is complete **and** not before 2026-12-07. The accuracy run uses the owner's

@@ -43,7 +43,7 @@ jobs:
         run: ./gradlew lintDebug --continue
 
       - name: Unit tests (JVM)
-        run: ./gradlew testDebugUnitTest :core:model:test
+        run: ./gradlew testDebugUnitTest :core:model:test :core:portability:test
 
       # INFRA-08: line coverage of core:model, core:data and core:domain must stay at the baseline (docs/TESTING.md).
       - name: Coverage report + gate

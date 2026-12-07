@@ -1,5 +1,8 @@
 import com.android.build.api.dsl.ManagedVirtualDevice
+import org.w3c.dom.Element
 import java.util.Properties
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 
 // :app = the "composition root". It owns: the Application class, the single Activity,
 // top-level navigation, WorkManager setup, signing & release config. It contains almost no business logic.
@@ -121,10 +124,32 @@ abstract class VerifyPermissionsTask : DefaultTask() {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .map { it.replace("\${applicationId}", applicationId.get()) }
             .toSet()
-        val requested = Regex("""<uses-permission(?:-sdk-23)?\s[^>]*android:name="([^"]+)"""")
-            .findAll(mergedManifest.get().asFile.readText())
-            .map { it.groupValues[1] }
-            .toSet()
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        }
+        val manifestDoc = mergedManifest.get().asFile.inputStream().use { stream ->
+            factory.newDocumentBuilder().parse(stream)
+        }
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val requested = buildSet {
+            for (tag in listOf("uses-permission", "uses-permission-sdk-23")) {
+                val nodes = manifestDoc.getElementsByTagName(tag)
+                for (i in 0 until nodes.length) {
+                    val element = nodes.item(i) as? Element ?: continue
+                    val permission = element.getAttributeNS(androidNs, "name")
+                        .ifEmpty { element.getAttribute("android:name") }
+                    if (permission.isNotEmpty()) {
+                        add(permission)
+                    }
+                }
+            }
+        }
         val unexpected = requested - allowed
         if (unexpected.isNotEmpty()) {
             throw GradleException(

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # create GitHub release
+  contents: read
 
 jobs:
   release:
@@ -18,10 +18,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production   # GitHub Environment -> secrets scoped here + optional required reviewers
+    permissions:
+      contents: write # create GitHub release
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+
+      - name: Validate & derive version from tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag '$GITHUB_REF_NAME': expected vMAJOR.MINOR.PATCH (e.g. v0.1.0)." >&2
+            exit 1
+          fi
+          VERSION_NAME="${GITHUB_REF_NAME#v}"
+          # versionCode must strictly increase for every upload. Scheme: MAJOR*1_000_000 + MINOR*1_000 + PATCH
+          IFS='.' read -r MAJ MIN PAT <<< "$VERSION_NAME"
+          VERSION_CODE=$(( 10#$MAJ*1000000 + 10#$MIN*1000 + 10#$PAT ))
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -32,14 +47,8 @@ jobs:
       - name: Install Android SDK Platform 37.2
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
-      - name: Derive version from tag
-        run: |
-          VERSION_NAME="${GITHUB_REF_NAME#v}"
-          # versionCode must strictly increase for every upload. Scheme: MAJOR*1_000_000 + MINOR*1_000 + PATCH
-          IFS='.' read -r MAJ MIN PAT <<< "$VERSION_NAME"
-          VERSION_CODE=$(( MAJ*1000000 + MIN*1000 + PAT ))
-          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+      - name: Verify unit tests
+        run: ./gradlew testReleaseUnitTest :core:model:test :core:portability:test
 
       - name: Decode upload keystore
         env:
@@ -48,12 +57,12 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
-      - name: Test & build signed bundle
+      - name: Verify release permissions & build signed bundle
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew testReleaseUnitTest :app:verifyReleasePermissions :app:bundleRelease
+        run: ./gradlew :app:verifyReleasePermissions :app:bundleRelease
 
       # Keep the signed AAB and mapping even if the Play upload fails. The very first upload must be done by hand
       # in Play Console (the API can't upload to an app without a build), using THIS artifact so its versionCode

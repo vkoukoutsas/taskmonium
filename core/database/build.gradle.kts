@@ -1,3 +1,5 @@
+import com.android.build.api.dsl.ManagedVirtualDevice
+
 // Local persistence: Room (SQLite). The database is the app's long-term memory: the OS only keeps raw usage
 // events for a few days, so everything we ever want to show (history, trends, streaks) must be copied here.
 plugins {
@@ -8,6 +10,20 @@ plugins {
 
 android {
     namespace = "com.vkoukoutsas.taskmonium.core.database"
+
+    // Reference test device matching :app so `./gradlew pixel9Api37DebugAndroidTest` runs MigrationTest too.
+    testOptions {
+        managedDevices {
+            allDevices {
+                create<ManagedVirtualDevice>("pixel9Api37") {
+                    device = "Pixel 9"
+                    apiLevel = 37
+                    systemImageSource = "aosp-atd"
+                    pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES
+                }
+            }
+        }
+    }
 }
 
 dependencies {

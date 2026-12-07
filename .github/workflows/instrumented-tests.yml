@@ -1,5 +1,5 @@
 # Instrumented (on-device) tests: slower & costlier -> nightly + manual + on main, not on every PR.
-# Uses the Gradle Managed Device defined in app/build.gradle.kts: a Pixel 9 on Android 17 (API 37),
+# Uses the Gradle Managed Device defined in app/build.gradle.kts and core/database/build.gradle.kts: a Pixel 9 on Android 17 (API 37),
 # so CI runs on the same device profile as the real test phone.
 name: Instrumented tests
 
@@ -7,6 +7,9 @@ name: Instrumented tests
 # Previously: nightly schedule (cron "0 2 * * *") and push to main.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   pixel9:
