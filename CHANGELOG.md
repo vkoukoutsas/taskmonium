@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Other phones:** after importing another phone's export, Today shows chips to see this phone, all devices or
+  one imported phone; App detail follows the choice. Goals still count this phone only (DATA-10).
 - **Keep history:** Settings › Tracking lets you keep screen-time history forever (default), for 1 year or for
   90 days; older days are deleted after asking (DATA-02).
 - **Hide an activity:** open a ride and hide it from totals and goals, for example one that is wrong in Health

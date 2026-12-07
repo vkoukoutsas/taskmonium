@@ -10,6 +10,8 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -83,6 +85,33 @@ class TodayViewModelTest {
             assertThat(state.usage.stats.isPartial).isTrue()
             assertThat(state.usage.buckets).hasSize(24)
             assertThat(state.canGoForward).isFalse()
+        }
+    }
+
+    /** DATA-10: no chips until a phone is imported; the choice is saved and switches the numbers. */
+    @Test
+    fun `the device filter appears with an imported phone and switches the usage`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        prefs.setDeviceFilter(DeviceFilter.AllDevices)
+        val vm = viewModel()
+        vm.uiState.test {
+            val alone = awaitItem() as TodayUiState.Success
+            assertThat(alone.devices.isShown).isFalse()
+            assertThat(alone.devices.filter).isEqualTo(DeviceFilter.ThisPhone) // nothing imported yet
+
+            usage.deviceSessions.value = mapOf("tablet" to listOf(session(today, 20)))
+            usage.otherDevices.value = listOf(DeviceInfo("tablet", "Tablet"))
+            val all = expectMostRecentItem() as TodayUiState.Success
+            assertThat(all.devices.isShown).isTrue()
+            assertThat(deviceOptions(all.devices).map { it.second })
+                .containsExactly("This phone", "All devices", "Tablet").inOrder()
+            assertThat(all.usage.stats.totalMillis).isEqualTo(50 * 60_000L)
+
+            vm.onEvent(TodayEvent.SelectDevices(DeviceFilter.Device("tablet")))
+            val tablet = awaitItem() as TodayUiState.Success
+            assertThat(prefs.userPreferences.value.deviceFilter).isEqualTo(DeviceFilter.Device("tablet"))
+            assertThat(tablet.usage.stats.totalMillis).isEqualTo(20 * 60_000L)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

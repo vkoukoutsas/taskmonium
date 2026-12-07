@@ -5,10 +5,12 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
@@ -254,7 +256,18 @@ class UsageIngestorTest {
 
     @Test
     fun `the repository turns a failed run into a Failed result and stays usable`() = runTest {
-        val repository = OfflineFirstUsageRepository(sessionDao, ingestor(), checkpoint, os, clock, unlocks)
+        val repository = OfflineFirstUsageRepository(
+            sessionDao,
+            ingestor(),
+            checkpoint,
+            os,
+            clock,
+            unlocks,
+            object : DeviceDao {
+                override suspend fun all() = emptyList<DeviceEntity>()
+                override fun observeOtherPhones() = flowOf(emptyList<DeviceEntity>())
+            },
+        )
         os.use("chat", from = at(today, 9, 0), to = at(today, 9, 30))
         sessionDao.failNextWrite = true
 
@@ -507,7 +520,8 @@ class UsageIngestorTest {
         override suspend fun markStarts(fromDay: Long, toDay: Long) = Unit
         override suspend fun latestSessionEnd(): Long? = rows.maxOfOrNull { it.endMillis }
 
-        override fun observeFirstDay(): Flow<Long?> = flowOf(rows.minOfOrNull { it.dayEpoch })
+        override fun observeFirstDay(allDevices: Boolean, deviceId: String?): Flow<Long?> =
+            flowOf(rows.minOfOrNull { it.dayEpoch })
 
         override suspend fun dayBounds() =
             DayBoundsRow(rows.minOfOrNull { it.dayEpoch }, rows.maxOfOrNull { it.dayEpoch })
@@ -522,6 +536,8 @@ class UsageIngestorTest {
             fromDay: Long,
             toDay: Long,
             includeExcluded: Boolean,
+            allDevices: Boolean,
+            deviceId: String?,
         ): Flow<List<AppDayUsageRow>> = emptyFlow()
         override fun observeTotalInRange(
             fromMs: Long,
@@ -529,6 +545,8 @@ class UsageIngestorTest {
             fromDay: Long,
             toDay: Long,
             packageName: String?,
+            allDevices: Boolean,
+            deviceId: String?,
         ): Flow<RangeTotalRow> = emptyFlow()
         override fun observeSessionsInRange(
             fromMs: Long,
@@ -536,6 +554,8 @@ class UsageIngestorTest {
             fromDay: Long,
             toDay: Long,
             packageName: String?,
+            allDevices: Boolean,
+            deviceId: String?,
         ): Flow<List<UsageSessionEntity>> = emptyFlow()
     }
 

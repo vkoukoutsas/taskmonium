@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.data.repository
 
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UsageRetention
@@ -19,6 +20,7 @@ interface UserDataRepository {
     suspend fun setFitnessEnabled(enabled: Boolean)
     suspend fun setCelebrateFitnessGoals(enabled: Boolean)
     suspend fun setUsageRetention(retention: UsageRetention)
+    suspend fun setDeviceFilter(filter: DeviceFilter)
 
     /** UX-22: the notification permission was requested at least once (survives restarts). */
     val notificationPermissionAsked: Flow<Boolean>
@@ -36,6 +38,7 @@ internal class DefaultUserDataRepository @Inject constructor(private val dataSou
     override suspend fun setFitnessEnabled(enabled: Boolean) = dataSource.setFitnessEnabled(enabled)
     override suspend fun setCelebrateFitnessGoals(enabled: Boolean) = dataSource.setCelebrateFitnessGoals(enabled)
     override suspend fun setUsageRetention(retention: UsageRetention) = dataSource.setUsageRetention(retention)
+    override suspend fun setDeviceFilter(filter: DeviceFilter) = dataSource.setDeviceFilter(filter)
     override val notificationPermissionAsked: Flow<Boolean> = dataSource.notificationPermissionAsked
     override suspend fun setNotificationPermissionAsked() = dataSource.setNotificationPermissionAsked()
 }

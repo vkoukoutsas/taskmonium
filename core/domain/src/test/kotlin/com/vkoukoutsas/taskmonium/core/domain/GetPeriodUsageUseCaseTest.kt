@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -88,6 +89,30 @@ class GetPeriodUsageUseCaseTest {
         assertThat(useCase(UsagePeriod.Day(today)).first().unlocks).isEqualTo(3)
         assertThat(useCase(UsagePeriod.Day(today.minusDays(1))).first().unlocks).isEqualTo(0)
         assertThat(useCase(UsagePeriod.Day(today), packageName = "a").first().unlocks).isNull()
+    }
+
+    @Test
+    fun `DATA-10 the device filter picks whose sessions count, Other and unlocks stay this phone's`() = runTest {
+        usage.setSessions(listOf(session("a", today, 9, 30)))
+        usage.deviceSessions.value = mapOf("tablet" to listOf(session("b", today, 10, 20)))
+        usage.unlocks.value = listOf(millis(today.atTime(8, 0)))
+        policies.retained.value = listOf(RetainedDailyTotal("game", today, 5 * MIN))
+        val day = UsagePeriod.Day(today)
+
+        val mine = useCase(day).first()
+        assertThat(mine.stats.totalMillis).isEqualTo(35 * MIN)
+        assertThat(mine.unlocks).isEqualTo(1)
+
+        val all = useCase(day, devices = DeviceFilter.AllDevices).first()
+        assertThat(all.apps.map { it.app.packageName }).containsExactly("a", "b").inOrder()
+        assertThat(all.stats.totalMillis).isEqualTo(55 * MIN)
+        assertThat(all.buckets.sumOf { it.foregroundMillis }).isEqualTo(50 * MIN) // hours get no Other (DNT-08)
+
+        val tablet = useCase(day, devices = DeviceFilter.Device("tablet")).first()
+        assertThat(tablet.apps.map { it.app.packageName }).containsExactly("b")
+        assertThat(tablet.stats.totalMillis).isEqualTo(20 * MIN)
+        assertThat(tablet.other.isEmpty).isTrue()
+        assertThat(tablet.unlocks).isNull()
     }
 
     @Test

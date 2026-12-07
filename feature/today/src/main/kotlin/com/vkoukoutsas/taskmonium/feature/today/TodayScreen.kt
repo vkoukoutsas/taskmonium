@@ -184,6 +184,9 @@ private fun UsageList(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+        if (state.devices.isShown) {
+            item { DeviceFilterRow(state.devices, onSelect = { onEvent(TodayEvent.SelectDevices(it)) }) }
+        }
         item {
             PeriodNavigator(
                 period = state.period,

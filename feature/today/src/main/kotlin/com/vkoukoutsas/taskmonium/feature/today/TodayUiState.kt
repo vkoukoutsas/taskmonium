@@ -1,6 +1,8 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
 import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
@@ -30,6 +32,8 @@ sealed interface TodayUiState {
         val rules: List<RuleProgress> = emptyList(),
         /** TODAY-05: the period's tracked usage by category (Uncategorized last). */
         val categoryGroups: List<CategoryUsage> = emptyList(),
+        /** DATA-10: whose usage is shown; the chips appear only once another phone was imported. */
+        val devices: DeviceChoice = DeviceChoice(),
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
 
@@ -68,6 +72,14 @@ data class RefreshStatus(
     val needsAttention: Boolean get() = lastAttemptFailed || isStale
 }
 
+/** DATA-10: the applied filter and the imported phones it can pick from. */
+data class DeviceChoice(
+    val filter: DeviceFilter = DeviceFilter.ThisPhone,
+    val others: List<DeviceInfo> = emptyList(),
+) {
+    val isShown: Boolean get() = others.isNotEmpty()
+}
+
 sealed interface TodayEvent {
     /** Range selector (RANGE-04). Keeps the place: viewing September then picking Week shows September's first week. */
     data class SelectKind(val kind: PeriodKind) : TodayEvent
@@ -81,6 +93,9 @@ sealed interface TodayEvent {
     data class SelectPeriod(val period: UsagePeriod) : TodayEvent
 
     data object Refresh : TodayEvent
+
+    /** DATA-10: this phone, all devices or one imported phone; saved for the next visit. */
+    data class SelectDevices(val filter: DeviceFilter) : TodayEvent
 
     /** Screen became visible: re-check access and pull fresh events. */
     data object Resumed : TodayEvent

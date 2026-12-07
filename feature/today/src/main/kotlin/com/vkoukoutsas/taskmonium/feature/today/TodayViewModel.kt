@@ -15,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,15 +72,25 @@ class TodayViewModel @Inject constructor(
         if (!access) {
             flowOf(TodayUiState.NoUsageAccess)
         } else {
-            combine(selection, clock) { (sel, weekFields), snapshot ->
-                sel.resolve(snapshot.today, weekFields) to snapshot
-            }.flatMapLatest { (period, snapshot) -> state(period, snapshot) }
+            combine(selection, clock, devices) { (sel, weekFields), snapshot, choice ->
+                Triple(sel.resolve(snapshot.today, weekFields), snapshot, choice)
+            }.flatMapLatest { (period, snapshot, choice) -> state(period, snapshot, choice) }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState.Loading)
 
+    /** DATA-10: the saved device filter and the imported phones it can pick from. */
+    private val devices: Flow<DeviceChoice> = combine(
+        userDataRepository.userPreferences,
+        usageRepository.observeOtherDevices(),
+    ) { prefs, others -> DeviceChoice(DeviceFilter.effective(prefs.deviceFilter, others), others) }
+
     /** Everything in one render comes from [snapshot]: range, buckets, "today", bounds and staleness. */
-    private fun state(period: UsagePeriod, snapshot: ClockSnapshot): Flow<TodayUiState> = combine(
-        combine(getPeriodUsage(period, clock = snapshot), categoryRepository.observeCategories(), ::Pair),
+    private fun state(period: UsagePeriod, snapshot: ClockSnapshot, choice: DeviceChoice): Flow<TodayUiState> = combine(
+        combine(
+            getPeriodUsage(period, clock = snapshot, devices = choice.filter),
+            categoryRepository.observeCategories(),
+            ::Pair,
+        ),
         isRefreshing,
         lastAttemptFailed,
         usageRepository.lastRefreshedAt,
@@ -101,6 +112,7 @@ class TodayViewModel @Inject constructor(
             rules = rules,
             // TODAY-05: the same non-hidden app totals as the list, so the groups add up to the tracked total.
             categoryGroups = GetCategoryUsageUseCase.group(usage.apps, categories),
+            devices = choice,
         )
     }
 
@@ -124,6 +136,8 @@ class TodayViewModel @Inject constructor(
             }
 
             TodayEvent.Refresh -> refresh()
+
+            is TodayEvent.SelectDevices -> viewModelScope.launch { userDataRepository.setDeviceFilter(event.filter) }
 
             TodayEvent.Resumed -> {
                 ticks.tryEmit(Unit) // rolling windows and "today" move right away, before the refresh finishes

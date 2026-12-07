@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.TrackingMode
@@ -63,19 +64,22 @@ class AppDetailViewModel @Inject constructor(
         savedStateHandle.getStateFlow<String?>(KEY_PERIOD, null),
         userDataRepository.userPreferences,
         observeClock(ticks),
-    ) { saved, prefs, snapshot ->
+        usageRepository.observeOtherDevices(),
+    ) { saved, prefs, snapshot, others ->
         val selection = PeriodSelection.decode(saved) ?: PeriodSelection(PeriodKind.DAY)
-        selection.resolve(snapshot.today, prefs.weekStart.weekFields(Locale.getDefault())) to snapshot
-    }.flatMapLatest { (period, snapshot) ->
+        val period = selection.resolve(snapshot.today, prefs.weekStart.weekFields(Locale.getDefault()))
+        Triple(period, snapshot, DeviceFilter.effective(prefs.deviceFilter, others)) // DATA-10: as on Today
+    }.flatMapLatest { (period, snapshot, devices) ->
         // Chart, totals and session rows all use the same snapshot, so the list matches the chart.
         val sessions = if (period.bucketSize == BucketSize.HOUR) {
-            usageRepository.observeSessionsInRange(period.range(snapshot.nowMillis, snapshot.zone), packageName)
+            val range = period.range(snapshot.nowMillis, snapshot.zone)
+            usageRepository.observeSessionsInRange(range, packageName, devices)
         } else {
             flowOf(emptyList())
         }
         combine(
             appRepository.observeApp(packageName),
-            getPeriodUsage(period, packageName, snapshot),
+            getPeriodUsage(period, packageName, snapshot, devices),
             sessions,
             categoryRepository.observeCategories(),
             observeRuleProgress(snapshot), // DET-05: always today, whatever period is shown

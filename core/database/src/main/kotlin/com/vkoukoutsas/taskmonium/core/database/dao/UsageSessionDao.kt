@@ -19,6 +19,10 @@ private const val OPENS_IN_RANGE = "SUM(CASE WHEN s.start_ms >= :fromMs AND s.is
 /** Schema 9: rows recorded by this phone, the only ones ingestion rebuilds and the views show (DATA-10 later). */
 private const val LOCAL = "device_id IS NULL"
 
+/** DATA-10: the device filter of the range reads. `deviceId` NULL = this phone, unless `allDevices`. */
+private const val DEVICE_MATCH =
+    "(:allDevices OR (:deviceId IS NULL AND s.device_id IS NULL) OR s.device_id = :deviceId)"
+
 /** A session's content without its row id, for the ARCH-06 "anything changed?" comparison. */
 private fun UsageSessionEntity.key(): String = "$packageName|$startMillis|$endMillis|$dayEpoch"
 
@@ -135,7 +139,7 @@ interface UsageSessionDao {
                COALESCE(a.user_excluded, a.excluded_by_default, 0) AS isExcluded
         FROM usage_sessions s
         LEFT JOIN apps a ON a.package_name = s.package_name
-        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND s.device_id IS NULL
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND """ + DEVICE_MATCH + """
           AND s.end_ms > :fromMs AND s.start_ms < :toMs AND :fromMs < :toMs
           AND (:includeExcluded OR COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0)
         GROUP BY s.package_name
@@ -148,6 +152,8 @@ interface UsageSessionDao {
         fromDay: Long,
         toDay: Long,
         includeExcluded: Boolean,
+        allDevices: Boolean = false,
+        deviceId: String? = null,
     ): Flow<List<AppDayUsageRow>>
 
     /** Clipped total, opens and longest session for a range. */
@@ -158,7 +164,7 @@ interface UsageSessionDao {
                COALESCE(MAX(MIN(s.end_ms, :toMs) - MAX(s.start_ms, :fromMs)), 0) AS longestMs
         FROM usage_sessions s
         LEFT JOIN apps a ON a.package_name = s.package_name
-        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND s.device_id IS NULL
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND """ + DEVICE_MATCH + """
           AND s.end_ms > :fromMs AND s.start_ms < :toMs AND :fromMs < :toMs
           AND CASE WHEN :packageName IS NULL
                    THEN COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0
@@ -171,6 +177,8 @@ interface UsageSessionDao {
         fromDay: Long,
         toDay: Long,
         packageName: String?,
+        allDevices: Boolean = false,
+        deviceId: String? = null,
     ): Flow<RangeTotalRow>
 
     /** Raw (unclipped) sessions overlapping a range, for hour/day buckets and session lists. */
@@ -178,7 +186,7 @@ interface UsageSessionDao {
         """
         SELECT s.* FROM usage_sessions s
         LEFT JOIN apps a ON a.package_name = s.package_name
-        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND s.device_id IS NULL
+        WHERE s.day_epoch BETWEEN :fromDay AND :toDay AND """ + DEVICE_MATCH + """
           AND s.end_ms > :fromMs AND s.start_ms < :toMs AND :fromMs < :toMs
           AND CASE WHEN :packageName IS NULL
                    THEN COALESCE(a.user_excluded, a.excluded_by_default, 0) = 0
@@ -192,11 +200,15 @@ interface UsageSessionDao {
         fromDay: Long,
         toDay: Long,
         packageName: String?,
+        allDevices: Boolean = false,
+        deviceId: String? = null,
     ): Flow<List<UsageSessionEntity>>
 
     /** Earliest day we have data for (history start), null when empty. */
-    @Query("SELECT MIN(day_epoch) FROM usage_sessions WHERE device_id IS NULL")
-    fun observeFirstDay(): Flow<Long?>
+    @Query(
+        "SELECT MIN(s.day_epoch) FROM usage_sessions s WHERE " + DEVICE_MATCH,
+    )
+    fun observeFirstDay(allDevices: Boolean = false, deviceId: String? = null): Flow<Long?>
 
     // --- Export (DATA-01) ------------------------------------------------------------------------------------------
 
@@ -216,6 +228,4 @@ interface UsageSessionDao {
             "(SELECT MIN(day_epoch) FROM usage_sessions WHERE device_id IS NULL) + 2",
     )
     suspend fun earliestSessionStart(): Long?
-
-    // TODO(DATA-02): delete sessions older than the retention setting (default: keep forever).
 }

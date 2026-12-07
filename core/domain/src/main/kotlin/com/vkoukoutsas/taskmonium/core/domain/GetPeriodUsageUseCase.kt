@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodStats
@@ -43,11 +44,13 @@ class GetPeriodUsageUseCase @Inject constructor(
     /**
      * @param packageName null = all non-hidden apps; otherwise only that app, even when it is hidden (App detail).
      * @param clock the snapshot every other query of the same render uses too (RANGE-13).
+     * @param devices DATA-10: whose sessions count. Kept "Other" totals and unlocks are this phone's only.
      */
     operator fun invoke(
         period: UsagePeriod,
         packageName: String? = null,
         clock: ClockSnapshot = ClockSnapshot(timeSource.nowMillis(), timeSource.zone()),
+        devices: DeviceFilter = DeviceFilter.ThisPhone,
     ): Flow<PeriodUsage> {
         val now = clock.nowMillis
         val zone = clock.zone
@@ -55,28 +58,34 @@ class GetPeriodUsageUseCase @Inject constructor(
         val previousRange = previousComparableRange(period, range, now, zone)
 
         val apps: Flow<List<AppUsage>> = if (packageName == null) {
-            usageRepository.observeAppUsageInRange(range)
+            usageRepository.observeAppUsageInRange(range, devices = devices)
         } else {
-            usageRepository.observeAppUsageInRange(range, includeExcluded = true)
+            usageRepository.observeAppUsageInRange(range, includeExcluded = true, devices = devices)
                 .map { list -> list.filter { it.app.packageName == packageName } }
         }
-        val other = observeOther(period, range, previousRange, packageName)
+        val other = observeOther(
+            period,
+            range,
+            previousRange,
+            forAllApps =
+            packageName == null && devices.includesThisPhone,
+        )
         val previousTotal: Flow<Long?> = combine(
-            previousRange?.let { usageRepository.observeTotalInRange(it, packageName) } ?: flowOf(null),
+            previousRange?.let { usageRepository.observeTotalInRange(it, packageName, devices) } ?: flowOf(null),
             other.previousMillis,
         ) { tracked, previousOther -> tracked?.let { it.foregroundMillis + previousOther } }
 
         return combine(
             apps,
             combine(
-                usageRepository.observeTotalInRange(range, packageName),
+                usageRepository.observeTotalInRange(range, packageName, devices),
                 other.current,
-                if (packageName == null) usageRepository.observeUnlocks(range) else flowOf(null),
+                observeUnlocks(range, forAllApps = packageName == null && devices.includesThisPhone),
                 ::Triple,
             ),
             previousTotal,
-            observeBuckets(period, range, period.buckets(now, zone), now, zone, packageName),
-            usageRepository.observeFirstDay(),
+            observeBuckets(period, range, period.buckets(now, zone), now, BucketQuery(zone, packageName, devices)),
+            usageRepository.observeFirstDay(devices),
         ) { appList, (total, otherUsage, unlocks), previous, buckets, firstDay ->
             // DNT-08: calendar totals include Other; DNT-10: rolling windows keep it apart (approximate).
             val folded = if (otherUsage.isApproximate) 0 else otherUsage.totalMillis
@@ -106,16 +115,23 @@ class GetPeriodUsageUseCase @Inject constructor(
         }
     }
 
+    /** TRK-06: this phone's unlocks, for all apps only. */
+    private fun observeUnlocks(range: TimeRange, forAllApps: Boolean): Flow<Int?> =
+        if (forAllApps) usageRepository.observeUnlocks(range) else flowOf(null)
+
     private class OtherFlows(val current: Flow<OtherUsage>, val previousMillis: Flow<Long>)
 
-    /** DNT-08 / DNT-10: Other of the period's recorded days and of the comparison's; none for one app. */
+    /**
+     * DNT-08 / DNT-10: Other of the period's recorded days and of the comparison's; none for one app or for another
+     * phone alone (DATA-10).
+     */
     private fun observeOther(
         period: UsagePeriod,
         range: TimeRange,
         previousRange: TimeRange?,
-        packageName: String?,
+        forAllApps: Boolean,
     ): OtherFlows {
-        if (packageName != null) return OtherFlows(flowOf(OtherUsage.NONE), flowOf(0L))
+        if (!forAllApps) return OtherFlows(flowOf(OtherUsage.NONE), flowOf(0L))
         val rolling = period is UsagePeriod.Rolling
         val current = trackingPolicies.observeRetainedTotals(range.firstDay, range.lastDay)
             .map { OtherUsage.of(it, isApproximate = rolling) }
@@ -128,24 +144,26 @@ class GetPeriodUsageUseCase @Inject constructor(
         return OtherFlows(current, previous)
     }
 
+    private class BucketQuery(val zone: ZoneId, val packageName: String?, val devices: DeviceFilter)
+
     private fun observeBuckets(
         period: UsagePeriod,
         range: TimeRange,
         buckets: List<TimeBucket>,
         now: Long,
-        zone: ZoneId,
-        packageName: String?,
+        query: BucketQuery,
     ): Flow<List<BucketTotal>> = when (period.bucketSize) {
         // Hours and days (≤ 31 days, a few thousand sessions): clipped in Kotlin. The window starts 1 ms early so the
         // piece a session continues from is loaded too, which tells real starts from midnight continuations.
         BucketSize.HOUR, BucketSize.DAY ->
-            usageRepository.observeSessionsInRange(range.copy(fromMillis = range.fromMillis - 1), packageName)
+            usageRepository
+                .observeSessionsInRange(range.copy(fromMillis = range.fromMillis - 1), query.packageName, query.devices)
                 .map { sessions -> clippedBuckets(buckets, sessions, now) }
 
         // Year: one clipped SQL total per month (12 small indexed queries) instead of loading a year of sessions.
         BucketSize.MONTH -> combine(
             buckets.map { b ->
-                usageRepository.observeTotalInRange(b.toRange(zone), packageName).map { t ->
+                usageRepository.observeTotalInRange(b.toRange(query.zone), query.packageName, query.devices).map { t ->
                     BucketTotal(b, t.foregroundMillis, t.sessionCount, b.containsInstant(now))
                 }
             },

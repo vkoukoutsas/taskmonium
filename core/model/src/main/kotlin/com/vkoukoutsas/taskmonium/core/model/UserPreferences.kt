@@ -16,6 +16,8 @@ data class UserPreferences(
     val celebrateFitnessGoals: Boolean = true,
     /** DATA-02: how long screen-time history is kept on this phone. */
     val usageRetention: UsageRetention = UsageRetention.FOREVER,
+    /** DATA-10: whose screen time Today and App detail show. */
+    val deviceFilter: DeviceFilter = DeviceFilter.ThisPhone,
 )
 
 /** DATA-02: [days] of screen-time history to keep, counting today; null keeps everything. */

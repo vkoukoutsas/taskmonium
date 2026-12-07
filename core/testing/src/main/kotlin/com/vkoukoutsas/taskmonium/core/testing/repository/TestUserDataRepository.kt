@@ -1,6 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.testing.repository
 
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UsageRetention
@@ -25,6 +26,8 @@ class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : Use
 
     override suspend fun setUsageRetention(retention: UsageRetention) =
         prefs.update { it.copy(usageRetention = retention) }
+
+    override suspend fun setDeviceFilter(filter: DeviceFilter) = prefs.update { it.copy(deviceFilter = filter) }
 
     private val asked = MutableStateFlow(false)
     override val notificationPermissionAsked: StateFlow<Boolean> = asked

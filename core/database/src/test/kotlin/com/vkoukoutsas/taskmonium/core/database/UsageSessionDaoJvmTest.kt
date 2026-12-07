@@ -74,6 +74,32 @@ class UsageSessionDaoJvmTest {
     }
 
     /** ARCH-15: the latest end is found within the newest days, even when a later session carries an earlier day. */
+    // DATA-10: range reads pick this phone, one imported phone or all of them.
+    @Test
+    fun rangeReadsFollowTheDeviceFilter() = runTest {
+        val dao = db.usageSessionDao()
+        dao.insertAll(
+            listOf(
+                session("mine", 1_000, 2_000, 1),
+                session("theirs", 1_500, 3_500, 1).copy(deviceId = "tablet"),
+                session("far", 1_000, 1_100, 1).copy(deviceId = "laptop"),
+            ),
+        )
+        suspend fun total(all: Boolean, id: String?) =
+            dao.observeTotalInRange(0, 10_000, 0, 2, null, all, id).first().foregroundMs
+        assertEquals(1_000L, total(all = false, id = null))
+        assertEquals(2_000L, total(all = false, id = "tablet"))
+        assertEquals(3_100L, total(all = true, id = null))
+        val apps = dao.observeAppUsageInRange(0, 10_000, 0, 2, false, allDevices = true).first()
+        assertEquals(setOf("mine", "theirs", "far"), apps.map { it.packageName }.toSet())
+        assertEquals(
+            listOf("theirs"),
+            dao.observeSessionsInRange(0, 10_000, 0, 2, null, deviceId = "tablet").first().map { it.packageName },
+        )
+        assertEquals(1L, dao.observeFirstDay(deviceId = "laptop").first())
+        assertEquals(null, dao.observeFirstDay(deviceId = "none").first())
+    }
+
     @Test
     fun latestSessionEndToleratesAZoneChangeBackwards() = runTest {
         val dao = db.usageSessionDao()

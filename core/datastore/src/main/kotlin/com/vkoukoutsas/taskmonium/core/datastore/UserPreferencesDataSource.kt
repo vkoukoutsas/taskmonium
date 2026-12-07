@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vkoukoutsas.taskmonium.core.datastore.di.UserPrefs
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UsageRetention
@@ -38,6 +39,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
                 fitnessEnabled = p[Keys.FITNESS_ENABLED] ?: defaults.fitnessEnabled,
                 celebrateFitnessGoals = p[Keys.CELEBRATE_FITNESS] ?: defaults.celebrateFitnessGoals,
                 usageRetention = p[Keys.USAGE_RETENTION].toEnumOr(defaults.usageRetention),
+                deviceFilter = DeviceFilter.decode(p[Keys.DEVICE_FILTER]),
             )
         }
 
@@ -79,6 +81,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
     suspend fun setFitnessEnabled(enabled: Boolean) = set { it[Keys.FITNESS_ENABLED] = enabled }
     suspend fun setCelebrateFitnessGoals(enabled: Boolean) = set { it[Keys.CELEBRATE_FITNESS] = enabled }
     suspend fun setUsageRetention(retention: UsageRetention) = set { it[Keys.USAGE_RETENTION] = retention.name }
+    suspend fun setDeviceFilter(filter: DeviceFilter) = set { it[Keys.DEVICE_FILTER] = filter.encode() }
 
     private suspend fun set(block: (MutablePreferences) -> Unit) {
         dataStore.edit { block(it) }
@@ -96,6 +99,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val RULE_ORDER = stringPreferencesKey("rule_order")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notification_permission_asked")
         val USAGE_RETENTION = stringPreferencesKey("usage_retention")
+        val DEVICE_FILTER = stringPreferencesKey("device_filter")
     }
 }
 

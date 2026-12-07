@@ -6,10 +6,13 @@ import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.data.mapping.toAppUsage
 import com.vkoukoutsas.taskmonium.core.data.mapping.toRangeTotal
 import com.vkoukoutsas.taskmonium.core.data.mapping.toUsageSession
+import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UnlockEventDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.AppUsage
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.RangeTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
@@ -28,16 +31,32 @@ interface UsageRepository {
     // today is returned (clock-ahead rule, RES-07).
 
     /** Apps used in [range] with clipped totals, most used first. Hidden apps are left out unless [includeExcluded]. */
-    fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean = false): Flow<List<AppUsage>>
+    // DATA-10: [DeviceFilter] picks whose sessions count; goals and limits always use the default (this phone).
+    fun observeAppUsageInRange(
+        range: TimeRange,
+        includeExcluded: Boolean = false,
+        devices: DeviceFilter = DeviceFilter.ThisPhone,
+    ): Flow<List<AppUsage>>
 
     /** Clipped total of [range]: all non-excluded apps, or only [packageName] (even when hidden). */
-    fun observeTotalInRange(range: TimeRange, packageName: String? = null): Flow<RangeTotal>
+    fun observeTotalInRange(
+        range: TimeRange,
+        packageName: String? = null,
+        devices: DeviceFilter = DeviceFilter.ThisPhone,
+    ): Flow<RangeTotal>
 
     /** Sessions overlapping [range], NOT clipped (callers clip with [TimeRange.overlapMillis]), oldest first. */
-    fun observeSessionsInRange(range: TimeRange, packageName: String? = null): Flow<List<UsageSession>>
+    fun observeSessionsInRange(
+        range: TimeRange,
+        packageName: String? = null,
+        devices: DeviceFilter = DeviceFilter.ThisPhone,
+    ): Flow<List<UsageSession>>
 
     /** First day with any data (null = nothing yet); used to stop "previous day" navigation. */
-    fun observeFirstDay(): Flow<LocalDate?>
+    fun observeFirstDay(devices: DeviceFilter = DeviceFilter.ThisPhone): Flow<LocalDate?>
+
+    /** DATA-10: imported phones other than this one (empty until another phone's export is imported). */
+    fun observeOtherDevices(): Flow<List<DeviceInfo>> = flowOf(emptyList())
 
     /** TRK-06: unlocks (keyguard dismissed) in [range], by instant. */
     fun observeUnlocks(range: TimeRange): Flow<Int> = flowOf(0)
@@ -62,39 +81,54 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     private val usageAccessChecker: UsageAccessChecker,
     private val timeSource: TimeSource,
     private val unlockDao: UnlockEventDao,
+    private val deviceDao: DeviceDao,
 ) : UsageRepository {
     override fun observeUnlocks(range: TimeRange): Flow<Int> = unlockDao.observeCount(range.fromMillis, range.toMillis)
 
-    override fun observeAppUsageInRange(range: TimeRange, includeExcluded: Boolean): Flow<List<AppUsage>> =
-        sessionDao.observeAppUsageInRange(
-            range.fromMillis,
-            range.visibleToMillis(),
-            range.scanFromDay(),
-            range.scanToDay(),
-            includeExcluded,
-        ).map { rows -> rows.map { it.toAppUsage() } }
+    override fun observeAppUsageInRange(
+        range: TimeRange,
+        includeExcluded: Boolean,
+        devices: DeviceFilter,
+    ): Flow<List<AppUsage>> = sessionDao.observeAppUsageInRange(
+        range.fromMillis,
+        range.visibleToMillis(),
+        range.scanFromDay(),
+        range.scanToDay(),
+        includeExcluded,
+        devices.isAll(),
+        devices.deviceId(),
+    ).map { rows -> rows.map { it.toAppUsage() } }
 
-    override fun observeTotalInRange(range: TimeRange, packageName: String?): Flow<RangeTotal> =
+    override fun observeTotalInRange(range: TimeRange, packageName: String?, devices: DeviceFilter): Flow<RangeTotal> =
         sessionDao.observeTotalInRange(
             range.fromMillis,
             range.visibleToMillis(),
             range.scanFromDay(),
             range.scanToDay(),
             packageName,
+            devices.isAll(),
+            devices.deviceId(),
         ).map { it.toRangeTotal() }
 
-    override fun observeSessionsInRange(range: TimeRange, packageName: String?): Flow<List<UsageSession>> =
-        sessionDao.observeSessionsInRange(
-            range.fromMillis,
-            range.visibleToMillis(),
-            range.scanFromDay(),
-            range.scanToDay(),
-            packageName,
-        ).map { list -> list.map { it.toUsageSession() } }
+    override fun observeSessionsInRange(
+        range: TimeRange,
+        packageName: String?,
+        devices: DeviceFilter,
+    ): Flow<List<UsageSession>> = sessionDao.observeSessionsInRange(
+        range.fromMillis,
+        range.visibleToMillis(),
+        range.scanFromDay(),
+        range.scanToDay(),
+        packageName,
+        devices.isAll(),
+        devices.deviceId(),
+    ).map { list -> list.map { it.toUsageSession() } }
 
-    override fun observeFirstDay(): Flow<LocalDate?> = sessionDao.observeFirstDay().map {
-        it?.let(LocalDate::ofEpochDay)
-    }
+    override fun observeFirstDay(devices: DeviceFilter): Flow<LocalDate?> =
+        sessionDao.observeFirstDay(devices.isAll(), devices.deviceId()).map { it?.let(LocalDate::ofEpochDay) }
+
+    override fun observeOtherDevices(): Flow<List<DeviceInfo>> =
+        deviceDao.observeOtherPhones().map { rows -> rows.map { DeviceInfo(it.id, it.label) } }
 
     override val lastRefreshedAt: Flow<Long?> = checkpoint.lastIngestedAt
 
@@ -125,3 +159,7 @@ internal class OfflineFirstUsageRepository @Inject constructor(
     private fun TimeRange.scanFromDay(): Long = firstDay.toEpochDay() - 1
     private fun TimeRange.scanToDay(): Long = lastDay.toEpochDay() + 1
 }
+
+private fun DeviceFilter.isAll(): Boolean = this == DeviceFilter.AllDevices
+
+private fun DeviceFilter.deviceId(): String? = (this as? DeviceFilter.Device)?.id
