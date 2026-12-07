@@ -7,6 +7,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Streaks:** a goal's editor (and a personal goal's log sheet) shows its streak, best streak, how often it was
+  reached and its last 14 days or weeks. Paused days, days it doesn't run and days without data don't break a streak.
+  3, 7, 14, 30 and 100 in a row earn achievements (GOAL-03, CUS-11, ACH-05).
 - **Achievements (groundwork):** the app now earns achievements from your goal history: milestones for how often
   each goal was reached or a limit kept (1, 5, 10 ... times), perfect days, weeks and months per area, category, goal
   group and in total, and runs of perfect days. They are kept even if the goal is deleted, and earned from your history

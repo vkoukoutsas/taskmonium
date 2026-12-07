@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.QuickLogResult
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
@@ -19,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.model.Celebrations
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
@@ -272,6 +274,7 @@ class GoalsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
     private val finalizeResults: FinalizeRuleResultsUseCase,
     private val achievements: AchievementRepository,
+    observeHistory: ObserveGoalHistoryUseCase,
 ) : ViewModel() {
 
     /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
@@ -337,6 +340,14 @@ class GoalsViewModel @Inject constructor(
         }
         .map { entries -> entries.sortedByDescending { it.loggedAtMillis } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** CUS-11: streaks and the last windows of the goal in the open log sheet. */
+    val logHistory: StateFlow<GoalHistory?> = uiState
+        .map { state -> (state as? GoalsUiState.Success)?.logSheet?.rule?.uid }
+        .distinctUntilChanged()
+        .flatMapLatest { uid -> if (uid.isNullOrBlank()) flowOf(null) else observeHistory(uid) }
+        .map { history -> history?.takeIf { it.recent.isNotEmpty() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     @Suppress("CyclomaticComplexMethod")
     fun onEvent(event: GoalsEvent) {

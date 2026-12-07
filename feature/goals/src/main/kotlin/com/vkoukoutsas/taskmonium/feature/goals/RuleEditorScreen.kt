@@ -76,6 +76,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
@@ -100,11 +101,16 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 
 @Composable
-internal fun RuleEditorScreen(onClose: (message: String?) -> Unit, viewModel: RuleEditorViewModel = hiltViewModel()) {
+internal fun RuleEditorScreen(
+    onClose: (message: String?) -> Unit,
+    viewModel: RuleEditorViewModel = hiltViewModel(),
+    historyViewModel: GoalHistoryViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val history by historyViewModel.history.collectAsStateWithLifecycle()
     // UX-31: saved, archived or deleted closes with a confirmation on the previous screen; ✕ closes quietly.
     LaunchedEffect(viewModel) { viewModel.closed.collect { message -> onClose(message) } }
-    RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) })
+    RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) }, history = history)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,6 +120,7 @@ internal fun RuleEditorContent(
     onEvent: (RuleEditorEvent) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    history: GoalHistory? = null,
 ) {
     val editing = uiState as? RuleEditorUiState.Editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -156,7 +163,7 @@ internal fun RuleEditorContent(
                 modifier = Modifier.padding(padding),
             )
 
-            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding))
+            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding), history)
         }
     }
     if (confirmDelete) {
@@ -248,7 +255,12 @@ internal fun deleteCustomText(entries: Int): String = when (entries) {
 }
 
 @Composable
-private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEvent) -> Unit, modifier: Modifier) {
+private fun EditorForm(
+    state: RuleEditorUiState.Editing,
+    onEvent: (RuleEditorEvent) -> Unit,
+    modifier: Modifier,
+    history: GoalHistory?,
+) {
     val form = state.form
     Column(
         modifier
@@ -274,6 +286,7 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        history?.let { GoalHistoryCard(it) }
         when (state.domain) {
             TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
 

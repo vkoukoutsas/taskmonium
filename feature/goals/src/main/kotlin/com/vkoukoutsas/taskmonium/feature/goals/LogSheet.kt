@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
@@ -64,6 +65,7 @@ internal fun LogSheet(
     today: LocalDate,
     onEvent: (GoalsEvent) -> Unit,
     onEdit: () -> Unit,
+    history: GoalHistory? = null,
 ) {
     val rule = item.rule
     val target = rule.target as? RuleTarget.Custom ?: return
@@ -75,6 +77,8 @@ internal fun LogSheet(
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Header(item, target, today, onEdit) }
             item { LogControls(item, target, today, onEvent) { setAmount = true } }
+            // CUS-11: streak and the last windows.
+            history?.let { item { GoalHistoryCard(it, Modifier.padding(horizontal = 16.dp)) } }
             entries(
                 entries = entries,
                 deleted = deleted,

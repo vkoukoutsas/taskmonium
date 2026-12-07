@@ -18,6 +18,7 @@ import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.Streaks
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -78,8 +79,25 @@ class EarnAchievementsUseCase @Inject constructor(
         /** Every achievement [results] earn, whether stored already or not. */
         fun earned(results: List<RuleResult>, context: Context): List<Achievement> {
             val periods = results.filter { it.unit == ResultUnit.PERIOD }
-            return completions(periods, context.names) + perfectPeriods(periods, context)
+            return completions(periods, context.names) + streaks(periods, context.names) +
+                perfectPeriods(periods, context)
         }
+
+        /** ACH-05 (A-STR-1): 3, 7, 14, 30 and 100 windows in a row, earned on the window that reached it. */
+        fun streaks(results: List<RuleResult>, names: Map<String, String>): List<Achievement> =
+            results.filter { it.ruleUid in names }.groupBy { it.ruleUid }.flatMap { (uid, own) ->
+                Streaks.milestones(own).map { (threshold, result) ->
+                    Achievement(
+                        kind = AchievementKind.STREAK,
+                        scope = AchievementScope.RULE,
+                        threshold = threshold,
+                        earnedDay = result.window.last,
+                        source = result.source,
+                        ruleUid = uid,
+                        ruleName = names[uid],
+                    )
+                }
+            }
 
         /** ACH-04: completions so far and the next milestone of every goal in [names], closest first. */
         fun milestones(results: List<RuleResult>, names: Map<String, String>): List<GoalMilestone> {

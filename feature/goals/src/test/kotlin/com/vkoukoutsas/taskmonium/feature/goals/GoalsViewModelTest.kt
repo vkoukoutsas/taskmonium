@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
@@ -84,6 +85,7 @@ class GoalsViewModelTest {
     private fun at(hour: Int, minute: Int = 0) = today.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
 
     private val achievements = TestAchievementRepository()
+    private val results = TestRuleResultRepository()
 
     private fun viewModel() = GoalsViewModel(
         usage,
@@ -107,10 +109,11 @@ class GoalsViewModelTest {
             EvaluateCustomGoalsUseCase(entries, rules, userData),
             usage,
             fitness,
-            TestRuleResultRepository(),
+            results,
             time,
         ),
         achievements,
+        ObserveGoalHistoryUseCase(results),
     )
 
     @Test

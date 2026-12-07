@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
@@ -60,6 +61,7 @@ class PersonalGoalsViewModelTest {
     private val log = LogCustomGoalUseCase(entries, rules, userData, time)
 
     private val achievements = TestAchievementRepository()
+    private val results = TestRuleResultRepository()
 
     private fun viewModel() = GoalsViewModel(
         usage,
@@ -83,10 +85,11 @@ class PersonalGoalsViewModelTest {
             EvaluateCustomGoalsUseCase(entries, rules, userData),
             usage,
             fitness,
-            TestRuleResultRepository(),
+            results,
             time,
         ),
         achievements,
+        ObserveGoalHistoryUseCase(results),
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =

@@ -80,6 +80,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.GoalHistory
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
@@ -113,6 +114,7 @@ internal fun GoalsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val logEntries by viewModel.logEntries.collectAsStateWithLifecycle()
+    val logHistory by viewModel.logHistory.collectAsStateWithLifecycle()
     val notificationsAskedBefore by viewModel.notificationPermissionAsked.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     EditorMessageEffect(editorMessages, snackbar)
@@ -152,6 +154,7 @@ internal fun GoalsScreen(
         },
         snackbar = snackbar,
         logEntries = logEntries,
+        logHistory = logHistory,
     )
 }
 
@@ -185,6 +188,7 @@ internal fun GoalsContent(
     notifications: NotificationPermission = NotificationPermission(allowed = true, request = {}),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     logEntries: List<GoalEntry> = emptyList(),
+    logHistory: GoalHistory? = null,
 ) {
     val success = uiState as? GoalsUiState.Success
     val reordering = success?.reordering == true
@@ -275,6 +279,7 @@ internal fun GoalsContent(
         LogSheet(
             item = item,
             entries = logEntries,
+            history = logHistory,
             today = success.today,
             onEvent = onEvent,
             onEdit = {
