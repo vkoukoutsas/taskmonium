@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.model.GoalTotal
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.unitCopy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -28,6 +29,19 @@ class EvaluateCustomGoalsUseCase @Inject constructor(
 ) {
     operator fun invoke(clock: ClockSnapshot): Flow<List<RuleProgress>> =
         observeRuleSet(ruleRepository, userDataRepository).flatMapLatest { forRuleSet(it, clock) }
+
+    /**
+     * REV-03: what a quick log adds to, for the Quick Settings tile and the reminder's action: every custom goal as
+     * [invoke] evaluates it, but a repeat-count goal (CMB-07) as its current day or week ([unitCopy]: same id and uid,
+     * daily or weekly, no repeat count), in the user's order. Parts made inside a combined goal are still included.
+     */
+    fun currentUnits(clock: ClockSnapshot): Flow<List<RuleProgress>> =
+        observeRuleSet(ruleRepository, userDataRepository).flatMapLatest { set ->
+            val units = set.rules.map { rule ->
+                if (rule.domain == TrackingDomain.CUSTOM && rule.repeat != null) rule.unitCopy() else rule
+            }
+            forRuleSet(set.copy(rules = units), clock)
+        }
 
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
         clock = clock,

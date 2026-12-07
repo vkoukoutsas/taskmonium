@@ -28,7 +28,9 @@ class LogFromNotificationUseCase @Inject constructor(
         // Recorded first: a lost log after a crash is better than the same step twice (as in RES-06).
         notificationLog.markSent(listOf(handledKey), clock.today)
         logCustomGoal.quickLog(ruleId, uncheck = false) ?: return null
-        val progress = evaluateCustomGoals(clock).first().firstOrNull { it.rule.id == ruleId } ?: return null
+        // REV-03: a repeat-count goal answers with its current day or week, the window the step was logged in.
+        val progress = evaluateCustomGoals.currentUnits(clock).first().firstOrNull { it.rule.id == ruleId }
+            ?: return null
         val target = ObserveRuleProgressUseCase.describe(progress.rule, emptyMap(), emptyMap())
         return CustomNotificationTexts.logged(RuleProgressItem(progress, target))
     }

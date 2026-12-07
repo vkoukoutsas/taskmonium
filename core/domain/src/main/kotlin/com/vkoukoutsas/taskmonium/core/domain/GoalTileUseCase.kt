@@ -22,6 +22,10 @@ data class GoalTileState(
  * CUS-14 (A-CUS-14): the Quick Settings tile logs one step of the first personal goal (in the user's order) that runs
  * today and isn't reached yet, through the same write path as the Goals tab and reminders ([LogCustomGoalUseCase]).
  * When every running goal is reached the tile shows the first one as done; with none running it is unavailable.
+ *
+ * REV-03: a repeat-count goal (CMB-07) is shown and logged as its current day or week, the same window the tap logs
+ * into: "done" means today's (or this week's) amount is reached, and a daily-unit goal on a day it isn't active
+ * doesn't run. Parts made inside a combined goal (`partOnly`, CMB-01) never get the tile.
  */
 class GoalTileUseCase @Inject constructor(
     private val evaluateCustomGoals: EvaluateCustomGoalsUseCase,
@@ -39,13 +43,13 @@ class GoalTileUseCase @Inject constructor(
     }
 
     private suspend fun goals(): List<RuleProgress> =
-        evaluateCustomGoals(ClockSnapshot(timeSource.nowMillis(), timeSource.zone())).first()
+        evaluateCustomGoals.currentUnits(ClockSnapshot(timeSource.nowMillis(), timeSource.zone())).first()
 
     companion object {
         private val notRunning = setOf(RuleStatus.PAUSED, RuleStatus.NOT_ACTIVE_TODAY)
 
         fun pick(goals: List<RuleProgress>): GoalTileState? {
-            val running = goals.filter { it.status !in notRunning && it.window != null }
+            val running = goals.filter { !it.rule.partOnly && it.status !in notRunning && it.window != null }
             val chosen = running.firstOrNull { it.status != RuleStatus.REACHED } ?: running.firstOrNull()
             return chosen?.let(::stateOf)
         }
