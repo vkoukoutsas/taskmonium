@@ -15,15 +15,19 @@ import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
 import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
 import com.vkoukoutsas.taskmonium.core.database.model.ImportOutcome
 import com.vkoukoutsas.taskmonium.core.database.model.SessionKeyRow
@@ -44,11 +48,23 @@ interface ImportDao {
     @Transaction
     suspend fun apply(batch: ImportBatch): ImportOutcome {
         batch.devices.forEach { upsertDevice(it) }
-        val removed = batch.replaceWindows.sumOf { deleteDeviceSessions(it.deviceId, it.fromMs, it.toMs) }
+        val startRanges = ArrayList<LongRange>()
+        var removed = 0
+        batch.replaceWindows.forEach { window ->
+            val bounds = sessionDayBounds(window.deviceId, window.fromMs, window.toMs)
+            val count = deleteDeviceSessions(window.deviceId, window.fromMs, window.toMs)
+            removed += count
+            val firstDay = bounds.firstDay
+            val lastDay = bounds.lastDay
+            if (count > 0 && firstDay != null && lastDay != null) {
+                startRanges += firstDay..(lastDay + 1)
+            }
+        }
         val sessionsAdded = insertSessions(batch.sessions).count { it != NOT_INSERTED }
         if (batch.sessions.isNotEmpty()) {
-            markStarts(batch.sessions.minOf { it.dayEpoch }, batch.sessions.maxOf { it.dayEpoch } + 1)
+            startRanges += batch.sessions.minOf { it.dayEpoch }..(batch.sessions.maxOf { it.dayEpoch } + 1)
         }
+        mergeDayRanges(startRanges).forEach { markStarts(it.first, it.last) }
         val categoriesAdded = insertCategories(batch.categories).count { it != NOT_INSERTED }
         val appsAdded = batch.newApps.count { (app, uid) ->
             insertApp(app.copy(categoryId = uid?.let { categoryIdOf(it) })) != NOT_INSERTED
@@ -108,6 +124,12 @@ interface ImportDao {
 
     @Upsert
     suspend fun upsertDevice(device: DeviceEntity)
+
+    @Query(
+        "SELECT MIN(day_epoch) AS firstDay, MAX(day_epoch) AS lastDay FROM usage_sessions " +
+            "WHERE device_id = :deviceId AND start_ms >= :fromMs AND start_ms < :toMs",
+    )
+    suspend fun sessionDayBounds(deviceId: String, fromMs: Long, toMs: Long): DayBoundsRow
 
     @Query("DELETE FROM usage_sessions WHERE device_id = :deviceId AND start_ms >= :fromMs AND start_ms < :toMs")
     suspend fun deleteDeviceSessions(deviceId: String, fromMs: Long, toMs: Long): Int
@@ -218,4 +240,162 @@ interface ImportDao {
         """,
     )
     suspend fun insertGroupMemberIfGoalExists(groupUid: String, ruleUid: String)
+
+    // --- Consistent export snapshots (REV-08) ----------------------------------------------------------------------
+
+    @Transaction
+    suspend fun readExportMetadata(): ExportMetadataSnapshot = ExportMetadataSnapshot(
+        apps = exportApps(),
+        categories = exportCategories(),
+        rules = exportRules(),
+        ruleParts = exportRuleParts(),
+        goalEntries = exportGoalEntries(),
+        dayBounds = exportDayBounds(),
+        earliestSessionStart = exportEarliestSessionStart(),
+        devices = exportDevices(),
+        ruleResults = exportRuleResults(),
+        achievements = exportAchievements(),
+        goalGroups = exportGoalGroups(),
+        goalGroupMembers = exportGoalGroupMembers(),
+        trackingPolicies = exportTrackingPolicies(),
+        retainedTotals = exportRetainedTotals(),
+    )
+
+    @Transaction
+    suspend fun readFitnessSnapshot(): FitnessSnapshot = FitnessSnapshot(
+        hours = exportFitnessHours(),
+        sessions = exportActivitySessions(),
+        values = exportActivitySessionValues(),
+        hidden = exportHiddenActivities(),
+    )
+
+    @Transaction
+    suspend fun readHealthSnapshot(): HealthSnapshot = HealthSnapshot(
+        records = exportHealthRecords(),
+        values = exportHealthValues(),
+        sleep = exportSleepSessions(),
+        stages = exportSleepStages(),
+    )
+
+    @Query("SELECT * FROM usage_sessions WHERE day_epoch BETWEEN :fromDay AND :toDay ORDER BY start_ms, package_name")
+    suspend fun exportSessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
+
+    @Query("SELECT * FROM apps ORDER BY package_name")
+    suspend fun exportApps(): List<AppEntity>
+
+    @Query("SELECT * FROM categories ORDER BY sort_order, name COLLATE NOCASE")
+    suspend fun exportCategories(): List<CategoryEntity>
+
+    @Query("SELECT * FROM usage_rules ORDER BY id")
+    suspend fun exportRules(): List<UsageRuleEntity>
+
+    @Query("SELECT * FROM rule_parts ORDER BY combined_uid, position")
+    suspend fun exportRuleParts(): List<RulePartEntity>
+
+    @Query("SELECT * FROM goal_entries ORDER BY day, logged_at, id")
+    suspend fun exportGoalEntries(): List<GoalEntryEntity>
+
+    @Query("SELECT MIN(day_epoch) AS firstDay, MAX(day_epoch) AS lastDay FROM usage_sessions")
+    suspend fun exportDayBounds(): DayBoundsRow
+
+    @Query(
+        "SELECT MIN(start_ms) FROM usage_sessions WHERE device_id IS NULL AND day_epoch <= " +
+            "(SELECT MIN(day_epoch) FROM usage_sessions WHERE device_id IS NULL) + 2",
+    )
+    suspend fun exportEarliestSessionStart(): Long?
+
+    @Query("SELECT * FROM devices ORDER BY id")
+    suspend fun exportDevices(): List<DeviceEntity>
+
+    @Query("SELECT * FROM rule_results ORDER BY rule_uid, unit, window_start_day")
+    suspend fun exportRuleResults(): List<RuleResultEntity>
+
+    @Query("SELECT * FROM achievements")
+    suspend fun exportAchievements(): List<AchievementEntity>
+
+    @Query("SELECT * FROM goal_groups")
+    suspend fun exportGoalGroups(): List<GoalGroupEntity>
+
+    @Query("SELECT * FROM goal_group_members")
+    suspend fun exportGoalGroupMembers(): List<GoalGroupMemberEntity>
+
+    @Query("SELECT * FROM tracking_policies")
+    suspend fun exportTrackingPolicies(): List<TrackingPolicyEntity>
+
+    @Query("SELECT * FROM retained_daily_totals ORDER BY day_epoch, package_name")
+    suspend fun exportRetainedTotals(): List<RetainedDailyTotalEntity>
+
+    @Query("SELECT * FROM fitness_hourly")
+    suspend fun exportFitnessHours(): List<FitnessHourEntity>
+
+    @Query("SELECT * FROM activity_sessions")
+    suspend fun exportActivitySessions(): List<ActivitySessionEntity>
+
+    @Query("SELECT * FROM activity_session_values")
+    suspend fun exportActivitySessionValues(): List<ActivitySessionValueEntity>
+
+    @Query("SELECT * FROM hidden_activity_sessions")
+    suspend fun exportHiddenActivities(): List<HiddenActivitySessionEntity>
+
+    @Query("SELECT * FROM health_records")
+    suspend fun exportHealthRecords(): List<HealthRecordEntity>
+
+    @Query("SELECT * FROM health_record_values")
+    suspend fun exportHealthValues(): List<HealthRecordValueEntity>
+
+    @Query("SELECT * FROM sleep_sessions")
+    suspend fun exportSleepSessions(): List<SleepSessionEntity>
+
+    @Query("SELECT * FROM sleep_stages")
+    suspend fun exportSleepStages(): List<SleepStageEntity>
+}
+
+@Suppress("LongParameterList") // one field per exported metadata table read atomically
+data class ExportMetadataSnapshot(
+    val apps: List<AppEntity>,
+    val categories: List<CategoryEntity>,
+    val rules: List<UsageRuleEntity>,
+    val ruleParts: List<RulePartEntity>,
+    val goalEntries: List<GoalEntryEntity>,
+    val dayBounds: DayBoundsRow,
+    val earliestSessionStart: Long?,
+    val devices: List<DeviceEntity>,
+    val ruleResults: List<RuleResultEntity>,
+    val achievements: List<AchievementEntity>,
+    val goalGroups: List<GoalGroupEntity>,
+    val goalGroupMembers: List<GoalGroupMemberEntity>,
+    val trackingPolicies: List<TrackingPolicyEntity>,
+    val retainedTotals: List<RetainedDailyTotalEntity>,
+)
+
+data class FitnessSnapshot(
+    val hours: List<FitnessHourEntity>,
+    val sessions: List<ActivitySessionEntity>,
+    val values: List<ActivitySessionValueEntity>,
+    val hidden: List<HiddenActivitySessionEntity>,
+)
+
+data class HealthSnapshot(
+    val records: List<HealthRecordEntity>,
+    val values: List<HealthRecordValueEntity>,
+    val sleep: List<SleepSessionEntity>,
+    val stages: List<SleepStageEntity>,
+)
+
+private fun mergeDayRanges(ranges: List<LongRange>): List<LongRange> {
+    if (ranges.isEmpty()) return emptyList()
+    val sorted = ranges.sortedBy { it.first }
+    val merged = ArrayList<LongRange>(sorted.size)
+    var current = sorted.first()
+    for (i in 1 until sorted.size) {
+        val next = sorted[i]
+        if (next.first <= current.last + 1) {
+            current = current.first..maxOf(current.last, next.last)
+        } else {
+            merged += current
+            current = next
+        }
+    }
+    merged += current
+    return merged
 }

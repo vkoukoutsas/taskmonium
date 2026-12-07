@@ -22,6 +22,7 @@ import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 
 /** DATA-08 / DATA-09a / DATA-16: what an export adds, keeps and replaces, decided before anything is written. */
 class ImportPlannerTest {
@@ -229,6 +230,85 @@ class ImportPlannerTest {
         assertThat(plan.batch.ruleParts.map { Triple(it.combinedUid, it.partUid, it.position) })
             .containsExactly(Triple("either", "steps", 0), Triple("either", "ride", 1)).inOrder()
         assertThat(plan.batch.rules.single { it.rule.uid == "ride" }.rule.partOnly).isTrue()
+    }
+
+    @Test
+    fun `REV-08 multi-hop aliasOf chains resolve to the root device and determine effectiveSource`() {
+        val archive = archive(
+            source = "hop-1",
+            devices = listOf(
+                DeviceEntry("hop-1", "Phone A", aliasOf = "hop-2"),
+                DeviceEntry("hop-2", "Phone B", aliasOf = "root"),
+                DeviceEntry("root", "Phone Root"),
+            ),
+            sessions = listOf(row("hop-1", 100, 200), row("hop-2", 100, 350), row("root", 400, 500)),
+        )
+        val localThisPhone = local(devices = listOf(DeviceEntity("root", "Pixel 8 Pro", thisPhone = true)))
+
+        val thisPlanner = ImportPlanner(archive, localThisPhone, ImportSource.OTHER_PHONE)
+        val thisPlan = thisPlanner.plan()
+
+        assertThat(thisPlanner.knownSource()).isEqualTo(ImportSource.THIS_PHONE)
+        assertThat(thisPlanner.effectiveSource).isEqualTo(ImportSource.THIS_PHONE)
+        assertThat(thisPlan.batch.sessions.map { it.deviceId to (it.startMillis to it.endMillis) })
+            .containsExactly(null to (100L to 350L), null to (400L to 500L))
+
+        val localOtherPhone = local(devices = listOf(DeviceEntity("hop-2", "Work Phone", thisPhone = false)))
+        val otherPlanner = ImportPlanner(archive, localOtherPhone, ImportSource.THIS_PHONE)
+        val otherPlan = otherPlanner.plan()
+
+        assertThat(otherPlanner.knownSource()).isEqualTo(ImportSource.OTHER_PHONE)
+        assertThat(otherPlanner.effectiveSource).isEqualTo(ImportSource.OTHER_PHONE)
+        assertThat(otherPlan.batch.sessions.map { it.deviceId }.toSet()).containsExactly("root")
+        assertThat(otherPlan.batch.devices.all { it.lastExportMs == EXPORTED_AT }).isTrue()
+    }
+
+    @Test
+    fun `REV-08 cyclic aliasOf chains terminate cleanly and collapse to one canonical device`() {
+        val archive = archive(
+            source = "tail",
+            devices = listOf(
+                DeviceEntry("tail", "Tail", aliasOf = "b"),
+                DeviceEntry("b", "B", aliasOf = "a"),
+                DeviceEntry("a", "A", aliasOf = "b"),
+            ),
+            sessions = listOf(row("tail", 100, 200), row("a", 100, 300), row("b", 400, 500)),
+        )
+
+        val planner = ImportPlanner(archive, local(), ImportSource.OTHER_PHONE)
+        val plan = planner.plan()
+
+        assertThat(planner.knownSource()).isNull()
+        assertThat(planner.effectiveSource).isEqualTo(ImportSource.OTHER_PHONE)
+        assertThat(plan.batch.sessions.map { Triple(it.deviceId, it.startMillis, it.endMillis) })
+            .containsExactly(Triple("a", 100L, 300L), Triple("a", 400L, 500L))
+    }
+
+    @Test
+    fun `REV-08 category name matching uses Locale ROOT even under Turkish locale`() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("tr"))
+        try {
+            val archive = archive(
+                categories = listOf(
+                    ExportedCategory("exp-1", "instagram", "#FF000001", sortOrder = 0),
+                    ExportedCategory("exp-2", "INFO", "#FF000002", sortOrder = 1),
+                ),
+            )
+            val local = local(
+                categories = listOf(
+                    CategoryEntity(id = 1, name = "INSTAGRAM", colorArgb = 1, uid = "loc-1", sortOrder = 0),
+                    CategoryEntity(id = 2, name = "info", colorArgb = 2, uid = "loc-2", sortOrder = 1),
+                ),
+            )
+
+            val plan = ImportPlanner(archive, local, ImportSource.OTHER_PHONE).plan()
+
+            assertThat(plan.batch.categories).isEmpty()
+            assertThat(plan.counts.categoriesKept).isEqualTo(2)
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     private fun archive(

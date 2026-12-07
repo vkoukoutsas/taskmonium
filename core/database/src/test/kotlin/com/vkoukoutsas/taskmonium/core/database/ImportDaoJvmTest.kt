@@ -172,6 +172,82 @@ class ImportDaoJvmTest {
     }
 
     @Test
+    fun `REV-08 deleting replaceWindows updates is_start even when batch sessions is empty or narrower`() = runTest {
+        val day0 = session(OTHER, DAY_MS - 1_000L, DAY_MS).copy(dayEpoch = 0)
+        val day1Cont = session(OTHER, DAY_MS, DAY_MS + 1_000L).copy(dayEpoch = 1)
+        val day1End = session(OTHER, 2 * DAY_MS - 1_000L, 2 * DAY_MS).copy(dayEpoch = 1)
+        val day2Cont = session(OTHER, 2 * DAY_MS, 2 * DAY_MS + 1_000L).copy(dayEpoch = 2)
+        db.importDao().apply(ImportBatch(sessions = listOf(day0, day1Cont, day1End, day2Cont)))
+
+        // Confirm day1Cont and day2Cont initially continue their midnight predecessors.
+        assertThat(db.usageSessionDao().sessionsOfDays(1, 2).associate { it.startMillis to it.isStart })
+            .containsExactly(DAY_MS, false, 2 * DAY_MS - 1_000L, true, 2 * DAY_MS, false)
+
+        // Delete day 0 with empty batch.sessions: day1Cont must now be marked as a start.
+        val emptyBatchOutcome = db.importDao().apply(
+            ImportBatch(replaceWindows = listOf(SessionWindow(OTHER, 0L, DAY_MS)), sessions = emptyList()),
+        )
+        assertThat(emptyBatchOutcome.sessionsRemoved).isEqualTo(1)
+        assertThat(db.usageSessionDao().sessionsOfDays(1, 1).first { it.startMillis == DAY_MS }.isStart).isTrue()
+
+        // Delete day 1's second session while batch.sessions only writes to day 0: day2Cont must become a start.
+        val narrowerOutcome = db.importDao().apply(
+            ImportBatch(
+                replaceWindows = listOf(SessionWindow(OTHER, 2 * DAY_MS - 2_000L, 2 * DAY_MS)),
+                sessions = listOf(session(OTHER, 100L, 200L).copy(dayEpoch = 0)),
+            ),
+        )
+        assertThat(narrowerOutcome.sessionsRemoved).isEqualTo(1)
+        assertThat(db.usageSessionDao().sessionsOfDays(2, 2).single().isStart).isTrue()
+    }
+
+    @Test
+    fun `REV-08 export snapshot helpers return consistent metadata, fitness and health rows`() = runTest {
+        db.importDao().apply(
+            ImportBatch(
+                devices = listOf(DeviceEntity(OTHER, "Tablet")),
+                categories = listOf(CategoryEntity(name = "Social", colorArgb = 1, uid = "cat-1")),
+                rules = listOf(ImportedRule(rule("r-1", "TOTAL"), null)),
+                fitnessHours = listOf(FitnessHourEntity("steps", 0, 500.0, 1)),
+                activitySessions = listOf(
+                    ActivitySessionEntity(
+                        "hc-1", 0, 1_000, null, 79, "walking", null, "fit", null, 1_000, 1, 1,
+                    ),
+                ),
+                activityValues = listOf(ActivitySessionValueEntity("hc-1", "steps", 100.0)),
+                hiddenActivities = listOf(HiddenActivitySessionEntity("hc-1", 2)),
+                healthRecords = listOf(
+                    HealthRecordEntity(
+                        "w1", "weight", 1, 1, null, null, "scale", null, null,
+                        lastModifiedMs = 1, syncedAtMs = 1,
+                    ),
+                ),
+                healthValues = listOf(HealthRecordValueEntity("w1", "kg", 70.0)),
+                sleepSessions = listOf(
+                    SleepSessionEntity("s1", 0, 10, null, null, null, null, "watch", null, null, 1, 1),
+                ),
+                sleepStages = listOf(SleepStageEntity("s1", 0, 10, 4)),
+            ),
+        )
+
+        val meta = db.importDao().readExportMetadata()
+        val fitness = db.importDao().readFitnessSnapshot()
+        val health = db.importDao().readHealthSnapshot()
+
+        assertThat(meta.devices.map { it.id }).containsExactly(OTHER)
+        assertThat(meta.categories.map { it.uid }).containsExactly("cat-1")
+        assertThat(meta.rules.map { it.uid }).containsExactly("r-1")
+        assertThat(fitness.hours.map { it.value }).containsExactly(500.0)
+        assertThat(fitness.sessions.map { it.hcId }).containsExactly("hc-1")
+        assertThat(fitness.values.map { it.sessionId }).containsExactly("hc-1")
+        assertThat(fitness.hidden.map { it.hcId }).containsExactly("hc-1")
+        assertThat(health.records.map { it.hcId }).containsExactly("w1")
+        assertThat(health.values.map { it.recordId }).containsExactly("w1")
+        assertThat(health.sleep.map { it.hcId }).containsExactly("s1")
+        assertThat(health.stages.map { it.sessionId }).containsExactly("s1")
+    }
+
+    @Test
     fun `categories, apps, goals and entries are added by uid and keep this phone's choices`() = runTest {
         val workId = db.categoryDao().insert(CategoryEntity(name = "Work", colorArgb = 1, uid = "work"))
         db.appDao().insertIgnore(listOf(app("mail", categoryId = workId), app("game")))

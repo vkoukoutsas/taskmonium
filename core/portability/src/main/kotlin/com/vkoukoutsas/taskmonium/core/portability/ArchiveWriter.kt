@@ -197,8 +197,8 @@ class ArchiveWriter(out: OutputStream) : Closeable {
     }
 
     override fun close() {
-        if (!finished) zip.finish()
-        zip.flush()
+        // Skip zip.finish() if aborted before finish(manifest), so incomplete exports leave no central directory.
+        if (finished) zip.flush()
     }
 
     private fun <T> writeJson(name: String, serializer: KSerializer<T>, value: T) = entry(name) { stream ->

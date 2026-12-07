@@ -49,6 +49,9 @@ class HealthConnectSync @Inject constructor(
     private val mutex = Mutex()
     private val importers: List<HealthTypeImporter> = importers.sortedBy { it.type.priority }
 
+    /** REV-08: runs [block] while no Health Connect sync runs, so export and import see a consistent store. */
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     /** FIT-07 / HCD-03: bring every readable type up to now. */
     suspend fun catchUp(): FitnessSyncResult = mutex.withLock {
         val permissions = when (val ready = ready()) {

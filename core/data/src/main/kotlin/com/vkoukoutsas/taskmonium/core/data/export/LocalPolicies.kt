@@ -40,7 +40,11 @@ internal class LocalPolicies(policies: List<TrackingPolicyEntity>) {
         return archive.copy(
             apps = archive.apps.filter { it.packageName !in notTracked },
             rules = archive.rules.filter { it.uid !in dropped }.map { rule ->
-                if (rule.parts.any { it in dropped }) rule.copy(parts = rule.parts - dropped) else rule
+                if (rule.parts.any { it in dropped }) {
+                    rule.copy(parts = rule.parts - dropped, enabled = false)
+                } else {
+                    rule
+                }
             },
             sessions = archive.sessions.filter(::allowsSession),
             goalEntries = archive.goalEntries.filter { it.ruleUid !in dropped },

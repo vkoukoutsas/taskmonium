@@ -1,17 +1,7 @@
 package com.vkoukoutsas.taskmonium.core.data.export
 
-import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
-import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
-import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
-import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
-import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
-import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
-import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
-import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
-import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
-import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
-import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
-import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import com.vkoukoutsas.taskmonium.core.database.dao.ExportMetadataSnapshot
+import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
@@ -81,46 +71,52 @@ internal interface ExportSource {
 
     /** HCD-16. */
     suspend fun health(): HealthTables = HealthTables()
+
+    /** Reads all non-session metadata in one consistent snapshot. */
+    suspend fun metadata(): ExportMetadataSnapshot = ExportMetadataSnapshot(
+        apps = apps(),
+        categories = categories(),
+        rules = rules(),
+        ruleParts = ruleParts(),
+        goalEntries = goalEntries(),
+        dayBounds = dayBounds(),
+        earliestSessionStart = earliestSessionStart(),
+        devices = devices(),
+        ruleResults = ruleResults(),
+        achievements = achievements(),
+        goalGroups = goalGroups(),
+        goalGroupMembers = goalGroupMembers(),
+        trackingPolicies = trackingPolicies(),
+        retainedTotals = retainedTotals(),
+    )
 }
 
 @Suppress("TooManyFunctions") // one read per table the export holds
 internal class RoomExportSource @Inject constructor(
-    private val appDao: AppDao,
-    private val categoryDao: CategoryDao,
-    private val ruleDao: UsageRuleDao,
-    private val goalEntryDao: GoalEntryDao,
-    private val sessionDao: UsageSessionDao,
-    private val deviceDao: DeviceDao,
-    private val resultDao: RuleResultDao,
-    private val achievementDao: AchievementDao,
-    private val groupDao: GoalGroupDao,
-    private val privacyDao: PrivacyDao,
-    private val fitnessDao: FitnessDao,
-    private val healthDao: HealthRecordDao,
+    private val importDao: ImportDao,
 ) : ExportSource {
-    override suspend fun apps() = appDao.all()
-    override suspend fun categories() = categoryDao.all()
-    override suspend fun rules() = ruleDao.all()
-    override suspend fun ruleParts() = ruleDao.allParts()
-    override suspend fun goalEntries() = goalEntryDao.all()
-    override suspend fun dayBounds() = sessionDao.dayBounds()
-    override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = sessionDao.sessionsOfDays(fromDay, toDay)
-    override suspend fun earliestSessionStart() = sessionDao.earliestSessionStart()
-    override suspend fun devices() = deviceDao.all()
-    override suspend fun ruleResults() = resultDao.all()
-    override suspend fun achievements() = achievementDao.all()
-    override suspend fun goalGroups() = groupDao.allGroups()
-    override suspend fun goalGroupMembers() = groupDao.allMembers()
-    override suspend fun trackingPolicies() = privacyDao.policies()
-    override suspend fun retainedTotals() = privacyDao.allTotals()
-    override suspend fun fitness() = fitnessTables(
-        fitnessDao.allHours(),
-        fitnessDao.allSessions(),
-        fitnessDao.allSessionValues(),
-        fitnessDao.allHidden(),
-    )
-    override suspend fun health() =
-        healthTables(healthDao.allRecords(), healthDao.allValues(), healthDao.allSleep(), healthDao.allStages())
+    override suspend fun apps() = importDao.exportApps()
+    override suspend fun categories() = importDao.exportCategories()
+    override suspend fun rules() = importDao.exportRules()
+    override suspend fun ruleParts() = importDao.exportRuleParts()
+    override suspend fun goalEntries() = importDao.exportGoalEntries()
+    override suspend fun dayBounds() = importDao.exportDayBounds()
+    override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = importDao.exportSessionsOfDays(fromDay, toDay)
+    override suspend fun earliestSessionStart() = importDao.exportEarliestSessionStart()
+    override suspend fun devices() = importDao.exportDevices()
+    override suspend fun ruleResults() = importDao.exportRuleResults()
+    override suspend fun achievements() = importDao.exportAchievements()
+    override suspend fun goalGroups() = importDao.exportGoalGroups()
+    override suspend fun goalGroupMembers() = importDao.exportGoalGroupMembers()
+    override suspend fun trackingPolicies() = importDao.exportTrackingPolicies()
+    override suspend fun retainedTotals() = importDao.exportRetainedTotals()
+    override suspend fun metadata() = importDao.readExportMetadata()
+    override suspend fun fitness() = importDao.readFitnessSnapshot().let {
+        fitnessTables(it.hours, it.sessions, it.values, it.hidden)
+    }
+    override suspend fun health() = importDao.readHealthSnapshot().let {
+        healthTables(it.records, it.values, it.sleep, it.stages)
+    }
 }
 
 /** Who wrote the export: this phone and app. */
@@ -151,20 +147,44 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         onProgress: (Int, Int) -> Unit = { _, _ -> },
     ): ExportSummary {
         val deviceId = origin.device.id
-        val categories = source.categories()
-        val uidOf = categories.associate { it.id to it.uid }
-        val bounds = source.dayBounds()
-        val months = months(bounds)
+        val meta = source.metadata()
+        val uidOf = meta.categories.associate { it.id to it.uid }
+        val months = months(meta.dayBounds)
         val total = months.size + 1
-        val policyRows = source.trackingPolicies()
-        val policies = LocalPolicies(policyRows)
+        val policies = LocalPolicies(meta.trackingPolicies)
         val writer = ArchiveWriter(out)
-        writer.writeApps(source.apps().map { it.toExported(uidOf) })
-        writer.writeCategories(categories.map { it.toExported() })
-        val parts = source.ruleParts().groupBy({ it.combinedUid }) { it }
+        writer.writeApps(meta.apps.map { it.toExported(uidOf) })
+        writer.writeCategories(meta.categories.map { it.toExported() })
+        val parts = meta.ruleParts.groupBy({ it.combinedUid }) { it }
             .mapValues { (_, rows) -> rows.sortedBy { it.position }.map { it.partUid } }
-        writer.writeRules(source.rules().map { it.toExported(uidOf, parts[it.uid].orEmpty()) })
+        writer.writeRules(meta.rules.map { it.toExported(uidOf, parts[it.uid].orEmpty()) })
         onProgress(1, total)
+        val (first, last) = writeMonths(months, deviceId, policies, writer, total, onProgress)
+        writeTail(meta, uidOf, deviceId, policies, writer)
+        writer.finish(
+            Manifest(
+                exportedAt = Instant.ofEpochMilli(origin.exportedAtMs).toString(),
+                app = origin.app,
+                sourceDevice = origin.device,
+                devices = devices(origin, meta.devices),
+                range = if (first != null && last != null) DayRange(first.toString(), last.toString()) else null,
+                coverage = coverage(deviceId, meta.earliestSessionStart, origin.lastIngestedAtMs),
+            ),
+        )
+        return ExportSummary(bytes = 0, sessionCount = writer.sessionRows, firstDay = first, lastDay = last)
+    }
+
+    @Suppress("LongParameterList") // internal streaming helper
+    private suspend fun writeMonths(
+        months: List<YearMonth>,
+        deviceId: String,
+        policies: LocalPolicies,
+        writer: ArchiveWriter,
+        total: Int,
+        onProgress: (Int, Int) -> Unit,
+    ): Pair<LocalDate?, LocalDate?> {
+        var first: LocalDate? = null
+        var last: LocalDate? = null
         months.forEachIndexed { i, month ->
             val rows = source.sessionsOfDays(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
                 .filter { it.endMillis > it.startMillis } // an empty piece is no session
@@ -173,33 +193,36 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
                 .distinctBy { Triple(it.deviceId, it.packageName, it.startMillis) }
                 .map { it.toRow(deviceId) }
                 .filter(policies::allowsSession) // DNT-09: nothing a local cutoff protects, whatever is stored
-            if (rows.isNotEmpty()) writer.writeSessions(month, rows)
+            if (rows.isNotEmpty()) {
+                writer.writeSessions(month, rows)
+                rows.forEach { row ->
+                    if (first == null || row.day < first) first = row.day
+                    if (last == null || row.day > last) last = row.day
+                }
+            }
             onProgress(i + 2, total)
         }
-        writer.writeGoalEntries(source.goalEntries().map { it.toRow() })
-        writer.writeRuleResults(source.ruleResults().map { it.toRow() })
-        writer.writeAchievements(source.achievements().map { it.toExported(uidOf) })
-        val members = source.goalGroupMembers().groupBy({ it.groupUid }) { it.ruleUid }
-        writer.writeGoalGroups(source.goalGroups().map { it.toExported(members[it.uid].orEmpty()) })
+        return first to last
+    }
+
+    private suspend fun writeTail(
+        meta: ExportMetadataSnapshot,
+        uidOf: Map<Long, String>,
+        deviceId: String,
+        policies: LocalPolicies,
+        writer: ArchiveWriter,
+    ) {
+        writer.writeGoalEntries(meta.goalEntries.map { it.toRow() })
+        writer.writeRuleResults(meta.ruleResults.map { it.toRow() })
+        writer.writeAchievements(meta.achievements.map { it.toExported(uidOf) })
+        val members = meta.goalGroupMembers.groupBy({ it.groupUid }) { it.ruleUid }
+        writer.writeGoalGroups(meta.goalGroups.map { it.toExported(members[it.uid].orEmpty()) })
         // DNT-09: written only when the user stopped tracking an app, so other archives stay as they were.
-        if (policyRows.isNotEmpty()) writer.writeUntracked(policyRows.map { it.toExported() })
-        val totals = policies.totals(source.retainedTotals())
+        if (meta.trackingPolicies.isNotEmpty()) writer.writeUntracked(meta.trackingPolicies.map { it.toExported() })
+        val totals = policies.totals(meta.retainedTotals)
         if (totals.isNotEmpty()) writer.writeUntrackedDaily(totals.map { it.toRow(deviceId) })
         writer.writeFitness(source.fitness()) // FIT-16: only the files that have rows
         writer.writeHealth(source.health()) // HCD-16: likewise; never the sensitive database (H4)
-        val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
-        val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
-        writer.finish(
-            Manifest(
-                exportedAt = Instant.ofEpochMilli(origin.exportedAtMs).toString(),
-                app = origin.app,
-                sourceDevice = origin.device,
-                devices = devices(origin),
-                range = if (first != null && last != null) DayRange(first.toString(), last.toString()) else null,
-                coverage = coverage(deviceId, origin.lastIngestedAtMs),
-            ),
-        )
-        return ExportSummary(bytes = 0, sessionCount = writer.sessionRows, firstDay = first, lastDay = last)
     }
 
     private fun months(bounds: DayBoundsRow): List<YearMonth> {
@@ -216,16 +239,16 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
      * This phone, then every imported phone. Earlier installs of this phone (DATA-09a) are aliases: their sessions are
      * stored as this phone's and exported under its id.
      */
-    private suspend fun devices(origin: ExportOrigin): List<DeviceEntry> {
+    private fun devices(origin: ExportOrigin, storedDevices: List<DeviceEntity>): List<DeviceEntry> {
         val id = origin.device.id
-        return listOf(DeviceEntry(id, origin.device.label)) + source.devices().filter { it.id != id }.map {
+        return listOf(DeviceEntry(id, origin.device.label)) + storedDevices.filter { it.id != id }.map {
             DeviceEntry(it.id, it.label, aliasOf = if (it.thisPhone) id else null)
         }
     }
 
     /** From the first session this phone stored to the last completed ingestion: every session this phone recorded. */
-    private suspend fun coverage(deviceId: String, lastIngestedAtMs: Long?): List<Coverage> {
-        val from = source.earliestSessionStart()
+    private fun coverage(deviceId: String, earliestSessionStart: Long?, lastIngestedAtMs: Long?): List<Coverage> {
+        val from = earliestSessionStart
         val to = lastIngestedAtMs
         if (from == null || to == null || to <= from) return emptyList()
         return listOf(Coverage(deviceId, Instant.ofEpochMilli(from).toString(), Instant.ofEpochMilli(to).toString()))

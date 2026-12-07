@@ -15,11 +15,15 @@ import com.vkoukoutsas.taskmonium.core.database.entity.TrackingPolicyEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
+import com.vkoukoutsas.taskmonium.core.model.ExportSummary
 import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.portability.AppInfo
 import com.vkoukoutsas.taskmonium.core.portability.ArchiveReader
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
 import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
+import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
+import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
+import com.vkoukoutsas.taskmonium.core.portability.RuleTarget
 import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
 import com.vkoukoutsas.taskmonium.core.portability.UntrackedDayRow
 import kotlinx.coroutines.test.runTest
@@ -312,6 +316,110 @@ class ArchiveExporterTest {
         assertThat(local.sessions).isEmpty()
         assertThat(local.apps).isEmpty()
         assertThat(local.untrackedDaily.map { it.packageName }).containsExactly("game")
+    }
+
+    @Test
+    fun `REV-08 manifest range is computed after LocalPolicies drops protected sessions`() = runTest {
+        val oct31 = LocalDate.of(2026, 10, 31)
+        val nov15 = LocalDate.of(2026, 11, 15)
+        val dec02 = LocalDate.of(2026, 12, 2)
+        val cutoff = ms(2026, 12, 3, 0)
+        source.policies += TrackingPolicyEntity("game", "DAILY_TOTALS", ms(2026, 10, 1, 0), 0)
+        source.policies += TrackingPolicyEntity("web", "TRACKED", cutoff, 0)
+        source.sessions += session("game", ms(2026, 10, 31, 10), ms(2026, 10, 31, 11), oct31)
+        source.sessions += session("insta", ms(2026, 11, 15, 10), ms(2026, 11, 15, 11), nov15)
+        source.sessions += session("web", ms(2026, 12, 2, 10), ms(2026, 12, 2, 11), dec02)
+
+        val partialOut = ByteArrayOutputStream()
+        val partialSummary: ExportSummary = exporter.export(partialOut, origin)
+        val partialArchive = ArchiveReader().read(ByteArrayInputStream(partialOut.toByteArray()))
+
+        assertThat(partialArchive.manifest.range?.firstDay).isEqualTo("2026-11-15")
+        assertThat(partialArchive.manifest.range?.lastDay).isEqualTo("2026-11-15")
+        assertThat(partialSummary.firstDay).isEqualTo(nov15)
+        assertThat(partialSummary.lastDay).isEqualTo(nov15)
+        assertThat(partialSummary.sessionCount).isEqualTo(1)
+
+        // When every stored session is filtered out by LocalPolicies, range must be null.
+        source.sessions.clear()
+        source.sessions += session("game", ms(2026, 10, 31, 10), ms(2026, 10, 31, 11), oct31)
+        val emptyOut = ByteArrayOutputStream()
+        val emptySummary = exporter.export(emptyOut, origin)
+        val emptyArchive = ArchiveReader().read(ByteArrayInputStream(emptyOut.toByteArray()))
+
+        assertThat(emptyArchive.manifest.range).isNull()
+        assertThat(emptySummary.firstDay).isNull()
+        assertThat(emptySummary.lastDay).isNull()
+        assertThat(emptySummary.sessionCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `REV-08 LocalPolicies apply pauses combined goals referencing dropped DNT app rules`() = runTest {
+        val archive = exportAndRead().copy(
+            rules = listOf(
+                ExportedRule(
+                    uid = "r-game",
+                    target = RuleTarget("APP", packageName = "game"),
+                    type = "LIMIT",
+                    metric = "SCREEN_TIME",
+                    amount = 30,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                ),
+                ExportedRule(
+                    uid = "r-insta",
+                    target = RuleTarget("APP", packageName = "insta"),
+                    type = "LIMIT",
+                    metric = "SCREEN_TIME",
+                    amount = 30,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                ),
+                ExportedRule(
+                    uid = "r-steps",
+                    target = RuleTarget("FITNESS"),
+                    type = "MIN_GOAL",
+                    metric = "STEPS",
+                    amount = 5000,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                ),
+                ExportedRule(
+                    uid = "r-affected",
+                    target = RuleTarget("COMBINED"),
+                    type = "MIN_GOAL",
+                    metric = "COMBINED",
+                    amount = 100,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                    parts = listOf("r-game", "r-insta"),
+                ),
+                ExportedRule(
+                    uid = "r-untouched",
+                    target = RuleTarget("COMBINED"),
+                    type = "MIN_GOAL",
+                    metric = "COMBINED",
+                    amount = 100,
+                    period = RulePeriod("DAY"),
+                    activeDays = listOf("MON"),
+                    enabled = true,
+                    parts = listOf("r-insta", "r-steps"),
+                ),
+            ),
+        )
+
+        val filtered = LocalPolicies(listOf(TrackingPolicyEntity("game", "DAILY_TOTALS", 100L, 0L))).apply(archive)
+        val byUid = filtered.rules.associateBy { it.uid }
+
+        assertThat(byUid).doesNotContainKey("r-game")
+        assertThat(byUid.getValue("r-affected").parts).containsExactly("r-insta")
+        assertThat(byUid.getValue("r-affected").enabled).isFalse()
+        assertThat(byUid.getValue("r-untouched").parts).containsExactly("r-insta", "r-steps").inOrder()
+        assertThat(byUid.getValue("r-untouched").enabled).isTrue()
     }
 
     private class FakeSource : ExportSource {

@@ -6,6 +6,7 @@ import android.net.Uri
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.fitness.HealthConnectSync
 import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
@@ -25,8 +26,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,8 +53,47 @@ interface ImportRepository {
 }
 
 @Singleton
+@Suppress("LongParameterList") // Hilt dependencies wired into ImportCoordinator
 internal class ZipImportRepository @Inject constructor(
     @ApplicationContext private val context: Context,
+    importDao: ImportDao,
+    deviceDao: DeviceDao,
+    categoryDao: CategoryDao,
+    appDao: AppDao,
+    sessionDao: UsageSessionDao,
+    privacyDao: PrivacyDao,
+    ingestor: UsageIngestor,
+    healthSync: HealthConnectSync,
+    device: ExportDevice,
+    time: TimeSource,
+    @Dispatcher(AppDispatchers.IO) io: CoroutineDispatcher,
+) : ImportRepository {
+
+    private val coordinator = ImportCoordinator(
+        importDao = importDao,
+        deviceDao = deviceDao,
+        categoryDao = categoryDao,
+        appDao = appDao,
+        sessionDao = sessionDao,
+        privacyDao = privacyDao,
+        ingestor = ingestor,
+        healthSync = healthSync,
+        currentDeviceId = device::id,
+        deviceModel = { device.model },
+        time = time,
+        io = io,
+    )
+
+    override suspend fun preview(uri: Uri): ImportPreview =
+        coordinator.preview { context.contentResolver.openInputStream(uri) }
+
+    override suspend fun importPreviewed(source: ImportSource): ImportCounts = coordinator.importPreviewed(source)
+
+    override fun discard() = coordinator.discard()
+}
+
+@Suppress("LongParameterList") // pure-JVM import coordinator for ZipImportRepository
+internal class ImportCoordinator(
     private val importDao: ImportDao,
     private val deviceDao: DeviceDao,
     private val categoryDao: CategoryDao,
@@ -59,23 +101,24 @@ internal class ZipImportRepository @Inject constructor(
     private val sessionDao: UsageSessionDao,
     private val privacyDao: PrivacyDao,
     private val ingestor: UsageIngestor,
-    private val device: ExportDevice,
+    private val healthSync: HealthConnectSync,
+    private val currentDeviceId: () -> String,
+    private val deviceModel: () -> String,
     private val time: TimeSource,
-    @Dispatcher(AppDispatchers.IO) private val io: CoroutineDispatcher,
-) : ImportRepository {
+    private val io: CoroutineDispatcher,
+) {
+    private val staged = AtomicReference<ExportArchive?>(null)
 
-    @Volatile
-    private var staged: ExportArchive? = null
-
-    override suspend fun preview(uri: Uri): ImportPreview = withContext(io) {
-        staged = null
-        val read = read(uri)
+    suspend fun preview(open: () -> InputStream?): ImportPreview = withContext(io) {
+        staged.set(null)
+        val read = read(open)
         val archive = LocalPolicies(privacyDao.policies()).apply(read)
         val local = localState(archive)
         val asThisPhone = ImportPlanner(archive, local, ImportSource.THIS_PHONE)
         val known = asThisPhone.knownSource()
         val manifest = archive.manifest
-        staged = read
+        val model = deviceModel()
+        staged.set(read)
         ImportPreview(
             sourceLabel = manifest.sourceDevice.label,
             exportedAtMillis = Instant.parse(manifest.exportedAt).toEpochMilli(),
@@ -83,7 +126,7 @@ internal class ZipImportRepository @Inject constructor(
             lastDay = manifest.range?.lastDay?.let(LocalDate::parse),
             sessionsInFile = read.sessions.size,
             knownSource = known,
-            suggestedSource = known ?: if (device.model.isNotEmpty() && manifest.sourceDevice.model == device.model) {
+            suggestedSource = known ?: if (model.isNotEmpty() && manifest.sourceDevice.model == model) {
                 ImportSource.THIS_PHONE
             } else {
                 ImportSource.OTHER_PHONE
@@ -93,27 +136,33 @@ internal class ZipImportRepository @Inject constructor(
         )
     }
 
-    override suspend fun importPreviewed(source: ImportSource): ImportCounts = withContext(io) {
-        val pending = staged ?: throw ImportException("Choose the file again.")
+    suspend fun importPreviewed(source: ImportSource): ImportCounts = withContext(io) {
+        val pending = staged.getAndSet(null) ?: throw ImportException("Choose the file again.")
         try {
             ingestor.exclusive {
-                // Planned again under the lock: the data or a tracking policy may have changed since the preview.
-                val archive = LocalPolicies(privacyDao.policies()).apply(pending)
-                val local = localState(archive)
-                val plan = ImportPlanner(archive, local, source).plan()
-                val batch = plan.batch.copy(retainedTotals = retainedTotals(archive))
-                    .withFitness(archive.fitness, source == ImportSource.THIS_PHONE, time.nowMillis())
-                    .withHealth(archive.health, source == ImportSource.THIS_PHONE, time.nowMillis())
-                val outcome = importDao.apply(batch)
-                staged = null
-                plan.counts.copy(
-                    sessionsAdded = outcome.sessionsAdded,
-                    sessionsRemoved = outcome.sessionsRemoved,
-                    categoriesAdded = outcome.categoriesAdded,
-                    appsAdded = outcome.appsAdded,
-                    goalsAdded = outcome.rulesAdded,
-                    entriesAdded = outcome.entriesAdded,
-                )
+                healthSync.exclusive {
+                    // Planned again under the locks: data, health, or a tracking policy may have changed since preview.
+                    val archive = LocalPolicies(privacyDao.policies()).apply(pending)
+                    val local = localState(archive)
+                    val planner = ImportPlanner(archive, local, source)
+                    val fromThisPhone = planner.effectiveSource == ImportSource.THIS_PHONE
+                    val plan = planner.plan()
+                    val now = time.nowMillis()
+                    val batch = plan.batch.copy(
+                        retainedTotals = if (fromThisPhone) retainedTotals(archive) else emptyList(),
+                    )
+                        .withFitness(archive.fitness, fromThisPhone, now)
+                        .withHealth(archive.health, fromThisPhone, now)
+                    val outcome = importDao.apply(batch)
+                    plan.counts.copy(
+                        sessionsAdded = outcome.sessionsAdded,
+                        sessionsRemoved = outcome.sessionsRemoved,
+                        categoriesAdded = outcome.categoriesAdded,
+                        appsAdded = outcome.appsAdded,
+                        goalsAdded = outcome.rulesAdded,
+                        entriesAdded = outcome.entriesAdded,
+                    )
+                }
             }
         } catch (e: SQLException) {
             throw ImportException("The import could not be saved, so nothing was changed.", e)
@@ -126,12 +175,12 @@ internal class ZipImportRepository @Inject constructor(
             RetainedDailyTotalEntity(key.first, key.second.toEpochDay(), rows.sumOf { it.foregroundMs })
         }
 
-    override fun discard() {
-        staged = null
+    fun discard() {
+        staged.set(null)
     }
 
-    private fun read(uri: Uri): ExportArchive = try {
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("unreadable")
+    private fun read(open: () -> InputStream?): ExportArchive = try {
+        val input = open() ?: throw IOException("unreadable")
         input.buffered(BUFFER).use { ArchiveReader().read(it) }
     } catch (e: ExportFormatException) {
         throw ImportException("This file can't be imported: ${e.message}.", e)
@@ -142,8 +191,8 @@ internal class ZipImportRepository @Inject constructor(
     }
 
     private suspend fun localState(archive: ExportArchive): LocalState {
-        val currentId = device.id()
-        val phones = archive.manifest.devices.map { it.aliasOf ?: it.id }.toSet() - currentId
+        val currentId = currentDeviceId()
+        val phones = canonicalDeviceMap(archive.manifest.devices).values.toSet() - currentId
         return LocalState(
             currentDeviceId = currentId,
             devices = deviceDao.all(),

@@ -18,6 +18,7 @@ import com.vkoukoutsas.taskmonium.core.database.model.ImportedRule
 import com.vkoukoutsas.taskmonium.core.database.model.SessionWindow
 import com.vkoukoutsas.taskmonium.core.model.ImportCounts
 import com.vkoukoutsas.taskmonium.core.model.ImportSource
+import com.vkoukoutsas.taskmonium.core.portability.DeviceEntry
 import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
 import com.vkoukoutsas.taskmonium.core.portability.ExportedAchievement
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
@@ -27,6 +28,7 @@ import com.vkoukoutsas.taskmonium.core.portability.parseArgbColor
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 
 /** A stored session's identity within its phone. */
 internal data class SessionKey(val packageName: String, val startMs: Long)
@@ -69,12 +71,12 @@ internal class ImportPlanner(
 ) {
     private val manifest = archive.manifest
     private val exportedAtMs = Instant.parse(manifest.exportedAt).toEpochMilli()
-    private val canonical = manifest.devices.associate { it.id to (it.aliasOf ?: it.id) }
+    private val canonical = canonicalDeviceMap(manifest.devices)
     private val sourceId = canonicalOf(manifest.sourceDevice.id)
     private val thisPhoneIds = local.devices.filter { it.thisPhone }.map { it.id }.toSet() + local.currentDeviceId
 
     /** What this phone knows about the file's phone wins over the user's answer. */
-    private val chosen = knownSource() ?: source
+    val effectiveSource: ImportSource = knownSource() ?: source
 
     fun plan(): ImportPlan {
         val byPhone = archive.sessions.groupBy { canonicalOf(it.deviceId) }
@@ -134,7 +136,7 @@ internal class ImportPlanner(
 
     private fun isThisPhone(id: String): Boolean = id in thisPhoneIds ||
         canonical.any { (alias, of) -> of == id && alias in thisPhoneIds } ||
-        (id == sourceId && chosen == ImportSource.THIS_PHONE)
+        (id == sourceId && effectiveSource == ImportSource.THIS_PHONE)
 
     /** Every phone of the file except this installation, marked as this phone or not. */
     private fun devices(newerPhones: Set<String>): List<DeviceEntity> {
@@ -171,9 +173,10 @@ internal class ImportPlanner(
             val stored = local.storedKeys[id].orEmpty()
             val unique = longestPerStart(sessions)
             val inFile = unique.mapTo(HashSet()) { SessionKey(it.packageName, it.startMs) }
-            val lastExport = local.devices.firstOrNull { it.id == id }?.lastExportMs
+            val aliasIds = canonical.filterValues { it == id }.keys + id
+            val lastExport = local.devices.filter { it.id in aliasIds }.mapNotNull { it.lastExportMs }.maxOrNull()
             if (lastExport == null || exportedAtMs > lastExport) {
-                newerPhones += canonical.filterValues { it == id }.keys + id
+                newerPhones += aliasIds
                 manifest.coverage.filter { canonicalOf(it.deviceId) == id }.forEach { coverage ->
                     val from = Instant.parse(coverage.from).toEpochMilli()
                     val to = Instant.parse(coverage.to).toEpochMilli()
@@ -196,12 +199,12 @@ internal class ImportPlanner(
 
     private fun categories(): CategoryPart {
         val byUid = local.categories.associateBy { it.uid }
-        val byName = local.categories.associateBy { it.name.trim().lowercase() }
+        val byName = local.categories.associateBy { it.name.trim().lowercase(Locale.ROOT) }
         var nextSort = (local.categories.maxOfOrNull { it.sortOrder } ?: -1) + 1
         val added = ArrayList<CategoryEntity>()
         val uidMap = HashMap<String, String>()
         archive.categories.sortedBy { it.sortOrder }.forEach { category ->
-            val match = byUid[category.uid] ?: byName[category.name.trim().lowercase()]
+            val match = byUid[category.uid] ?: byName[category.name.trim().lowercase(Locale.ROOT)]
             uidMap[category.uid] = match?.uid ?: category.uid
             if (match == null) {
                 added += CategoryEntity(
@@ -280,6 +283,27 @@ internal class ImportPlanner(
         }
         return new to archive.goalEntries.size - new.size
     }
+}
+
+/** Resolves multi-hop `aliasOf` chains (e.g. A -> B -> C) to their root id, guarding cycles. */
+internal fun canonicalDeviceMap(devices: List<DeviceEntry>): Map<String, String> {
+    val rawAlias = devices.associate { it.id to it.aliasOf }
+    return devices.associate { entry -> entry.id to resolveCanonical(entry.id, rawAlias) }
+}
+
+private fun resolveCanonical(id: String, rawAlias: Map<String, String?>): String {
+    var cur = id
+    val path = ArrayList<String>()
+    val seen = HashMap<String, Int>()
+    while (cur !in seen) {
+        seen[cur] = path.size
+        path += cur
+        val next = rawAlias[cur] ?: return cur
+        if (next == cur) return cur
+        cur = next
+    }
+    val cycleStart = seen.getValue(cur)
+    return path.subList(cycleStart, path.size).min()
 }
 
 private fun SessionRow.toEntity(deviceId: String?, endMs: Long) = UsageSessionEntity(

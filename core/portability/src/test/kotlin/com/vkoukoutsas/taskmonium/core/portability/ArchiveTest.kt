@@ -7,6 +7,7 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.YearMonth
@@ -457,6 +458,37 @@ class ArchiveTest {
         val archive = read(bytes)
         assertThat(archive.health).isEqualTo(health)
         assertThat(archive.fitness.sessions).containsExactly(session)
+    }
+
+    // REV-08: aborted ArchiveWriter cleanup.
+
+    @Test
+    fun `closing an aborted writer skips zip finish and leaves no central directory`() {
+        val unfinished = ByteArrayOutputStream()
+        ArchiveWriter(unfinished).use { writer ->
+            writer.writeApps(Samples.apps)
+        }
+        assertThat(hasEndOfCentralDirectory(unfinished.toByteArray())).isFalse()
+        assertRefused(unfinished.toByteArray(), "No manifest")
+
+        val abortedEmpty = ByteArrayOutputStream()
+        val thrown = assertThrows(IOException::class.java) {
+            ArchiveWriter(abortedEmpty).use {
+                throw IOException("disk full")
+            }
+        }
+        assertThat(thrown).hasMessageThat().isEqualTo("disk full")
+        assertThat(hasEndOfCentralDirectory(abortedEmpty.toByteArray())).isFalse()
+
+        val finished = archiveOf { it.writeApps(Samples.apps) }
+        assertThat(hasEndOfCentralDirectory(finished)).isTrue()
+    }
+
+    private fun hasEndOfCentralDirectory(bytes: ByteArray): Boolean {
+        val eocd = byteArrayOf(0x50, 0x4b, 0x05, 0x06)
+        return (0..bytes.size - eocd.size).any { i ->
+            eocd.indices.all { j -> bytes[i + j] == eocd[j] }
+        }
     }
 
     /** The expected archive carries the files map only the writer can compute; take it from what was read. */
