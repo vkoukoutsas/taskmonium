@@ -22,7 +22,7 @@ sealed interface MainActivityUiState {
 
     data class Ready(
         val preferences: UserPreferences,
-        /** Decided once per launch: onboarding until it was completed AND usage access is on. */
+        /** True until onboarding is completed or skipped; revoking usage access later shows Today's NoUsageAccess. */
         val showOnboarding: Boolean,
     ) : MainActivityUiState
 }
@@ -42,7 +42,7 @@ class MainActivityViewModel @Inject constructor(
         .map { prefs ->
             MainActivityUiState.Ready(
                 preferences = prefs,
-                showOnboarding = !prefs.hasCompletedOnboarding || !usageRepository.hasUsageAccess(),
+                showOnboarding = !prefs.hasCompletedOnboarding,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainActivityUiState.Loading)

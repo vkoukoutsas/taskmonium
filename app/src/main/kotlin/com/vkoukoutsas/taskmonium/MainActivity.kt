@@ -10,7 +10,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,11 +60,13 @@ class MainActivity : ComponentActivity() {
                     ThemeMode.DARK -> true
                     ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 }
-                // Start destination is decided ONCE; later preference changes (theme) must not reset navigation.
-                val showOnboarding = remember { ready.showOnboarding }
+                // Start destination is decided ONCE; later preference changes (theme, onboarding) must not reset
+                // navigation, while showOnboarding stays live so deep links work immediately after onboarding ends.
+                val startWithOnboarding = rememberSaveable { ready.showOnboarding }
                 TaskmoniumTheme(darkTheme = darkTheme, dynamicColor = prefs.useDynamicColor) {
                     TaskmoniumApp(
-                        startWithOnboarding = showOnboarding,
+                        startWithOnboarding = startWithOnboarding,
+                        showOnboarding = ready.showOnboarding,
                         fitnessEnabled = prefs.fitnessEnabled,
                         openGoals = openGoals,
                         onGoalsOpened = { openGoals = null },

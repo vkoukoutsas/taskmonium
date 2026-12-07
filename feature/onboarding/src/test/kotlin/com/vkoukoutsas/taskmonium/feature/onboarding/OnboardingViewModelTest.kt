@@ -84,4 +84,58 @@ class OnboardingViewModelTest {
             expectNoEvents()
         }
     }
+
+    @Test
+    fun `skipping usage access completes onboarding and leaves when Health Connect is not offered`() = runTest {
+        usage.usageAccess = false
+        val vm = OnboardingViewModel(usage, prefs, fitness)
+        vm.effects.test {
+            vm.onSkipUsageAccess()
+            assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
+        }
+        assertThat(vm.uiState.value.hasUsageAccess).isFalse()
+        assertThat(prefs.userPreferences.value.hasCompletedOnboarding).isTrue()
+        assertThat(usage.refreshCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `skipping usage access on first run still offers Health Connect before leaving`() = runTest {
+        usage.usageAccess = false
+        fitness.updateStatus { it.copy(permissions = HealthPermissionState.NONE) }
+        val vm = OnboardingViewModel(usage, prefs, fitness)
+        vm.effects.test {
+            vm.onSkipUsageAccess()
+            expectNoEvents()
+            assertThat(vm.uiState.value.step).isEqualTo(OnboardingStep.HEALTH_CONNECT)
+            assertThat(prefs.userPreferences.value.hasCompletedOnboarding).isTrue()
+            vm.onHealthConnectAnswered(connect = false)
+            assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
+        }
+        assertThat(fitness.importRequests).isEqualTo(0)
+    }
+
+    @Test
+    fun `skipping usage access on a later visit skips Health Connect and leaves`() = runTest {
+        usage.usageAccess = false
+        prefs.setOnboardingCompleted()
+        fitness.updateStatus { it.copy(permissions = HealthPermissionState.NONE) }
+        val vm = OnboardingViewModel(usage, prefs, fitness)
+        vm.effects.test {
+            vm.onSkipUsageAccess()
+            assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
+        }
+        assertThat(vm.uiState.value.step).isEqualTo(OnboardingStep.USAGE_ACCESS)
+    }
+
+    @Test
+    fun `tapping skip twice never navigates twice`() = runTest {
+        usage.usageAccess = false
+        val vm = OnboardingViewModel(usage, prefs, fitness)
+        vm.effects.test {
+            vm.onSkipUsageAccess()
+            vm.onSkipUsageAccess()
+            assertThat(awaitItem()).isEqualTo(OnboardingEffect.Done)
+            expectNoEvents()
+        }
+    }
 }

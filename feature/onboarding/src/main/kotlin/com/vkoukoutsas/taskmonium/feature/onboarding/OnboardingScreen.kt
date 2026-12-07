@@ -67,8 +67,11 @@ internal fun OnboardingScreen(onDone: () -> Unit, viewModel: OnboardingViewModel
     val scope = rememberCoroutineScope()
     val request = rememberHealthConnectPermissionRequest { viewModel.onHealthConnectAnswered(connect = true) }
     when (uiState.step) {
-        OnboardingStep.USAGE_ACCESS ->
-            OnboardingContent(uiState = uiState, onGrantClick = { context.openUsageAccessSettings() })
+        OnboardingStep.USAGE_ACCESS -> OnboardingContent(
+            uiState = uiState,
+            onGrantClick = { context.openUsageAccessSettings() },
+            onSkipClick = viewModel::onSkipUsageAccess,
+        )
 
         OnboardingStep.HEALTH_CONNECT -> HealthConnectPage(
             onConnect = { scope.launch { request(viewModel.healthPermissionsToRequest()) } },
@@ -133,7 +136,12 @@ private fun PrivacyPolicyLink() {
 }
 
 @Composable
-internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun OnboardingContent(
+    uiState: OnboardingUiState,
+    onGrantClick: () -> Unit,
+    onSkipClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -162,13 +170,24 @@ internal fun OnboardingContent(uiState: OnboardingUiState, onGrantClick: () -> U
                 Icons.Outlined.Lock,
                 stringResource(R.string.onboarding_point_privacy),
             )
-            Button(onClick = onGrantClick, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onGrantClick,
+                enabled = !uiState.hasUsageAccess,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 val label = if (uiState.hasUsageAccess) {
                     R.string.onboarding_access_granted
                 } else {
                     R.string.onboarding_allow_access
                 }
                 Text(stringResource(label))
+            }
+            TextButton(
+                onClick = onSkipClick,
+                enabled = !uiState.hasUsageAccess,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.onboarding_not_now))
             }
             Text(
                 stringResource(R.string.onboarding_access_hint),
@@ -204,5 +223,5 @@ internal fun Context.openUsageAccessSettings() {
 @Preview
 @Composable
 private fun OnboardingPreview() {
-    TaskmoniumTheme { OnboardingContent(uiState = OnboardingUiState(), onGrantClick = {}) }
+    TaskmoniumTheme { OnboardingContent(uiState = OnboardingUiState(), onGrantClick = {}, onSkipClick = {}) }
 }

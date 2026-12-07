@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -33,6 +34,7 @@ import com.vkoukoutsas.taskmonium.core.common.message.AppMessageAction
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.GoalsRoute
 import com.vkoukoutsas.taskmonium.feature.goals.navigation.navigateToAchievements
+import com.vkoukoutsas.taskmonium.feature.onboarding.navigation.OnboardingRoute
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.navigation.AppNavHost
 import com.vkoukoutsas.taskmonium.navigation.TopLevelDestination
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.emptyFlow
 fun TaskmoniumApp(
     startWithOnboarding: Boolean,
     fitnessEnabled: Boolean = true,
+    showOnboarding: Boolean = startWithOnboarding,
     openGoals: TrackingDomain? = null,
     onGoalsOpened: () -> Unit = {},
     /** ACH-04: an achievement notification was tapped. */
@@ -70,12 +73,16 @@ fun TaskmoniumApp(
             if (result == SnackbarResult.ActionPerformed) message.action?.let(onMessageAction)
         }
     }
+    val initialOnboarding = rememberSaveable { startWithOnboarding }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentTab = backStackEntry?.destination?.topLevelDestination()
+    val inOnboarding = showOnboarding ||
+        backStackEntry == null ||
+        backStackEntry?.destination?.hasRoute<OnboardingRoute>() == true
 
-    LaunchedEffect(openGoals) {
-        if (openGoals != null && !startWithOnboarding) {
+    LaunchedEffect(openGoals, inOnboarding) {
+        if (openGoals != null && !inOnboarding) {
             navController.navigate(GoalsRoute(openGoals.name)) {
                 popUpTo(TodayRoute) { saveState = false }
                 launchSingleTop = true
@@ -83,8 +90,8 @@ fun TaskmoniumApp(
             onGoalsOpened()
         }
     }
-    LaunchedEffect(openAchievements) {
-        if (openAchievements && !startWithOnboarding) {
+    LaunchedEffect(openAchievements, inOnboarding) {
+        if (openAchievements && !inOnboarding) {
             navController.navigate(GoalsRoute()) {
                 popUpTo(TodayRoute) { saveState = false }
                 launchSingleTop = true
@@ -120,7 +127,7 @@ fun TaskmoniumApp(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            AppNavHost(navController = navController, startWithOnboarding = startWithOnboarding)
+            AppNavHost(navController = navController, startWithOnboarding = initialOnboarding)
             SnackbarHost(
                 snackbarHostState,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),

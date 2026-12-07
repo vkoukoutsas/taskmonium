@@ -27,7 +27,7 @@ data class OnboardingUiState(
 )
 
 sealed interface OnboardingEffect {
-    /** Access granted (and the Health Connect page answered): leave onboarding. */
+    /** Usage access granted or skipped (and the Health Connect page answered if shown): leave onboarding. */
     data object Done : OnboardingEffect
 }
 
@@ -54,11 +54,21 @@ class OnboardingViewModel @Inject constructor(
      * TRK-13: leaving does NOT wait for the first ingestion. Today ingests on resume and owns failure display and
      * retry, so a failed or slow first read can't strand the user here.
      */
-    @Suppress("TooGenericExceptionCaught") // a DataStore failure must not block leaving onboarding
     fun onResume() {
         val granted = usageRepository.hasUsageAccess()
         _uiState.update { it.copy(hasUsageAccess = granted) }
         if (!granted || finishing) return
+        completeUsageAccess()
+    }
+
+    /** REV-20: allow skipping Usage Access so users who only want Fitness or Personal Goals can finish onboarding. */
+    fun onSkipUsageAccess() {
+        if (finishing) return
+        completeUsageAccess()
+    }
+
+    @Suppress("TooGenericExceptionCaught") // a DataStore failure must not block leaving onboarding
+    private fun completeUsageAccess() {
         finishing = true
         viewModelScope.launch {
             val firstRun = try {
