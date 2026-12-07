@@ -7,6 +7,12 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- Settings › Data & backup › **Export backup** saves your screen time, apps, categories, goals and goal log as a zip
+  of CSV and JSON files where you choose, with progress and a summary when done. The format is open and documented
+  (docs/EXPORT_FORMAT.md); importing it comes later, and fitness data is not included yet (DATA-01, DATA-04, DATA-05,
+  DATA-14).
+- Categories get a permanent id so exports and imports can match them: the database is upgraded once, history is
+  kept (schema 8, DATA-06).
 - The Fitness tab shows steps and rides only. Walks and hikes are still imported, and walking goals, their
   reminders and the goal editor work as before (FIT-20).
 

@@ -18,6 +18,13 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id")
     fun observeById(id: Long): Flow<CategoryEntity?>
 
+    @Query("SELECT * FROM categories ORDER BY sort_order, name COLLATE NOCASE")
+    suspend fun all(): List<CategoryEntity>
+
+    /** DATA-06: the stable uid of a stored category, kept when it is edited. */
+    @Query("SELECT uid FROM categories WHERE id = :id")
+    suspend fun uidOf(id: Long): String?
+
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int
 

@@ -1,11 +1,17 @@
-# Taskmonium export format, version 1 (DRAFT)
+# Taskmonium export format, version 1
 
-> **Status 2026-12-01 (D-2):** not implemented yet. Until it is, Settings › Data & backup offers an exact copy of the
-> database (`VACUUM INTO`) with a restore into the same app; that copy is not this open format.
-
-> **Status:** draft for review (DATA-04). Nothing writes or reads this format yet. Once DATA-05 ships, this document
-> is a **public contract**: the Android importer, the mirror folder, and the planned web platform (WEB epic) all
-> depend on it. Change it only following [§7 Versioning](#7-versioning).
+> **Status 2026-12-07:** version 1 is final (DATA-04). Settings › Data & backup › **Export backup** writes it (DATA-01);
+> `core:portability` holds the writer and the checking reader (DATA-05). Import into the app (DATA-08), the mirror
+> folder (DATA-07) and encryption (DATA-12) come later. The database backup (D-2, `VACUUM INTO`) stays alongside it.
+>
+> This document is a **public contract**: the Android importer, the mirror folder and the planned web platform (WEB
+> epic) depend on it. Change it only following [§7 Versioning](#7-versioning). JSON schemas and a golden sample are
+> in [schemas/v1/](schemas/v1/); `ArchiveTest` checks that the writer still produces the sample byte for byte and that
+> the reader still reads it.
+>
+> **What version 1 holds:** screen time sessions, apps, categories, goals and limits, and the custom-goal log. Fitness
+> and Health Connect data are not part of it yet (FIT-16, HCD-16, as new files in a later additive change). Cycle
+> tracking and sexual activity are never exported (HCD-09, H4).
 
 ## 1. Goals
 - **Open and boring:** JSON for metadata, CSV for the large table, ZIP for single-file transport. Readable by
@@ -31,6 +37,7 @@ manifest.json          # written LAST; describes everything else
 apps.json              # app metadata (labels, categories, hidden flags)
 categories.json        # user categories
 rules.json             # goals & limits
+goal_entries.csv       # what was logged by hand for custom goals
 sessions/
   2026-11.csv          # all sessions whose local day is in Nov 2026
   2026-12.csv
@@ -45,7 +52,7 @@ sessions/
   "formatVersion": 1,
   "exportedAt": "2026-11-30T21:15:03Z",
   "kind": "archive",
-  "app": { "applicationId": "com.vkoukoutsas.taskmonium", "versionName": "1.0.0", "dbSchemaVersion": 2 },
+  "app": { "applicationId": "com.vkoukoutsas.taskmonium", "versionName": "1.0.0", "dbSchemaVersion": 8 },
   "sourceDevice": {
     "id": "6f1c2a8e-4b1d-4c5e-9a57-3f0e2b9d1c44",
     "label": "Pixel 9",
@@ -58,11 +65,15 @@ sessions/
     { "id": "0b7d9e12-5a3c-4f80-8d61-2c9e7a4b5f10", "label": "Old phone", "aliasOf": "6f1c2a8e-4b1d-4c5e-9a57-3f0e2b9d1c44" }
   ],
   "range": { "firstDay": "2025-03-02", "lastDay": "2026-11-30" },
+  "coverage": [
+    { "deviceId": "6f1c2a8e-4b1d-4c5e-9a57-3f0e2b9d1c44", "from": "2025-03-02T07:12:40Z", "to": "2026-11-30T21:10:00Z" }
+  ],
   "files": {
-    "apps.json":           { "sha256": "…", "bytes": 48211 },
-    "categories.json":     { "sha256": "…", "bytes": 912 },
-    "rules.json":          { "sha256": "…", "bytes": 640 },
-    "sessions/2026-11.csv": { "sha256": "…", "bytes": 551204, "rows": 7840 }
+    "apps.json":           { "sha256": "…", "bytes": 48211, "rows": null },
+    "categories.json":     { "sha256": "…", "bytes": 912, "rows": null },
+    "rules.json":          { "sha256": "…", "bytes": 640, "rows": null },
+    "sessions/2026-11.csv": { "sha256": "…", "bytes": 551204, "rows": 7840 },
+    "goal_entries.csv":    { "sha256": "…", "bytes": 2210, "rows": 41 }
   },
   "encryption": null
 }
@@ -74,9 +85,24 @@ sessions/
 | `kind` | `archive` or `mirror` |
 | `sourceDevice` | The device that wrote this export |
 | `devices` | Every device whose sessions are included (an archive also contains imported history). `aliasOf` = DATA-09 alias |
-| `range` | Local days covered (inclusive) |
-| `files` | Every data file with SHA-256 (hex) and size; `rows` for CSVs. A file not listed must be ignored |
-| `encryption` | `null`, or the DATA-12 block (algorithm, KDF, salt, nonce). Encrypted files keep their names with suffix `.enc` |
+| `range` | Local days with sessions (inclusive); `null` when there are none |
+| `coverage` | Windows in which the export holds **every** session a device recorded, see §3.1. May be empty |
+| `files` | Every data file with SHA-256 (hex) and size in bytes; `rows` (data rows, header excluded) for CSVs, `null` for JSON. Files are listed in the order they were written. A file not listed must be ignored |
+| `encryption` | `null` in version 1. Later the DATA-12 block (algorithm, KDF, salt, nonce); encrypted files keep their names with suffix `.enc`. A reader that doesn't know the block refuses the archive |
+
+Instants are ISO-8601 in UTC (`2026-11-30T21:15:03Z`), local days `YYYY-MM-DD`. Recorded days and UTC instants are
+never mixed: a session's `day` is the local day it was recorded in, `start_ms`/`end_ms` are instants.
+
+### 3.1 Coverage
+
+`coverage` says where the export is **authoritative**: from `from` (inclusive) to `to` (exclusive), the export holds
+every session device `deviceId` recorded, so a session of that device missing in that window did not happen (or was
+removed). Outside the windows the export says nothing: an importer may only replace or remove existing sessions of
+that device within a window, and only adds sessions outside one (DATA-08).
+
+Taskmonium writes one window per export: from the first stored session to the end of the last completed ingestion,
+read before any data, so the window never claims more than the export holds. An export with no sessions, or before
+the first ingestion, has no window.
 
 ## 4. `sessions/YYYY-MM.csv`
 
@@ -96,7 +122,10 @@ device_id,package_name,start_ms,end_ms,day
 | `day` | `YYYY-MM-DD` | **Local** day the session belongs to (sessions never cross local midnight, see USAGE_TRACKING.md §4). Defines the month file |
 
 - **Identity key:** (`device_id`, `package_name`, `start_ms`). Unique within an export, and used for idempotent import.
-- Rows sorted by `start_ms`. Derived values (duration = `end_ms - start_ms`, totals, opens) are not stored.
+- Rows sorted by `start_ms` (then `device_id`, `package_name`). Derived values (duration = `end_ms - start_ms`,
+  totals, opens) are not stored. Only months with sessions have a file.
+- A session split at local midnight is two rows; the second starts where the first ends. Readers that count "opens"
+  treat a row that starts exactly where a row of the same device and app ends as a continuation.
 - Hidden apps **are** included (with their hidden flag in `apps.json`); readers decide whether to filter.
 
 ## 5. `apps.json`, `categories.json`, `rules.json`
@@ -110,14 +139,48 @@ device_id,package_name,start_ms,end_ms,day
 [ { "uid": "c3a1…", "name": "Social", "colorArgb": "#FF00696B", "iconKey": "forum", "sortOrder": 0 } ]
 
 // rules.json
-[ { "uid": "r9f0…", "target": { "type": "APP", "packageName": "com.instagram.android" },
-    "type": "LIMIT", "minutesPerDay": 30, "activeDays": ["MON","TUE","WED","THU","FRI"], "enabled": true } ]
+[ { "uid": "r9f0…",
+    "target": { "type": "APP", "packageName": "com.instagram.android", "categoryUid": null, "label": "Instagram",
+                "activity": null },
+    "type": "LIMIT", "metric": "SCREEN_TIME", "amount": 30,
+    "period": { "type": "DAY", "startDay": null, "endDay": null },
+    "activeDays": ["MON","TUE","WED","THU","FRI"], "enabled": true,
+    "custom": null, "icon": null, "reminderMinute": null, "archivedAt": null } ]
 ```
 
-- `target.type`: `APP` (`packageName`), `CATEGORY` (`categoryUid`), `TOTAL`.
+- `target.type`: `APP` (`packageName`), `CATEGORY` (`categoryUid`; `null` for a disabled draft whose category was
+  deleted), `TOTAL`, `FITNESS` (`activity`: `WALKING_HIKING`, `CYCLING` or `null` = any), `CUSTOM` (name in `label`).
+  `label` is the target's name when the rule was last saved.
 - `type`: `LIMIT` | `MAX_GOAL` | `MIN_GOAL` (see features/goals.md).
-- Categories and rules are referenced by stable `uid` (UUID), never by database row id (DATA-06).
+- `metric`: `SCREEN_TIME` (minutes) | `STEPS` | `ACTIVITY_MINUTES` | `ACTIVITY_SESSIONS` | `CUSTOM` (the custom goal's
+  unit). `amount` is for the whole period, in that unit.
+- `period.type`: `DAY` | `WEEK` | `MONTH` | `CUSTOM` (`startDay`..`endDay`, inclusive) | `ONCE` (`startDay`, optional
+  due day `endDay`).
+- `custom`: for `CUSTOM` targets, `{ "kind": "CHECK" | "AMOUNT", "unit": …, "step": … }`; `icon` is an emoji.
+- `reminderMinute`: minute of the day (0–1439), `null` = a random time in the shared window. `archivedAt`: instant,
+  `null` = active.
+- Categories and rules are referenced by stable `uid` (UUID), never by database row id (DATA-06; categories have a
+  uid since database version 8).
 - `hidden` = effective value; `hiddenByUser` = explicit user choice (`null` = default).
+- Unknown values of an enum-like string (a future `metric`, say) are kept as text by readers that don't use them.
+
+### `goal_entries.csv`
+
+Same CSV rules as §4. One row per thing logged by hand for a custom goal.
+
+```csv
+uid,rule_uid,day,logged_at_ms,amount,note
+e0000000-0000-4000-8000-000000000001,a1f0c9e2-0000-4000-8000-000000000002,2026-11-30,1764500000000,2,
+```
+
+| Column | Meaning |
+|--------|---------|
+| `uid` | Stable id of the entry (identity key) |
+| `rule_uid` | The goal in `rules.json` |
+| `day` | Local day the entry counts for (may be backdated) |
+| `logged_at_ms` | When it was recorded (epoch ms) |
+| `amount` | Integer in the goal's unit (1 for a check) |
+| `note` | Optional text; empty = none |
 
 ## 6. Writing rules (Android side)
 
@@ -127,6 +190,25 @@ device_id,package_name,start_ms,end_ms,day
 3. **Mirror deltas:** after each ingestion, rewrite only months whose sessions changed (usually the current month,
    two around month boundaries) plus changed metadata files, then the manifest.
 4. **Archive:** same files, zipped (DEFLATE). About 25 MB of CSV for 5 years of typical use compresses to roughly 4–6 MB.
+   The archive is written as a stream, one month of sessions at a time; entries carry a fixed timestamp, so the same
+   data always gives the same bytes. If writing fails, the partial file is deleted where the storage provider allows.
+
+### 6.1 Reading and validation
+
+A reader checks the whole archive before using any of it (`ArchiveReader`), and refuses it on the first problem:
+
+- **Bounds:** at most 2,000 entries and 256 MB unpacked (defaults); entry names must be relative, without `..`, `.`,
+  `\` or `:`, and unique.
+- **Manifest:** present, `format` = `taskmonium-export`, `formatVersion` between 1 and the reader's version,
+  `encryption` `null`, device ids unique, every coverage window for a listed device and not empty.
+- **Files:** every listed file present with its size, SHA-256 and row count. Unlisted files are ignored.
+- **Rows:** required CSV columns present (extra columns ignored, by name); sessions have a package, `end_ms > start_ms`,
+  a `day` in their month file and a listed device; identity keys unique; numbers, days and instants parse.
+- **References:** an app's category, a rule's category and an entry's goal exist in the archive; colors are
+  `#AARRGGBB`.
+
+Import (DATA-08) stages a checked archive before changing anything, and replaces existing data only within coverage
+(§3.1).
 
 ## 7. Versioning
 - **Additive changes** (new optional JSON fields, new CSV columns **appended at the end**, new files): same
@@ -157,7 +239,8 @@ s["minutes"] = (s.end_ms - s.start_ms) / 60000
 s.groupby(["day", "package_name"]).minutes.sum()
 ```
 
-## Not-tracked apps
+## Not-tracked apps (planned, not in version 1)
+Do-not-track is not implemented yet, so version 1 has none of this. When it ships, it is an additive change:
 - Filter detail and metadata for every protected history interval before exporting. Retained daily totals can be
   omitted at the user's choice. Exclude-all periods contribute no usage data. After Track again, only detail from
   the confirmed cutoff onward can be exported. See [Do-not-track](features/do-not-track.md).
@@ -176,6 +259,11 @@ s.groupby(["day", "package_name"]).minutes.sum()
   column, so additive.
 - A Parquet variant for very large histories? CSV is fine at the expected sizes (§6.4); revisit for the WEB epic.
 
-## Before freezing version 1 (DATA-04)
+## Decisions made when freezing version 1 (DATA-04, 2026-12-07)
 
-Specify how a manifest declares source-specific covered windows and ordering. Import may replace an older record only within verified authoritative coverage. Add fixtures for mixed devices, unknown/partial coverage, duplicate and older archives, local privacy cutoffs and metadata conflicts. Keep recorded day and UTC instants distinguishable. Define validation and bounded staging for corrupt/oversized archives, and version any change to the meaning of an existing field.
+- Covered windows: `coverage` in the manifest (§3.1); ordering: sessions by `start_ms`, files listed in write order.
+- Import replaces records only within a window of verified coverage; elsewhere it only adds.
+- Recorded days (`day`, local) and instants (`*_ms`, `*At`, UTC) are separate fields with separate types.
+- Validation and bounds: §6.1. Changing the meaning of an existing field needs a new `formatVersion` (§7).
+- Still to add with import (DATA-08): fixtures for mixed devices, unknown or partial coverage, duplicate and older
+  archives, local privacy cutoffs and metadata conflicts.

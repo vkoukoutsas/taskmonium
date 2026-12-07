@@ -221,6 +221,29 @@ private val V7_TABLES = listOf(
     """,
 )
 
+/**
+ * 7 -> 8 (DATA-06, for the export DATA-05): every category gets a stable `uid` (a random UUID, unique), so exports and
+ * imports refer to categories by it instead of the row id. An added column and its values only: names, colors, order
+ * and every app's category stay as they were.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `categories` ADD COLUMN `uid` TEXT NOT NULL DEFAULT ''")
+        val ids = buildList {
+            db.query("SELECT `id` FROM `categories`").use { cursor ->
+                while (cursor.moveToNext()) add(cursor.getLong(0))
+            }
+        }
+        ids.forEach { id ->
+            db.execSQL(
+                "UPDATE `categories` SET `uid` = ? WHERE `id` = ?",
+                arrayOf<Any>(UUID.randomUUID().toString(), id),
+            )
+        }
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_categories_uid` ON `categories` (`uid`)")
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)

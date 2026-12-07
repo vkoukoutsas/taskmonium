@@ -1,0 +1,149 @@
+package com.vkoukoutsas.taskmonium.core.portability
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import java.time.LocalDate
+
+// The JSON files of format v1 (docs/EXPORT_FORMAT.md §3, §5). Times are ISO-8601 strings: instants in UTC
+// ("2026-11-30T21:15:03Z"), local days as "2026-11-30". Unknown fields are ignored on read.
+
+@Serializable
+data class Manifest(
+    val format: String = ExportFormat.NAME,
+    val formatVersion: Int = ExportFormat.VERSION,
+    val exportedAt: String,
+    val kind: String = ExportFormat.KIND_ARCHIVE,
+    val app: AppInfo,
+    val sourceDevice: SourceDevice,
+    val devices: List<DeviceEntry>,
+    /** Local days with sessions (inclusive); null when there are none. */
+    val range: DayRange? = null,
+    /** Windows in which the export holds every session a device recorded (§3.1). */
+    val coverage: List<Coverage> = emptyList(),
+    /** Every data file with its hash; a file not listed here is ignored. Filled in by [ArchiveWriter.finish]. */
+    val files: Map<String, FileEntry> = emptyMap(),
+    /** null in v1 (no encryption yet, DATA-12). */
+    val encryption: JsonElement? = null,
+)
+
+@Serializable
+data class AppInfo(val applicationId: String, val versionName: String, val dbSchemaVersion: Int)
+
+@Serializable
+data class SourceDevice(val id: String, val label: String, val model: String, val sdkInt: Int, val timeZone: String)
+
+@Serializable
+data class DeviceEntry(val id: String, val label: String, val aliasOf: String? = null)
+
+@Serializable
+data class DayRange(val firstDay: String, val lastDay: String)
+
+/** From [from] (inclusive) to [to] (exclusive), instants, the export holds all of device [deviceId]'s sessions. */
+@Serializable
+data class Coverage(val deviceId: String, val from: String, val to: String)
+
+@Serializable
+data class FileEntry(val sha256: String, val bytes: Long, val rows: Int? = null)
+
+@Serializable
+data class ExportedApp(
+    val packageName: String,
+    val label: String,
+    val categoryUid: String? = null,
+    /** Effective value: hidden from totals. */
+    val hidden: Boolean,
+    /** The user's own choice; null = the default for this app. */
+    val hiddenByUser: Boolean? = null,
+    val systemCategory: String,
+    val installed: Boolean,
+    val firstSeen: String,
+)
+
+@Serializable
+data class ExportedCategory(
+    val uid: String,
+    val name: String,
+    /** `#AARRGGBB`. */
+    val colorArgb: String,
+    val iconKey: String? = null,
+    val sortOrder: Int = 0,
+)
+
+@Serializable
+data class ExportedRule(
+    val uid: String,
+    val target: RuleTarget,
+    /** LIMIT | MAX_GOAL | MIN_GOAL. */
+    val type: String,
+    /** SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM. */
+    val metric: String,
+    /** For the whole period, in the metric's unit: minutes, steps, sessions, or the custom goal's unit. */
+    val amount: Int,
+    val period: RulePeriod,
+    /** MON..SUN. */
+    val activeDays: List<String>,
+    val enabled: Boolean,
+    val custom: CustomGoal? = null,
+    val icon: String? = null,
+    /** Minute of the day for the reminder; null = a random time in the shared window. */
+    val reminderMinute: Int? = null,
+    /** Instant; null = active. */
+    val archivedAt: String? = null,
+)
+
+@Serializable
+data class RuleTarget(
+    /** APP | CATEGORY | TOTAL | FITNESS | CUSTOM. */
+    val type: String,
+    val packageName: String? = null,
+    val categoryUid: String? = null,
+    /** The target's name when last saved (a custom goal's name, or a deleted category's). */
+    val label: String? = null,
+    /** FITNESS: WALKING_HIKING | CYCLING, null = any tracked activity. */
+    val activity: String? = null,
+)
+
+@Serializable
+data class RulePeriod(
+    /** DAY | WEEK | MONTH | CUSTOM | ONCE. */
+    val type: String,
+    val startDay: String? = null,
+    val endDay: String? = null,
+)
+
+@Serializable
+data class CustomGoal(
+    /** CHECK | AMOUNT. */
+    val kind: String,
+    val unit: String? = null,
+    val step: Int = 1,
+)
+
+/** One row of `sessions/YYYY-MM.csv`. */
+data class SessionRow(
+    val deviceId: String,
+    val packageName: String,
+    val startMs: Long,
+    val endMs: Long,
+    val day: LocalDate,
+)
+
+/** One row of `goal_entries.csv`: something logged by hand for a custom goal. */
+data class GoalEntryRow(
+    val uid: String,
+    val ruleUid: String,
+    val day: LocalDate,
+    val loggedAtMs: Long,
+    val amount: Int,
+    val note: String? = null,
+)
+
+/** Everything a valid archive holds, after [ArchiveReader] has checked it. */
+data class ExportArchive(
+    val manifest: Manifest,
+    val apps: List<ExportedApp>,
+    val categories: List<ExportedCategory>,
+    val rules: List<ExportedRule>,
+    val sessions: List<SessionRow>,
+    val goalEntries: List<GoalEntryRow>,
+)

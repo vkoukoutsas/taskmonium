@@ -1,0 +1,164 @@
+package com.vkoukoutsas.taskmonium.core.data.export
+
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
+import com.vkoukoutsas.taskmonium.core.portability.AppInfo
+import com.vkoukoutsas.taskmonium.core.portability.ArchiveReader
+import com.vkoukoutsas.taskmonium.core.portability.ExportArchive
+import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** DATA-01: stored rows become a valid v1 archive that reads back with the same meaning. */
+class ArchiveExporterTest {
+    private val source = FakeSource()
+    private val exporter = ArchiveExporter(source)
+
+    private val origin = ExportOrigin(
+        device = SourceDevice(DEVICE, "Pixel 8 Pro", "Pixel 8 Pro", 37, "Europe/Athens"),
+        app = AppInfo("com.vkoukoutsas.taskmonium", "0.2.0", 8),
+        exportedAtMs = ms(2026, 12, 7, 12),
+        lastIngestedAtMs = ms(2026, 12, 7, 11),
+    )
+
+    private suspend fun exportAndRead(progress: MutableList<Pair<Int, Int>> = mutableListOf()): ExportArchive {
+        val out = ByteArrayOutputStream()
+        val summary = exporter.export(out, origin) { done, total -> progress += done to total }
+        val archive = ArchiveReader().read(ByteArrayInputStream(out.toByteArray()))
+        assertThat(summary.sessionCount).isEqualTo(archive.sessions.size)
+        return archive
+    }
+
+    @Test
+    fun `sessions are written per month with this device, and the manifest covers them`() = runTest {
+        source.sessions += session("insta", ms(2026, 10, 31, 23), ms(2026, 10, 31, 23, 30), LocalDate.of(2026, 10, 31))
+        source.sessions += session("insta", ms(2026, 12, 1, 9), ms(2026, 12, 1, 9, 10), LocalDate.of(2026, 12, 1))
+        source.sessions += session("docs", ms(2026, 12, 2, 9), ms(2026, 12, 2, 9, 5), LocalDate.of(2026, 12, 2))
+        val progress = mutableListOf<Pair<Int, Int>>()
+
+        val archive = exportAndRead(progress)
+
+        assertThat(archive.manifest.files.keys)
+            .containsAtLeast("sessions/2026-10.csv", "sessions/2026-12.csv")
+        assertThat(archive.manifest.files.keys).doesNotContain("sessions/2026-11.csv") // no empty months
+        assertThat(archive.sessions.map { it.packageName }).containsExactly("insta", "insta", "docs").inOrder()
+        assertThat(archive.sessions.map { it.deviceId }.toSet()).containsExactly(DEVICE)
+        assertThat(archive.manifest.range?.firstDay).isEqualTo("2026-10-31")
+        assertThat(archive.manifest.range?.lastDay).isEqualTo("2026-12-02")
+        assertThat(archive.manifest.devices.single().id).isEqualTo(DEVICE)
+        val coverage = archive.manifest.coverage.single()
+        assertThat(coverage.from).isEqualTo("2026-10-31T23:00:00Z")
+        assertThat(coverage.to).isEqualTo("2026-12-07T11:00:00Z")
+        assertThat(progress.last()).isEqualTo(4 to 4) // metadata + Oct, Nov, Dec
+    }
+
+    @Test
+    fun `categories, apps and rules refer to each other by uid`() = runTest {
+        source.categories += CategoryEntity(id = 7, name = "Social", colorArgb = 0xFF1E88E5, uid = "cat-social")
+        source.apps += AppEntity("insta", "Instagram", "SOCIAL", true, false, userExcluded = null, 7, 0)
+        source.apps += AppEntity("launcher", "Launcher", "UNDEFINED", true, true, userExcluded = null, null, 0)
+        source.apps += AppEntity("game", "Game", "GAME", false, false, userExcluded = true, null, 0)
+        source.rules += UsageRuleEntity(
+            id = 1,
+            uid = "r-cat",
+            targetType = "CATEGORY",
+            targetCategoryId = 7,
+            type = "LIMIT",
+            minutesPerDay = 60,
+            activeDaysMask = 0b0011111,
+        )
+        source.rules += UsageRuleEntity(
+            id = 2,
+            uid = "r-water",
+            targetType = "CUSTOM",
+            targetLabel = "Water",
+            type = "MIN_GOAL",
+            minutesPerDay = 8,
+            periodType = "CUSTOM",
+            periodStart = LocalDate.of(2026, 12, 1).toEpochDay(),
+            periodEnd = LocalDate.of(2026, 12, 31).toEpochDay(),
+            customKind = "AMOUNT",
+            customUnit = "glasses",
+            icon = "💧",
+            reminderMinute = 600,
+            archivedAt = ms(2026, 12, 5, 8),
+        )
+        source.entries += GoalEntryEntity(1, "e1", "r-water", LocalDate.of(2026, 12, 2).toEpochDay(), 5, 2, "a, \"b\"")
+
+        val archive = exportAndRead()
+
+        assertThat(archive.categories.single().colorArgb).isEqualTo("#FF1E88E5")
+        val apps = archive.apps.associateBy { it.packageName }
+        assertThat(apps.getValue("insta").categoryUid).isEqualTo("cat-social")
+        assertThat(apps.getValue("launcher").hidden).isTrue()
+        assertThat(apps.getValue("launcher").hiddenByUser).isNull()
+        assertThat(apps.getValue("game").hidden).isTrue()
+        assertThat(apps.getValue("game").hiddenByUser).isTrue()
+        val rules = archive.rules.associateBy { it.uid }
+        val limit = rules.getValue("r-cat")
+        assertThat(limit.target.categoryUid).isEqualTo("cat-social")
+        assertThat(limit.metric).isEqualTo("SCREEN_TIME")
+        assertThat(limit.activeDays).containsExactly("MON", "TUE", "WED", "THU", "FRI").inOrder()
+        val water = rules.getValue("r-water")
+        assertThat(water.metric).isEqualTo("CUSTOM")
+        assertThat(water.custom?.unit).isEqualTo("glasses")
+        assertThat(water.period.startDay).isEqualTo("2026-12-01")
+        assertThat(water.period.endDay).isEqualTo("2026-12-31")
+        assertThat(water.archivedAt).isEqualTo("2026-12-05T08:00:00Z")
+        assertThat(archive.goalEntries.single().note).isEqualTo("a, \"b\"")
+    }
+
+    @Test
+    fun `an empty database still makes a valid archive without range or coverage`() = runTest {
+        val archive = exportAndRead()
+        assertThat(archive.sessions).isEmpty()
+        assertThat(archive.manifest.range).isNull()
+        assertThat(archive.manifest.coverage).isEmpty()
+    }
+
+    @Test
+    fun `a start stored twice is written once, so the archive stays valid`() = runTest {
+        val day = LocalDate.of(2026, 12, 1)
+        source.sessions += session("insta", ms(2026, 12, 1, 9), ms(2026, 12, 1, 9, 5), day)
+        source.sessions += session("insta", ms(2026, 12, 1, 9), ms(2026, 12, 1, 9, 10), day)
+        val archive = exportAndRead()
+        assertThat(archive.sessions.single().endMs).isEqualTo(ms(2026, 12, 1, 9, 10))
+    }
+
+    private class FakeSource : ExportSource {
+        val apps = mutableListOf<AppEntity>()
+        val categories = mutableListOf<CategoryEntity>()
+        val rules = mutableListOf<UsageRuleEntity>()
+        val entries = mutableListOf<GoalEntryEntity>()
+        val sessions = mutableListOf<UsageSessionEntity>()
+
+        override suspend fun apps() = apps
+        override suspend fun categories() = categories
+        override suspend fun rules() = rules
+        override suspend fun goalEntries() = entries
+        override suspend fun dayBounds() =
+            DayBoundsRow(sessions.minOfOrNull { it.dayEpoch }, sessions.maxOfOrNull { it.dayEpoch })
+        override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) =
+            sessions.filter { it.dayEpoch in fromDay..toDay }.sortedBy { it.startMillis }
+        override suspend fun earliestSessionStart() = sessions.minOfOrNull { it.startMillis }
+    }
+
+    private companion object {
+        const val DEVICE = "6f1c2a8e-4b1d-4c5e-9a57-3f0e2b9d1c44"
+
+        fun ms(y: Int, m: Int, d: Int, h: Int, min: Int = 0): Long =
+            LocalDate.of(y, m, d).atTime(h, min).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+        fun session(pkg: String, start: Long, end: Long, day: LocalDate) =
+            UsageSessionEntity(packageName = pkg, startMillis = start, endMillis = end, dayEpoch = day.toEpochDay())
+    }
+}

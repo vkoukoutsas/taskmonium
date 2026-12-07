@@ -1,0 +1,42 @@
+[
+  {
+    "packageName": "com.instagram.android",
+    "label": "Instagram",
+    "categoryUid": "c3a1d2e4-0000-4000-8000-000000000001",
+    "hidden": false,
+    "hiddenByUser": null,
+    "systemCategory": "SOCIAL",
+    "installed": true,
+    "firstSeen": "2025-03-02T08:11:00Z"
+  },
+  {
+    "packageName": "com.google.android.apps.docs",
+    "label": "Docs",
+    "categoryUid": "c3a1d2e4-0000-4000-8000-000000000002",
+    "hidden": false,
+    "hiddenByUser": null,
+    "systemCategory": "PRODUCTIVITY",
+    "installed": true,
+    "firstSeen": "2025-03-02T08:12:00Z"
+  },
+  {
+    "packageName": "com.android.launcher3",
+    "label": "Launcher",
+    "categoryUid": null,
+    "hidden": true,
+    "hiddenByUser": null,
+    "systemCategory": "UNDEFINED",
+    "installed": true,
+    "firstSeen": "2025-03-02T08:00:00Z"
+  },
+  {
+    "packageName": "org.example.old",
+    "label": "Old game",
+    "categoryUid": null,
+    "hidden": true,
+    "hiddenByUser": true,
+    "systemCategory": "GAME",
+    "installed": false,
+    "firstSeen": "2025-04-10T19:30:00Z"
+  }
+]

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "taskmonium-export/v1/manifest.schema.json",
+  "title": "Taskmonium export manifest, format version 1",
+  "description": "docs/EXPORT_FORMAT.md section 3. Readers ignore properties they don't know.",
+  "type": "object",
+  "required": ["format", "formatVersion", "exportedAt", "kind", "app", "sourceDevice", "devices", "files"],
+  "properties": {
+    "format": { "const": "taskmonium-export" },
+    "formatVersion": { "type": "integer", "minimum": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "kind": { "enum": ["archive", "mirror"] },
+    "app": {
+      "type": "object",
+      "required": ["applicationId", "versionName", "dbSchemaVersion"],
+      "properties": {
+        "applicationId": { "type": "string" },
+        "versionName": { "type": "string" },
+        "dbSchemaVersion": { "type": "integer", "description": "Informational only" }
+      }
+    },
+    "sourceDevice": {
+      "type": "object",
+      "required": ["id", "label", "model", "sdkInt", "timeZone"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "label": { "type": "string" },
+        "model": { "type": "string" },
+        "sdkInt": { "type": "integer" },
+        "timeZone": { "type": "string", "description": "IANA zone id, e.g. Europe/Berlin" }
+      }
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "label": { "type": "string" },
+          "aliasOf": { "type": ["string", "null"], "format": "uuid" }
+        }
+      }
+    },
+    "range": {
+      "type": ["object", "null"],
+      "required": ["firstDay", "lastDay"],
+      "properties": {
+        "firstDay": { "type": "string", "format": "date" },
+        "lastDay": { "type": "string", "format": "date" }
+      }
+    },
+    "coverage": {
+      "type": "array",
+      "description": "Windows [from, to) in which the export holds every session the device recorded",
+      "items": {
+        "type": "object",
+        "required": ["deviceId", "from", "to"],
+        "properties": {
+          "deviceId": { "type": "string", "format": "uuid" },
+          "from": { "type": "string", "format": "date-time" },
+          "to": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "description": "Published path -> hash. A file not listed here must be ignored.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["sha256", "bytes"],
+        "properties": {
+          "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "rows": { "type": ["integer", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "encryption": { "type": ["object", "null"], "description": "null in version 1 (DATA-12 defines the block)" }
+  }
+}

@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -297,8 +298,34 @@ class MigrationJvmTest {
         }
     }
 
+    /** DATA-06: every category gets its own UUID; names, colors, order and app assignments stay. */
     @Test
-    fun `a v1 database migrates through every version to 7`() = runTest {
+    fun `7 to 8 gives every category a unique uid and keeps everything else`() = runTest {
+        createVersion(7) { db ->
+            db.insertOrThrow("categories", null, category(id = 7, name = "Social"))
+            db.insertOrThrow("categories", null, category(id = 9, name = "Work"))
+            db.insertOrThrow("apps", null, app("insta", categoryId = 7))
+            db.insertOrThrow("usage_sessions", null, session("insta", start = 0))
+        }
+        withMigratedRoom { room ->
+            val categories = room.categoryDao().all()
+            assertThat(categories.map { it.name }).containsExactly("Social", "Work")
+            assertThat(categories.map { it.colorArgb }.toSet()).containsExactly(0xFF1E88E5)
+            assertThat(categories.all { UUID_REGEX.matches(it.uid) }).isTrue()
+            assertThat(categories.map { it.uid }.toSet()).hasSize(2)
+            assertThat(room.appDao().all().single().categoryId).isEqualTo(7)
+            assertThat(room.usageSessionDao().observeFirstDay().first()).isEqualTo(DAY.toEpochDay())
+
+            // A new category gets its own uid, and an edit keeps it.
+            val id = room.categoryDao().insert(CategoryEntity(name = "Games", colorArgb = 1))
+            val uid = room.categoryDao().uidOf(id)!!
+            room.categoryDao().upsert(CategoryEntity(id = id, name = "Play", colorArgb = 2, uid = uid))
+            assertThat(room.categoryDao().all().single { it.id == id }.uid).isEqualTo(uid)
+        }
+    }
+
+    @Test
+    fun `a v1 database migrates through every version to the latest`() = runTest {
         createV1 { db ->
             db.insertOrThrow("usage_rules", null, rule(1, "TOTAL", null, "LIMIT", 180))
             db.insertOrThrow("usage_sessions", null, session("duo", start = 0))

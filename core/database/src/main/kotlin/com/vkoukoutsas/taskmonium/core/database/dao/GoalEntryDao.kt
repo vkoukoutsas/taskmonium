@@ -59,6 +59,10 @@ interface GoalEntryDao {
     @Query("DELETE FROM goal_entries WHERE rule_uid = :ruleUid AND day = :day")
     suspend fun deleteDay(ruleUid: String, day: Long)
 
+    /** DATA-01: every entry, for the export. */
+    @Query("SELECT * FROM goal_entries ORDER BY day, logged_at, id")
+    suspend fun all(): List<GoalEntryEntity>
+
     @Query("SELECT COUNT(*) FROM goal_entries WHERE rule_uid = :ruleUid")
     suspend fun count(ruleUid: String): Int
 

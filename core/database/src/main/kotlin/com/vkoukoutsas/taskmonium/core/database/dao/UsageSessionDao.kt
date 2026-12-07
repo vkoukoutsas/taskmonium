@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
+import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
 import com.vkoukoutsas.taskmonium.core.database.model.RangeTotalRow
 import kotlinx.coroutines.flow.Flow
 
@@ -186,6 +187,24 @@ interface UsageSessionDao {
     /** Earliest day we have data for (history start), null when empty. */
     @Query("SELECT MIN(day_epoch) FROM usage_sessions")
     fun observeFirstDay(): Flow<Long?>
+
+    // --- Export (DATA-01) ------------------------------------------------------------------------------------------
+
+    /** First and last recorded day, both null when empty. */
+    @Query("SELECT MIN(day_epoch) AS firstDay, MAX(day_epoch) AS lastDay FROM usage_sessions")
+    suspend fun dayBounds(): DayBoundsRow
+
+    /** Every session recorded for the days `[fromDay, toDay]` (one month of the export), by start time. */
+    @Query(
+        "SELECT * FROM usage_sessions WHERE day_epoch BETWEEN :fromDay AND :toDay ORDER BY start_ms, package_name",
+    )
+    suspend fun sessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
+
+    /** Start of the earliest stored session, null when empty. */
+    @Query(
+        "SELECT MIN(start_ms) FROM usage_sessions WHERE day_epoch <= (SELECT MIN(day_epoch) FROM usage_sessions) + 2",
+    )
+    suspend fun earliestSessionStart(): Long?
 
     // TODO(DATA-02): delete sessions older than the retention setting (default: keep forever).
 }

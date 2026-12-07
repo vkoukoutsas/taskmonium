@@ -123,6 +123,10 @@ flowchart LR
 
 - New modules: `core:portability` (pure Kotlin format code) and `feature:portability` (Data & backup screen).
   `core:data` gets `PortabilityRepository`.
+- **Built so far (2026-12-07):** `core:portability` exists (`ArchiveWriter`, `ArchiveReader`, format v1 types; no
+  Android dependency). Export runs through `ExportRepository` → `ArchiveExporter` in `core:data`, reading Room through
+  the narrow `ExportSource`; the Export backup row lives in `feature:settings` (Data & backup) for now. Sessions carry
+  no device id in Room yet: the export stamps this phone's id (kept in `noBackupFilesDir`) on every row.
 - **Provenance migration (DATA-06):** sessions get a source identity. Replacement is scoped to covered local input, preserving imported and uncertain history. Final schema version follows the agreed migration order.
 - The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
   upload is done by that provider or sync app.

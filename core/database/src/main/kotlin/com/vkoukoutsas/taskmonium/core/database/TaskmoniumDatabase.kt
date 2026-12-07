@@ -41,6 +41,8 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *   7 - every other Health Connect type (HCD-01): health_records + health_record_values, sleep_sessions + sleep_stages,
  *       exercise_segments, exercise_laps, exercise_route_points; activity_sessions end_zone_offset_s, notes,
  *       device_type, has_route, planned_session_id, deleted_in_hc_ms. Additive: [MIGRATION_6_7].
+ *   8 - categories uid: a stable UUID per category for export and import (DATA-06). Added column, values filled once,
+ *       unique index: [MIGRATION_7_8].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */

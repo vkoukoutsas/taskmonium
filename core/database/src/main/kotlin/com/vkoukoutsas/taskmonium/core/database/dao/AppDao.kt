@@ -20,6 +20,10 @@ interface AppDao {
     @Query("SELECT package_name FROM apps")
     suspend fun knownPackages(): List<String>
 
+    /** DATA-01: every app, for the export. */
+    @Query("SELECT * FROM apps ORDER BY package_name")
+    suspend fun all(): List<AppEntity>
+
     /**
      * Inserts unknown apps and refreshes SYSTEM-derived columns of known ones,
      * without touching the user's columns (category_id, user_excluded).

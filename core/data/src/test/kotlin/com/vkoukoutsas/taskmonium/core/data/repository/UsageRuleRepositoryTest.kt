@@ -227,6 +227,7 @@ class UsageRuleRepositoryTest {
         private var nextId = 1L
 
         override fun observeAll(): Flow<List<UsageRuleEntity>> = changes.map { rows.values.toList() }
+        override suspend fun all(): List<UsageRuleEntity> = rows.values.toList()
         override fun observeById(id: Long): Flow<UsageRuleEntity?> = changes.map { rows[id] }
         override fun observeForCategory(categoryId: Long): Flow<List<UsageRuleEntity>> =
             changes.map { rows.values.filter { it.targetCategoryId == categoryId } }

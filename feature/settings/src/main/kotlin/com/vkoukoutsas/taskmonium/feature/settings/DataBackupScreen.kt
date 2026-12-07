@@ -83,6 +83,9 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
         if (uri != null && name != null) viewModel.onEvent(DataBackupEvent.SaveCopy(name, uri))
         savingCopy = null
     }
+    val createExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP_MIME)) { uri ->
+        uri?.let { viewModel.onEvent(DataBackupEvent.Export(it)) }
+    }
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onEvent(DataBackupEvent.Check(it)) }
     }
@@ -93,6 +96,7 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
         uiState = uiState,
         onBack = onBack,
         onBackUp = { createBackup.launch(DataBackupViewModel.suggestedName()) },
+        onExport = { createExport.launch(viewModel.suggestedExportName()) },
         onRestoreFile = { openBackup.launch(arrayOf("*/*")) },
         onChooseAutoFolder = { chooseFolder.launch(null) },
         onSaveCopy = { copy ->
@@ -114,6 +118,7 @@ internal fun DataBackupContent(
     onSaveCopy: (DatabaseCopy) -> Unit,
     onEvent: (DataBackupEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onExport: () -> Unit = {},
     onChooseAutoFolder: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -132,7 +137,9 @@ internal fun DataBackupContent(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            if (uiState.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (uiState.showsBusyBar) {
+                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
             uiState.copies.firstOrNull { it.kind == DatabaseCopyKind.DAMAGED }?.let { damaged ->
                 item { DamagedNotice(damaged) }
             }
@@ -151,6 +158,7 @@ internal fun DataBackupContent(
                     modifier = Modifier.clickable(enabled = !uiState.busy, onClick = onBackUp),
                 )
             }
+            item { ExportRow(progress = uiState.exportProgress, enabled = !uiState.busy, onExport = onExport) }
             item {
                 AutoBackupRow(
                     status = uiState.autoBackup,
@@ -321,6 +329,7 @@ private fun restartApp(context: Context) {
 }
 
 private const val MIME = "application/vnd.sqlite3"
+private const val ZIP_MIME = "application/zip"
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 

@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
@@ -10,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
 import com.vkoukoutsas.taskmonium.core.model.BackupCheck
 import com.vkoukoutsas.taskmonium.core.model.BackupSummary
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopy
+import com.vkoukoutsas.taskmonium.core.model.ExportSummary
 import com.vkoukoutsas.taskmonium.core.model.formatBytes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -34,9 +36,14 @@ data class DataBackupUiState(
     val pendingRestore: BackupSummary? = null,
     /** The weekly copy to a folder (D-2). */
     val autoBackup: AutoBackupStatus = AutoBackupStatus(),
+    /** DATA-14: how far an export in the open format is (0..1); null when none is running. */
+    val exportProgress: Float? = null,
 ) {
     /** RES-08: Android's Google backup stops updating an app's backup above 25 MB. */
     val nearCloudLimit: Boolean get() = databaseSizeBytes >= CLOUD_WARNING_BYTES
+
+    /** The bar at the top for work without its own progress (an export shows its progress in its row). */
+    val showsBusyBar: Boolean get() = busy && exportProgress == null
 
     companion object {
         const val CLOUD_WARNING_BYTES = 20L * 1024 * 1024
@@ -45,6 +52,9 @@ data class DataBackupUiState(
 
 sealed interface DataBackupEvent {
     data class BackUp(val uri: Uri) : DataBackupEvent
+
+    /** DATA-01: the file chosen in the "Save as" picker for an export in the open format. */
+    data class Export(val uri: Uri) : DataBackupEvent
     data class SaveCopy(val name: String, val uri: Uri) : DataBackupEvent
     data class Check(val uri: Uri) : DataBackupEvent
     data class CheckCopy(val name: String) : DataBackupEvent
@@ -66,37 +76,47 @@ sealed interface DataBackupEffect {
 class DataBackupViewModel @Inject constructor(
     private val backups: DatabaseBackupRepository,
     private val autoBackups: AutoBackupRepository,
+    private val exports: ExportRepository,
 ) : ViewModel() {
 
     private val busy = MutableStateFlow(false)
     private val pending = MutableStateFlow<BackupSummary?>(null)
     private val size = MutableStateFlow(backups.databaseSizeBytes())
+    private val exportProgress = MutableStateFlow<Float?>(null)
     private val _effects = Channel<DataBackupEffect>(Channel.BUFFERED)
     val effects: Flow<DataBackupEffect> = _effects.receiveAsFlow()
 
     val uiState: StateFlow<DataBackupUiState> =
         combine(size, backups.copies, busy, pending, autoBackups.status) { s, c, b, p, auto ->
             DataBackupUiState(s, c, b, p, auto)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DataBackupUiState())
+        }.combine(exportProgress) { state, progress -> state.copy(exportProgress = progress) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DataBackupUiState())
+
+    /** The name the "Save as" picker offers for an export. */
+    fun suggestedExportName(): String = exports.suggestedFileName()
 
     fun onEvent(event: DataBackupEvent) {
         when (event) {
-            is DataBackupEvent.BackUp -> run("The backup could not be written.") {
+            is DataBackupEvent.BackUp -> launchTask("The backup could not be written.") {
                 val bytes = backups.backUpTo(event.uri)
                 size.value = backups.databaseSizeBytes()
                 say("Backup saved (${formatBytes(bytes)})")
             }
 
-            is DataBackupEvent.SaveCopy -> run("The copy could not be saved.") {
+            is DataBackupEvent.Export -> launchTask("The export could not be written.") { export(event.uri) }
+
+            is DataBackupEvent.SaveCopy -> launchTask("The copy could not be saved.") {
                 backups.saveCopyTo(event.name, event.uri)
                 say("Copy saved")
             }
 
-            is DataBackupEvent.Check -> run("The file could not be read.") { show(backups.check(event.uri)) }
+            is DataBackupEvent.Check -> launchTask("The file could not be read.") { show(backups.check(event.uri)) }
 
-            is DataBackupEvent.CheckCopy -> run("The copy could not be read.") { show(backups.checkCopy(event.name)) }
+            is DataBackupEvent.CheckCopy -> launchTask("The copy could not be read.") {
+                show(backups.checkCopy(event.name))
+            }
 
-            DataBackupEvent.ConfirmRestore -> run("Nothing was changed.") {
+            DataBackupEvent.ConfirmRestore -> launchTask("Nothing was changed.") {
                 pending.value = null
                 backups.restoreChecked()
                 _effects.send(DataBackupEffect.Restart)
@@ -104,9 +124,18 @@ class DataBackupViewModel @Inject constructor(
 
             DataBackupEvent.DismissRestore -> pending.value = null
 
-            is DataBackupEvent.SetAutoBackupFolder -> run("The folder could not be used.") {
+            is DataBackupEvent.SetAutoBackupFolder -> launchTask("The folder could not be used.") {
                 say(autoBackupMessage(autoBackups.setFolder(event.tree)))
             }
+        }
+    }
+
+    private suspend fun export(uri: Uri) {
+        exportProgress.value = 0f
+        try {
+            say(exportMessage(exports.exportTo(uri) { exportProgress.value = it }))
+        } finally {
+            exportProgress.value = null
         }
     }
 
@@ -119,7 +148,7 @@ class DataBackupViewModel @Inject constructor(
 
     private suspend fun say(text: String) = _effects.send(DataBackupEffect.Message(text))
 
-    private fun run(failure: String, block: suspend () -> Unit) {
+    private fun launchTask(failure: String, block: suspend () -> Unit) {
         if (busy.value) return
         viewModelScope.launch {
             busy.value = true
@@ -136,6 +165,19 @@ class DataBackupViewModel @Inject constructor(
     companion object {
         /** File name the picker suggests: `taskmonium-backup-2026-12-01.db`. */
         fun suggestedName(today: LocalDate = LocalDate.now()): String = "taskmonium-backup-$today.db"
+
+        /** The snackbar after an export: size and how many sessions over which days. */
+        internal fun exportMessage(summary: ExportSummary): String {
+            val sessions = if (summary.sessionCount == 1) "1 session" else "${summary.sessionCount} sessions"
+            val first = summary.firstDay
+            val last = summary.lastDay
+            val days = when {
+                first == null || last == null -> ""
+                first == last -> " of $first"
+                else -> " from $first to $last"
+            }
+            return "Export saved (${formatBytes(summary.bytes)}, $sessions$days)"
+        }
 
         /** The snackbar after choosing a folder or turning automatic backup off. */
         internal fun autoBackupMessage(outcome: AutoBackupOutcome): String = when (outcome) {

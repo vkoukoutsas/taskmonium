@@ -17,3 +17,6 @@ data class AppDayUsageRow(
 
 /** Clipped total of a `[from, to)` range; [longestMs] is the longest (clipped) session. */
 data class RangeTotalRow(val foregroundMs: Long, val sessionCount: Int, val longestMs: Long)
+
+/** First and last recorded day (epoch days); both null when there are no sessions. */
+data class DayBoundsRow(val firstDay: Long?, val lastDay: Long?)

@@ -12,6 +12,9 @@ interface UsageRuleDao {
     @Query("SELECT * FROM usage_rules ORDER BY id")
     fun observeAll(): Flow<List<UsageRuleEntity>>
 
+    @Query("SELECT * FROM usage_rules ORDER BY id")
+    suspend fun all(): List<UsageRuleEntity>
+
     @Query("SELECT * FROM usage_rules WHERE id = :id")
     fun observeById(id: Long): Flow<UsageRuleEntity?>
 

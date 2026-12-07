@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "taskmonium-export/v1/rules.schema.json",
+  "title": "Taskmonium export rules.json (goals and limits), format version 1",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["uid", "target", "type", "metric", "amount", "period", "activeDays", "enabled"],
+    "properties": {
+      "uid": { "type": "string" },
+      "target": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "enum": ["APP", "CATEGORY", "TOTAL", "FITNESS", "CUSTOM"] },
+          "packageName": { "type": ["string", "null"], "description": "APP" },
+          "categoryUid": { "type": ["string", "null"], "description": "CATEGORY; null for a draft whose category was deleted" },
+          "label": { "type": ["string", "null"], "description": "Target name when saved; a custom goal's name" },
+          "activity": { "type": ["string", "null"], "description": "FITNESS: WALKING_HIKING | CYCLING; null = any" }
+        }
+      },
+      "type": { "enum": ["LIMIT", "MAX_GOAL", "MIN_GOAL"] },
+      "metric": { "type": "string", "description": "SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM" },
+      "amount": { "type": "integer", "description": "For the whole period, in the metric's unit" },
+      "period": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "type": "string", "description": "DAY | WEEK | MONTH | CUSTOM | ONCE" },
+          "startDay": { "type": ["string", "null"], "format": "date" },
+          "endDay": { "type": ["string", "null"], "format": "date" }
+        }
+      },
+      "activeDays": { "type": "array", "items": { "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] } },
+      "enabled": { "type": "boolean" },
+      "custom": {
+        "type": ["object", "null"],
+        "required": ["kind"],
+        "properties": {
+          "kind": { "enum": ["CHECK", "AMOUNT"] },
+          "unit": { "type": ["string", "null"] },
+          "step": { "type": "integer" }
+        }
+      },
+      "icon": { "type": ["string", "null"] },
+      "reminderMinute": { "type": ["integer", "null"], "minimum": 0, "maximum": 1439 },
+      "archivedAt": { "type": ["string", "null"], "format": "date-time" }
+    }
+  }
+}

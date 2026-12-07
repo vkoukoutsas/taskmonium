@@ -46,7 +46,9 @@ internal class DefaultCategoryRepository @Inject constructor(
     override suspend fun saveCategory(category: Category): Long = if (category.id == 0L) {
         categoryDao.insert(category.copy(sortOrder = categoryDao.maxSortOrder() + 1).toEntity())
     } else {
-        categoryDao.upsert(category.toEntity())
+        // DATA-06: an edit keeps the category's stable uid (a new entity would get a fresh one).
+        val entity = category.toEntity()
+        categoryDao.upsert(categoryDao.uidOf(category.id)?.let { entity.copy(uid = it) } ?: entity)
         category.id
     }
 

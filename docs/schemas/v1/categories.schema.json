@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "taskmonium-export/v1/categories.schema.json",
+  "title": "Taskmonium export categories.json, format version 1",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["uid", "name", "colorArgb"],
+    "properties": {
+      "uid": { "type": "string", "description": "Stable id (UUID), the same across edits and exports" },
+      "name": { "type": "string" },
+      "colorArgb": { "type": "string", "pattern": "^#[0-9A-Fa-f]{8}$" },
+      "iconKey": { "type": ["string", "null"] },
+      "sortOrder": { "type": "integer" }
+    }
+  }
+}

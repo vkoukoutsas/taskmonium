@@ -32,7 +32,7 @@ import javax.inject.Singleton
  * A backup is the database written with `VACUUM INTO`: one consistent SQLite file with every table (history, goals,
  * the goal log, categories, hidden apps, fitness). App settings (theme, week start) live in DataStore and are not part
  * of it. Restoring keeps the current data as a copy on this phone first, then replaces the file; the caller restarts
- * the app so every open query sees the new file. The open export format (M4, EXPORT_FORMAT.md) comes later.
+ * the app so every open query sees the new file. The open export format (EXPORT_FORMAT.md) is ExportRepository.
  */
 interface DatabaseBackupRepository {
     /** Copies kept on this phone (before an upgrade, damaged, before a restore), newest first. */

@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.core.healthconnect)
     implementation(projects.core.database)
     implementation(projects.core.datastore)
+    implementation(projects.core.portability) // DATA-05: the open export format
 
     testImplementation(projects.core.testing)
     testImplementation(libs.turbine)

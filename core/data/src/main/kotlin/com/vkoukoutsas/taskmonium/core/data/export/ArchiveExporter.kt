@@ -1,0 +1,202 @@
+package com.vkoukoutsas.taskmonium.core.data.export
+
+import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
+import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
+import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
+import com.vkoukoutsas.taskmonium.core.model.ExportSummary
+import com.vkoukoutsas.taskmonium.core.portability.AppInfo
+import com.vkoukoutsas.taskmonium.core.portability.ArchiveWriter
+import com.vkoukoutsas.taskmonium.core.portability.Coverage
+import com.vkoukoutsas.taskmonium.core.portability.CustomGoal
+import com.vkoukoutsas.taskmonium.core.portability.DayRange
+import com.vkoukoutsas.taskmonium.core.portability.DeviceEntry
+import com.vkoukoutsas.taskmonium.core.portability.ExportedApp
+import com.vkoukoutsas.taskmonium.core.portability.ExportedCategory
+import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
+import com.vkoukoutsas.taskmonium.core.portability.GoalEntryRow
+import com.vkoukoutsas.taskmonium.core.portability.Manifest
+import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
+import com.vkoukoutsas.taskmonium.core.portability.RuleTarget
+import com.vkoukoutsas.taskmonium.core.portability.SessionRow
+import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
+import com.vkoukoutsas.taskmonium.core.portability.formatArgbColor
+import java.io.OutputStream
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
+
+/** The stored rows an export reads; an interface so the mapping is tested on the JVM without Room. */
+internal interface ExportSource {
+    suspend fun apps(): List<AppEntity>
+    suspend fun categories(): List<CategoryEntity>
+    suspend fun rules(): List<UsageRuleEntity>
+    suspend fun goalEntries(): List<GoalEntryEntity>
+    suspend fun dayBounds(): DayBoundsRow
+    suspend fun sessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
+    suspend fun earliestSessionStart(): Long?
+}
+
+internal class RoomExportSource @Inject constructor(
+    private val appDao: AppDao,
+    private val categoryDao: CategoryDao,
+    private val ruleDao: UsageRuleDao,
+    private val goalEntryDao: GoalEntryDao,
+    private val sessionDao: UsageSessionDao,
+) : ExportSource {
+    override suspend fun apps() = appDao.all()
+    override suspend fun categories() = categoryDao.all()
+    override suspend fun rules() = ruleDao.all()
+    override suspend fun goalEntries() = goalEntryDao.all()
+    override suspend fun dayBounds() = sessionDao.dayBounds()
+    override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = sessionDao.sessionsOfDays(fromDay, toDay)
+    override suspend fun earliestSessionStart() = sessionDao.earliestSessionStart()
+}
+
+/** Who wrote the export: this phone and app. */
+internal data class ExportOrigin(
+    val device: SourceDevice,
+    val app: AppInfo,
+    val exportedAtMs: Long,
+    /** End of the last completed ingestion; with the first session it bounds this phone's coverage. */
+    val lastIngestedAtMs: Long?,
+)
+
+/**
+ * DATA-01 / DATA-05: maps the stored rows to format v1 and streams them through [ArchiveWriter]: metadata first, then
+ * one month of sessions at a time (bounded memory however long the history), the manifest last.
+ *
+ * v1 holds screen time, apps, categories, goals and limits and the custom-goal log. Fitness and health data are not
+ * part of it yet (FIT-16 / HCD-16); the sensitive database never is (H4).
+ */
+internal class ArchiveExporter @Inject constructor(private val source: ExportSource) {
+
+    /**
+     * Writes the archive to [out] (left open) and returns what it holds; [ExportSummary.bytes] is the caller's to fill.
+     * [onProgress] gets (done, total) steps: one per month of sessions plus the metadata.
+     */
+    suspend fun export(
+        out: OutputStream,
+        origin: ExportOrigin,
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): ExportSummary {
+        val deviceId = origin.device.id
+        val categories = source.categories()
+        val uidOf = categories.associate { it.id to it.uid }
+        val bounds = source.dayBounds()
+        val months = months(bounds)
+        val total = months.size + 1
+        val writer = ArchiveWriter(out)
+        writer.writeApps(source.apps().map { it.toExported(uidOf) })
+        writer.writeCategories(categories.map { it.toExported() })
+        writer.writeRules(source.rules().map { it.toExported(uidOf) })
+        onProgress(1, total)
+        months.forEachIndexed { i, month ->
+            val rows = source.sessionsOfDays(month.atDay(1).toEpochDay(), month.atEndOfMonth().toEpochDay())
+                .filter { it.endMillis > it.startMillis } // an empty piece is no session
+                // The identity key is (device, package, start): keep the longest if a start was ever stored twice.
+                .sortedByDescending { it.endMillis }
+                .distinctBy { it.packageName to it.startMillis }
+                .map { it.toRow(deviceId) }
+            if (rows.isNotEmpty()) writer.writeSessions(month, rows)
+            onProgress(i + 2, total)
+        }
+        writer.writeGoalEntries(source.goalEntries().map { it.toRow() })
+        val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
+        val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
+        writer.finish(
+            Manifest(
+                exportedAt = Instant.ofEpochMilli(origin.exportedAtMs).toString(),
+                app = origin.app,
+                sourceDevice = origin.device,
+                devices = listOf(DeviceEntry(deviceId, origin.device.label)),
+                range = if (first != null && last != null) DayRange(first.toString(), last.toString()) else null,
+                coverage = coverage(deviceId, origin.lastIngestedAtMs),
+            ),
+        )
+        return ExportSummary(bytes = 0, sessionCount = writer.sessionRows, firstDay = first, lastDay = last)
+    }
+
+    private fun months(bounds: DayBoundsRow): List<YearMonth> {
+        val first = bounds.firstDay
+        val last = bounds.lastDay
+        if (first == null || last == null) return emptyList()
+        val end = YearMonth.from(LocalDate.ofEpochDay(last))
+        return generateSequence(YearMonth.from(LocalDate.ofEpochDay(first))) { it.plusMonths(1) }
+            .takeWhile { !it.isAfter(end) }
+            .toList()
+    }
+
+    /** From the first stored session to the last completed ingestion: every session this phone recorded. */
+    private suspend fun coverage(deviceId: String, lastIngestedAtMs: Long?): List<Coverage> {
+        val from = source.earliestSessionStart()
+        val to = lastIngestedAtMs
+        if (from == null || to == null || to <= from) return emptyList()
+        return listOf(Coverage(deviceId, Instant.ofEpochMilli(from).toString(), Instant.ofEpochMilli(to).toString()))
+    }
+}
+
+internal fun AppEntity.toExported(uidOf: Map<Long, String>) = ExportedApp(
+    packageName = packageName,
+    label = label,
+    categoryUid = categoryId?.let(uidOf::get),
+    hidden = userExcluded ?: excludedByDefault,
+    hiddenByUser = userExcluded,
+    systemCategory = systemCategory,
+    installed = isInstalled,
+    firstSeen = Instant.ofEpochMilli(firstSeenMillis).toString(),
+)
+
+internal fun CategoryEntity.toExported() = ExportedCategory(
+    uid = uid,
+    name = name,
+    colorArgb = formatArgbColor(colorArgb),
+    iconKey = iconKey,
+    sortOrder = sortOrder,
+)
+
+internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>) = ExportedRule(
+    uid = uid,
+    target = RuleTarget(
+        type = targetType,
+        packageName = targetPackage,
+        categoryUid = targetCategoryId?.let(uidOf::get),
+        label = targetLabel,
+        activity = targetActivity,
+    ),
+    type = type,
+    // A custom goal's amount is in its own unit; the stored metric column keeps its default there.
+    metric = if (targetType == CUSTOM) CUSTOM else metric,
+    amount = minutesPerDay,
+    period = RulePeriod(
+        type = periodType,
+        startDay = periodStart?.let { LocalDate.ofEpochDay(it).toString() },
+        endDay = periodEnd?.let { LocalDate.ofEpochDay(it).toString() },
+    ),
+    activeDays = DayOfWeek.entries.filter { activeDaysMask and (1 shl it.ordinal) != 0 }.map { it.short() },
+    enabled = enabled,
+    custom = customKind?.let { CustomGoal(it, customUnit, customStep) },
+    icon = icon,
+    reminderMinute = reminderMinute,
+    archivedAt = archivedAt?.let { Instant.ofEpochMilli(it).toString() },
+)
+
+internal fun UsageSessionEntity.toRow(deviceId: String) =
+    SessionRow(deviceId, packageName, startMillis, endMillis, LocalDate.ofEpochDay(dayEpoch))
+
+internal fun GoalEntryEntity.toRow() = GoalEntryRow(uid, ruleUid, LocalDate.ofEpochDay(day), loggedAtMs, amount, note)
+
+/** MON, TUE, ... (EXPORT_FORMAT §5). */
+private fun DayOfWeek.short(): String = name.substring(0, DAY_LETTERS)
+
+private const val CUSTOM = "CUSTOM"
+private const val DAY_LETTERS = 3

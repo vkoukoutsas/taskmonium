@@ -86,6 +86,15 @@ class CategoryRepositoryTest {
         assertThat(dao.rows[second]!!.sortOrder).isGreaterThan(dao.rows[first]!!.sortOrder)
     }
 
+    @Test
+    fun `an edit keeps the category's stable uid`() = runTest {
+        val id = repository.saveCategory(Category(0, "A", 1))
+        val uid = dao.rows.getValue(id).uid
+        repository.saveCategory(Category(id, "A renamed", 3))
+        assertThat(dao.rows.getValue(id).uid).isEqualTo(uid)
+        assertThat(dao.rows.getValue(repository.saveCategory(Category(0, "B", 2))).uid).isNotEqualTo(uid)
+    }
+
     private class FakeCategoryDao : CategoryDao {
         val rows = linkedMapOf<Long, CategoryEntity>()
         val assignments = mutableListOf<Pair<Long, List<String>>>()
@@ -94,6 +103,8 @@ class CategoryRepositoryTest {
 
         override fun observeAll(): Flow<List<CategoryEntity>> = changes.map { rows.values.toList() }
         override fun observeById(id: Long): Flow<CategoryEntity?> = changes.map { rows[id] }
+        override suspend fun all(): List<CategoryEntity> = rows.values.toList()
+        override suspend fun uidOf(id: Long): String? = rows[id]?.uid
         override suspend fun count(): Int = rows.size
         override suspend fun maxSortOrder(): Int = rows.values.maxOfOrNull { it.sortOrder } ?: -1
         override suspend fun upsert(category: CategoryEntity): Long {

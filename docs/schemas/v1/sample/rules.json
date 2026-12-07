@@ -1,0 +1,132 @@
+[
+  {
+    "uid": "a1f0c9e2-0000-4000-8000-000000000001",
+    "target": {
+      "type": "APP",
+      "packageName": "com.instagram.android",
+      "categoryUid": null,
+      "label": "Instagram",
+      "activity": null
+    },
+    "type": "LIMIT",
+    "metric": "SCREEN_TIME",
+    "amount": 30,
+    "period": {
+      "type": "DAY",
+      "startDay": null,
+      "endDay": null
+    },
+    "activeDays": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI"
+    ],
+    "enabled": true,
+    "custom": null,
+    "icon": null,
+    "reminderMinute": null,
+    "archivedAt": null
+  },
+  {
+    "uid": "a1f0c9e2-0000-4000-8000-000000000003",
+    "target": {
+      "type": "CATEGORY",
+      "packageName": null,
+      "categoryUid": "c3a1d2e4-0000-4000-8000-000000000002",
+      "label": "Work",
+      "activity": null
+    },
+    "type": "MIN_GOAL",
+    "metric": "SCREEN_TIME",
+    "amount": 600,
+    "period": {
+      "type": "CUSTOM",
+      "startDay": "2026-11-01",
+      "endDay": "2026-11-30"
+    },
+    "activeDays": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT",
+      "SUN"
+    ],
+    "enabled": false,
+    "custom": null,
+    "icon": null,
+    "reminderMinute": null,
+    "archivedAt": "2026-12-01T10:00:00Z"
+  },
+  {
+    "uid": "a1f0c9e2-0000-4000-8000-000000000004",
+    "target": {
+      "type": "FITNESS",
+      "packageName": null,
+      "categoryUid": null,
+      "label": null,
+      "activity": "CYCLING"
+    },
+    "type": "MIN_GOAL",
+    "metric": "ACTIVITY_MINUTES",
+    "amount": 120,
+    "period": {
+      "type": "WEEK",
+      "startDay": null,
+      "endDay": null
+    },
+    "activeDays": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT",
+      "SUN"
+    ],
+    "enabled": true,
+    "custom": null,
+    "icon": null,
+    "reminderMinute": 1080,
+    "archivedAt": null
+  },
+  {
+    "uid": "a1f0c9e2-0000-4000-8000-000000000002",
+    "target": {
+      "type": "CUSTOM",
+      "packageName": null,
+      "categoryUid": null,
+      "label": "Water",
+      "activity": null
+    },
+    "type": "MIN_GOAL",
+    "metric": "CUSTOM",
+    "amount": 8,
+    "period": {
+      "type": "DAY",
+      "startDay": null,
+      "endDay": null
+    },
+    "activeDays": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT",
+      "SUN"
+    ],
+    "enabled": true,
+    "custom": {
+      "kind": "AMOUNT",
+      "unit": "glasses",
+      "step": 1
+    },
+    "icon": "💧",
+    "reminderMinute": null,
+    "archivedAt": null
+  }
+]

@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_4_5
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_5_6
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_6_7
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_7_8
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -50,10 +51,19 @@ class MigrationTest {
                     put("enabled", 1)
                 },
             )
+            db.insert(
+                "categories",
+                SQLiteDatabase.CONFLICT_ABORT,
+                ContentValues().apply {
+                    put("name", "Social")
+                    put("color_argb", 0xFF1E88E5)
+                    put("sort_order", 0)
+                },
+            )
         }
         helper.runMigrationsAndValidate(
             DB,
-            7,
+            8,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -61,7 +71,13 @@ class MigrationTest {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_7_8,
         ).use { db ->
+            db.query("SELECT name, length(uid) FROM categories").use {
+                it.moveToFirst()
+                assertEquals("Social", it.getString(0))
+                assertEquals(36, it.getInt(1)) // v8 (DATA-06): every category has a UUID
+            }
             db.query("SELECT COUNT(*) FROM health_records").use {
                 it.moveToFirst()
                 assertEquals(0, it.getInt(0)) // v7 (HCD-01): new tables start empty

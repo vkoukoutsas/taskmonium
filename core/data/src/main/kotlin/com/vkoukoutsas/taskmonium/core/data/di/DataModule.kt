@@ -3,6 +3,10 @@ package com.vkoukoutsas.taskmonium.core.data.di
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.LocalDiagnosticsRepository
+import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
+import com.vkoukoutsas.taskmonium.core.data.export.ExportSource
+import com.vkoukoutsas.taskmonium.core.data.export.RoomExportSource
+import com.vkoukoutsas.taskmonium.core.data.export.ZipExportRepository
 import com.vkoukoutsas.taskmonium.core.data.fitness.CatalogImporter
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthStore
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthTypeImporter
@@ -62,6 +66,15 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsNotificationLogRepository(impl: DefaultNotificationLogRepository): NotificationLogRepository
+}
+
+/** DATA-01: export in the open format (docs/EXPORT_FORMAT.md). */
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class ExportModule {
+    @Binds abstract fun bindsExportRepository(impl: ZipExportRepository): ExportRepository
+
+    @Binds abstract fun bindsExportSource(impl: RoomExportSource): ExportSource
 }
 
 /**

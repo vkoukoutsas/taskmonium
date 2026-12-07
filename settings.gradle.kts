@@ -30,6 +30,7 @@ include(":app")
 // ---- Core modules (shared, no UI flows of their own) ----
 include(":core:common")
 include(":core:model")
+include(":core:portability") // DATA-05: open export format v1 (zip of JSON + monthly CSV), pure Kotlin
 include(":core:usagestats") // the OS data source: UsageStatsManager events, usage-access check, installed apps
 include(":core:healthconnect") // FIT: read-only Health Connect adapter (steps, walks, hikes, rides)
 include(":core:database")

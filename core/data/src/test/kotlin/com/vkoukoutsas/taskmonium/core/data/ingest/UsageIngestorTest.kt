@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.model.AppDayUsageRow
+import com.vkoukoutsas.taskmonium.core.database.model.DayBoundsRow
 import com.vkoukoutsas.taskmonium.core.database.model.RangeTotalRow
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
@@ -440,6 +441,12 @@ class UsageIngestorTest {
 
         override fun observeFirstDay(): Flow<Long?> = flowOf(rows.minOfOrNull { it.dayEpoch })
 
+        override suspend fun dayBounds() =
+            DayBoundsRow(rows.minOfOrNull { it.dayEpoch }, rows.maxOfOrNull { it.dayEpoch })
+        override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) =
+            rows.filter { it.dayEpoch in fromDay..toDay }.sortedBy { it.startMillis }
+        override suspend fun earliestSessionStart(): Long? = rows.minOfOrNull { it.startMillis }
+
         // Range queries (RANGE-02) aren't used by ingestion.
         override fun observeAppUsageInRange(
             fromMs: Long,
@@ -471,6 +478,7 @@ class UsageIngestorTest {
         override fun observeApp(packageName: String): Flow<AppEntity?> = flowOf(rows[packageName])
         override fun observeAll(): Flow<List<AppEntity>> = flowOf(rows.values.toList())
         override suspend fun knownPackages(): List<String> = rows.keys.toList()
+        override suspend fun all(): List<AppEntity> = rows.values.toList()
         override suspend fun insertIgnore(apps: List<AppEntity>) {
             apps.forEach { rows.putIfAbsent(it.packageName, it) }
         }

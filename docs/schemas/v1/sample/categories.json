@@ -1,0 +1,16 @@
+[
+  {
+    "uid": "c3a1d2e4-0000-4000-8000-000000000001",
+    "name": "Social",
+    "colorArgb": "#FF00696B",
+    "iconKey": "forum",
+    "sortOrder": 0
+  },
+  {
+    "uid": "c3a1d2e4-0000-4000-8000-000000000002",
+    "name": "Work, \"focus\"",
+    "colorArgb": "#FF3F51B5",
+    "iconKey": null,
+    "sortOrder": 1
+  }
+]

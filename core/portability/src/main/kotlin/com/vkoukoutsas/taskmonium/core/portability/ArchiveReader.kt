@@ -1,0 +1,259 @@
+package com.vkoukoutsas.taskmonium.core.portability
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonNull
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeParseException
+import java.util.zip.ZipException
+import java.util.zip.ZipInputStream
+
+/**
+ * Reads and checks an archive (docs/EXPORT_FORMAT.md §6.1) before anything of it is used:
+ *  - bounded: at most [Limits.maxEntries] entries and [Limits.maxTotalBytes] unpacked; names that could escape a
+ *    folder or repeat are refused;
+ *  - the manifest names this format, a version this code knows, and no encryption;
+ *  - every file the manifest lists is present with its SHA-256, size and row count; unlisted files are ignored;
+ *  - rows are consistent: sessions end after they start, sit in their month's file, name a listed device, and are
+ *    unique by (device_id, package_name, start_ms); categories, rules and entries reference what exists.
+ * Unknown JSON fields and CSV columns are ignored (§7). Any failure throws [ExportFormatException].
+ */
+class ArchiveReader(private val limits: Limits = Limits()) {
+
+    data class Limits(val maxEntries: Int = DEFAULT_MAX_ENTRIES, val maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES)
+
+    fun read(input: InputStream): ExportArchive {
+        val entries = unzip(input)
+        val manifest = decode(ExportFormat.MANIFEST, entries[ExportFormat.MANIFEST], Manifest.serializer())
+            ?: fail("No manifest.json: not a Taskmonium export, or an incomplete one")
+        checkHeader(manifest)
+        manifest.files.forEach { (name, entry) -> verify(name, entry, entries[name]) }
+        val listed = entries.filterKeys { it in manifest.files }
+
+        val categories = decode(ExportFormat.CATEGORIES, listed[ExportFormat.CATEGORIES], CATEGORIES).orEmpty()
+        val rules = decode(ExportFormat.RULES, listed[ExportFormat.RULES], RULES).orEmpty()
+        val apps = decode(ExportFormat.APPS, listed[ExportFormat.APPS], APPS).orEmpty()
+        val sessions = listed.keys.mapNotNull { name -> ExportFormat.sessionMonth(name)?.let { name to it } }
+            .sortedBy { it.second }
+            .flatMap { (name, month) -> sessions(name, month, listed.getValue(name), manifest) }
+        val goalEntries = listed[ExportFormat.GOAL_ENTRIES]?.let { goalEntries(it) }.orEmpty()
+
+        val archive = ExportArchive(manifest, apps, categories, rules, sessions, goalEntries)
+        checkReferences(archive)
+        return archive
+    }
+
+    private fun unzip(input: InputStream): Map<String, ByteArray> {
+        val entries = LinkedHashMap<String, ByteArray>()
+        var total = 0L
+        try {
+            ZipInputStream(input).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name
+                    ensure(isSafe(name)) { "Unsafe file name in archive: $name" }
+                    ensure(name !in entries) { "$name appears twice in the archive" }
+                    ensure(entries.size < limits.maxEntries) { "Too many files in archive" }
+                    val bytes = readEntry(zip, limits.maxTotalBytes - total)
+                    total += bytes.size
+                    if (!entry.isDirectory) entries[name] = bytes
+                }
+            }
+        } catch (e: ZipException) {
+            fail("Not a readable zip file", e)
+        }
+        return entries
+    }
+
+    /** The current entry, failing as soon as it passes [budget] bytes (what is left of the total limit). */
+    private fun readEntry(zip: ZipInputStream, budget: Long): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER)
+        var read = 0L
+        while (true) {
+            val n = zip.read(buffer)
+            if (n < 0) break
+            read += n
+            ensure(read <= budget) { "Archive is too large to read" }
+            bytes.write(buffer, 0, n)
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun isSafe(name: String): Boolean = name.isNotEmpty() && !name.startsWith("/") && '\\' !in name &&
+        ':' !in name && name.split('/').none { it == ".." || it == "." }
+
+    private fun checkHeader(manifest: Manifest) {
+        ensure(manifest.format == ExportFormat.NAME) { "Not a Taskmonium export" }
+        ensure(manifest.formatVersion <= ExportFormat.VERSION) {
+            "Made by a newer Taskmonium (format ${manifest.formatVersion}); update the app to read it"
+        }
+        ensure(manifest.formatVersion >= 1) { "Unknown format version ${manifest.formatVersion}" }
+        ensure(manifest.encryption == null || manifest.encryption == JsonNull) {
+            "Encrypted exports can't be read by this version"
+        }
+        val ids = manifest.devices.map { it.id }
+        ensure(ids.size == ids.toSet().size) { "A device is listed twice" }
+        manifest.coverage.forEach {
+            ensure(it.deviceId in ids) { "Coverage for an unlisted device ${it.deviceId}" }
+            ensure(instant(it.from).isBefore(instant(it.to))) { "Empty coverage window" }
+        }
+    }
+
+    private fun verify(name: String, entry: FileEntry, bytes: ByteArray?) {
+        bytes ?: fail("$name is listed but missing")
+        ensure(bytes.size.toLong() == entry.bytes) { "$name has the wrong size" }
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
+        ensure(hash.equals(entry.sha256, ignoreCase = true)) { "$name is damaged (hash)" }
+    }
+
+    private fun <T> decode(name: String, bytes: ByteArray?, serializer: KSerializer<T>): T? {
+        bytes ?: return null
+        return try {
+            ExportFormat.json.decodeFromString(serializer, bytes.decodeToString())
+        } catch (e: SerializationException) {
+            fail("$name is not valid: ${e.message}", e)
+        } catch (e: IllegalArgumentException) {
+            fail("$name is not valid: ${e.message}", e)
+        }
+    }
+
+    private fun sessions(name: String, month: YearMonth, bytes: ByteArray, manifest: Manifest): List<SessionRow> {
+        val devices = manifest.devices.map { it.id }.toSet()
+        val rows = table(name, bytes, ExportFormat.SESSION_COLUMNS, manifest.files.getValue(name).rows) { get ->
+            SessionRow(
+                deviceId = get("device_id"),
+                packageName = get("package_name"),
+                startMs = long(name, get("start_ms")),
+                endMs = long(name, get("end_ms")),
+                day = day(name, get("day")),
+            )
+        }
+        rows.forEach {
+            ensure(it.packageName.isNotEmpty()) { "$name: a session has no package name" }
+            ensure(it.endMs > it.startMs) { "$name: a session ends before it starts" }
+            ensure(YearMonth.from(it.day) == month) { "$name: a session on ${it.day}" }
+            ensure(it.deviceId in devices) { "$name: unlisted device ${it.deviceId}" }
+        }
+        return rows
+    }
+
+    private fun goalEntries(bytes: ByteArray): List<GoalEntryRow> {
+        val name = ExportFormat.GOAL_ENTRIES
+        return table(name, bytes, ExportFormat.GOAL_ENTRY_COLUMNS, null) { get ->
+            GoalEntryRow(
+                uid = get("uid"),
+                ruleUid = get("rule_uid"),
+                day = day(name, get("day")),
+                loggedAtMs = long(name, get("logged_at_ms")),
+                amount = get("amount").toIntOrNull() ?: fail("$name: bad amount"),
+                note = get("note").ifEmpty { null },
+            )
+        }
+    }
+
+    /** Rows by column name: missing required columns fail, extra ones are ignored. */
+    private fun <T> table(
+        name: String,
+        bytes: ByteArray,
+        columns: List<String>,
+        expectedRows: Int?,
+        row: ((String) -> String) -> T,
+    ): List<T> {
+        val records = Csv.parse(bytes.decodeToString())
+        val header = records.firstOrNull() ?: fail("$name has no header row")
+        val index = columns.associateWith { column ->
+            header.indexOf(column).takeIf { it >= 0 } ?: fail("$name has no $column column")
+        }
+        val data = records.drop(1)
+        ensure(expectedRows == null || expectedRows == data.size) { "$name has the wrong rows" }
+        return data.map { record ->
+            ensure(record.size >= header.size) { "$name has a short row" }
+            row { column -> record[index.getValue(column)] }
+        }
+    }
+
+    private fun checkReferences(archive: ExportArchive) {
+        val categoryUids = unique("category", archive.categories.map { it.uid })
+        val ruleUids = unique("rule", archive.rules.map { it.uid })
+        unique("app", archive.apps.map { it.packageName })
+        unique("goal entry", archive.goalEntries.map { it.uid })
+        unique("session", archive.sessions.map { Triple(it.deviceId, it.packageName, it.startMs) })
+        archive.apps.forEach {
+            ensure(it.categoryUid == null || it.categoryUid in categoryUids) {
+                "App ${it.packageName} is in a category that isn't exported"
+            }
+            instant(it.firstSeen)
+        }
+        archive.categories.forEach { parseArgbColor(it.colorArgb) }
+        archive.rules.forEach { rule ->
+            val uid = rule.target.categoryUid
+            ensure(uid == null || uid in categoryUids) { "A rule's category isn't exported" }
+            rule.period.startDay?.let { day(ExportFormat.RULES, it) }
+            rule.period.endDay?.let { day(ExportFormat.RULES, it) }
+            rule.archivedAt?.let { instant(it) }
+        }
+        archive.goalEntries.forEach {
+            ensure(it.ruleUid in ruleUids) { "A goal entry's goal isn't exported" }
+        }
+        archive.manifest.range?.let {
+            ensure(day(ExportFormat.MANIFEST, it.firstDay) <= day(ExportFormat.MANIFEST, it.lastDay)) {
+                "manifest.json: range ends before it starts"
+            }
+        }
+    }
+
+    private companion object {
+        const val BUFFER = 64 * 1024
+        const val DEFAULT_MAX_ENTRIES = 2_000
+        const val DEFAULT_MAX_TOTAL_BYTES = 256L * 1024 * 1024
+        val APPS = ListSerializer(ExportedApp.serializer())
+        val CATEGORIES = ListSerializer(ExportedCategory.serializer())
+        val RULES = ListSerializer(ExportedRule.serializer())
+    }
+}
+
+private fun fail(message: String, cause: Throwable? = null): Nothing = throw ExportFormatException(message, cause)
+
+private inline fun ensure(condition: Boolean, message: () -> String) {
+    if (!condition) fail(message())
+}
+
+private fun <T> unique(what: String, keys: List<T>): Set<T> {
+    val set = HashSet<T>(keys.size * 2)
+    keys.forEach { ensure(set.add(it)) { "Duplicate $what: $it" } }
+    return set
+}
+
+private fun long(name: String, value: String): Long = value.toLongOrNull() ?: fail("$name: \"$value\" is not a number")
+
+private fun day(name: String, value: String): LocalDate = try {
+    LocalDate.parse(value)
+} catch (e: DateTimeParseException) {
+    fail("$name: \"$value\" is not a day", e)
+}
+
+private fun instant(value: String): Instant = try {
+    Instant.parse(value)
+} catch (e: DateTimeParseException) {
+    fail("\"$value\" is not a time", e)
+}
+
+/** `#AARRGGBB` → ARGB as an unsigned 32-bit value. */
+fun parseArgbColor(text: String): Long {
+    ensure(text.length == COLOR_LENGTH && text[0] == '#') { "\"$text\" is not #AARRGGBB" }
+    return text.substring(1).toLongOrNull(HEX) ?: fail("\"$text\" is not #AARRGGBB")
+}
+
+/** ARGB (the low 32 bits) → `#AARRGGBB`. */
+fun formatArgbColor(argb: Long): String = "#%08X".format(java.util.Locale.ROOT, argb and ARGB_MASK)
+
+private const val COLOR_LENGTH = 9
+private const val HEX = 16
+private const val ARGB_MASK = 0xFFFFFFFFL
