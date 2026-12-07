@@ -4,6 +4,7 @@
 plugins {
     alias(libs.plugins.taskmonium.android.library)
     alias(libs.plugins.taskmonium.hilt)
+    alias(libs.plugins.kover)
 }
 
 android {
@@ -21,4 +22,27 @@ dependencies {
 
     testImplementation(projects.core.testing)
     testImplementation(libs.turbine)
+}
+
+// INFRA-08: coverage gate at the measured baseline (docs/TESTING.md). Raise it as tests grow; never lower it.
+kover {
+    reports {
+        filters {
+            excludes {
+                classes(
+                    "*_Factory",
+                    "*_Factory\$*",
+                    "*_MembersInjector",
+                    "*_Impl",
+                    "*_Impl\$*",
+                    "hilt_aggregated_deps.*",
+                )
+                annotatedBy("dagger.Module")
+            }
+        }
+        verify {
+            // lines; 57.8 % on 2026-12-07
+            rule { minBound(55) }
+        }
+    }
 }

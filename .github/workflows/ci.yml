@@ -45,9 +45,15 @@ jobs:
       - name: Unit tests (JVM)
         run: ./gradlew testDebugUnitTest :core:model:test
 
-      # TODO(INFRA-08): enable kover plugin, then:
-      # - name: Coverage report + gate
-      #   run: ./gradlew koverXmlReport koverVerify
+      # INFRA-08: line coverage of core:model, core:data and core:domain must stay at the baseline (docs/TESTING.md).
+      - name: Coverage report + gate
+        run: ./gradlew :core:model:koverXmlReport :core:model:koverVerify :core:data:koverXmlReportDebug :core:data:koverVerifyDebug :core:domain:koverXmlReportDebug :core:domain:koverVerifyDebug
+
+      - name: Skipped tests
+        if: always()
+        run: |
+          skipped=$(grep -rho 'skipped="[0-9]*"' --include='TEST-*.xml' . | grep -o '[0-9]*' | paste -sd+ - | bc)
+          echo "### Skipped JVM tests: ${skipped:-0}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug

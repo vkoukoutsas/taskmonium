@@ -46,8 +46,19 @@
 ./gradlew :core:data:testDebugUnitTest --tests "*Sessionizer*"
 ./gradlew pixel9Api37DebugAndroidTest                         # managed Pixel 9 emulator
 ./gradlew connectedDebugAndroidTest                           # connected phone / running emulator
+./gradlew :core:domain:koverHtmlReportDebug :core:domain:koverVerifyDebug  # coverage report and gate (INFRA-08)
 ```
-Reports: `<module>/build/reports/tests/` (HTML). CI uploads them as artifacts.
+Reports: `<module>/build/reports/tests/` (HTML), coverage in `<module>/build/reports/kover/`. CI uploads them as
+artifacts and writes the number of skipped JVM tests to the run summary.
+
+### Coverage gate (INFRA-08)
+
+Kover runs on the JVM tests of `core:model`, `core:data` (ingestion, repositories, import/export) and `core:domain`
+(use cases). Hilt factories, `@Module` classes and Room `_Impl` classes are left out. Baseline on 2026-12-07, line
+coverage: `core:model` 52.4 %, `core:data` 57.8 %, `core:domain` 87.6 %. The gate (`koverVerify`) sits just under
+it: 50 / 55 / 85 %. Raise a gate when coverage grows; never lower one. The backlog's 80 % target applies to
+`core:data` once fixtures cover the DAO-backed repositories; `core:model` is mostly exercised from `core:domain`
+tests, which a per-module report does not count.
 
 ## Recorded baseline
 
