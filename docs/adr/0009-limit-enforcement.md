@@ -1,7 +1,7 @@
 # ADR-0009: How goals & limits react (notify first, enforce later)
 
-- **Status:** proposed (accept when M3 starts)
-- **Date:** 2026-11-30
+- **Status:** accepted for steps 1–3; step 4 deferred (2026-12-07)
+- **Date:** 2026-11-30, updated 2026-12-07
 
 ## Context
 The user wants daily limits ("don't exceed") and goals. Android offers third-party apps **no limit callback**:
@@ -20,6 +20,19 @@ Escalate in steps and only go further if the previous step proves insufficient i
 
 Not planned: **AccessibilityService** (policy and privacy cost) and **device-owner suspension** (requires
 provisioning a factory-reset phone).
+
+## Decision on step 4 (2026-12-07)
+Steps 1–3 are built (GOAL-04/05, GOAL-06, GOAL-06b). Step 4 is **not built yet**, as this ADR asked: 1–3 have not been
+lived with, and GOAL-06b's lag has not been measured on the phone (installs are on hold until TRK-09). Step 4 is
+built only when all of these hold:
+
+- After two weeks with 1–3 on the Pixel, the owner finds the notifications too easy to ignore.
+- GOAL-06b's "over the limit" notification arrives within about 2 minutes of the limit (if not, fix that first).
+- The Play declarations for `FOREGROUND_SERVICE_SPECIAL_USE` and `SYSTEM_ALERT_WINDOW` are written
+  ([PLAY_DECLARATIONS.md](../PLAY_DECLARATIONS.md)), since both are reviewed.
+
+The shape stays as above: opt-in per limit, the service only runs while a limited app is in front, the overlay offers
+"Close app" and "5 more minutes" (once per limit per day), and nothing is blocked outright.
 
 ## Consequences
 + Each step adds one permission, with a clear reason. + Steps 1–3 are cheap on battery.
