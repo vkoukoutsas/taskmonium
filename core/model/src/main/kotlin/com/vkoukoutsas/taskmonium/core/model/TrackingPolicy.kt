@@ -12,7 +12,15 @@ enum class TrackingMode {
     TRACKED,
 }
 
-data class TrackingPolicy(val packageName: String, val mode: TrackingMode, val effectiveMs: Long) {
+data class TrackingPolicy(
+    val packageName: String,
+    val mode: TrackingMode,
+    val effectiveMs: Long,
+    /** The label the phone has for it now; null when it is not installed (screens show the package). */
+    val label: String? = null,
+) {
+    val displayName: String get() = label ?: packageName
+
     /** Listed under Settings › Not tracked apps. */
     val isNotTracked: Boolean get() = mode != TrackingMode.TRACKED
 }

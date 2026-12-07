@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.TrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
@@ -17,15 +18,19 @@ import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingMode
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -43,6 +48,7 @@ class AppDetailViewModel @Inject constructor(
     private val observeRuleProgress: ObserveRuleProgressUseCase,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
+    private val trackingPolicies: TrackingPolicyRepository,
 ) : ViewModel() {
 
     // Type-safe navigation stores AppDetailRoute's properties in SavedStateHandle under their names.
@@ -90,6 +96,14 @@ class AppDetailViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppDetailUiState.Loading)
 
+    /** DNT-03: this app's tracking policy; null when it never had one. */
+    val trackingMode: StateFlow<TrackingMode?> = trackingPolicies.observePolicies()
+        .map { list -> list.firstOrNull { it.packageName == packageName }?.mode }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val stopState = MutableStateFlow(StopTrackingState.IDLE)
+    val stopTracking: StateFlow<StopTrackingState> = stopState.asStateFlow()
+
     fun onEvent(event: AppDetailEvent) {
         val shown = uiState.value as? AppDetailUiState.Success
         when (event) {
@@ -123,6 +137,10 @@ class AppDetailViewModel @Inject constructor(
                 if (PeriodNavigation.isSelectable(event.period, timeSource.today(), firstDay)) show(event.period)
             }
 
+            is AppDetailEvent.StopTracking -> stop(event.keepTotals)
+
+            AppDetailEvent.TrackAgain -> viewModelScope.launch { trackingPolicies.trackAgain(packageName) }
+
             AppDetailEvent.Resumed -> {
                 ticks.tryEmit(Unit)
                 // Pull new events too: Today, below in the back stack, doesn't resume while this screen is shown.
@@ -131,6 +149,29 @@ class AppDetailViewModel @Inject constructor(
                 viewModelScope.launch { usageRepository.refresh() }
             }
         }
+    }
+
+    /** One transaction: on failure nothing was changed and the screen says so. */
+    private fun stop(keepTotals: Boolean) {
+        if (stopState.value == StopTrackingState.WORKING) return
+        stopState.value = StopTrackingState.WORKING
+        viewModelScope.launch {
+            val result = runCatching {
+                if (keepTotals) {
+                    trackingPolicies.keepDailyTotals(
+                        packageName,
+                    )
+                } else {
+                    trackingPolicies.eraseAndExclude(packageName)
+                }
+            }
+            stopState.value = if (result.isSuccess) StopTrackingState.DONE else StopTrackingState.FAILED
+        }
+    }
+
+    /** The failure was shown. */
+    fun onStopFailureShown() {
+        if (stopState.value == StopTrackingState.FAILED) stopState.value = StopTrackingState.IDLE
     }
 
     private fun show(period: UsagePeriod) = save(PeriodSelection.of(period, timeSource.today()))

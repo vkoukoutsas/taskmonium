@@ -63,6 +63,7 @@ internal data class SettingsNavigation(
     val onDataBackupClick: () -> Unit = {},
     val onDiagnosticsClick: () -> Unit = {},
     val onBack: () -> Unit = {},
+    val onNotTrackedAppsClick: () -> Unit = {},
 )
 
 /** The Settings tab ([page] null) or one of its subpages; all share one [SettingsViewModel] state. */

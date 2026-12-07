@@ -62,8 +62,17 @@ sealed interface AppDetailEvent {
     data object GoToNow : AppDetailEvent
     data class SelectPeriod(val period: UsagePeriod) : AppDetailEvent
 
+    /** DNT-03: stop detailed tracking; [keepTotals] keeps foreground time per day (the default), else erase all. */
+    data class StopTracking(val keepTotals: Boolean) : AppDetailEvent
+
+    /** DNT-07: store detail again from now on. */
+    data object TrackAgain : AppDetailEvent
+
     /** Screen became visible: re-read the clock (rolling windows, "today") and pull fresh events (RANGE-13). */
     data object Resumed : AppDetailEvent
 }
+
+/** DNT-03: the conversion's progress; DONE leaves the screen, FAILED says nothing was changed. */
+enum class StopTrackingState { IDLE, WORKING, DONE, FAILED }
 
 private val OPEN_CAP = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING)

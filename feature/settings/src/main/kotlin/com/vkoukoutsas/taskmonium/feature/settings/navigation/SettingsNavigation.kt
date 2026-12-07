@@ -8,6 +8,7 @@ import androidx.navigation.toRoute
 import com.vkoukoutsas.taskmonium.feature.settings.DataBackupScreen
 import com.vkoukoutsas.taskmonium.feature.settings.DiagnosticsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.HiddenAppsScreen
+import com.vkoukoutsas.taskmonium.feature.settings.NotTrackedAppsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsNavigation
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsPage
 import com.vkoukoutsas.taskmonium.feature.settings.SettingsScreen
@@ -19,6 +20,10 @@ data object SettingsRoute
 /** SET-04: not a tab, so the navigation bar is hidden there. */
 @Serializable
 data object HiddenAppsRoute
+
+/** DNT-06: apps whose detail is not tracked. */
+@Serializable
+data object NotTrackedAppsRoute
 
 /** D-2: backup, restore and the copies kept on this phone. */
 @Serializable
@@ -36,6 +41,8 @@ fun NavController.navigateToSettings(navOptions: NavOptions? = null) = navigate(
 
 fun NavController.navigateToHiddenApps() = navigate(HiddenAppsRoute)
 
+fun NavController.navigateToNotTrackedApps() = navigate(NotTrackedAppsRoute)
+
 fun NavController.navigateToDataBackup() = navigate(DataBackupRoute)
 
 fun NavController.navigateToDiagnostics() = navigate(DiagnosticsRoute)
@@ -52,6 +59,7 @@ fun NavGraphBuilder.settingsScreen(
     onDiagnosticsClick: () -> Unit = {},
     onPageClick: (SettingsPage) -> Unit = {},
     onBack: () -> Unit = {},
+    onNotTrackedAppsClick: () -> Unit = {},
 ) {
     val navigation = SettingsNavigation(
         onPageClick = onPageClick,
@@ -59,6 +67,7 @@ fun NavGraphBuilder.settingsScreen(
         onDataBackupClick = onDataBackupClick,
         onDiagnosticsClick = onDiagnosticsClick,
         onBack = onBack,
+        onNotTrackedAppsClick = onNotTrackedAppsClick,
     )
     composable<SettingsRoute> { SettingsScreen(navigation) }
     composable<SettingsPageRoute> { entry ->
@@ -69,6 +78,10 @@ fun NavGraphBuilder.settingsScreen(
 
 fun NavGraphBuilder.hiddenAppsScreen(onBack: () -> Unit) {
     composable<HiddenAppsRoute> { HiddenAppsScreen(onBack = onBack) }
+}
+
+fun NavGraphBuilder.notTrackedAppsScreen(onBack: () -> Unit) {
+    composable<NotTrackedAppsRoute> { NotTrackedAppsScreen(onBack = onBack) }
 }
 
 fun NavGraphBuilder.dataBackupScreen(onBack: () -> Unit) {

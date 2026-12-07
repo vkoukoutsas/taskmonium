@@ -78,6 +78,8 @@ private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent
         },
         actions.navigation.onHiddenAppsClick,
     )
+    // DNT-06: unlike hidden apps, these have no detail left.
+    NavigationRow("Not tracked apps", "Apps whose sessions are not stored", actions.navigation.onNotTrackedAppsClick)
     // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
     ListItem(
         content = { Text("Weeks") },

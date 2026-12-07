@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import com.vkoukoutsas.taskmonium.core.model.BucketTotal
 import com.vkoukoutsas.taskmonium.core.model.PeriodStats
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
+import com.vkoukoutsas.taskmonium.core.model.TrackingMode
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
@@ -87,7 +89,22 @@ internal fun AppDetailScreen(
     viewModel: AppDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val trackingMode by viewModel.trackingMode.collectAsStateWithLifecycle()
+    val stopTracking by viewModel.stopTracking.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    // DNT-03: once converted there is no detail left to show here.
+    LaunchedEffect(stopTracking) {
+        when (stopTracking) {
+            StopTrackingState.DONE -> onBack()
+
+            StopTrackingState.FAILED -> {
+                snackbarHostState.showSnackbar("Couldn't stop tracking. Nothing was changed.")
+                viewModel.onStopFailureShown()
+            }
+
+            else -> Unit
+        }
+    }
     EditorMessageEffect(editorMessages, snackbarHostState)
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(AppDetailEvent.Resumed)
@@ -100,6 +117,7 @@ internal fun AppDetailScreen(
         onAddRule = onAddRule,
         onEditRule = onEditRule,
         snackbarHostState = snackbarHostState,
+        trackingMode = trackingMode,
     )
 }
 
@@ -113,7 +131,9 @@ internal fun AppDetailContent(
     onAddRule: (String) -> Unit = {},
     onEditRule: (Long) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    trackingMode: TrackingMode? = null,
 ) {
+    var showStop by rememberSaveable { mutableStateOf(false) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
     val scope = rememberCoroutineScope()
@@ -152,6 +172,10 @@ internal fun AppDetailContent(
                             hidden = success.app.isExcluded,
                             onChangeCategory = { categoryDialog = CategoryDialog.PICK },
                             onSetHidden = setHidden,
+                            notTracked =
+                            trackingMode == TrackingMode.DAILY_TOTALS || trackingMode == TrackingMode.EXCLUDE,
+                            onStopTracking = { showStop = true },
+                            onTrackAgain = { onEvent(AppDetailEvent.TrackAgain) },
                         )
                     }
                 },
@@ -176,6 +200,16 @@ internal fun AppDetailContent(
                     modifier = Modifier.padding(padding),
                 )
                 CategoryDialogs(uiState, categoryDialog, onEvent, onChange = { categoryDialog = it })
+                if (showStop) {
+                    StopTrackingDialog(
+                        appLabel = uiState.app.label,
+                        onConfirm = {
+                            showStop = false
+                            onEvent(AppDetailEvent.StopTracking(keepTotals = it))
+                        },
+                        onDismiss = { showStop = false },
+                    )
+                }
                 if (showPicker) {
                     PeriodPickerDialog(
                         period = uiState.period,
@@ -197,7 +231,15 @@ private enum class CategoryDialog { NONE, PICK, CREATE }
 
 /** UX-06: the settings of this app sit in the overflow, so the screen itself shows data. */
 @Composable
-private fun AppMenu(hidden: Boolean, onChangeCategory: () -> Unit, onSetHidden: (Boolean) -> Unit) {
+@Suppress("LongParameterList") // one callback per menu item
+private fun AppMenu(
+    hidden: Boolean,
+    onChangeCategory: () -> Unit,
+    onSetHidden: (Boolean) -> Unit,
+    notTracked: Boolean = false,
+    onStopTracking: () -> Unit = {},
+    onTrackAgain: () -> Unit = {},
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
@@ -214,6 +256,14 @@ private fun AppMenu(hidden: Boolean, onChangeCategory: () -> Unit, onSetHidden: 
                 onClick = {
                     open = false
                     onSetHidden(!hidden)
+                },
+            )
+            // DNT-03 / DNT-07: unlike Hide, this deletes stored detail (a confirmation dialog follows).
+            DropdownMenuItem(
+                text = { Text(if (notTracked) "Track again" else "Stop tracking…") },
+                onClick = {
+                    open = false
+                    if (notTracked) onTrackAgain() else onStopTracking()
                 },
             )
         }

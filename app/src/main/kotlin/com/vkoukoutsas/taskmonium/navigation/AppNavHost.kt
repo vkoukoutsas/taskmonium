@@ -33,7 +33,9 @@ import com.vkoukoutsas.taskmonium.feature.settings.navigation.hiddenAppsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDataBackup
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToDiagnostics
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToHiddenApps
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToNotTrackedApps
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.navigateToSettingsPage
+import com.vkoukoutsas.taskmonium.feature.settings.navigation.notTrackedAppsScreen
 import com.vkoukoutsas.taskmonium.feature.settings.navigation.settingsScreen
 import com.vkoukoutsas.taskmonium.feature.today.navigation.TodayRoute
 import com.vkoukoutsas.taskmonium.feature.today.navigation.navigateToToday
@@ -138,8 +140,10 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
             onDiagnosticsClick = navController::navigateToDiagnostics,
             onPageClick = navController::navigateToSettingsPage,
             onBack = { navController.popBackStack() },
+            onNotTrackedAppsClick = navController::navigateToNotTrackedApps,
         )
         hiddenAppsScreen(onBack = navController::popBackStack)
+        notTrackedAppsScreen(onBack = navController::popBackStack)
         dataBackupScreen(onBack = navController::popBackStack)
         diagnosticsScreen(onBack = navController::popBackStack)
     }

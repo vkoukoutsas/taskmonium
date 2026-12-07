@@ -7,6 +7,9 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Stop tracking an app:** from an app's ⋮ menu, choose to keep only its time per day or to erase it and store
+  nothing more. Sessions, opens, its category and its own goals are deleted. Settings › Not tracked apps lists these
+  apps, with Track again (from now on) and Erase (DNT-03, DNT-06).
 - **Backups keep your progress:** exports now include each goal's day-by-day results, your achievements and your
   goal groups, and importing brings them back without celebrating them again or duplicating ones you already have
   (ACH-06).

@@ -15,6 +15,7 @@ import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackingMode
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
@@ -25,6 +26,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -45,6 +47,7 @@ class AppDetailViewModelTest {
     private val categories = TestCategoryRepository(onDelete = apps::clearCategory)
     private val rules = TestUsageRuleRepository()
     private val pkg = "com.example.chat"
+    private val policies = TestTrackingPolicyRepository()
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
         override fun nowMillis() = now
@@ -68,6 +71,7 @@ class AppDetailViewModelTest {
         ),
         ObserveClockUseCase(usage, time),
         time,
+        policies,
     )
 
     private fun at(day: LocalDate, hour: Int, minute: Int = 0) =
@@ -175,6 +179,30 @@ class AppDetailViewModelTest {
             // process death: same saved selection
             assertThat((awaitItem() as AppDetailUiState.Success).period).isEqualTo(week48)
         }
+    }
+
+    @Test
+    fun `DNT-03 stopping tracking converts the app and then leaves, track again resumes`() = runTest {
+        val vm = viewModel()
+        vm.trackingMode.test {
+            assertThat(awaitItem()).isNull()
+            vm.onEvent(AppDetailEvent.StopTracking(keepTotals = true))
+            assertThat(awaitItem()).isEqualTo(TrackingMode.DAILY_TOTALS)
+            assertThat(vm.stopTracking.value).isEqualTo(StopTrackingState.DONE)
+            vm.onEvent(AppDetailEvent.TrackAgain)
+            assertThat(awaitItem()).isEqualTo(TrackingMode.TRACKED)
+        }
+    }
+
+    @Test
+    fun `DNT-03 a failed conversion changes nothing and says so once`() = runTest {
+        policies.failure = IllegalStateException("disk full")
+        val vm = viewModel()
+        vm.onEvent(AppDetailEvent.StopTracking(keepTotals = false))
+        assertThat(vm.stopTracking.value).isEqualTo(StopTrackingState.FAILED)
+        assertThat(policies.policies.value).isEmpty()
+        vm.onStopFailureShown()
+        assertThat(vm.stopTracking.value).isEqualTo(StopTrackingState.IDLE)
     }
 
     @Test

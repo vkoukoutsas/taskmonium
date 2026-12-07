@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class TestTrackingPolicyRepository(var now: Long = 0) : TrackingPolicyRepository {
     val policies = MutableStateFlow<List<TrackingPolicy>>(emptyList())
 
+    /** Thrown by the next change instead of applying it (a rolled-back transaction). */
+    var failure: Throwable? = null
+
     override fun observePolicies(): Flow<List<TrackingPolicy>> = policies
 
     override suspend fun keepDailyTotals(packageName: String) = set(packageName, TrackingMode.DAILY_TOTALS)
@@ -21,6 +24,7 @@ class TestTrackingPolicyRepository(var now: Long = 0) : TrackingPolicyRepository
     }
 
     private fun set(packageName: String, mode: TrackingMode) {
+        failure?.let { throw it }
         policies.value =
             (policies.value.filterNot { it.packageName == packageName } + TrackingPolicy(packageName, mode, now))
                 .sortedBy { it.packageName }

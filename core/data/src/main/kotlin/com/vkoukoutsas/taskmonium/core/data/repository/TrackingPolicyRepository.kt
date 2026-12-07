@@ -5,6 +5,7 @@ import com.vkoukoutsas.taskmonium.core.data.ingest.UsageIngestor
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.model.TrackingMode
 import com.vkoukoutsas.taskmonium.core.model.TrackingPolicy
+import com.vkoukoutsas.taskmonium.core.usagestats.InstalledAppsDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -30,12 +31,16 @@ internal class DefaultTrackingPolicyRepository @Inject constructor(
     private val dao: PrivacyDao,
     private val ingestor: UsageIngestor,
     private val timeSource: TimeSource,
+    private val installedApps: InstalledAppsDataSource,
 ) : TrackingPolicyRepository {
     override fun observePolicies(): Flow<List<TrackingPolicy>> = dao.observePolicies().map { rows ->
         rows.mapNotNull { row ->
             TrackingMode.entries.firstOrNull {
                 it.name == row.mode
-            }?.let { TrackingPolicy(row.packageName, it, row.effectiveMs) }
+            }?.let { mode ->
+                // DNT-06: no label is stored; read it live (null for an app that is not installed).
+                TrackingPolicy(row.packageName, mode, row.effectiveMs, installedApps.appInfo(row.packageName)?.label)
+            }
         }
     }
 
