@@ -10,9 +10,11 @@ import com.vkoukoutsas.taskmonium.core.model.Milestones
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAchievementRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
@@ -41,6 +43,7 @@ class EarnAchievementsTest {
         type: String = "MIN_GOAL",
         metric: String = "CUSTOM_COUNT",
         target: String = "custom:CHECK:",
+        period: String = "DAY",
         window: DateWindow = DateWindow(day, day),
         source: ResultSource = ResultSource.FINAL,
     ) = RuleResult(
@@ -50,7 +53,7 @@ class EarnAchievementsTest {
         status = status,
         amount = 1,
         target = 1,
-        definition = """{"type":"$type","metric":"$metric","amount":1,"period":"DAY","target":"$target"}""",
+        definition = """{"type":"$type","metric":"$metric","amount":1,"period":"$period","target":"$target"}""",
         source = source,
         computedAtMs = 0,
     )
@@ -119,9 +122,15 @@ class EarnAchievementsTest {
     fun `perfect weeks and months come from weekly and monthly goals, runs from days in a row`() {
         val weeks = (0 until 5).map { i ->
             val start = LocalDate.of(2026, 11, 2).plusWeeks(i.toLong()) // Mondays
-            result("walk", start, ResultStatus.MET, window = DateWindow(start, start.plusDays(6)))
+            result("walk", start, ResultStatus.MET, period = "WEEK", window = DateWindow(start, start.plusDays(6)))
         }
-        val month = result("read", dec1, ResultStatus.MET, window = DateWindow(dec1, LocalDate.of(2026, 12, 31)))
+        val month = result(
+            "read",
+            dec1,
+            ResultStatus.MET,
+            period = "MONTH",
+            window = DateWindow(dec1, LocalDate.of(2026, 12, 31)),
+        )
         val days = (0 until 8).map { result("walk", dec1.plusDays(it.toLong()), ResultStatus.MET) }
 
         val earned = EarnAchievementsUseCase.perfectPeriods(weeks + month + days, context)
@@ -213,5 +222,91 @@ class EarnAchievementsTest {
         finalize()
         assertThat(achievements.all().size).isEqualTo(first.size) // 8 completions reach no new milestone
         assertThat(achievements.uncelebrated()).hasSize(first.size)
+    }
+
+    @Test
+    fun `names resolve app labels and exclude archived goals from progress`() = runTest {
+        val rules = TestUsageRuleRepository()
+        val apps = TestAppRepository()
+        apps.setApps(listOf(TrackedApp("com.duolingo", "Duolingo")))
+        rules.saveRule(UsageRule(0, RuleTarget.App("com.duolingo"), RuleType.MIN_GOAL, 15, uid = "duo"))
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Custom(),
+                RuleType.MIN_GOAL,
+                1,
+                uid = "archived",
+                targetLabel = "Old",
+                archivedAt = 10L,
+            ),
+        )
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Combined(listOf("duo", "steps")),
+                RuleType.MIN_GOAL,
+                UsageRule.COMBINED_AMOUNT,
+                uid = "combo",
+            ),
+        )
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Fitness(RuleMetric.STEPS),
+                RuleType.MIN_GOAL,
+                5000,
+                uid = "steps",
+                partOnly = true,
+            ),
+        )
+
+        val earn = EarnAchievementsUseCase(
+            TestRuleResultRepository(),
+            rules,
+            apps,
+            TestCategoryRepository(),
+            TestGoalGroupRepository(),
+            TestAchievementRepository(),
+            object : TimeSource {
+                override fun nowMillis() = 0L
+                override fun zone() = ZoneId.of("UTC")
+            },
+        )
+        val milestones = earn.progress()
+        assertThat(milestones.map { it.ruleUid to it.name }).containsExactly(
+            "combo" to "Duolingo or Steps",
+            "duo" to "Duolingo",
+        )
+    }
+
+    @Test
+    fun `1-day and 7-day custom or once goals are not misclassified as perfect days or weeks`() {
+        val custom1d = result("c1", dec1, ResultStatus.MET, period = "CUSTOM", window = DateWindow(dec1, dec1))
+        val once1d = result("o1", dec1, ResultStatus.MET, period = "ONCE", window = DateWindow(dec1, dec1))
+        val custom7d = result(
+            "c7",
+            dec1,
+            ResultStatus.MET,
+            period = "CUSTOM",
+            window = DateWindow(dec1, dec1.plusDays(6)),
+        )
+        val missedCustom1d = result(
+            "c2",
+            dec1.plusDays(1),
+            ResultStatus.NOT_MET,
+            period = "CUSTOM",
+            window = DateWindow(dec1.plusDays(1), dec1.plusDays(1)),
+        )
+        val daily = result("walk", dec1.plusDays(1), ResultStatus.MET, period = "DAY")
+
+        val earned = EarnAchievementsUseCase.perfectPeriods(
+            listOf(custom1d, once1d, custom7d, missedCustom1d, daily),
+            context,
+        )
+        // Dec 1 has only custom/once -> no PERFECT_DAYS or PERFECT_WEEKS; Dec 2 has daily MET -> 1 PERFECT_DAYS.
+        assertThat(earned.filter { it.kind == AchievementKind.PERFECT_WEEKS }).isEmpty()
+        val days = earned.filter { it.scope == AchievementScope.TOTAL && it.kind == AchievementKind.PERFECT_DAYS }
+        assertThat(days.map { it.earnedDay }).containsExactly(dec1.plusDays(1))
     }
 }

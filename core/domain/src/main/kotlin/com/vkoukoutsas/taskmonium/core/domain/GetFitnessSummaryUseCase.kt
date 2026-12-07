@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -62,7 +61,7 @@ data class FitnessPeriodSummary(
 class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository: FitnessRepository) {
     operator fun invoke(period: UsagePeriod, clock: ClockSnapshot): Flow<FitnessPeriodSummary> {
         val range = period.range(clock.nowMillis, clock.zone)
-        val previousRange = previousRange(period, clock)
+        val previousRange = previousRange(period, range, clock)
         return combine(
             fitnessRepository.observeHours(FitnessMetric.STEPS, range),
             fitnessRepository.observeSessions(range),
@@ -75,10 +74,6 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
     }
 
     companion object {
-        /** The 7 days before the last 7 days: 13 to 7 days ago. */
-        private const val PREVIOUS_7D_FIRST = 13L
-        private const val PREVIOUS_7D_LAST = 7L
-
         @Suppress("LongParameterList") // the inputs of one summary, kept pure for tests
         fun summarize(
             period: UsagePeriod,
@@ -109,7 +104,7 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
                 range = range,
                 buckets = buckets,
                 steps = steps,
-                stepsDailyAverage = if (days > 0) (steps ?: 0) / days else null,
+                stepsDailyAverage = steps?.takeIf { days > 0 }?.div(days),
                 averageDays = days,
                 previousStepsDailyAverage = previousAverage(previousHours, previousRange, firstDataDay),
                 groups = ActivityGroup.entries.associateWith { group ->
@@ -143,29 +138,20 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
         private fun previousAverage(hours: List<FitnessHour>?, range: TimeRange?, firstDataDay: LocalDate?): Long? {
             val first = if (range != null && firstDataDay != null) maxOf(range.firstDay, firstDataDay) else null
             val days = if (range != null && first != null) ChronoUnit.DAYS.between(first, range.lastDay) + 1 else 0
-            return if (hours.isNullOrEmpty() || days <= 0) null else hours.sumOf { it.value }.toLong() / days
+            return if (hours.isNullOrEmpty() || range == null || range.durationMillis <= 0 || days <= 0) {
+                null
+            } else {
+                hours.sumOf { it.value }.toLong() / days
+            }
         }
 
-        /** The equivalent previous window for comparison: previous week, month, year, or the 7 days before. */
-        private fun previousRange(period: UsagePeriod, clock: ClockSnapshot): TimeRange? = when {
-            period is UsagePeriod.Last7Days -> {
-                val today = clock.today
-                range(today.minusDays(PREVIOUS_7D_FIRST), today.minusDays(PREVIOUS_7D_LAST), clock.zone)
-            }
-
-            period is UsagePeriod.CalendarPeriod && period.kind != PeriodKind.DAY -> {
-                val previous = period.previous()
-                range(previous.firstDay, previous.lastDay, clock.zone)
-            }
+        /** The equivalent previous window for comparison, clipped to elapsed time when [current] is partial. */
+        internal fun previousRange(period: UsagePeriod, current: TimeRange, clock: ClockSnapshot): TimeRange? = when {
+            period is UsagePeriod.Last7Days ||
+                (period is UsagePeriod.CalendarPeriod && period.kind != PeriodKind.DAY) ->
+                GetPeriodUsageUseCase.previousComparableRange(period, current, clock.nowMillis, clock.zone)
 
             else -> null
         }
-
-        private fun range(first: LocalDate, last: LocalDate, zone: ZoneId) = TimeRange(
-            first.atStartOfDay(zone).toInstant().toEpochMilli(),
-            last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
-            first,
-            last,
-        )
     }
 }

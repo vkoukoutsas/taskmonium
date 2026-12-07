@@ -36,8 +36,8 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     suspend fun due(): List<RuleNotification> {
         val rules = ruleRepository.observeRules().first()
         val byUid = rules.associateBy { it.uid }
-        // CMB-05: a combined goal needs the areas of its parts refreshed.
-        val domains = rules.filter { it.enabled }.flatMap { rule ->
+        // CMB-05: a combined goal needs the areas of its parts refreshed; skip archived, part-only, and silent rules.
+        val domains = rules.filter { !it.isArchived && !it.partOnly && it.canNotify }.flatMap { rule ->
             val parts = (rule.target as? RuleTarget.Combined)?.partUids.orEmpty().mapNotNull { byUid[it]?.domain }
             parts + rule.domain
         }.toSet()
@@ -56,12 +56,14 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     private suspend fun plan(fresh: Set<TrackingDomain>, celebrateFitness: Boolean): List<RuleNotification> {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMillis), clock.zone)
-        val all = observeRuleProgress(clock).first().mapNotNull { it.forNotifications() }
+        val observed = observeRuleProgress(clock).first()
+        // Compute muted parts before dropping met/impossible/inactive repeat-count combined goals (CMB-07).
+        val muted = RuleNotificationPlanner.mutedParts(observed)
+        val all = observed.mapNotNull { it.forNotifications() }
         // CMB-05: a combined goal only when every part's area is fresh, so a stale part can't look unmet.
         val items = all.filter { item ->
             if (item.domain == TrackingDomain.COMBINED) item.parts.all { it.domain in fresh } else item.domain in fresh
         }
-        val muted = RuleNotificationPlanner.mutedParts(all)
         return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateFitness, muted)
     }
 

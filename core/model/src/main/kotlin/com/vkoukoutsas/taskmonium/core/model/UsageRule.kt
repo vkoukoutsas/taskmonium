@@ -374,8 +374,8 @@ sealed interface RuleTarget {
 
 /**
  * CMB-01: what keeps [parts] (resolved from the combined goal's part uids, null = not found) from being parts:
- * a missing goal, a combined goal, a goal that is not "at least", a goal without a target, or one that isn't valid
- * on its own.
+ * a missing goal, a combined goal, a goal that is not "at least", a repeat-count goal, a goal without a target, or
+ * one that isn't valid on its own.
  * Parts may come from any area (C2). Empty = valid.
  */
 fun combinedPartProblems(parts: List<UsageRule?>): Set<RuleProblem> {
@@ -384,6 +384,7 @@ fun combinedPartProblems(parts: List<UsageRule?>): Set<RuleProblem> {
             part.target is RuleTarget.Combined ||
             part.target == RuleTarget.NoTarget ||
             part.type != RuleType.MIN_GOAL ||
+            part.repeat != null ||
             part.problems().isNotEmpty()
     }
     return if (invalid) setOf(RuleProblem.INVALID_PARTS) else emptySet()
@@ -440,8 +441,12 @@ data class RuleProgress(
     /** What's left before a cap is reached, or still needed for a minimum goal; 0 once past it. */
     val remaining: Long get() = (targetAmount - used).coerceAtLeast(0)
 
-    /** For a goal over several days: what's still needed per remaining day, today included. */
-    val perDayToGo: Long get() = if (daysLeft <= 0) remaining else remaining / daysLeft
+    /** For a goal over several days: what's still needed per remaining day, today included, rounded up. */
+    val perDayToGo: Long
+        get() = when {
+            daysLeft <= 0 || remaining <= 0 -> remaining
+            else -> (remaining + daysLeft - 1) / daysLeft
+        }
 }
 
 enum class RuleStatus {

@@ -108,6 +108,48 @@ class CategoryDaoTest {
     }
 
     @Test
+    fun `deleting a category with deleteRules pauses referencing combined goals`() = runTest {
+        val learning = db.categoryDao().insert(CategoryEntity(name = "German learning", colorArgb = 1))
+        val social = db.categoryDao().insert(CategoryEntity(name = "Social", colorArgb = 2))
+        db.usageRuleDao().upsert(rule("cat-learn", "CATEGORY", categoryId = learning, type = "MIN_GOAL"))
+        db.usageRuleDao().upsert(rule("cat-social", "CATEGORY", categoryId = social, type = "MIN_GOAL"))
+        db.usageRuleDao().upsert(rule("total", "TOTAL", type = "MIN_GOAL"))
+        db.usageRuleDao().upsertCombined(
+            UsageRuleEntity(
+                uid = "combo-affected",
+                targetType = "COMBINED",
+                type = "MIN_GOAL",
+                minutesPerDay = 100,
+                metric = "COMBINED",
+                enabled = true,
+            ),
+            listOf("cat-learn", "total"),
+        )
+        db.usageRuleDao().upsertCombined(
+            UsageRuleEntity(
+                uid = "combo-other",
+                targetType = "COMBINED",
+                type = "MIN_GOAL",
+                minutesPerDay = 100,
+                metric = "COMBINED",
+                enabled = true,
+            ),
+            listOf("cat-social", "total"),
+        )
+
+        db.categoryDao().deleteWithRules(learning, "German learning", deleteRules = true)
+
+        val rules = db.usageRuleDao().all().associateBy { it.uid }
+        assertThat(rules).doesNotContainKey("cat-learn")
+        assertThat(rules.getValue("combo-affected").enabled).isFalse()
+        assertThat(rules.getValue("combo-other").enabled).isTrue()
+        val partsByCombo = db.usageRuleDao().allParts().groupBy { it.combinedUid }
+        assertThat(partsByCombo["combo-affected"].orEmpty().map { it.partUid }).containsExactly("total")
+        assertThat(partsByCombo["combo-other"].orEmpty().map { it.partUid })
+            .containsExactly("cat-social", "total").inOrder()
+    }
+
+    @Test
     fun `a rule can't point at a category that doesn't exist`() = runTest {
         assertThrows(SQLiteConstraintException::class.java) {
             kotlinx.coroutines.runBlocking { db.usageRuleDao().upsert(rule("r1", "CATEGORY", categoryId = 42)) }

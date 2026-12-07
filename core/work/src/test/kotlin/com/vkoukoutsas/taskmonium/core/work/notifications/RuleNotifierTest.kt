@@ -116,9 +116,24 @@ class RuleNotifierTest {
 
         val hidden = shadowOf(manager).getNotification(personal.notificationId)
         assertThat(hidden.visibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
+        assertThat(hidden.publicVersion.channelId).isEqualTo(RuleNotifier.CHANNEL_PERSONAL)
         assertThat(hidden.publicVersion.extras.getString(NotificationCompat.EXTRA_TITLE))
             .isEqualTo(RuleNotifier.PUBLIC_TITLE)
         assertThat(shadowOf(manager).getNotification(limit(9).notificationId).publicVersion).isNull()
+    }
+
+    @Test
+    fun `a combined reminder hides its text on the lock screen using the goals channel`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val combined = reminder(12, TrackingDomain.COMBINED)
+        notifier.post(listOf(combined))
+
+        val posted = shadowOf(manager).getNotification(combined.notificationId)
+        assertThat(posted.channelId).isEqualTo(RuleNotifier.CHANNEL_GOALS)
+        assertThat(posted.visibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
+        assertThat(posted.publicVersion.channelId).isEqualTo(RuleNotifier.CHANNEL_GOALS)
+        assertThat(posted.publicVersion.extras.getString(NotificationCompat.EXTRA_TITLE))
+            .isEqualTo(RuleNotifier.PUBLIC_TITLE)
     }
 
     @Test

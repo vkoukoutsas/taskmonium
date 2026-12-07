@@ -4,10 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.CombinedGoalTexts
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
@@ -149,6 +151,11 @@ class CombinedGoalsTest {
         assertThat(combinedPartProblems(listOf(steps, limit))).containsExactly(RuleProblem.INVALID_PARTS)
         assertThat(combinedPartProblems(listOf(steps, null))).containsExactly(RuleProblem.INVALID_PARTS)
         assertThat(combinedPartProblems(listOf(steps, either))).containsExactly(RuleProblem.INVALID_PARTS)
+        val repeating = steps.copy(
+            period = RulePeriod.Weekly,
+            repeat = RuleRepeat(RepeatUnit.DAY, 5),
+        )
+        assertThat(combinedPartProblems(listOf(repeating, ride))).containsExactly(RuleProblem.INVALID_PARTS)
         assertThat(either.copy(type = RuleType.LIMIT).problems()).contains(RuleProblem.UNSUPPORTED_TYPE)
         assertThat(either.copy(target = RuleTarget.Combined(listOf("steps"))).problems())
             .contains(RuleProblem.INVALID_PARTS)

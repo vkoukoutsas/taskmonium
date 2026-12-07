@@ -72,7 +72,7 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
             .setSilent(true)
             .setTimeoutAfter(LOGGED_TIMEOUT_MS)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .hideOnLockScreen()
+            .hideOnLockScreen(CHANNEL_PERSONAL)
             .build()
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
@@ -115,7 +115,7 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         notification.quickAction?.let { label -> builder.addAction(0, label, logAction(notification)) }
         // CMB-05: a combined goal can name a personal goal, so it is hidden the same way.
         if (notification.domain == TrackingDomain.CUSTOM || notification.domain == TrackingDomain.COMBINED) {
-            builder.hideOnLockScreen()
+            builder.hideOnLockScreen(channel)
         }
         return builder.build()
     }
@@ -124,14 +124,15 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
      * SEC-08: personal goal names are free text ("Take <medication>"), so on a locked screen the reminder shows only
      * "Personal reminder". Limits and fitness keep Android's default; the user can hide all content system-wide.
      */
-    private fun NotificationCompat.Builder.hideOnLockScreen(): NotificationCompat.Builder = setVisibility(
-        NotificationCompat.VISIBILITY_PRIVATE,
-    ).setPublicVersion(
-        NotificationCompat.Builder(context, CHANNEL_PERSONAL)
-            .setSmallIcon(R.drawable.ic_notification_goal)
-            .setContentTitle(PUBLIC_TITLE)
-            .build(),
-    )
+    private fun NotificationCompat.Builder.hideOnLockScreen(channel: String): NotificationCompat.Builder =
+        setVisibility(
+            NotificationCompat.VISIBILITY_PRIVATE,
+        ).setPublicVersion(
+            NotificationCompat.Builder(context, channel)
+                .setSmallIcon(R.drawable.ic_notification_goal)
+                .setContentTitle(PUBLIC_TITLE)
+                .build(),
+        )
 
     /** CUS-09 (D4): "Done" / "+1 glass" logs in the background ([GoalLogReceiver]) without opening the app. */
     private fun logAction(notification: RuleNotification): PendingIntent {

@@ -16,7 +16,8 @@ import javax.inject.Inject
 /**
  * GOAL-06: which rule notifications were already posted, so each one goes out once (a limit warning once per
  * threshold and window, a goal reminder once per day). Entries are stored as `key@epochDay` (the day they were sent)
- * and pruned after [KEEP_DAYS], longer than any month window.
+ * and pruned after their retention horizon: [KEEP_DAYS] for daily reminders, [WINDOW_KEEP_DAYS] for window alerts
+ * (covering Yearly and up to 366-day Custom windows), and indefinitely for overdue one-off goals.
  */
 class NotificationLogDataSource @Inject constructor(@NotificationPrefs private val dataStore: DataStore<Preferences>) {
 
@@ -25,11 +26,8 @@ class NotificationLogDataSource @Inject constructor(@NotificationPrefs private v
     suspend fun markSent(keys: Collection<String>, today: LocalDate) {
         if (keys.isEmpty()) return
         val day = today.toEpochDay()
-        val oldest = day - KEEP_DAYS
         dataStore.edit { prefs ->
-            val kept = prefs[SENT].orEmpty().filter { entry ->
-                (entry.substringAfterLast('@').toLongOrNull() ?: 0) >= oldest
-            }
+            val kept = prefs[SENT].orEmpty().filter { entry -> keepEntry(entry, day) }
             prefs[SENT] = (kept + keys.map { "$it@$day" }).toSet()
         }
     }
@@ -42,5 +40,19 @@ class NotificationLogDataSource @Inject constructor(@NotificationPrefs private v
     private companion object {
         val SENT = stringSetPreferencesKey("sent")
         const val KEEP_DAYS = 40L
+        const val WINDOW_KEEP_DAYS = 370L
+
+        fun keepEntry(entry: String, todayEpochDay: Long): Boolean {
+            val key = entry.substringBeforeLast('@')
+            val keepDays = retentionDays(key) ?: return true
+            val sentDay = entry.substringAfterLast('@').toLongOrNull() ?: 0L
+            return sentDay >= todayEpochDay - keepDays
+        }
+
+        fun retentionDays(key: String): Long? = when {
+            "|overdue|" in key -> null
+            "|warn|" in key || "|over|" in key || "|reached|" in key -> WINDOW_KEEP_DAYS
+            else -> KEEP_DAYS
+        }
     }
 }

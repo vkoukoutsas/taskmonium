@@ -15,10 +15,10 @@ import com.vkoukoutsas.taskmonium.core.model.GoalGroup
 import com.vkoukoutsas.taskmonium.core.model.Milestones
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
-import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.Streaks
+import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -51,10 +51,12 @@ class EarnAchievementsUseCase @Inject constructor(
 
     private suspend fun context(): Context {
         val ruleList = rules.observeRules().first()
-        val appCategories = apps.observeApps().first().associate { it.packageName to it.categoryId }
+        val appList = apps.observeApps().first()
+        val appCategories = appList.associate { it.packageName to it.categoryId }
+        val appsByPackage = appList.associateBy { it.packageName }
         val categoryNames = categories.observeCategories().first().associate { it.id to it.name }
         return Context(
-            names = names(ruleList, appCategories.keys, categoryNames),
+            names = names(ruleList, appsByPackage, categoryNames),
             appCategories = appCategories,
             categoryNames = categoryNames,
             groups = groups.observeGroups().first(),
@@ -136,13 +138,15 @@ class EarnAchievementsUseCase @Inject constructor(
             val facts = results.mapNotNull { result -> GoalFacts.of(result, context)?.let { result to it } }
             val scopes = scopesOf(facts.map { it.second }, context)
             return scopes.flatMap { scope ->
-                val inScope = facts.filter { (_, fact) -> scope.covers(fact) }.map { it.first }
-                PeriodKind.entries.flatMap { kind -> perfect(kind, inScope, scope) }
+                val inScope = facts.filter { (_, fact) -> scope.covers(fact) }
+                PeriodKind.entries.flatMap { kind ->
+                    perfect(kind, inScope.filter { (_, fact) -> fact.period == kind }.map { it.first }, scope)
+                }
             }
         }
 
         private fun perfect(kind: PeriodKind, results: List<RuleResult>, scope: ScopeRef): List<Achievement> {
-            val windows = results.filter { kind.matches(it.window) }.groupBy { it.window }.toSortedMap(
+            val windows = results.groupBy { it.window }.toSortedMap(
                 compareBy<DateWindow> { it.last }.thenBy { it.first },
             )
             val perfectWindows = windows.filterValues { own -> own.all { it.status == ResultStatus.MET } }
@@ -181,7 +185,15 @@ class EarnAchievementsUseCase @Inject constructor(
         }
 
         /** The names goals are shown with; a combined goal without a name is called after its parts. */
-        fun names(rules: List<UsageRule>, apps: Set<String>, categoryNames: Map<Long, String>): Map<String, String> {
+        fun names(rules: List<UsageRule>, apps: Set<String>, categoryNames: Map<Long, String>): Map<String, String> =
+            names(rules, apps.associateWith { TrackedApp(it, it) }, categoryNames)
+
+        /** The names goals are shown with; a combined goal without a name is called after its parts. */
+        fun names(
+            rules: List<UsageRule>,
+            apps: Map<String, TrackedApp>,
+            categoryNames: Map<Long, String>,
+        ): Map<String, String> {
             val byUid = rules.associateBy { it.uid }
             fun nameOf(rule: UsageRule): String = when (val target = rule.target) {
                 is RuleTarget.Combined -> rule.targetLabel?.trim()?.takeIf { it.isNotEmpty() }
@@ -191,33 +203,31 @@ class EarnAchievementsUseCase @Inject constructor(
 
                 else -> plainName(rule, apps, categoryNames)
             }
-            return rules.filterNot { it.partOnly }.associate { it.uid to nameOf(it) }
+            return rules.filterNot { it.partOnly || it.isArchived }.associate { it.uid to nameOf(it) }
         }
 
-        private fun plainName(rule: UsageRule, apps: Set<String>, categoryNames: Map<Long, String>): String =
-            when (val target = rule.target) {
-                is RuleTarget.App -> rule.targetLabel ?: target.packageName.takeIf { it in apps } ?: target.packageName
-                is RuleTarget.CategoryTarget -> categoryNames[target.categoryId] ?: rule.targetLabel ?: "Category"
-                else -> ObserveRuleProgressUseCase.describe(rule, emptyMap(), emptyMap()).name
-            }
+        private fun plainName(
+            rule: UsageRule,
+            apps: Map<String, TrackedApp>,
+            categoryNames: Map<Long, String>,
+        ): String = when (val target = rule.target) {
+            is RuleTarget.App -> apps[target.packageName]?.label?.takeIf { it != target.packageName }
+                ?: rule.targetLabel
+                ?: apps[target.packageName]?.label
+                ?: target.packageName
+
+            is RuleTarget.CategoryTarget -> categoryNames[target.categoryId] ?: rule.targetLabel ?: "Category"
+
+            else -> ObserveRuleProgressUseCase.describe(rule, apps, categoryNames).name
+        }
     }
 
-    /** ACH-03: which windows count as a perfect day, week or month. */
-    private enum class PeriodKind(val achievement: AchievementKind) {
-        DAY(AchievementKind.PERFECT_DAYS),
-        WEEK(AchievementKind.PERFECT_WEEKS),
-        MONTH(AchievementKind.PERFECT_MONTHS),
+    /** ACH-03: which stored period kinds count as a perfect day, week or month. */
+    private enum class PeriodKind(val periodName: String, val achievement: AchievementKind) {
+        DAY("DAY", AchievementKind.PERFECT_DAYS),
+        WEEK("WEEK", AchievementKind.PERFECT_WEEKS),
+        MONTH("MONTH", AchievementKind.PERFECT_MONTHS),
         ;
-
-        fun matches(window: DateWindow): Boolean = when (this) {
-            DAY -> window.first == window.last
-
-            WEEK -> window.first.plusDays(RulePeriod.DAYS_IN_WEEK - 1L) == window.last
-
-            MONTH ->
-                window.first.dayOfMonth == 1 &&
-                    window.last == window.first.withDayOfMonth(window.first.lengthOfMonth())
-        }
     }
 
     /** A scope with its reference: an area, a category, a group or everything. */
@@ -249,10 +259,16 @@ class EarnAchievementsUseCase @Inject constructor(
      * What a result says about its goal, from the definition stored with it (so a deleted or edited goal still
      * counts as it was): its area and screen-time category. Null when it doesn't apply to perfect periods.
      */
-    private data class GoalFacts(val ruleUid: String, val area: AchievementScope, val categoryId: Long?) {
+    private data class GoalFacts(
+        val ruleUid: String,
+        val area: AchievementScope,
+        val categoryId: Long?,
+        val period: PeriodKind?,
+    ) {
         companion object {
             private val TYPE = Regex(""""type":"(\w+)"""")
             private val METRIC = Regex(""""metric":"(\w+)"""")
+            private val PERIOD = Regex(""""period":"(\w+)"""")
             private val TARGET = Regex(""""target":"([^"]*)"""")
 
             fun of(result: RuleResult, context: Context): GoalFacts? {
@@ -260,13 +276,15 @@ class EarnAchievementsUseCase @Inject constructor(
                 val type = TYPE.find(result.definition)?.groupValues?.get(1)
                 val area = areaOf(METRIC.find(result.definition)?.groupValues?.get(1))
                 if (!applies || type != MIN_GOAL || area == null) return null
+                val periodName = PERIOD.find(result.definition)?.groupValues?.get(1)
+                val period = PeriodKind.entries.firstOrNull { it.periodName == periodName }
                 val target = TARGET.find(result.definition)?.groupValues?.get(1).orEmpty()
                 val category = when {
                     target.startsWith(CATEGORY_KEY) -> target.removePrefix(CATEGORY_KEY).toLongOrNull()
                     target.startsWith(APP_KEY) -> context.appCategories[target.removePrefix(APP_KEY)]
                     else -> null
                 }
-                return GoalFacts(result.ruleUid, area, category)
+                return GoalFacts(result.ruleUid, area, category, period)
             }
 
             private fun areaOf(metric: String?): AchievementScope? = when (metric) {

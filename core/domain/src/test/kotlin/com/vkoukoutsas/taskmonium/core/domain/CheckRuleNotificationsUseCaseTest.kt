@@ -7,7 +7,10 @@ import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.FitnessHour
 import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
@@ -156,6 +159,69 @@ class CheckRuleNotificationsUseCaseTest {
 
         userData.setFitnessEnabled(false)
         rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 9000, uid = "third"))
+        assertThat(useCase.due()).isEmpty()
+    }
+
+    @Test
+    fun `archived, part-only and silent rules do not trigger usage or fitness sync`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.App("yt"), RuleType.MAX_GOAL, 60, uid = "stay-under"))
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Fitness(RuleMetric.STEPS),
+                RuleType.MIN_GOAL,
+                8000,
+                archivedAt = 1L,
+                uid = "archived-steps",
+            ),
+        )
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Fitness(RuleMetric.STEPS),
+                RuleType.MIN_GOAL,
+                5000,
+                partOnly = true,
+                uid = "part-only-steps",
+            ),
+        )
+        rules.saveRule(
+            UsageRule(0, RuleTarget.Custom(), RuleType.MIN_GOAL, 1, targetLabel = "Water", uid = "silent-custom"),
+        )
+
+        assertThat(useCase.due()).isEmpty()
+        assertThat(usage.refreshCount).isEqualTo(0)
+        assertThat(fitness.syncCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `a met repeat-count combined goal still mutes its standalone parts`() = runTest {
+        // Mon..Tue already met (2 of 2 days this week); today is Wednesday Dec 2.
+        val monday = today.minusDays(2)
+        val tuesday = today.minusDays(1)
+        fitness.setHours(
+            listOf(
+                FitnessHour(FitnessMetric.STEPS, monday.atTime(9, 0).atZone(zone).toInstant().toEpochMilli(), 9000.0),
+                FitnessHour(FitnessMetric.STEPS, tuesday.atTime(9, 0).atZone(zone).toInstant().toEpochMilli(), 9000.0),
+            ),
+        )
+        // Standalone part: 8,000 steps today (0 today, so would normally remind).
+        rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000, uid = "steps"))
+        // Part 2: Duolingo 60 min (30m used today).
+        rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(2), RuleType.MIN_GOAL, 60, uid = "duo"))
+        // Repeat-count combined goal: either part on 2 days a week (already met by Mon & Tue steps!).
+        rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Combined(listOf("steps", "duo")),
+                RuleType.MIN_GOAL,
+                UsageRule.COMBINED_AMOUNT,
+                uid = "combo",
+                period = RulePeriod.Weekly,
+                repeat = RuleRepeat(RepeatUnit.DAY, 2),
+            ),
+        )
+
         assertThat(useCase.due()).isEmpty()
     }
 }

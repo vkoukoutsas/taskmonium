@@ -30,9 +30,15 @@ class PredictLimitHitUseCase @Inject constructor(
     suspend operator fun invoke(): Long? {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val front = frontApp(clock) ?: return null
-        val category = appRepository.observeApps().first().firstOrNull { it.packageName == front }?.categoryId
+        val app = appRepository.observeApps().first().firstOrNull { it.packageName == front }
         val items = observeRuleProgress(clock).first()
-        return LimitHitPredictor.delayMillis(items, front, category, notificationLog.sentKeys())
+        return LimitHitPredictor.delayMillis(
+            items = items,
+            front = front,
+            category = app?.categoryId,
+            sent = notificationLog.sentKeys(),
+            isExcluded = app?.isExcluded == true,
+        )
     }
 
     /** The app whose session the last refresh closed at "now": it is still open. */
@@ -58,34 +64,55 @@ object LimitHitPredictor {
         sessions.filter { it.endMillis >= nowMillis - STILL_OPEN_MS }.maxByOrNull { it.endMillis }?.packageName
 
     /**
-     * The time until [front] (in [category]) takes the first running screen-time limit it counts toward over its next
-     * threshold not notified yet: 80 % while neither was sent, else 100 %. Null when no such limit is running.
+     * The time until [front] (in [category], unless [isExcluded]) takes the first running screen-time limit it counts
+     * toward over its next threshold not notified yet: 80 % while neither was sent, else 100 %. Null when no such
+     * limit is running.
      */
-    fun delayMillis(items: List<RuleProgressItem>, front: String, category: Long?, sent: Set<String>): Long? =
-        items.mapNotNull { item ->
-            val progress = item.progress
-            val rule = progress.rule
-            val windowStart = progress.window?.first
-            val running = rule.domain == TrackingDomain.SCREEN_TIME && rule.type == RuleType.LIMIT &&
-                progress.status in RUNNING && windowStart != null
-            if (!running || !counts(rule.target, front, category)) return@mapNotNull null
-            val overSent = "${rule.uid}|over|$windowStart" in sent
-            val warnSent = "${rule.uid}|warn|$windowStart" in sent
-            val warnAt = ceil(progress.targetAmount * EvaluateUsageRulesUseCase.WARNING_FRACTION).toLong()
-            val next = when {
-                overSent -> null
-                !warnSent && progress.used < warnAt -> warnAt
-                else -> progress.targetAmount
-            }
-            next?.let { it - progress.used }?.takeIf { it > 0 }
-        }.minOrNull()
+    fun delayMillis(
+        items: List<RuleProgressItem>,
+        front: String,
+        category: Long?,
+        sent: Set<String>,
+        isExcluded: Boolean = false,
+    ): Long? = items.mapNotNull { delayFor(it, front, category, sent, isExcluded) }.minOrNull()
 
-    private fun counts(target: RuleTarget, front: String, category: Long?): Boolean = when (target) {
-        is RuleTarget.App -> target.packageName == front
-        is RuleTarget.CategoryTarget -> category != null && target.categoryId == category
-        RuleTarget.TotalScreenTime -> true
-        else -> false
+    private fun delayFor(
+        item: RuleProgressItem,
+        front: String,
+        category: Long?,
+        sent: Set<String>,
+        isExcluded: Boolean,
+    ): Long? {
+        val progress = item.progress
+        val rule = progress.rule
+        val repeat = progress.repeat
+        val current = repeat?.current
+        val windowStart = current?.window?.first ?: progress.window?.first
+        val unitStatus = current?.status ?: progress.status
+        val repeatActive = repeat == null || (current != null && !repeat.isMet && repeat.isPossible)
+        val running = rule.domain == TrackingDomain.SCREEN_TIME && rule.type == RuleType.LIMIT &&
+            repeatActive && progress.status in RUNNING && unitStatus in RUNNING && windowStart != null
+        if (!running || !counts(rule.target, front, category, isExcluded)) return null
+        val used = current?.used ?: progress.used
+        val targetAmount = current?.targetAmount ?: progress.targetAmount
+        val overSent = "${rule.uid}|over|$windowStart" in sent
+        val warnSent = "${rule.uid}|warn|$windowStart" in sent
+        val warnAt = ceil(targetAmount * EvaluateUsageRulesUseCase.WARNING_FRACTION).toLong()
+        val next = when {
+            overSent -> null
+            !warnSent && used < warnAt -> warnAt
+            else -> targetAmount
+        }
+        return next?.let { it - used }?.takeIf { it > 0 }
     }
+
+    private fun counts(target: RuleTarget, front: String, category: Long?, isExcluded: Boolean): Boolean =
+        !isExcluded && when (target) {
+            is RuleTarget.App -> target.packageName == front
+            is RuleTarget.CategoryTarget -> category != null && target.categoryId == category
+            RuleTarget.TotalScreenTime -> true
+            else -> false
+        }
 
     private val RUNNING = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING)
 }

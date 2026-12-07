@@ -52,6 +52,19 @@ interface CategoryDao {
     )
     suspend fun disableRulesFor(categoryId: Long, categoryName: String)
 
+    /** CMB-03: combined goals that use any of this category's rules as a part are paused before those rules go. */
+    @Query(
+        """
+        UPDATE usage_rules SET enabled = 0
+        WHERE uid IN (
+            SELECT rp.combined_uid FROM rule_parts rp
+            JOIN usage_rules r ON r.uid = rp.part_uid
+            WHERE r.target_type = 'CATEGORY' AND r.target_category_id = :categoryId
+        )
+        """,
+    )
+    suspend fun pauseCombinedForCategory(categoryId: Long)
+
     @Query("DELETE FROM usage_rules WHERE target_type = 'CATEGORY' AND target_category_id = :categoryId")
     suspend fun deleteRulesFor(categoryId: Long)
 
@@ -61,7 +74,12 @@ interface CategoryDao {
      */
     @Transaction
     suspend fun deleteWithRules(categoryId: Long, categoryName: String, deleteRules: Boolean) {
-        if (deleteRules) deleteRulesFor(categoryId) else disableRulesFor(categoryId, categoryName)
+        if (deleteRules) {
+            pauseCombinedForCategory(categoryId)
+            deleteRulesFor(categoryId)
+        } else {
+            disableRulesFor(categoryId, categoryName)
+        }
         delete(categoryId)
     }
 
