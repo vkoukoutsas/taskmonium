@@ -7,11 +7,15 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -62,6 +66,7 @@ interface ImportDao {
         val entriesAdded = insertGoalEntries(batch.goalEntries).count { it != NOT_INSERTED }
         applyAchievementData(batch)
         insertRetainedTotals(batch.retainedTotals)
+        insertFitness(batch)
         return ImportOutcome(sessionsAdded, removed, categoriesAdded, appsAdded, rulesAdded, entriesAdded)
     }
 
@@ -152,6 +157,27 @@ interface ImportDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRuleResults(results: List<RuleResultEntity>): List<Long>
+
+    /** FIT-16: values only of sessions stored after the insert, so the foreign key always holds. */
+    suspend fun insertFitness(batch: ImportBatch) {
+        insertFitnessHours(batch.fitnessHours)
+        insertActivitySessions(batch.activitySessions)
+        val ids = batch.activitySessions.map { it.hcId }.toSet()
+        insertActivityValues(batch.activityValues.filter { it.sessionId in ids })
+        insertHiddenActivities(batch.hiddenActivities)
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertFitnessHours(rows: List<FitnessHourEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertActivitySessions(rows: List<ActivitySessionEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertActivityValues(rows: List<ActivitySessionValueEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHiddenActivities(rows: List<HiddenActivitySessionEntity>): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRetainedTotals(totals: List<RetainedDailyTotalEntity>): List<Long>

@@ -211,6 +211,19 @@ interface FitnessDao {
     @Query("SELECT MIN(start_ms) FROM activity_sessions WHERE deleted_in_hc_ms IS NULL")
     fun observeEarliestSessionStart(): Flow<Long?>
 
+    /** FIT-16: everything an export holds. */
+    @Query("SELECT * FROM fitness_hourly")
+    suspend fun allHours(): List<FitnessHourEntity>
+
+    @Query("SELECT * FROM activity_sessions")
+    suspend fun allSessions(): List<ActivitySessionEntity>
+
+    @Query("SELECT * FROM activity_session_values")
+    suspend fun allSessionValues(): List<ActivitySessionValueEntity>
+
+    @Query("SELECT * FROM hidden_activity_sessions")
+    suspend fun allHidden(): List<HiddenActivitySessionEntity>
+
     @Query("SELECT COUNT(*) FROM fitness_hourly")
     suspend fun hourCount(): Int
 

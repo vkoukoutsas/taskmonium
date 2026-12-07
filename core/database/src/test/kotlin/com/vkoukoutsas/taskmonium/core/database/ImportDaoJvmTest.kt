@@ -6,12 +6,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
@@ -45,6 +49,47 @@ class ImportDaoJvmTest {
 
     @After
     fun tearDown() = db.close()
+
+    @Test
+    fun `FIT-16 fitness rows are added once, this phone's rows stay, orphan values are skipped`() = runTest {
+        val fitness = db.fitnessDao()
+        fun session(id: String, title: String) = ActivitySessionEntity(
+            hcId = id,
+            startMs = 0,
+            endMs = 1_000,
+            zoneOffsetSeconds = null,
+            hcType = 79,
+            activity = "walking",
+            title = title,
+            sourcePackage = "fit",
+            recordingMethod = null,
+            activeMs = 1_000,
+            lastModifiedMs = 0,
+            syncedAtMs = 0,
+        )
+        fitness.upsertHours(listOf(FitnessHourEntity("steps", 0, 100.0, 0)))
+        fitness.upsertSessions(listOf(session("a", "synced")))
+        val batch = ImportBatch(
+            fitnessHours = listOf(
+                FitnessHourEntity("steps", 0, 999.0, 5),
+                FitnessHourEntity("steps", 3_600_000, 50.0, 5),
+            ),
+            activitySessions = listOf(session("a", "imported"), session("b", "imported")),
+            activityValues = listOf(
+                ActivitySessionValueEntity("b", "steps", 10.0),
+                ActivitySessionValueEntity("x", "steps", 1.0),
+            ),
+            hiddenActivities = listOf(HiddenActivitySessionEntity("b", 7)),
+        )
+        db.importDao().apply(batch)
+        db.importDao().apply(batch)
+
+        assertThat(fitness.allHours().map { it.startMs to it.value }).containsExactly(0L to 100.0, 3_600_000L to 50.0)
+        assertThat(fitness.allSessions().associate { it.hcId to it.title })
+            .containsExactly("a", "synced", "b", "imported")
+        assertThat(fitness.allSessionValues().map { it.sessionId }).containsExactly("b")
+        assertThat(fitness.allHidden().map { it.hcId }).containsExactly("b")
+    }
 
     @Test
     fun `DNT-09 kept daily totals are added once, a day this phone has stays`() = runTest {

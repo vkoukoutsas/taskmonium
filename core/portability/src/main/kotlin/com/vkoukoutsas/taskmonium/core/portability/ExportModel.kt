@@ -209,6 +209,43 @@ data class ExportedTrackingPolicy(
 /** DNT-09: one kept daily total ("Other") of a not-tracked app on a recorded day. */
 data class UntrackedDayRow(val deviceId: String, val packageName: String, val day: LocalDate, val foregroundMs: Long)
 
+/** FIT-16: one hour of a Health Connect metric ("steps"), keyed by the UTC instant the hour starts. */
+data class FitnessHourRow(val metric: String, val startMs: Long, val value: Double)
+
+/** FIT-16: an activity session as Health Connect gave it; [hiddenAtMs] when the user hid it (FIT-19). */
+data class ActivitySessionExportRow(
+    val hcId: String,
+    val startMs: Long,
+    val endMs: Long,
+    val zoneOffsetSeconds: Int?,
+    val endZoneOffsetSeconds: Int?,
+    val hcType: Int,
+    val activity: String,
+    val title: String?,
+    val sourcePackage: String,
+    val recordingMethod: Int?,
+    val activeMs: Long,
+    val lastModifiedMs: Long,
+    val notes: String?,
+    val deviceType: Int?,
+    val hasRoute: Boolean,
+    val plannedSessionId: String?,
+    val deletedInHcMs: Long?,
+    val hiddenAtMs: Long?,
+)
+
+/** FIT-16: a value of an activity session ("steps"). */
+data class ActivityValueRow(val hcId: String, val metric: String, val value: Double)
+
+/** FIT-16: the fitness files of an archive (empty when it has none). */
+data class FitnessTables(
+    val hours: List<FitnessHourRow> = emptyList(),
+    val sessions: List<ActivitySessionExportRow> = emptyList(),
+    val values: List<ActivityValueRow> = emptyList(),
+) {
+    val isEmpty: Boolean get() = hours.isEmpty() && sessions.isEmpty() && values.isEmpty()
+}
+
 /** Everything a valid archive holds, after [ArchiveReader] has checked it. */
 data class ExportArchive(
     val manifest: Manifest,
@@ -222,4 +259,5 @@ data class ExportArchive(
     val goalGroups: List<ExportedGoalGroup> = emptyList(),
     val untracked: List<ExportedTrackingPolicy> = emptyList(),
     val untrackedDaily: List<UntrackedDayRow> = emptyList(),
+    val fitness: FitnessTables = FitnessTables(),
 )

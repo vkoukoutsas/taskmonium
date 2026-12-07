@@ -10,8 +10,8 @@
 > in [schemas/v1/](schemas/v1/); `ArchiveTest` checks that the writer still produces the sample byte for byte and that
 > the reader still reads it.
 >
-> **What version 1 holds:** screen time sessions, apps, categories, goals and limits, and the custom-goal log. Fitness
-> and Health Connect data are not part of it yet (FIT-16, HCD-16, as new files in a later additive change). Cycle
+> **What version 1 holds:** screen time sessions, apps, categories, goals and limits, the custom-goal log, and (since
+> FIT-16) fitness hours and activity sessions. Other Health Connect records are not part of it yet (HCD-16). Cycle
 > tracking and sexual activity are never exported (HCD-09, H4).
 
 ## 1. Goals
@@ -42,6 +42,9 @@ goal_entries.csv       # what was logged by hand for custom goals
 rule_results.csv       # how each finished goal window ended (GOAL-10), since 2026-12
 achievements.json      # achievements earned (ACH-06), since 2026-12
 goal_groups.json       # goal groups and their goals (ACH-07), since 2026-12
+fitness_hourly.csv     # Health Connect hourly totals (FIT-16), only when there are any
+activity_sessions.csv  # Health Connect activity sessions (FIT-16), only when there are any
+activity_session_values.csv # per-session values such as steps (FIT-16)
 sessions/
   2026-11.csv          # all sessions whose local day is in Nov 2026
   2026-12.csv
@@ -329,6 +332,25 @@ not-tracked apps (with their results, entries, group memberships and combined-go
 totals of excluded apps are dropped. Kept totals are added per app and day (several phones' totals of a day add up);
 a day this phone already has for the app stays. The file's own `untracked.json` is not applied: a policy changes
 only through the app's own confirmation (A-DNT-10).
+## Fitness (FIT-16, additive in version 1)
+
+Written only when the phone has fitness data; readers that don't know them ignore them (§7). They are this phone's copy
+of Health Connect, which stays the source: after a reinstall, re-importing from Health Connect brings the same data.
+
+- `fitness_hourly.csv`: `metric,start_ms,value`, one row per metric per UTC hour (`start_ms` is the hour's start),
+  sorted by hour and metric. Identity key (`metric`, `start_ms`). `metric` is `steps` today.
+- `activity_sessions.csv`: `hc_id,start_ms,end_ms,zone_offset_s,end_zone_offset_s,hc_type,activity,title,
+  source_package,recording_method,active_ms,last_modified_ms,notes,device_type,has_route,planned_session_id,
+  deleted_in_hc_ms,hidden_at_ms`, sorted by start. `hc_id` is the Health Connect record id (unique); `hc_type` the raw
+  Health Connect exercise type and `activity` Taskmonium's key (`walking`, `hiking`, `biking`, `biking_stationary`);
+  `has_route` is `1` or `0`; `deleted_in_hc_ms` is set when the record was deleted in Health Connect (the row is kept
+  and hidden); `hidden_at_ms` when the user hid it from totals and goals (FIT-19). Empty means null.
+- `activity_session_values.csv`: `hc_id,metric,value`; every `hc_id` is in `activity_sessions.csv`.
+
+Import adds them only when the file was made on **this phone** (the tables have no device, so another phone's steps
+would add up with this phone's). What this phone already has wins: an hour, session or value already stored stays as
+synced; a hidden mark is added.
+
 ## Open questions
 - Store the UTC offset per session (exact local time-of-day across time-zone travel)? It would be an appended CSV
   column, so additive.

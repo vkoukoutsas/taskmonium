@@ -2,11 +2,15 @@ package com.vkoukoutsas.taskmonium.core.database.model
 
 import androidx.room.ColumnInfo
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.FitnessHourEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RetainedDailyTotalEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
@@ -59,6 +63,11 @@ data class ImportBatch(
     val goalGroups: List<ImportedGroup> = emptyList(),
     /** DNT-09: kept daily totals ("Other"); a day this phone already has for the app is kept. */
     val retainedTotals: List<RetainedDailyTotalEntity> = emptyList(),
+    /** FIT-16: fitness rows; an hour, session or value this phone already has is kept (its sync is newer). */
+    val fitnessHours: List<FitnessHourEntity> = emptyList(),
+    val activitySessions: List<ActivitySessionEntity> = emptyList(),
+    val activityValues: List<ActivitySessionValueEntity> = emptyList(),
+    val hiddenActivities: List<HiddenActivitySessionEntity> = emptyList(),
 )
 
 /** What [ImportDao.apply] actually wrote. */

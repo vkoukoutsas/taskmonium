@@ -104,6 +104,47 @@ class ArchiveWriter(out: OutputStream) : Closeable {
         }
     }
 
+    /** FIT-16: each fitness file that has rows, sorted by their keys. */
+    fun writeFitness(tables: FitnessTables) {
+        val hours = tables.hours.sortedWith(compareBy({ it.startMs }, { it.metric }))
+        if (hours.isNotEmpty()) {
+            writeCsv(ExportFormat.FITNESS_HOURLY, ExportFormat.FITNESS_HOURLY_COLUMNS, hours) {
+                listOf(it.metric, it.startMs.toString(), it.value.toString())
+            }
+        }
+        val sessions = tables.sessions.sortedWith(compareBy({ it.startMs }, { it.hcId }))
+        if (sessions.isNotEmpty()) {
+            writeCsv(ExportFormat.ACTIVITY_SESSIONS, ExportFormat.ACTIVITY_SESSION_COLUMNS, sessions) { it.fields() }
+        }
+        val values = tables.values.sortedWith(compareBy({ it.hcId }, { it.metric }))
+        if (values.isNotEmpty()) {
+            writeCsv(ExportFormat.ACTIVITY_VALUES, ExportFormat.ACTIVITY_VALUE_COLUMNS, values) {
+                listOf(it.hcId, it.metric, it.value.toString())
+            }
+        }
+    }
+
+    private fun ActivitySessionExportRow.fields(): List<String?> = listOf(
+        hcId,
+        startMs.toString(),
+        endMs.toString(),
+        zoneOffsetSeconds?.toString(),
+        endZoneOffsetSeconds?.toString(),
+        hcType.toString(),
+        activity,
+        title,
+        sourcePackage,
+        recordingMethod?.toString(),
+        activeMs.toString(),
+        lastModifiedMs.toString(),
+        notes,
+        deviceType?.toString(),
+        if (hasRoute) "1" else "0",
+        plannedSessionId,
+        deletedInHcMs?.toString(),
+        hiddenAtMs?.toString(),
+    )
+
     /** Writes the manifest, listing every file written before, and ends the zip. Returns the manifest written. */
     fun finish(manifest: Manifest): Manifest {
         check(!finished) { "Archive already finished" }

@@ -4,6 +4,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.AchievementDao
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
+import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalGroupDao
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
@@ -37,6 +38,7 @@ import com.vkoukoutsas.taskmonium.core.portability.ExportedCategory
 import com.vkoukoutsas.taskmonium.core.portability.ExportedGoalGroup
 import com.vkoukoutsas.taskmonium.core.portability.ExportedRule
 import com.vkoukoutsas.taskmonium.core.portability.ExportedTrackingPolicy
+import com.vkoukoutsas.taskmonium.core.portability.FitnessTables
 import com.vkoukoutsas.taskmonium.core.portability.GoalEntryRow
 import com.vkoukoutsas.taskmonium.core.portability.Manifest
 import com.vkoukoutsas.taskmonium.core.portability.RulePeriod
@@ -71,6 +73,9 @@ internal interface ExportSource {
     suspend fun goalGroupMembers(): List<GoalGroupMemberEntity> = emptyList()
     suspend fun trackingPolicies(): List<TrackingPolicyEntity> = emptyList()
     suspend fun retainedTotals(): List<RetainedDailyTotalEntity> = emptyList()
+
+    /** FIT-16. */
+    suspend fun fitness(): FitnessTables = FitnessTables()
 }
 
 @Suppress("TooManyFunctions") // one read per table the export holds
@@ -85,6 +90,7 @@ internal class RoomExportSource @Inject constructor(
     private val achievementDao: AchievementDao,
     private val groupDao: GoalGroupDao,
     private val privacyDao: PrivacyDao,
+    private val fitnessDao: FitnessDao,
 ) : ExportSource {
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
@@ -101,6 +107,12 @@ internal class RoomExportSource @Inject constructor(
     override suspend fun goalGroupMembers() = groupDao.allMembers()
     override suspend fun trackingPolicies() = privacyDao.policies()
     override suspend fun retainedTotals() = privacyDao.allTotals()
+    override suspend fun fitness() = fitnessTables(
+        fitnessDao.allHours(),
+        fitnessDao.allSessions(),
+        fitnessDao.allSessionValues(),
+        fitnessDao.allHidden(),
+    )
 }
 
 /** Who wrote the export: this phone and app. */
@@ -117,8 +129,8 @@ internal data class ExportOrigin(
  * one month of sessions at a time (bounded memory however long the history), the manifest last.
  *
  * v1 holds screen time, apps, categories, goals and limits, the custom-goal log, goal results, achievements and goal
- * groups (ACH-06). Fitness and health data are not
- * part of it yet (FIT-16 / HCD-16); the sensitive database never is (H4).
+ * groups (ACH-06), and fitness data (FIT-16). Health records are not part of it yet (HCD-16); the sensitive database
+ * never is (H4).
  */
 internal class ArchiveExporter @Inject constructor(private val source: ExportSource) {
 
@@ -166,6 +178,7 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
         if (policyRows.isNotEmpty()) writer.writeUntracked(policyRows.map { it.toExported() })
         val totals = policies.totals(source.retainedTotals())
         if (totals.isNotEmpty()) writer.writeUntrackedDaily(totals.map { it.toRow(deviceId) })
+        writer.writeFitness(source.fitness()) // FIT-16: only the files that have rows
         val first = bounds.firstDay?.let(LocalDate::ofEpochDay)
         val last = bounds.lastDay?.let(LocalDate::ofEpochDay)
         writer.finish(

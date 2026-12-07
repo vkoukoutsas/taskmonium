@@ -54,6 +54,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val groups = decode(ExportFormat.GOAL_GROUPS, listed[ExportFormat.GOAL_GROUPS], GOAL_GROUPS).orEmpty()
         val untracked = decode(ExportFormat.UNTRACKED, listed[ExportFormat.UNTRACKED], UNTRACKED).orEmpty()
         val untrackedDaily = listed[ExportFormat.UNTRACKED_DAILY]?.let { untrackedDaily(it, manifest) }.orEmpty()
+        val fitness = fitness(listed, manifest)
 
         val archive = ExportArchive(
             manifest,
@@ -67,6 +68,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             groups,
             untracked,
             untrackedDaily,
+            fitness,
         )
         checkReferences(archive)
         return archive
@@ -197,6 +199,53 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         }.onEach { ensure(it.foregroundMs in 0..DAY_MS) { "$name: a day total outside 0..24 h" } }
     }
 
+    /** FIT-16: the fitness files; sessions end after they start, values name an exported session. */
+    private fun fitness(listed: Map<String, ByteArray>, manifest: Manifest): FitnessTables {
+        fun <T> read(name: String, columns: List<String>, row: ((String) -> String) -> T): List<T> =
+            listed[name]?.let { table(name, it, columns, manifest.files.getValue(name).rows, row) }.orEmpty()
+        val hourly = ExportFormat.FITNESS_HOURLY
+        val hours = read(hourly, ExportFormat.FITNESS_HOURLY_COLUMNS) { get ->
+            FitnessHourRow(strings.intern(get("metric")), long(hourly, get("start_ms")), double(hourly, get("value")))
+        }
+        val sessions = read(ExportFormat.ACTIVITY_SESSIONS, ExportFormat.ACTIVITY_SESSION_COLUMNS) { activity(it) }
+        val valueFile = ExportFormat.ACTIVITY_VALUES
+        val values = read(valueFile, ExportFormat.ACTIVITY_VALUE_COLUMNS) { get ->
+            ActivityValueRow(get("hc_id"), strings.intern(get("metric")), double(valueFile, get("value")))
+        }
+        unique("fitness hour", hours.map { it.metric to it.startMs })
+        val ids = unique("activity session", sessions.map { it.hcId })
+        sessions.forEach { ensure(it.endMs >= it.startMs) { "Activity session ${it.hcId} ends before it starts" } }
+        unique("activity value", values.map { it.hcId to it.metric })
+        values.forEach { ensure(it.hcId in ids) { "$valueFile: a value of a session that isn't exported" } }
+        return FitnessTables(hours, sessions, values)
+    }
+
+    private fun activity(get: (String) -> String): ActivitySessionExportRow {
+        val name = ExportFormat.ACTIVITY_SESSIONS
+        fun optLong(column: String) = get(column).ifEmpty { null }?.let { long(name, it) }
+        fun optInt(column: String) = optLong(column)?.toInt()
+        return ActivitySessionExportRow(
+            hcId = get("hc_id").also { ensure(it.isNotEmpty()) { "$name: a session has no id" } },
+            startMs = long(name, get("start_ms")),
+            endMs = long(name, get("end_ms")),
+            zoneOffsetSeconds = optInt("zone_offset_s"),
+            endZoneOffsetSeconds = optInt("end_zone_offset_s"),
+            hcType = long(name, get("hc_type")).toInt(),
+            activity = strings.intern(get("activity")),
+            title = get("title").ifEmpty { null },
+            sourcePackage = strings.intern(get("source_package")),
+            recordingMethod = optInt("recording_method"),
+            activeMs = long(name, get("active_ms")),
+            lastModifiedMs = long(name, get("last_modified_ms")),
+            notes = get("notes").ifEmpty { null },
+            deviceType = optInt("device_type"),
+            hasRoute = get("has_route") == "1",
+            plannedSessionId = get("planned_session_id").ifEmpty { null },
+            deletedInHcMs = optLong("deleted_in_hc_ms"),
+            hiddenAtMs = optLong("hidden_at_ms"),
+        )
+    }
+
     private fun ruleResults(bytes: ByteArray, manifest: Manifest): List<RuleResultRow> {
         val name = ExportFormat.RULE_RESULTS
         val expected = manifest.files.getValue(name).rows
@@ -320,6 +369,9 @@ private fun <T> unique(what: String, keys: List<T>): Set<T> {
 private fun HashMap<String, String>.intern(value: String): String = getOrPut(value) { value }
 
 private fun long(name: String, value: String): Long = value.toLongOrNull() ?: fail("$name: \"$value\" is not a number")
+
+private fun double(name: String, value: String): Double =
+    value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: fail("$name: \"$value\" is not a number")
 
 private fun day(name: String, value: String): LocalDate = try {
     LocalDate.parse(value)

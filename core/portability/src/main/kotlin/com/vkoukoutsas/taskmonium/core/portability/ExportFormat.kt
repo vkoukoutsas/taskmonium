@@ -29,6 +29,33 @@ object ExportFormat {
     val UNTRACKED_DAILY_COLUMNS = listOf("device_id", "package_name", "day", "foreground_ms")
     const val SESSIONS_DIR = "sessions/"
 
+    /** Additive in v1 (§7, FIT-16): Health Connect's hourly totals and activity sessions as this phone stored them. */
+    const val FITNESS_HOURLY = "fitness_hourly.csv"
+    const val ACTIVITY_SESSIONS = "activity_sessions.csv"
+    const val ACTIVITY_VALUES = "activity_session_values.csv"
+    val FITNESS_HOURLY_COLUMNS = listOf("metric", "start_ms", "value")
+    val ACTIVITY_SESSION_COLUMNS = listOf(
+        "hc_id",
+        "start_ms",
+        "end_ms",
+        "zone_offset_s",
+        "end_zone_offset_s",
+        "hc_type",
+        "activity",
+        "title",
+        "source_package",
+        "recording_method",
+        "active_ms",
+        "last_modified_ms",
+        "notes",
+        "device_type",
+        "has_route",
+        "planned_session_id",
+        "deleted_in_hc_ms",
+        "hidden_at_ms",
+    )
+    val ACTIVITY_VALUE_COLUMNS = listOf("hc_id", "metric", "value")
+
     val SESSION_COLUMNS = listOf("device_id", "package_name", "start_ms", "end_ms", "day")
     val GOAL_ENTRY_COLUMNS = listOf("uid", "rule_uid", "day", "logged_at_ms", "amount", "note")
     val RULE_RESULT_COLUMNS = listOf(

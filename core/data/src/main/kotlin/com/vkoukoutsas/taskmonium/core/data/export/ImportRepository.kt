@@ -101,7 +101,9 @@ internal class ZipImportRepository @Inject constructor(
                 val archive = LocalPolicies(privacyDao.policies()).apply(pending)
                 val local = localState(archive)
                 val plan = ImportPlanner(archive, local, source).plan()
-                val outcome = importDao.apply(plan.batch.copy(retainedTotals = retainedTotals(archive)))
+                val batch = plan.batch.copy(retainedTotals = retainedTotals(archive))
+                    .withFitness(archive.fitness, source == ImportSource.THIS_PHONE, time.nowMillis())
+                val outcome = importDao.apply(batch)
                 staged = null
                 plan.counts.copy(
                     sessionsAdded = outcome.sessionsAdded,
