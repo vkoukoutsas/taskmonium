@@ -2,18 +2,25 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
+import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
+import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
@@ -187,5 +194,107 @@ class RepeatGoalsTest {
         val december = stored.single { it.unit == ResultUnit.PERIOD && it.window == DateWindow(day(1), day(31)) }
         assertThat(december.status).isEqualTo(ResultStatus.MET)
         assertThat(december.amount).isEqualTo(2)
+    }
+
+    @Test
+    fun `REV-18 skips live subscriptions for past units that already have stored results`() = runTest {
+        today = day(15) // Dec 15; live window of 7 past units = Dec 8..14 + today Dec 15
+        val id = rules.saveRule(walk.copy(period = RulePeriod.Monthly, repeat = RuleRepeat(RepeatUnit.DAY, 10)))
+        val uid = "uid-$id"
+        // Dec 8..13 already have stored results; only Dec 14 and Dec 15 need live evaluation.
+        (8..13).forEach { d ->
+            results.put(
+                RuleResult(
+                    ruleUid = uid,
+                    unit = ResultUnit.DAY,
+                    window = DateWindow(day(d), day(d)),
+                    status = ResultStatus.MET,
+                    amount = 1,
+                    target = 1,
+                    definition = "{}",
+                    source = ResultSource.FINAL,
+                    computedAtMs = 0,
+                ),
+            )
+        }
+        entries.log(uid, day(14), 1, 0) // live past day without stored result
+
+        val observedWindows = mutableListOf<DateWindow>()
+        val countingEntries = object : GoalEntryRepository by entries {
+            override fun observeTotals(window: DateWindow) =
+                entries.observeTotals(window).also { observedWindows += window }
+        }
+        val countedRepeat = EvaluateRepeatGoalsUseCase(
+            evaluateRules,
+            evaluateFitness,
+            EvaluateCustomGoalsUseCase(countingEntries, rules, userData),
+            results,
+        )
+
+        val item = countedRepeat.forRuleSet(
+            evaluateRules.ruleSets().first(),
+            ClockSnapshot(time.nowMillis(), zone),
+        ).first().single()
+
+        assertThat(item.repeat!!.done).isEqualTo(7) // 6 stored (Dec 8..13) + 1 live (Dec 14)
+        assertThat(observedWindows).containsExactly(DateWindow(day(14), day(14)), DateWindow(day(15), day(15)))
+    }
+
+    @Test
+    fun `REV-18 does not evaluate standalone combined parts at past unit clocks`() = runTest {
+        today = day(10)
+        // Weekly screen-time part (would query Dec 7..10 if evaluated standalone!) + Daily custom part.
+        val screenPartId = rules.saveRule(
+            UsageRule(0, RuleTarget.TotalScreenTime, RuleType.MIN_GOAL, 30, period = RulePeriod.Weekly),
+        )
+        val customPartId = rules.saveRule(walk.copy(period = RulePeriod.Daily, repeat = null))
+        val comboRepeatId = rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Combined(listOf("uid-$screenPartId", "uid-$customPartId")),
+                RuleType.MIN_GOAL,
+                UsageRule.COMBINED_AMOUNT,
+                period = RulePeriod.Monthly,
+                repeat = RuleRepeat(RepeatUnit.DAY, 5),
+            ),
+        )
+        // Store Dec 1..8 for the combined repeat rule so only Dec 9 (past) and Dec 10 (today) are live.
+        (1..8).forEach { d ->
+            results.put(
+                RuleResult(
+                    ruleUid = "uid-$comboRepeatId",
+                    unit = ResultUnit.DAY,
+                    window = DateWindow(day(d), day(d)),
+                    status = ResultStatus.NOT_MET,
+                    amount = 0,
+                    target = 100,
+                    definition = "{}",
+                    source = ResultSource.FINAL,
+                    computedAtMs = 0,
+                ),
+            )
+        }
+        val dec9Start = day(9).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        usage.setSessions(listOf(UsageSession("app", dec9Start, dec9Start + 35 * 60_000L, day(9))))
+
+        val usageRanges = mutableListOf<TimeRange>()
+        val countingUsage = object : UsageRepository by usage {
+            override fun observeAppUsageInRange(
+                range: TimeRange,
+                includeExcluded: Boolean,
+                devices: DeviceFilter,
+            ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+        }
+        val countedUsageEval = EvaluateUsageRulesUseCase(countingUsage, rules, userData, TestTrackingPolicyRepository())
+        val countedRepeat = EvaluateRepeatGoalsUseCase(countedUsageEval, evaluateFitness, evaluateCustom, results)
+
+        val progress = countedRepeat.forRuleSet(
+            countedUsageEval.ruleSets().first(),
+            ClockSnapshot(time.nowMillis(), zone),
+        ).first().single()
+
+        assertThat(progress.repeat!!.done).isEqualTo(1) // Dec 9 reached via the screen-time part
+        // Only single-day windows Dec 9 and Dec 10 are queried (not weekly part Dec 7..10, nor Dec 1..8).
+        assertThat(usageRanges.map { it.firstDay to it.lastDay }).containsExactly(day(9) to day(9), day(10) to day(10))
     }
 }

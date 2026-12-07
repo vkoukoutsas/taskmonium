@@ -3,18 +3,25 @@ package com.vkoukoutsas.taskmonium.core.domain
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.HealthPermissionState
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
@@ -356,5 +363,176 @@ class FinalizeRuleResultsTest {
                 """"days":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"],""" +
                 """"target":"app:x\"y","zone":"Europe/Berlin"}""",
         )
+    }
+
+    @Test
+    fun `REV-18 backfill only evaluates rules ending on each day`() = runTest {
+        val usageRanges = mutableListOf<TimeRange>()
+        val fitnessRanges = mutableListOf<TimeRange>()
+        val entryWindows = mutableListOf<DateWindow>()
+        val countingUsage = object : UsageRepository by usage {
+            override fun observeAppUsageInRange(
+                range: TimeRange,
+                includeExcluded: Boolean,
+                devices: DeviceFilter,
+            ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+        }
+        val countingFitness = object : FitnessRepository by fitness {
+            override fun observeHours(metric: FitnessMetric, range: TimeRange) =
+                fitness.observeHours(metric, range).also { fitnessRanges += range }
+        }
+        val countingEntries = object : GoalEntryRepository by entries {
+            override fun observeTotals(window: DateWindow) =
+                entries.observeTotals(window).also { entryWindows += window }
+        }
+        val countedFinalize = FinalizeRuleResultsUseCase(
+            EvaluateUsageRulesUseCase(countingUsage, rules, userData, TestTrackingPolicyRepository()),
+            EvaluateFitnessRulesUseCase(countingFitness, rules, userData),
+            EvaluateCustomGoalsUseCase(countingEntries, rules, userData),
+            countingUsage,
+            countingFitness,
+            results,
+            time,
+            goalEntries = countingEntries,
+        )
+
+        rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60, period = RulePeriod.Yearly))
+        rules.saveRule(
+            UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 5000, period = RulePeriod.Monthly),
+        )
+        rules.saveRule(vitamin.copy(period = RulePeriod.Weekly, targetLabel = "Weekly"))
+        rules.saveRule(vitamin.copy(period = RulePeriod.Daily, targetLabel = "Daily"))
+        val archived = rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 30))
+        rules.setArchived(archived, 1L)
+        rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 30, partOnly = true))
+
+        usage.setFirstDay(dec1)
+        usage.setLastRefreshedAt(millis(LocalDate.of(2026, 12, 12), 9))
+        fitness.updateStatus { it.copy(lastSyncAt = millis(LocalDate.of(2026, 12, 12), 9)) }
+        today = LocalDate.of(2026, 12, 12) // final through Dec 10
+
+        assertThat(countedFinalize()).isEqualTo(10)
+        // Yearly screen time and Monthly steps never end during Dec 1..10.
+        assertThat(usageRanges).isEmpty()
+        assertThat(fitnessRanges).isEmpty()
+        // Daily custom runs on all 10 days; Weekly custom only on Dec 6 (Sunday).
+        assertThat(entryWindows).hasSize(11)
+        assertThat(entryWindows.count { it.first == it.last }).isEqualTo(10)
+        assertThat(entryWindows.single { it.first != it.last }).isEqualTo(
+            DateWindow(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 6)),
+        )
+    }
+
+    @Test
+    fun `REV-18 backfill evaluates combined parts on the combined window without evaluating standalone parts`() =
+        runTest {
+            val usageRanges = mutableListOf<TimeRange>()
+            val fitnessRanges = mutableListOf<TimeRange>()
+            val countingUsage = object : UsageRepository by usage {
+                override fun observeAppUsageInRange(
+                    range: TimeRange,
+                    includeExcluded: Boolean,
+                    devices: DeviceFilter,
+                ) = usage.observeAppUsageInRange(range, includeExcluded, devices).also { usageRanges += range }
+            }
+            val countingFitness = object : FitnessRepository by fitness {
+                override fun observeHours(metric: FitnessMetric, range: TimeRange) =
+                    fitness.observeHours(metric, range).also { fitnessRanges += range }
+            }
+            val countedFinalize = FinalizeRuleResultsUseCase(
+                EvaluateUsageRulesUseCase(countingUsage, rules, userData, TestTrackingPolicyRepository()),
+                EvaluateFitnessRulesUseCase(countingFitness, rules, userData),
+                EvaluateCustomGoalsUseCase(entries, rules, userData),
+                countingUsage,
+                countingFitness,
+                results,
+                time,
+                goalEntries = entries,
+            )
+
+            // Part 1 is a standalone Weekly screen-time rule (does not end Dec 1..5); Part 2 is partOnly fitness.
+            val screenPart = rules.saveRule(
+                UsageRule(0, RuleTarget.TotalScreenTime, RuleType.MIN_GOAL, 30, period = RulePeriod.Weekly),
+            )
+            val stepsPart = rules.saveRule(
+                UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 5000, partOnly = true),
+            )
+            val combo = rules.saveRule(
+                UsageRule(
+                    0,
+                    RuleTarget.Combined(listOf("uid-$screenPart", "uid-$stepsPart")),
+                    RuleType.MIN_GOAL,
+                    UsageRule.COMBINED_AMOUNT,
+                ),
+            )
+
+            usage.setFirstDay(dec1)
+            usage.setLastRefreshedAt(millis(today, 9))
+            fitness.updateStatus { it.copy(lastSyncAt = millis(today, 9)) }
+            usage.setSessions(listOf(UsageSession("a", millis(dec1, 10), millis(dec1, 11), dec1)))
+
+            assertThat(countedFinalize()).isEqualTo(5)
+            // Every usage and fitness query must be a single day for the daily combined goal, never the weekly part.
+            assertThat(usageRanges).hasSize(5)
+            assertThat(usageRanges.all { it.firstDay == it.lastDay }).isTrue()
+            assertThat(fitnessRanges).hasSize(5)
+            assertThat(fitnessRanges.all { it.firstDay == it.lastDay }).isTrue()
+
+            val dec1Combo = results.all().single { it.ruleUid == "uid-$combo" && it.window.first == dec1 }
+            assertThat(dec1Combo.status).isEqualTo(ResultStatus.MET)
+            assertThat(dec1Combo.metByPartUid).isEqualTo("uid-$screenPart")
+            assertThat(
+                results.all().none { it.ruleUid == "uid-$screenPart" || it.ruleUid == "uid-$stepsPart" },
+            ).isTrue()
+        }
+
+    @Test
+    fun `REV-18 repeat period ending on a non-unit-end day skips evaluation`() = runTest {
+        val fitnessRanges = mutableListOf<TimeRange>()
+        val countingFitness = object : FitnessRepository by fitness {
+            override fun observeHours(metric: FitnessMetric, range: TimeRange) =
+                fitness.observeHours(metric, range).also { fitnessRanges += range }
+        }
+        val countedFinalize = FinalizeRuleResultsUseCase(
+            EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
+            EvaluateFitnessRulesUseCase(countingFitness, rules, userData),
+            EvaluateCustomGoalsUseCase(entries, rules, userData),
+            usage,
+            countingFitness,
+            results,
+            time,
+            goalEntries = entries,
+        )
+
+        val repeatMonthly = rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Fitness(RuleMetric.STEPS),
+                RuleType.MIN_GOAL,
+                5000,
+                period = RulePeriod.Monthly,
+                repeat = RuleRepeat(RepeatUnit.WEEK, 2),
+            ),
+        )
+        // Store 2 met ISO weeks ending in Dec 2026 (Dec 6 and Dec 13); cursor is Dec 30.
+        val weekUnit = ResultUnit.WEEK
+        results.put(
+            stale("uid-$repeatMonthly", LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 6)).copy(unit = weekUnit),
+        )
+        results.put(
+            stale("uid-$repeatMonthly", LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 13)).copy(unit = weekUnit),
+        )
+        results.setCursor(LocalDate.of(2026, 12, 30))
+        fitness.updateStatus { it.copy(lastSyncAt = millis(LocalDate.of(2027, 1, 2), 9)) }
+        today = LocalDate.of(2027, 1, 2) // Dec 31 (Thursday) becomes final; Weekly unit does not end on Thursday.
+
+        assertThat(countedFinalize()).isEqualTo(1)
+        assertThat(fitnessRanges).isEmpty()
+        val decPeriod = results.all().single {
+            it.ruleUid == "uid-$repeatMonthly" && it.unit == ResultUnit.PERIOD
+        }
+        assertThat(decPeriod.window).isEqualTo(DateWindow(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+        assertThat(decPeriod.status).isEqualTo(ResultStatus.MET)
+        assertThat(decPeriod.amount).isEqualTo(2L)
     }
 }

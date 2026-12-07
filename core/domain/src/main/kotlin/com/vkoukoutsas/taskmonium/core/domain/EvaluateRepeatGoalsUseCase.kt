@@ -15,10 +15,15 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.isSuccess
 import com.vkoukoutsas.taskmonium.core.model.unitCopy
 import com.vkoukoutsas.taskmonium.core.model.unitsOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.temporal.WeekFields
 import javax.inject.Inject
 
 /**
@@ -36,6 +41,7 @@ class EvaluateRepeatGoalsUseCase @Inject constructor(
     private val evaluateCustomGoals: EvaluateCustomGoalsUseCase,
     private val results: RuleResultRepository,
 ) {
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> {
         val repeating = set.rules.filter { it.repeat != null && !it.isArchived && !it.partOnly }
         if (repeating.isEmpty()) return flowOf(emptyList())
@@ -48,24 +54,50 @@ class EvaluateRepeatGoalsUseCase @Inject constructor(
         // A combined goal's copy needs its parts in the set; nothing else is evaluated.
         val partUids = repeating.flatMap { (it.target as? RuleTarget.Combined)?.partUids.orEmpty() }.toSet()
         val parts = set.rules.filter { it.uid in partUids }
-        val live = plans.flatMap { it.live }.groupBy { it.end }.map { (end, units) ->
-            val unitClock = if (end == null) clock else endOfDayClock(end, clock.zone)
-            evaluate(RuleSet(units.map { it.rule } + parts, set.weekFields), unitClock)
-        }
-        val liveFlow = if (live.isEmpty()) flowOf(emptyList()) else combine(live) { lists -> lists.flatMap { it } }
-        return combine(combine(stored) { it.toList() }, liveFlow) { storedLists, liveList ->
-            val liveById = liveList.associateBy { it.rule.id }
-            plans.mapIndexed { i, plan -> progressOf(plan, storedLists[i], liveById, today) }
+        return combine(stored) { it.toList() }.distinctUntilChanged().flatMapLatest { storedLists ->
+            val storedWindows = storedLists.map { list -> list.mapTo(HashSet()) { it.window } }
+            val neededLive = plans.flatMapIndexed { i, plan ->
+                plan.live.filter { unit -> unit.end == null || unit.window !in storedWindows[i] }
+            }
+            val live = neededLive.groupBy { it.end }.map { (end, units) ->
+                val unitClock = if (end == null) clock else endOfDayClock(end, clock.zone)
+                evaluateUnits(units.map { it.rule }, parts, set.weekFields, unitClock)
+            }
+            val liveFlow = if (live.isEmpty()) flowOf(emptyList()) else combine(live) { lists -> lists.flatMap { it } }
+            liveFlow.map { liveList ->
+                val liveById = liveList.associateBy { it.rule.id }
+                plans.mapIndexed { i, plan -> progressOf(plan, storedLists[i], liveById, today) }
+            }
         }
     }
 
-    /** Everything of all areas, combined goals included; the caller picks the units by their ids. */
-    private fun evaluate(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = combine(
-        evaluateRules.forRuleSet(set, clock),
-        evaluateFitnessRules.forRuleSet(set, clock),
-        evaluateCustomGoals.forRuleSet(set, clock),
-        EvaluateCombinedGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals).forRuleSet(set, clock),
-    ) { a, b, c, d -> a + b + c + d }
+    /** Everything of the unit copies' areas, combined goals with their parts only; never evaluates standalone parts. */
+    private fun evaluateUnits(
+        unitRules: List<UsageRule>,
+        parts: List<UsageRule>,
+        weekFields: WeekFields,
+        clock: ClockSnapshot,
+    ): Flow<List<RuleProgress>> {
+        val unitSet = RuleSet(unitRules, weekFields)
+        val combinedUnits = unitRules.filter { it.target is RuleTarget.Combined }
+        val combinedFlow = if (combinedUnits.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            val partUids = combinedUnits.flatMap { (it.target as RuleTarget.Combined).partUids }.toSet()
+            val combinedSet = RuleSet(
+                (combinedUnits + parts.filter { it.uid in partUids }).distinctBy { it.uid },
+                weekFields,
+            )
+            EvaluateCombinedGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals)
+                .forRuleSet(combinedSet, clock)
+        }
+        return combine(
+            evaluateRules.forRuleSet(unitSet, clock),
+            evaluateFitnessRules.forRuleSet(unitSet, clock),
+            evaluateCustomGoals.forRuleSet(unitSet, clock),
+            combinedFlow,
+        ) { a, b, c, d -> a + b + c + d }
+    }
 
     /** One day or week evaluated live: [end] = its last day once it is over, null for the current one. */
     data class LiveUnit(val rule: UsageRule, val window: DateWindow, val end: LocalDate?)

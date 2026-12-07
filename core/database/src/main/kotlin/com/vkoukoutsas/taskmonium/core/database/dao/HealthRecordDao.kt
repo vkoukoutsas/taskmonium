@@ -70,7 +70,10 @@ interface HealthRecordDao {
     fun observeRecords(recordType: String, fromMs: Long, toMs: Long): Flow<List<HealthRecordEntity>>
 
     @Query("SELECT * FROM health_record_values WHERE record_id IN (:recordIds)")
-    suspend fun valuesOf(recordIds: List<String>): List<HealthRecordValueEntity>
+    suspend fun valuesOfChunk(recordIds: List<String>): List<HealthRecordValueEntity>
+
+    suspend fun valuesOf(recordIds: List<String>): List<HealthRecordValueEntity> =
+        recordIds.distinct().chunked(ID_CHUNK).flatMap { valuesOfChunk(it) }
 
     /** Start of the newest record of [recordType], for the catch-up window; null when none is stored. */
     @Query("SELECT MAX(start_ms) FROM health_records WHERE record_type = :recordType")
@@ -129,7 +132,12 @@ interface HealthRecordDao {
     fun observeSleepInRange(fromMs: Long, toMs: Long): Flow<List<SleepSessionEntity>>
 
     @Query("SELECT * FROM sleep_stages WHERE session_id IN (:sessionIds) ORDER BY session_id, start_ms")
-    suspend fun stagesOf(sessionIds: List<String>): List<SleepStageEntity>
+    suspend fun stagesOfChunk(sessionIds: List<String>): List<SleepStageEntity>
+
+    suspend fun stagesOf(sessionIds: List<String>): List<SleepStageEntity> = sessionIds.distinct()
+        .chunked(ID_CHUNK)
+        .flatMap { stagesOfChunk(it) }
+        .sortedWith(compareBy({ it.sessionId }, { it.startMs }))
 
     @Query("SELECT MAX(end_ms) FROM sleep_sessions")
     suspend fun latestSleepEnd(): Long?

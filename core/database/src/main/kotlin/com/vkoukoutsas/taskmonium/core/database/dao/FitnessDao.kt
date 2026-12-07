@@ -68,7 +68,22 @@ interface FitnessDao {
     @Query("SELECT MAX(start_ms) FROM fitness_hourly WHERE metric = :metric")
     suspend fun latestHourStart(metric: String): Long?
 
-    @Query("SELECT MIN(start_ms) FROM fitness_hourly")
+    /**
+     * Start of the oldest hour of any metric. REV-18: walks distinct metrics via the `(metric, start_ms)` primary key
+     * (a few index lookups) instead of scanning every hour.
+     */
+    @Query(
+        """
+        WITH RECURSIVE m(metric) AS (
+            SELECT MIN(metric) FROM fitness_hourly
+            UNION ALL
+            SELECT (SELECT MIN(h.metric) FROM fitness_hourly h WHERE h.metric > m.metric) FROM m
+            WHERE m.metric IS NOT NULL
+        )
+        SELECT MIN((SELECT MIN(h.start_ms) FROM fitness_hourly h WHERE h.metric = m.metric)) FROM m
+        WHERE m.metric IS NOT NULL
+        """,
+    )
     fun observeEarliestHourStart(): Flow<Long?>
 
     @Upsert

@@ -196,6 +196,31 @@ class HealthRecordDaoTest {
         assertThat(dao.routeOf("ride")).hasSize(1)
     }
 
+    @Test
+    fun `REV-18 valuesOf and stagesOf chunk past 1000 ids without SQLite bind overflow`() = runTest {
+        val count = 1_205
+        val recordIds = (0 until count).map { "bp-${it.toString().padStart(4, '0')}" }
+        dao.upsertRecordsWithValues(
+            recordIds.mapIndexed { i, id -> record(id, i.toLong()) },
+            recordIds.mapIndexed { i, id -> value(id, "systolic", 100.0 + i) },
+        )
+        // Duplicate an id across the 500-item chunk boundary to verify deduplication.
+        val queriedRecords = recordIds + recordIds.first()
+        val fetchedValues = dao.valuesOf(queriedRecords)
+        assertThat(fetchedValues).hasSize(count)
+        assertThat(fetchedValues.map { it.recordId }.toSet()).containsExactlyElementsIn(recordIds)
+
+        val sessionIds = (0 until count).map { "night-${it.toString().padStart(4, '0')}" }
+        dao.upsertSleepWithStages(
+            sessionIds.mapIndexed { i, id -> night(id, i * 100L, i * 100L + 50) },
+            sessionIds.mapIndexed { i, id -> stage(id, i * 100L, 1) },
+        )
+        // Unsorted and duplicated ids across chunks must still come back sorted by (sessionId, startMs) and unique.
+        val fetchedStages = dao.stagesOf(sessionIds.reversed() + sessionIds.first())
+        assertThat(fetchedStages).hasSize(count)
+        assertThat(fetchedStages.map { it.sessionId }).containsExactlyElementsIn(sessionIds).inOrder()
+    }
+
     private fun record(id: String, start: Long) = HealthRecordEntity(
         hcId = id,
         recordType = "blood_pressure",

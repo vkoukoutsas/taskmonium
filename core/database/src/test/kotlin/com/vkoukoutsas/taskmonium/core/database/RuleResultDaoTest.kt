@@ -65,6 +65,20 @@ class RuleResultDaoTest {
         assertThat(dao.count()).isEqualTo(1)
     }
 
+    @Test
+    fun `REV-18 replaceEnding chunks deleteEnding past 1000 rule uids`() = runTest {
+        val count = 1_205
+        val uids = (0 until count).map { "rule-$it" }
+        dao.insertNew(uids.map { row(it, 10, 16) } + row("keep-other", 10, 16))
+
+        dao.replaceEnding(uids, 10, 16, uids.map { row(it, 10, 16, status = "OVER") })
+
+        val byUid = dao.all().associateBy { it.ruleUid }
+        assertThat(byUid).hasSize(count + 1)
+        assertThat(byUid.getValue("keep-other").status).isEqualTo("MET")
+        assertThat(uids.all { byUid.getValue(it).status == "OVER" }).isTrue()
+    }
+
     private fun row(uid: String, start: Long, end: Long, status: String = "MET", unit: String = "PERIOD") =
         RuleResultEntity(
             ruleUid = uid,

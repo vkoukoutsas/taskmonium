@@ -8,6 +8,9 @@ import androidx.room.Transaction
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import kotlinx.coroutines.flow.Flow
 
+private const val APP_ID_CHUNK = 500
+
+@Suppress("TooManyFunctions") // app metadata, exclusions and chunked bulk category assignment
 @Dao
 interface AppDao {
 
@@ -74,7 +77,12 @@ interface AppDao {
     @Query("UPDATE apps SET category_id = :categoryId WHERE package_name = :packageName")
     suspend fun setCategory(packageName: String, categoryId: Long?)
 
-    /** CAT-03 bulk assignment: one statement, so all apps move together. */
     @Query("UPDATE apps SET category_id = :categoryId WHERE package_name IN (:packageNames)")
-    suspend fun setCategory(packageNames: List<String>, categoryId: Long?)
+    suspend fun setCategoryChunk(packageNames: List<String>, categoryId: Long?)
+
+    /** CAT-03 bulk assignment: updates all apps in one transaction, chunked for SQLite's bind limit. */
+    @Transaction
+    suspend fun setCategory(packageNames: List<String>, categoryId: Long?) {
+        packageNames.distinct().chunked(APP_ID_CHUNK).forEach { setCategoryChunk(it, categoryId) }
+    }
 }

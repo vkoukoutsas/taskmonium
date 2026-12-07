@@ -112,6 +112,22 @@ class FitnessDaoTest {
     }
 
     @Test
+    fun `REV-18 earliest hour skip-scan covers every metric and tracks updates`() = runTest {
+        assertThat(dao.observeEarliestHourStart().first()).isNull()
+        val rows = (10L..40L).map { hour(it, 10.0) } +
+            listOf(
+                FitnessHourEntity("distance", 6 * HOUR, 1.0, 1),
+                FitnessHourEntity("active", 3 * HOUR, 1.0, 1),
+                FitnessHourEntity("distance", 20 * HOUR, 2.0, 1),
+            )
+        dao.upsertHours(rows)
+        assertThat(dao.observeEarliestHourStart().first()).isEqualTo(3 * HOUR)
+
+        dao.upsertHours(listOf(hour(1, 5.0)))
+        assertThat(dao.observeEarliestHourStart().first()).isEqualTo(HOUR)
+    }
+
+    @Test
     fun `REV-15 deleteAll clears hidden_activity_sessions and truncates WAL`() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "fitness-delete-all-test.db"

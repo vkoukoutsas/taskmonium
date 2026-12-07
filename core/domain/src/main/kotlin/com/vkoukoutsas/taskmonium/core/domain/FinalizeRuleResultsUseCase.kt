@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -173,20 +174,22 @@ class FinalizeRuleResultsUseCase @Inject constructor(
             .toMap()
         val periodEnds = counted.any { it.repeat != null && endingWindow(it, day, set.weekFields) != null }
         if (ending.isEmpty() && !periodEnds) return emptyList()
-        val clock = endOfDayClock(day, zone)
-        val ruleSet = RuleSet(set.rules.map { if (it.repeat != null) it.unitCopy() else it }, set.weekFields)
-        val byUid = counted.associateBy { it.uid }
-        val progress = combine(
-            evaluateRules.forRuleSet(ruleSet, clock),
-            evaluateFitnessRules.forRuleSet(ruleSet, clock),
-            evaluateCustomGoals.forRuleSet(ruleSet, clock),
-            EvaluateCombinedGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals)
-                .forRuleSet(ruleSet, clock),
-        ) { a, b, c, d -> a + b + c + d }.first().associateBy { it.rule.uid }
         val now = timeSource.nowMillis()
-        val own = ending.mapNotNull { (uid, window) ->
-            val rule = byUid.getValue(uid)
-            progress[uid]?.let { resultOf(it.copy(rule = rule), window, source, now, definitionOf(rule, zone)) }
+        val own = if (ending.isEmpty()) {
+            emptyList()
+        } else {
+            val clock = endOfDayClock(day, zone)
+            val byUid = counted.associateBy { it.uid }
+            val endingRules = ending.keys.map { uid ->
+                val rule = byUid.getValue(uid)
+                if (rule.repeat != null) rule.unitCopy() else rule
+            }
+            val combinedRules = endingRules.filter { it.target is RuleTarget.Combined }
+            val progress = evaluateEnding(endingRules, combinedRules, set.rules, set.weekFields, clock)
+            ending.mapNotNull { (uid, window) ->
+                val rule = byUid.getValue(uid)
+                progress[uid]?.let { resultOf(it.copy(rule = rule), window, source, now, definitionOf(rule, zone)) }
+            }
         }
         val periods = counted.filter { it.repeat != null }.mapNotNull { rule ->
             endingWindow(rule, day, set.weekFields)?.let { window ->
@@ -198,6 +201,31 @@ class FinalizeRuleResultsUseCase @Inject constructor(
             }
         }
         return own + periods
+    }
+
+    private suspend fun evaluateEnding(
+        endingRules: List<UsageRule>,
+        combinedRules: List<UsageRule>,
+        allRules: List<UsageRule>,
+        weekFields: WeekFields,
+        clock: ClockSnapshot,
+    ): Map<String, RuleProgress> {
+        val directSet = RuleSet(endingRules, weekFields)
+        val combinedFlow = if (combinedRules.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            val partUids = combinedRules.flatMap { (it.target as RuleTarget.Combined).partUids }.toSet()
+            val parts = allRules.filter { it.uid in partUids }
+            val combinedSet = RuleSet((combinedRules + parts).distinctBy { it.uid }, weekFields)
+            EvaluateCombinedGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals)
+                .forRuleSet(combinedSet, clock)
+        }
+        return combine(
+            evaluateRules.forRuleSet(directSet, clock),
+            evaluateFitnessRules.forRuleSet(directSet, clock),
+            evaluateCustomGoals.forRuleSet(directSet, clock),
+            combinedFlow,
+        ) { a, b, c, d -> a + b + c + d }.first().associateBy { it.rule.uid }
     }
 
     /**

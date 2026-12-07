@@ -86,13 +86,14 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
             firstDataDay: LocalDate?,
         ): FitnessPeriodSummary {
             val clusters = ActivityCluster.of(sessions)
+            val groupClusters = ActivityGroup.entries.associateWith { clustersOf(sessions, it) }
             val buckets = period.buckets(clock.nowMillis, clock.zone).map { bucket ->
                 val inBucket = hours.filter { it.startMillis >= bucket.fromMillis && it.startMillis < bucket.toMillis }
                 FitnessBucketTotal(
                     bucket = bucket,
                     steps = inBucket.takeIf { it.isNotEmpty() }?.sumOf { it.value }?.toLong(),
-                    activeMillis = ActivityGroup.entries.associateWith { group ->
-                        clustersOf(sessions, group).sumOf { it.activeMillisIn(bucket.fromMillis, bucket.toMillis) }
+                    activeMillis = groupClusters.mapValues { (_, list) ->
+                        list.sumOf { it.activeMillisIn(bucket.fromMillis, bucket.toMillis) }
                     },
                     isCurrent = clock.nowMillis >= bucket.fromMillis && clock.nowMillis < bucket.toMillis,
                 )
@@ -107,11 +108,10 @@ class GetFitnessSummaryUseCase @Inject constructor(private val fitnessRepository
                 stepsDailyAverage = steps?.takeIf { days > 0 }?.div(days),
                 averageDays = days,
                 previousStepsDailyAverage = previousAverage(previousHours, previousRange, firstDataDay),
-                groups = ActivityGroup.entries.associateWith { group ->
-                    val groupClusters = clustersOf(sessions, group)
+                groups = groupClusters.mapValues { (_, list) ->
                     ActivityTotals(
-                        activeMillis = groupClusters.sumOf { it.activeMillisIn(range.fromMillis, range.toMillis) },
-                        sessions = groupClusters.count { it.startMillis in range },
+                        activeMillis = list.sumOf { it.activeMillisIn(range.fromMillis, range.toMillis) },
+                        sessions = list.count { it.startMillis in range },
                     )
                 },
                 activities = clusters.sortedByDescending { it.startMillis },

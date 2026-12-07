@@ -60,7 +60,10 @@ interface SensitiveRecordDao {
     fun observeRecords(recordType: String, fromMs: Long, toMs: Long): Flow<List<SensitiveRecordEntity>>
 
     @Query("SELECT * FROM sensitive_record_values WHERE record_id IN (:recordIds)")
-    suspend fun valuesOf(recordIds: List<String>): List<SensitiveRecordValueEntity>
+    suspend fun valuesOfChunk(recordIds: List<String>): List<SensitiveRecordValueEntity>
+
+    suspend fun valuesOf(recordIds: List<String>): List<SensitiveRecordValueEntity> =
+        recordIds.distinct().chunked(SENSITIVE_ID_CHUNK).flatMap { valuesOfChunk(it) }
 
     @Query("SELECT MAX(start_ms) FROM sensitive_records WHERE record_type = :recordType")
     suspend fun latestRecordStart(recordType: String): Long?

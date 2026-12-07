@@ -55,6 +55,19 @@ class SensitiveRecordDaoTest {
         assertThat(dao.valuesOf(listOf("f"))).isEmpty()
     }
 
+    @Test
+    fun `REV-18 valuesOf chunks past 1000 ids without SQLite bind overflow`() = runTest {
+        val count = 1_205
+        val ids = (0 until count).map { "sr-$it" }
+        dao.upsertRecordsWithValues(
+            ids.mapIndexed { i, id -> record(id, i.toLong()) },
+            ids.mapIndexed { i, id -> SensitiveRecordValueEntity(id, "flow", i.toDouble()) },
+        )
+        val fetched = dao.valuesOf(ids + ids.first())
+        assertThat(fetched).hasSize(count)
+        assertThat(fetched.map { it.recordId }.toSet()).containsExactlyElementsIn(ids)
+    }
+
     private fun record(id: String, start: Long) = SensitiveRecordEntity(
         hcId = id,
         recordType = "menstruation_flow",

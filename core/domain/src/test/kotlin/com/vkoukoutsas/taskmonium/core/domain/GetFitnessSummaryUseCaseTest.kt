@@ -1,6 +1,9 @@
 package com.vkoukoutsas.taskmonium.core.domain
 
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.ActivitySession
+import com.vkoukoutsas.taskmonium.core.model.ActivityType
 import com.vkoukoutsas.taskmonium.core.model.FitnessHour
 import com.vkoukoutsas.taskmonium.core.model.FitnessMetric
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -98,5 +101,60 @@ class GetFitnessSummaryUseCaseTest {
         assertThat(prevPastWeek.firstDay).isEqualTo(LocalDate.of(2026, 10, 12))
         assertThat(prevPastWeek.lastDay).isEqualTo(LocalDate.of(2026, 10, 18))
         assertThat(prevPastWeek.toMillis).isEqualTo(millis(LocalDate.of(2026, 10, 19).atStartOfDay()))
+    }
+
+    @Test
+    fun `REV-18 multi-bucket summary computes overlapping group clusters per bucket and total`() = runTest {
+        val mon = LocalDate.of(2026, 11, 30)
+        val tue = LocalDate.of(2026, 12, 1)
+        val wed = LocalDate.of(2026, 12, 2)
+        val clock = ClockSnapshot(millis(wed.atTime(15, 0)), zone)
+        val hour = 3_600_000L
+
+        fitness.setSessions(
+            listOf(
+                // Two overlapping walks on Monday (union = 60 min: 09:00-10:00).
+                ActivitySession(
+                    "w1",
+                    millis(mon.atTime(9, 0)),
+                    millis(mon.atTime(9, 45)),
+                    ActivityType.WALKING,
+                    null,
+                    "watch",
+                    45 * 60_000L,
+                ),
+                ActivitySession(
+                    "w2",
+                    millis(mon.atTime(9, 15)),
+                    millis(mon.atTime(10, 0)),
+                    ActivityType.HIKING,
+                    null,
+                    "phone",
+                    45 * 60_000L,
+                ),
+                // Ride spanning midnight Mon 23:30 -> Tue 00:30 (30 min Mon, 30 min Tue).
+                ActivitySession(
+                    "c1",
+                    millis(mon.atTime(23, 30)),
+                    millis(tue.atTime(0, 30)),
+                    ActivityType.BIKING,
+                    null,
+                    "watch",
+                    hour,
+                ),
+            ),
+        )
+
+        val summary = useCase(UsagePeriod.Week.containing(wed), clock).first()
+
+        assertThat(summary.buckets).hasSize(7)
+        assertThat(summary.buckets[0].activeMillis[ActivityGroup.WALKING_HIKING]).isEqualTo(hour)
+        assertThat(summary.buckets[0].activeMillis[ActivityGroup.CYCLING]).isEqualTo(hour / 2)
+        assertThat(summary.buckets[1].activeMillis[ActivityGroup.WALKING_HIKING]).isEqualTo(0L)
+        assertThat(summary.buckets[1].activeMillis[ActivityGroup.CYCLING]).isEqualTo(hour / 2)
+        assertThat(summary.groups.getValue(ActivityGroup.WALKING_HIKING).activeMillis).isEqualTo(hour)
+        assertThat(summary.groups.getValue(ActivityGroup.WALKING_HIKING).sessions).isEqualTo(1)
+        assertThat(summary.groups.getValue(ActivityGroup.CYCLING).activeMillis).isEqualTo(hour)
+        assertThat(summary.groups.getValue(ActivityGroup.CYCLING).sessions).isEqualTo(1)
     }
 }

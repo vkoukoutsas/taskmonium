@@ -4,8 +4,11 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
 import kotlinx.coroutines.flow.Flow
+
+private const val ACHIEVEMENT_ID_CHUNK = 500
 
 /** ACH-01: achievements are only ever added; a second earn of the same one is ignored (A1). */
 @Dao
@@ -24,5 +27,10 @@ interface AchievementDao {
     suspend fun uncelebrated(): List<AchievementEntity>
 
     @Query("UPDATE achievements SET celebrated = 1 WHERE uid IN (:uids)")
-    suspend fun markCelebrated(uids: List<String>)
+    suspend fun markCelebratedChunk(uids: List<String>)
+
+    @Transaction
+    suspend fun markCelebrated(uids: List<String>) {
+        uids.distinct().chunked(ACHIEVEMENT_ID_CHUNK).forEach { markCelebratedChunk(it) }
+    }
 }

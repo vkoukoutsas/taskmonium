@@ -9,6 +9,8 @@ import androidx.room.Upsert
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import kotlinx.coroutines.flow.Flow
 
+private const val RESULT_ID_CHUNK = 500
+
 /** GOAL-10: stored results. A final result is never rewritten ([insertNew]); a recalculation replaces ([replace]). */
 @Dao
 interface RuleResultDao {
@@ -23,7 +25,13 @@ interface RuleResultDao {
         "DELETE FROM rule_results WHERE rule_uid IN (:ruleUids) " +
             "AND window_end_day BETWEEN :fromDay AND :toDay",
     )
-    suspend fun deleteEnding(ruleUids: List<String>, fromDay: Long, toDay: Long)
+    suspend fun deleteEndingChunk(ruleUids: List<String>, fromDay: Long, toDay: Long)
+
+    /** Every result of [ruleUids] (any unit) whose window ends in `[fromDay, toDay]`, chunked for SQLite. */
+    @Transaction
+    suspend fun deleteEnding(ruleUids: List<String>, fromDay: Long, toDay: Long) {
+        ruleUids.distinct().chunked(RESULT_ID_CHUNK).forEach { deleteEndingChunk(it, fromDay, toDay) }
+    }
 
     /**
      * REV-05, a recalculation (GOAL-19): the results of [ruleUids] whose window ends in `[fromDay, toDay]` become

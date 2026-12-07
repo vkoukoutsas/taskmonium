@@ -10,7 +10,9 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TimeRange
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -23,21 +25,53 @@ import kotlin.math.ceil
 class PredictLimitHitUseCase @Inject constructor(
     private val usageRepository: UsageRepository,
     private val appRepository: AppRepository,
-    private val observeRuleProgress: ObserveRuleProgressUseCase,
+    private val evaluateRules: EvaluateUsageRulesUseCase,
+    private val evaluateRepeatGoals: EvaluateRepeatGoalsUseCase,
     private val notificationLog: NotificationLogRepository,
     private val timeSource: TimeSource,
 ) {
     suspend operator fun invoke(): Long? {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
-        val front = frontApp(clock) ?: return null
-        val app = appRepository.observeApps().first().firstOrNull { it.packageName == front }
-        val items = observeRuleProgress(clock).first()
+        val front = frontApp(clock)
+        val app = front?.let { appRepository.observeApp(it).first() }
+        return if (front == null || app?.isExcluded == true) {
+            null
+        } else {
+            predictFor(clock, front, app?.categoryId)
+        }
+    }
+
+    private suspend fun predictFor(clock: ClockSnapshot, front: String, categoryId: Long?): Long? {
+        val set = evaluateRules.ruleSets().first()
+        val limits = set.rules.filter { rule ->
+            rule.domain == TrackingDomain.SCREEN_TIME &&
+                rule.type == RuleType.LIMIT &&
+                rule.enabled &&
+                !rule.isArchived &&
+                !rule.partOnly &&
+                LimitHitPredictor.counts(rule.target, front, categoryId, isExcluded = false)
+        }
+        if (limits.isEmpty()) return null
+        val limitSet = RuleSet(limits, set.weekFields)
+        val nonRepeat = if (limits.any { it.repeat == null }) {
+            evaluateRules.forRuleSet(limitSet, clock)
+        } else {
+            flowOf(emptyList())
+        }
+        val repeat = if (limits.any { it.repeat != null }) {
+            evaluateRepeatGoals.forRuleSet(limitSet, clock)
+        } else {
+            flowOf(emptyList())
+        }
+        val items = combine(nonRepeat, repeat) { a, b -> a + b }
+            .first()
+            .map { RuleProgressItem(it, RuleTargetInfo("")) }
         return LimitHitPredictor.delayMillis(
             items = items,
             front = front,
-            category = app?.categoryId,
+            category = categoryId,
             sent = notificationLog.sentKeys(),
-            isExcluded = app?.isExcluded == true,
+            isExcluded = false,
         )
     }
 
@@ -106,7 +140,7 @@ object LimitHitPredictor {
         return next?.let { it - used }?.takeIf { it > 0 }
     }
 
-    private fun counts(target: RuleTarget, front: String, category: Long?, isExcluded: Boolean): Boolean =
+    internal fun counts(target: RuleTarget, front: String, category: Long?, isExcluded: Boolean): Boolean =
         !isExcluded && when (target) {
             is RuleTarget.App -> target.packageName == front
             is RuleTarget.CategoryTarget -> category != null && target.categoryId == category
