@@ -109,6 +109,25 @@ class PersonalGoalsViewModelTest {
         assertThat(state.tiles.map { it.rule.id }).containsExactly(rent)
     }
 
+    /** GOAL-17: leaving the tab remembers the hero's value; the next visit shows what was added since. */
+    @Test
+    fun `the hero shows what was added since the tab was last left`() = runTest {
+        val water = vitamin.copy(amount = 8, target = RuleTarget.Custom(CustomKind.AMOUNT), targetLabel = "Water")
+        val id = rules.saveRule(water)
+        val vm = viewModel()
+        vm.onEvent(GoalsEvent.Log(id, 2))
+        assertThat(vm.success { it.hero?.progress?.used == 2L }.heroGain).isNull() // never left yet
+
+        vm.onEvent(GoalsEvent.Left)
+        vm.onEvent(GoalsEvent.Log(id, 3))
+        val back = vm.success { it.hero?.progress?.used == 5L && it.lastSeenHero != null }
+        assertThat(userData.lastSeenHero.value?.used).isEqualTo(2L)
+        assertThat(back.heroGain).isEqualTo(3L)
+
+        vm.onEvent(GoalsEvent.Left)
+        assertThat(vm.success { it.lastSeenHero?.used == 5L }.heroGain).isNull() // nothing new since
+    }
+
     @Test
     fun `a quick log ticks the goal and its message can undo it`() = runTest {
         val id = rules.saveRule(vitamin)

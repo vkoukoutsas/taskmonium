@@ -21,6 +21,7 @@ import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
 import com.vkoukoutsas.taskmonium.core.model.GoalHistory
+import com.vkoukoutsas.taskmonium.core.model.LastSeenProgress
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
@@ -30,6 +31,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.customName
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.ui.isSingleCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -80,6 +82,8 @@ sealed interface GoalsUiState {
         val tab: GoalsTab = GoalsTab.GOALS,
         /** GOAL-18 / GOAL-19: the goal history being worked out (a banner with the percent); null otherwise. */
         val history: ResultsProgress? = null,
+        /** GOAL-17: the hero ring's value when the tab was last left. */
+        val lastSeenHero: LastSeenProgress? = null,
     ) : GoalsUiState {
         /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). Not Combined (C9). */
         val domains: List<TrackingDomain>
@@ -130,6 +134,15 @@ sealed interface GoalsUiState {
          * reorders). Null when nothing runs today.
          */
         val hero: RuleProgressItem? get() = items.firstOrNull { it.progress.status !in INACTIVE }
+
+        /**
+         * GOAL-17: what the hero gained since the tab was last left, in the same window; null for a goal without a
+         * number (single check, combined) or without data.
+         */
+        val heroGain: Long?
+            get() = hero?.takeIf {
+                measured(it.domain) && it.progress.hasData && !it.rule.isSingleCheck && it.parts.isEmpty()
+            }?.let { lastSeenHero?.gainOf(it.progress) }
 
         /**
          * GOAL-13 / GOAL-16: every other running goal as a tile, all areas mixed: in the user's order when set
@@ -187,6 +200,9 @@ private enum class Urgency { OVER, NEAR, GOAL_TO_DO, LIMIT_FINE, REACHED, NOT_TO
 sealed interface GoalsEvent {
     data object Resumed : GoalsEvent
     data object Refresh : GoalsEvent
+
+    /** GOAL-17: the tab was left (paused): the hero's value becomes the next visit's "since last open" baseline. */
+    data object Left : GoalsEvent
 
     /** GOAL-15: show or leave the reorder list. */
     data class SetReordering(val reordering: Boolean) : GoalsEvent
@@ -303,13 +319,13 @@ class GoalsViewModel @Inject constructor(
             observeRuleProgress(snapshot),
             combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
             combine(fitnessRepository.status, finalizeResults.progress, ::Pair),
-            combine(ruleRepository.observeRuleOrder(), reordering, ::Pair),
+            combine(ruleRepository.observeRuleOrder(), reordering, userDataRepository.lastSeenHero, ::Triple),
             custom,
         ) {
                 items,
                 (access, lastRefreshed),
                 (fitness, history),
-                (order, reorder),
+                (order, reorder, seen),
                 (archivedRules, showArchived, sheetId, shownTab),
             ->
             GoalsUiState.Success(
@@ -326,6 +342,7 @@ class GoalsViewModel @Inject constructor(
                 logSheet = sheetId?.let { id -> items.firstOrNull { it.rule.id == id } },
                 tab = shownTab,
                 history = history,
+                lastSeenHero = seen,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
@@ -358,6 +375,8 @@ class GoalsViewModel @Inject constructor(
             }
 
             GoalsEvent.Refresh -> refresh()
+
+            GoalsEvent.Left -> rememberHero()
 
             is GoalsEvent.SetReordering -> reordering.value = event.reordering
 
@@ -444,6 +463,11 @@ class GoalsViewModel @Inject constructor(
         val moved = ruleIds.mapNotNull { byId[it]?.rule?.uid }
         val others = state.allItems.map { it.rule.uid }.filterNot { it in moved }
         viewModelScope.launch { ruleRepository.setRuleOrder((moved + others).filter { it.isNotBlank() }) }
+    }
+
+    private fun rememberHero() {
+        val hero = (uiState.value as? GoalsUiState.Success)?.hero?.takeIf { it.progress.hasData } ?: return
+        viewModelScope.launch { userDataRepository.setLastSeenHero(LastSeenProgress.of(hero.progress)) }
     }
 
     private fun refresh() {

@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.testing.repository
 
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.LastSeenProgress
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.ThemeMode
 import com.vkoukoutsas.taskmonium.core.model.UsageRetention
@@ -33,5 +34,11 @@ class TestUserDataRepository(initial: UserPreferences = UserPreferences()) : Use
     override val notificationPermissionAsked: StateFlow<Boolean> = asked
     override suspend fun setNotificationPermissionAsked() {
         asked.value = true
+    }
+
+    /** GOAL-17. */
+    override val lastSeenHero = MutableStateFlow<LastSeenProgress?>(null)
+    override suspend fun setLastSeenHero(seen: LastSeenProgress) {
+        lastSeenHero.value = seen
     }
 }

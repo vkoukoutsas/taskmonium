@@ -36,6 +36,18 @@ class RuleTilesTest {
             .isEqualTo("Steps goal, Paused")
     }
 
+    /** GOAL-17: the gain is the end of the arc, capped at the full ring like the progress. */
+    @Test
+    fun `the gain arc covers what was added since`() {
+        assertThat(gainSweep(RuleProgress(steps, 400, RuleStatus.ON_TRACK), 200)).isWithin(0.01f).of(90f)
+        // 600 → 1,000 of 800: only the part up to the full ring (600 → 800) is drawn.
+        assertThat(gainSweep(RuleProgress(steps, 1_000, RuleStatus.REACHED), 400)).isWithin(0.01f).of(90f)
+        assertThat(gainSweep(RuleProgress(steps, 400, RuleStatus.ON_TRACK), null)).isEqualTo(0f)
+        assertThat(
+            gainText(RuleProgress(steps, 400, RuleStatus.ON_TRACK), 1_200),
+        ).isEqualTo("+1,200 since you last looked")
+    }
+
     private companion object {
         const val MINUTE = 60_000L
     }

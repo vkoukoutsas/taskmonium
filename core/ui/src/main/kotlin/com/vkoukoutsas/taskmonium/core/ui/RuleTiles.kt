@@ -250,9 +250,12 @@ fun RuleHeroRing(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onQuickLog: (() -> Unit)? = null,
+    /** GOAL-17: what was added since the tab was last left; drawn as a highlighted end of the arc with "+N". */
+    gain: Long? = null,
 ) {
     val look = tileLook(progress)
-    val description = tileDescription(progress, target.name, target.parts)
+    val description = tileDescription(progress, target.name, target.parts) +
+        (gain?.let { ". ${gainText(progress, it)}" } ?: "")
     // CMB-04: a combined goal shows its part closest to done.
     val shown = progress.closestPart ?: progress
     val combined = target.parts.isNotEmpty()
@@ -270,51 +273,8 @@ fun RuleHeroRing(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         ) {
-            Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
-                val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
-                val fullSweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
-                val sweep by animateFloatAsState(fullSweep, label = "ringSweep")
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = RING_STROKE.dp.toPx()
-                    val inset = stroke / 2
-                    val arcSize = Size(size.width - stroke, size.height - stroke)
-                    drawArc(track, 0f, FULL_CIRCLE, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                    if (sweep > 0f) {
-                        drawArc(
-                            look.accent,
-                            START_ANGLE,
-                            sweep,
-                            false,
-                            Offset(inset, inset),
-                            arcSize,
-                            style = Stroke(stroke, cap = StrokeCap.Round),
-                        )
-                    }
-                }
-                // UX-25 B: the text stays inside the ring; the number shrinks instead of clipping at 200 %.
-                Column(
-                    Modifier.padding(horizontal = (RING_STROKE + RING_TEXT_INSET).dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val single = shown.rule.isSingleCheck || (combined && shown === progress)
-                    FittingNumber(
-                        when {
-                            !look.showsNumbers -> "–"
-                            single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
-                            else -> bigNumber(shown, shown.used)
-                        },
-                        MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                        LocalContentColor.current,
-                    )
-                    if (!single) {
-                        FittingNumber(
-                            "of ${bigNumber(shown, shown.targetAmount)}",
-                            MaterialTheme.typography.bodySmall,
-                            MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            val single = shown.rule.isSingleCheck || (combined && shown === progress)
+            HeroRingBody(progress, shown, look, single, gain)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     target.name,
@@ -335,6 +295,65 @@ fun RuleHeroRing(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** GOAL-14 / GOAL-17: the ring with the number in the middle; [gain] is a highlighted end of the arc and "+N". */
+@Composable
+private fun HeroRingBody(progress: RuleProgress, shown: RuleProgress, look: TileLook, single: Boolean, gain: Long?) {
+    Box(Modifier.size(RING_SIZE.dp), contentAlignment = Alignment.Center) {
+        val track = look.accent.copy(alpha = RING_TRACK_ALPHA)
+        val fullSweep = if (look.showsNumbers) FULL_CIRCLE * progress.fraction.coerceIn(0f, 1f) else 0f
+        val sweep by animateFloatAsState(fullSweep, label = "ringSweep")
+        val gainSweep = if (look.showsNumbers) gainSweep(progress, gain) else 0f
+        val highlight = MaterialTheme.colorScheme.tertiary
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = RING_STROKE.dp.toPx()
+            val topLeft = Offset(stroke / 2, stroke / 2)
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(track, 0f, FULL_CIRCLE, false, topLeft, arcSize, style = Stroke(stroke))
+            if (sweep > 0f) {
+                drawArc(
+                    look.accent,
+                    START_ANGLE,
+                    sweep,
+                    false,
+                    topLeft,
+                    arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+            val newSweep = minOf(gainSweep, sweep)
+            if (newSweep > 0f) {
+                val start = START_ANGLE + sweep - newSweep
+                drawArc(highlight, start, newSweep, false, topLeft, arcSize, style = Stroke(stroke))
+            }
+        }
+        // UX-25 B: the text stays inside the ring; the number shrinks instead of clipping at 200 %.
+        Column(
+            Modifier.padding(horizontal = (RING_STROKE + RING_TEXT_INSET).dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            FittingNumber(
+                when {
+                    !look.showsNumbers -> "–"
+                    single -> if (progress.status == RuleStatus.REACHED) "✓" else "To do"
+                    else -> bigNumber(shown, shown.used)
+                },
+                MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                LocalContentColor.current,
+            )
+            if (!single) {
+                FittingNumber(
+                    "of ${bigNumber(shown, shown.targetAmount)}",
+                    MaterialTheme.typography.bodySmall,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (gain != null && look.showsNumbers && !single) {
+                FittingNumber("+${bigNumber(progress, gain)}", MaterialTheme.typography.labelMedium, highlight)
+            }
         }
     }
 }
@@ -456,6 +475,19 @@ fun tileDescription(progress: RuleProgress, name: String, parts: List<RuleTilePa
         tileStatusText(progress).takeIf { it.isNotEmpty() },
     ).joinToString(", ")
 }
+
+/** GOAL-17: the arc of [gain], capped at the full ring like the progress itself. */
+internal fun gainSweep(progress: RuleProgress, gain: Long?): Float {
+    val target = progress.targetAmount
+    val countable = target > 0 && progress.repeat == null
+    if (gain == null || gain <= 0 || !countable) return 0f
+    val now = (progress.used.toFloat() / target).coerceIn(0f, 1f)
+    val before = ((progress.used - gain).toFloat() / target).coerceIn(0f, 1f)
+    return FULL_CIRCLE * (now - before)
+}
+
+/** GOAL-17: "+1,200 since you last looked" for TalkBack. */
+fun gainText(progress: RuleProgress, gain: Long): String = "+${bigNumber(progress, gain)} since you last looked"
 
 /** "4,235" for counts, "1h 05m" for time: the unit is in the name and the line under it. */
 private fun bigNumber(progress: RuleProgress, value: Long): String =

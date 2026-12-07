@@ -121,7 +121,7 @@ internal fun GoalsScreen(
     LaunchedEffect(openCombined) { if (openCombined) viewModel.onEvent(GoalsEvent.SelectTab(GoalsTab.COMBINED)) }
     LifecycleResumeEffect(Unit) {
         viewModel.onEvent(GoalsEvent.Resumed)
-        onPauseOrDispose { }
+        onPauseOrDispose { viewModel.onEvent(GoalsEvent.Left) }
     }
     // CUS-06 / UX-31: "Done: Vitamin D · Undo" after a quick log, "Restored …" and "Added … again" likewise.
     LaunchedEffect(viewModel) {
