@@ -7,6 +7,7 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **New app icon:** a goal ring with a check, also as a themed icon on Android 13+ (DES-03).
 - **Log from Quick Settings:** add the "Log goal" tile to log a step of your next personal goal without opening
   the app (CUS-14).
 - **Lighter refresh on Android 15+:** usage is read with the system's event filter, so less data is copied each

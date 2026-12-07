@@ -66,7 +66,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 |----|------|-----|------|---|--------|
 | DES-01 | Color scheme (teal/amber), light/dark, dynamic color | P1 | S | M1 | ☑ |
 | DES-02 | Typography: tabular figures (`tnum`) for every displayed duration (`formatDurationText`, only the number part of mixed text) and for the stacked session times on App detail | P2 | S | M5 | ☑ |
-| DES-03 | Final launcher icon (adaptive + themed monochrome) | P2 | S | M5 | ☐ |
+| DES-03 | Final launcher icon (adaptive + themed monochrome). Done 2026-12-07 (A-DES-03): goal ring and check, 512 px store icon; look on the Pixel launcher pending | P2 | S | M5 | ✓ |
 | DES-04 | Components: `EmptyState`, `BarChart` (Canvas), `AppIcon`, `AppUsageRow` + previews | P1 | M | M1 | ☑ |
 | DES-05 | Donut/stacked chart for category breakdown | P2 | M | M2 | ✓ |
 

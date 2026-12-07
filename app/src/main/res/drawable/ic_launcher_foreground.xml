@@ -1,22 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder launcher icon (hourglass). Replace via Android Studio > New > Image Asset (DES-03). -->
+<!-- DES-03 (A-DES-03): launcher icon. A goal ring three-quarters full (amber) around a check, on brand teal.
+     Everything sits inside the 66 dp safe circle so no launcher mask crops it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- top and bottom caps -->
+    <!-- ring track -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,34 L70,34 L70,38 L38,38 Z M38,70 L70,70 L70,74 L38,74 Z" />
-    <!-- glass outline -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
         android:fillColor="#00000000"
-        android:pathData="M42,38 L66,38 Q66,50 56,54 Q66,58 66,70 L42,70 Q42,58 52,54 Q42,50 42,38 Z" />
-    <!-- sand -->
+        android:pathData="M54,30 A24,24 0 1,1 54,78 A24,24 0 1,1 54,30 Z"
+        android:strokeWidth="6"
+        android:strokeAlpha="0.35"
+        android:strokeColor="#FFFFFF" />
+    <!-- progress: three quarters, clockwise from the top -->
     <path
-        android:fillColor="#F8BD2A"
-        android:pathData="M46,42 L62,42 Q60,48 54,51 Q48,48 46,42 Z M45,68 Q47,61 54,58 Q61,61 63,68 Z" />
+        android:fillColor="#00000000"
+        android:pathData="M54,30 A24,24 0 1,1 30,54"
+        android:strokeWidth="6"
+        android:strokeColor="#F8BD2A"
+        android:strokeLineCap="round" />
+    <!-- check -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M44,54.5 L51,61.5 L64.5,47.5"
+        android:strokeWidth="6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
