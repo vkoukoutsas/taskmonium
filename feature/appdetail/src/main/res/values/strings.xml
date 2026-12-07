@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: App detail texts. Greek in values-el. -->
+<resources>
+    <string name="appdetail_stop_failed">Couldn\'t stop tracking. Nothing was changed.</string>
+    <string name="appdetail_hidden_snackbar">%s hidden from screen time</string>
+    <string name="appdetail_undo">Undo</string>
+    <string name="appdetail_back">Back</string>
+    <string name="appdetail_more_options">More options</string>
+    <string name="appdetail_change_category">Change category</string>
+    <string name="appdetail_show">Show in screen time</string>
+    <string name="appdetail_hide">Hide from screen time</string>
+    <string name="appdetail_track_again">Track again</string>
+    <string name="appdetail_stop_tracking">Stop tracking…</string>
+    <string name="appdetail_goals_today">Goals today</string>
+    <string name="appdetail_hidden_no_goals">Hidden apps don\'t count toward goals.</string>
+    <string name="appdetail_nearest_limit">Nearest limit</string>
+    <string name="appdetail_add_goal">Add a goal for this app</string>
+    <string name="appdetail_sessions">Sessions</string>
+    <string name="appdetail_not_used">Not used in this period</string>
+    <string name="appdetail_by_month">By month</string>
+    <string name="appdetail_by_day">By day</string>
+    <plurals name="appdetail_opens">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d opens</item>
+    </plurals>
+    <string name="appdetail_longest">longest %s</string>
+    <string name="appdetail_uncategorized">Uncategorized</string>
+    <string name="appdetail_hidden">Hidden from screen time</string>
+    <string name="appdetail_not_installed">No longer installed</string>
+    <string name="appdetail_stop_title">Stop tracking %s?</string>
+    <string name="appdetail_keep_totals">Keep daily totals</string>
+    <string name="appdetail_erase">Erase and exclude</string>
+    <string name="appdetail_cancel">Cancel</string>
+    <string name="appdetail_keep_totals_text">Deletes this app\'s sessions, opens, category and its own goals and limits. Only its time per day is kept, shown under Other, and new time is added per day.</string>
+    <string name="appdetail_erase_text">Deletes everything Taskmonium stored about this app, including its time per day, and stores nothing until you track it again.</string>
+    <string name="appdetail_scope_text">Taskmonium keeps the app\'s package name to remember your choice. Exports you made earlier, backups and Android\'s own usage log are not changed. Category and total goals count the app\'s past time no longer.</string>
+</resources>

@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -33,30 +34,34 @@ internal fun StopTrackingDialog(appLabel: String, onConfirm: (keepTotals: Boolea
     var keepTotals by rememberSaveable { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Stop tracking $appLabel?") },
+        title = { Text(stringResource(R.string.appdetail_stop_title, appLabel)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 Choice(
                     selected = keepTotals,
-                    title = "Keep daily totals",
-                    text = KEEP_TOTALS_TEXT,
+                    title = stringResource(R.string.appdetail_keep_totals),
+                    text = stringResource(R.string.appdetail_keep_totals_text),
                     onSelect = { keepTotals = true },
                 )
                 Choice(
                     selected = !keepTotals,
-                    title = "Erase and exclude",
-                    text = ERASE_TEXT,
+                    title = stringResource(R.string.appdetail_erase),
+                    text = stringResource(R.string.appdetail_erase_text),
                     onSelect = { keepTotals = false },
                 )
-                Text(SCOPE_TEXT, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+                Text(
+                    stringResource(R.string.appdetail_scope_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(keepTotals) }) {
-                Text(if (keepTotals) "Keep daily totals" else "Erase and exclude")
+                Text(stringResource(if (keepTotals) R.string.appdetail_keep_totals else R.string.appdetail_erase))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.appdetail_cancel)) } },
     )
 }
 
@@ -77,15 +82,3 @@ private fun Choice(selected: Boolean, title: String, text: String, onSelect: () 
         }
     }
 }
-
-internal const val KEEP_TOTALS_TEXT =
-    "Deletes this app's sessions, opens, category and its own goals and limits. Only its time per day is kept, " +
-        "shown under Other, and new time is added per day."
-
-internal const val ERASE_TEXT =
-    "Deletes everything Taskmonium stored about this app, including its time per day, and stores nothing until " +
-        "you track it again."
-
-internal const val SCOPE_TEXT =
-    "Taskmonium keeps the app's package name to remember your choice. Exports you made earlier, backups and " +
-        "Android's own usage log are not changed. Category and total goals count the app's past time no longer."

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Greek App detail texts (first draft, needs a native review: A-I18N-01). -->
+<resources>
+    <string name="appdetail_stop_failed">Δεν ήταν δυνατή η διακοπή της καταγραφής. Δεν άλλαξε τίποτα.</string>
+    <string name="appdetail_hidden_snackbar">Το %s κρύφτηκε από τον χρόνο οθόνης</string>
+    <string name="appdetail_undo">Αναίρεση</string>
+    <string name="appdetail_back">Πίσω</string>
+    <string name="appdetail_more_options">Περισσότερες επιλογές</string>
+    <string name="appdetail_change_category">Αλλαγή κατηγορίας</string>
+    <string name="appdetail_show">Εμφάνιση στον χρόνο οθόνης</string>
+    <string name="appdetail_hide">Απόκρυψη από τον χρόνο οθόνης</string>
+    <string name="appdetail_track_again">Νέα καταγραφή</string>
+    <string name="appdetail_stop_tracking">Διακοπή καταγραφής…</string>
+    <string name="appdetail_goals_today">Στόχοι σήμερα</string>
+    <string name="appdetail_hidden_no_goals">Οι κρυφές εφαρμογές δεν μετρούν στους στόχους.</string>
+    <string name="appdetail_nearest_limit">Πλησιέστερο όριο</string>
+    <string name="appdetail_add_goal">Προσθήκη στόχου για αυτή την εφαρμογή</string>
+    <string name="appdetail_sessions">Χρήσεις</string>
+    <string name="appdetail_not_used">Δεν χρησιμοποιήθηκε σε αυτή την περίοδο</string>
+    <string name="appdetail_by_month">Ανά μήνα</string>
+    <string name="appdetail_by_day">Ανά ημέρα</string>
+    <plurals name="appdetail_opens">
+        <item quantity="one">%d άνοιγμα</item>
+        <item quantity="other">%d ανοίγματα</item>
+    </plurals>
+    <string name="appdetail_longest">μεγαλύτερη %s</string>
+    <string name="appdetail_uncategorized">Χωρίς κατηγορία</string>
+    <string name="appdetail_hidden">Κρυφή από τον χρόνο οθόνης</string>
+    <string name="appdetail_not_installed">Δεν είναι πια εγκατεστημένη</string>
+    <string name="appdetail_stop_title">Διακοπή καταγραφής του %s;</string>
+    <string name="appdetail_keep_totals">Διατήρηση ημερήσιων συνόλων</string>
+    <string name="appdetail_erase">Διαγραφή και εξαίρεση</string>
+    <string name="appdetail_cancel">Ακύρωση</string>
+    <string name="appdetail_keep_totals_text">Διαγράφει τις χρήσεις, τα ανοίγματα, την κατηγορία και τους δικούς της στόχους και όρια. Κρατιέται μόνο ο χρόνος ανά ημέρα, στις «Άλλες», και ο νέος χρόνος προστίθεται ανά ημέρα.</string>
+    <string name="appdetail_erase_text">Διαγράφει όλα όσα έχει αποθηκεύσει το Taskmonium για την εφαρμογή, μαζί με τον χρόνο ανά ημέρα, και δεν αποθηκεύει τίποτα μέχρι να την καταγράψετε ξανά.</string>
+    <string name="appdetail_scope_text">Το Taskmonium κρατά το όνομα πακέτου της εφαρμογής για να θυμάται την επιλογή σας. Οι εξαγωγές που κάνατε νωρίτερα, τα αντίγραφα ασφαλείας και το αρχείο χρήσης του Android δεν αλλάζουν. Οι στόχοι κατηγορίας και συνόλου δεν μετρούν πια τον παλιό χρόνο της εφαρμογής.</string>
+</resources>

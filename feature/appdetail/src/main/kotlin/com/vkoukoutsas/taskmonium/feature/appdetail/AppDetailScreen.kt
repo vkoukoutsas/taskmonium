@@ -42,6 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -92,13 +95,14 @@ internal fun AppDetailScreen(
     val trackingMode by viewModel.trackingMode.collectAsStateWithLifecycle()
     val stopTracking by viewModel.stopTracking.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val stopFailedText = stringResource(R.string.appdetail_stop_failed)
     // DNT-03: once converted there is no detail left to show here.
     LaunchedEffect(stopTracking) {
         when (stopTracking) {
             StopTrackingState.DONE -> onBack()
 
             StopTrackingState.FAILED -> {
-                snackbarHostState.showSnackbar("Couldn't stop tracking. Nothing was changed.")
+                snackbarHostState.showSnackbar(stopFailedText)
                 viewModel.onStopFailureShown()
             }
 
@@ -137,6 +141,7 @@ internal fun AppDetailContent(
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var categoryDialog by rememberSaveable { mutableStateOf(CategoryDialog.NONE) }
     val scope = rememberCoroutineScope()
+    val res = LocalResources.current
     val success = uiState as? AppDetailUiState.Success
     // UX-06: hiding changes totals everywhere, so it can be undone right away.
     val setHidden: (Boolean) -> Unit = { hidden ->
@@ -145,8 +150,8 @@ internal fun AppDetailContent(
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 val result = snackbarHostState.showSnackbar(
-                    "${success.app.label} hidden from screen time",
-                    actionLabel = "Undo",
+                    res.getString(R.string.appdetail_hidden_snackbar, success.app.label),
+                    actionLabel = res.getString(R.string.appdetail_undo),
                     duration = SnackbarDuration.Long,
                 )
                 if (result == SnackbarResult.ActionPerformed) onEvent(AppDetailEvent.SetHidden(false))
@@ -163,7 +168,10 @@ internal fun AppDetailContent(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.appdetail_back),
+                        )
                     }
                 },
                 actions = {
@@ -242,17 +250,19 @@ private fun AppMenu(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More options") }
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.appdetail_more_options))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Change category") },
+                text = { Text(stringResource(R.string.appdetail_change_category)) },
                 onClick = {
                     open = false
                     onChangeCategory()
                 },
             )
             DropdownMenuItem(
-                text = { Text(if (hidden) "Show in screen time" else "Hide from screen time") },
+                text = { Text(stringResource(if (hidden) R.string.appdetail_show else R.string.appdetail_hide)) },
                 onClick = {
                     open = false
                     onSetHidden(!hidden)
@@ -260,7 +270,10 @@ private fun AppMenu(
             )
             // DNT-03 / DNT-07: unlike Hide, this deletes stored detail (a confirmation dialog follows).
             DropdownMenuItem(
-                text = { Text(if (notTracked) "Track again" else "Stop tracking…") },
+                text = {
+                    val label = if (notTracked) R.string.appdetail_track_again else R.string.appdetail_stop_tracking
+                    Text(stringResource(label))
+                },
                 onClick = {
                     open = false
                     if (notTracked) onTrackAgain() else onStopTracking()
@@ -348,11 +361,11 @@ private fun DetailList(
  * They always describe today, whatever period the chart shows.
  */
 private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: () -> Unit, onEditRule: (Long) -> Unit) {
-    item { SectionHeader("Goals today") }
+    item { SectionHeader(stringResource(R.string.appdetail_goals_today)) }
     if (state.app.isExcluded) {
         item {
             Text(
-                "Hidden apps don't count toward goals.",
+                stringResource(R.string.appdetail_hidden_no_goals),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -368,13 +381,14 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
             packageName = item.target.packageName,
             categoryColorArgb = item.target.categoryColorArgb,
             isMissing = item.target.isMissing,
-            note = "Nearest limit".takeIf { item == nearest && state.rules.count { it.rule.type.isCap } > 1 },
+            note = stringResource(R.string.appdetail_nearest_limit)
+                .takeIf { item == nearest && state.rules.count { it.rule.type.isCap } > 1 },
             onClick = { onEditRule(item.rule.id) },
         )
     }
     item {
         ListItem(
-            content = { Text("Add a goal for this app") },
+            content = { Text(stringResource(R.string.appdetail_add_goal)) },
             leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onAddRule),
         )
@@ -383,9 +397,9 @@ private fun LazyListScope.ruleRows(state: AppDetailUiState.Success, onAddRule: (
 }
 
 private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
-    item { SectionHeader("Sessions") }
+    item { SectionHeader(stringResource(R.string.appdetail_sessions)) }
     if (state.sessions.isEmpty()) {
-        item { ListItem(content = { Text("Not used in this period") }) }
+        item { ListItem(content = { Text(stringResource(R.string.appdetail_not_used)) }) }
     }
     items(state.sessions.reversed(), key = { it.startMillis }) { session ->
         ListItem(
@@ -412,9 +426,19 @@ private fun LazyListScope.sessionRows(state: AppDetailUiState.Success) {
 /** Week / Month / 7 d: one row per day; Year: one row per month. Newest first, only buckets with usage. */
 private fun LazyListScope.bucketRows(state: AppDetailUiState.Success) {
     val used = state.usage.buckets.filter { it.foregroundMillis > 0 }.reversed()
-    item { SectionHeader(if (state.period.bucketSize == BucketSize.MONTH) "By month" else "By day") }
+    item {
+        SectionHeader(
+            stringResource(
+                if (state.period.bucketSize == BucketSize.MONTH) {
+                    R.string.appdetail_by_month
+                } else {
+                    R.string.appdetail_by_day
+                },
+            ),
+        )
+    }
     if (used.isEmpty()) {
-        item { ListItem(content = { Text("Not used in this period") }) }
+        item { ListItem(content = { Text(stringResource(R.string.appdetail_not_used)) }) }
     }
     items(used, key = { it.bucket.fromMillis }) { bucket -> BucketRow(bucket, state.period.bucketSize) }
 }
@@ -426,7 +450,7 @@ private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
         BucketSize.MONTH -> bucket.bucket.start.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
         else -> bucket.bucket.start.toLocalDate().format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
     }
-    val opens = if (bucket.sessionCount == 1) "1 open" else "${bucket.sessionCount} opens"
+    val opens = pluralStringResource(R.plurals.appdetail_opens, bucket.sessionCount, bucket.sessionCount)
     ListItem(
         content = { Text(label) },
         supportingContent = { Text(opens) },
@@ -449,7 +473,8 @@ private fun Header(state: AppDetailUiState.Success) {
                 PeriodStatsSummary(
                     stats = stats,
                     kind = state.period.kind,
-                    detail = "${stats.opens} opens · longest ${formatDuration(stats.longestSessionMillis)}",
+                    detail = pluralStringResource(R.plurals.appdetail_opens, stats.opens, stats.opens) + " · " +
+                        stringResource(R.string.appdetail_longest, formatDuration(stats.longestSessionMillis)),
                 )
             }
             // UX-06: category and "hidden" stay visible as data; they are changed from ⋮.
@@ -457,9 +482,9 @@ private fun Header(state: AppDetailUiState.Success) {
                 CategoryDot(state.category?.colorArgb, size = 12.dp)
                 Text(
                     listOfNotNull(
-                        state.category?.name ?: "Uncategorized",
-                        "Hidden from screen time".takeIf { state.app.isExcluded },
-                        "No longer installed".takeIf { !state.app.isInstalled },
+                        state.category?.name ?: stringResource(R.string.appdetail_uncategorized),
+                        stringResource(R.string.appdetail_hidden).takeIf { state.app.isExcluded },
+                        stringResource(R.string.appdetail_not_installed).takeIf { !state.app.isInstalled },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
