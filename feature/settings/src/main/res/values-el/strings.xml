@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: first Greek draft, needs a native review (A-I18N-01). -->
+<resources>
+    <string name="settings_title">Ρυθμίσεις</string>
+    <string name="settings_back">Πίσω</string>
+    <string name="settings_tracking">Καταγραφή</string>
+    <string name="settings_notifications">Ειδοποιήσεις</string>
+    <string name="settings_fitness">Άσκηση &amp; Health Connect</string>
+    <string name="settings_appearance">Εμφάνιση</string>
+    <string name="settings_about">Απόρρητο &amp; πληροφορίες</string>
+    <string name="settings_licenses">Άδειες ανοιχτού κώδικα</string>
+    <string name="settings_notifications_summary">Ειδοποιήσεις ορίων και υπενθυμίσεις, ανά είδος</string>
+    <string name="settings_data_backup">Δεδομένα &amp; αντίγραφα</string>
+    <string name="settings_data_backup_summary">Αποθηκεύστε το ιστορικό και τους στόχους σε αρχείο ή επαναφέρετε ένα</string>
+    <string name="settings_diagnostics">Διαγνωστικά</string>
+    <string name="settings_diagnostics_summary">Σφάλματα και εργασίες παρασκηνίου σε αυτό το τηλέφωνο, για κοινοποίηση αν κάτι πάει στραβά</string>
+    <string name="settings_about_summary">Έκδοση %1$s · απόρρητο · σχόλια · άδειες</string>
+
+    <string name="settings_usage_access">Πρόσβαση χρήσης</string>
+    <string name="settings_allowed">Επιτρέπεται</string>
+    <string name="settings_allowed_updated">Επιτρέπεται · ενημέρωση %1$s</string>
+    <string name="settings_usage_access_off">Απενεργοποιημένη: τίποτα δεν καταγράφεται. Πατήστε για τις ρυθμίσεις Android.</string>
+
+    <string name="settings_no_hidden_apps">Καμία κρυφή εφαρμογή</string>
+    <plurals name="settings_hidden_apps">
+        <item quantity="one">%d κρυφή εφαρμογή</item>
+        <item quantity="other">%d κρυφές εφαρμογές</item>
+    </plurals>
+    <string name="settings_weeks_monday">οι εβδομάδες ξεκινούν Δευτέρα</string>
+    <string name="settings_weeks_region">οι εβδομάδες ακολουθούν την περιοχή σας</string>
+    <string name="settings_fitness_off">Απενεργοποιημένη</string>
+    <string name="settings_connected">Συνδεδεμένο</string>
+    <string name="settings_connected_updated">Συνδεδεμένο · ενημέρωση %1$s</string>
+    <string name="settings_disconnected">Αποσυνδεδεμένο· τα δεδομένα που εισήχθησαν διατηρούνται</string>
+    <string name="settings_not_connected">Μη συνδεδεμένο</string>
+    <string name="settings_theme_system">Το θέμα ακολουθεί το σύστημα</string>
+    <string name="settings_theme_light">Ανοιχτό θέμα</string>
+    <string name="settings_theme_dark">Σκούρο θέμα</string>
+    <string name="settings_wallpaper_colors">%1$s · χρώματα ταπετσαρίας</string>
+
+    <string name="settings_hidden_apps_title">Κρυφές εφαρμογές</string>
+    <string name="settings_hidden_apps_none">Καμία. Κρύψτε μια εφαρμογή από τη σελίδα της.</string>
+    <plurals name="settings_hidden_apps_review">
+        <item quantity="one">%d εφαρμογή εκτός συνόλων · πατήστε για έλεγχο</item>
+        <item quantity="other">%d εφαρμογές εκτός συνόλων · πατήστε για έλεγχο</item>
+    </plurals>
+    <string name="settings_not_tracked_apps">Εφαρμογές χωρίς καταγραφή</string>
+    <string name="settings_not_tracked_apps_summary">Εφαρμογές των οποίων οι συνεδρίες δεν αποθηκεύονται</string>
+    <string name="settings_weeks">Εβδομάδες</string>
+    <string name="settings_weeks_iso_summary">Ξεκινούν Δευτέρα, αρίθμηση εβδομάδων ISO 8601</string>
+    <string name="settings_weeks_locale_summary">Η πρώτη ημέρα και η αρίθμηση ακολουθούν τη γλώσσα και την περιοχή σας</string>
+    <string name="settings_weeks_iso">ISO (Δευτέρα)</string>
+    <string name="settings_weeks_locale">Όπως η περιοχή μου</string>
+
+    <string name="settings_keep_history">Διατήρηση ιστορικού</string>
+    <string name="settings_retention_forever">Για πάντα</string>
+    <string name="settings_retention_year">1 έτος</string>
+    <string name="settings_retention_90">90 ημέρες</string>
+    <string name="settings_retention_confirm">Διατήρηση για %1$s;</string>
+    <string name="settings_delete_older">Διαγραφή παλαιότερου ιστορικού</string>
+    <string name="settings_cancel">Ακύρωση</string>
+    <string name="settings_retention_kept_forever">Το ιστορικό χρόνου οθόνης διατηρείται για πάντα</string>
+    <string name="settings_retention_summary">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται κάθε ώρα. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
+    <string name="settings_retention_warning">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται από αυτό το τηλέφωνο μέσα στην ώρα και δεν μπορεί να επανέλθει, εκτός αν επαναφέρετε αντίγραφο ή εξαγωγή που τον περιέχει. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
+
+    <string name="settings_channel_limits">Όρια</string>
+    <string name="settings_channel_limits_summary">Όταν μια εφαρμογή, κατηγορία ή ο συνολικός χρόνος οθόνης πλησιάζει το όριο</string>
+    <string name="settings_channel_goals">Υπενθυμίσεις στόχων</string>
+    <string name="settings_channel_goals_summary">Μια ημερήσια υπενθύμιση όσο ένας στόχος χρόνου οθόνης είναι ανοιχτός</string>
+    <string name="settings_channel_personal">Προσωπικές υπενθυμίσεις</string>
+    <string name="settings_channel_personal_summary">Για τους προσωπικούς στόχους με υπενθύμιση</string>
+    <string name="settings_channel_fitness">Υπενθυμίσεις άσκησης</string>
+    <string name="settings_channel_fitness_summary">Στόχοι βημάτων και δραστηριότητας, και στόχοι που επιτεύχθηκαν</string>
+    <string name="settings_channel_achievements">Επιτεύγματα</string>
+    <string name="settings_channel_achievements_summary">Όταν κερδίζετε ένα επίτευγμα για τους στόχους σας</string>
+    <string name="settings_notifications_off">Απενεργοποιημένες για το Taskmonium: χωρίς ειδοποιήσεις ή υπενθυμίσεις. Πατήστε για αλλαγή.</string>
+    <string name="settings_kinds">Είδη</string>
+    <string name="settings_off">Ανενεργό</string>
+    <string name="settings_goal_reached">Ειδοποιήσεις επίτευξης στόχου</string>
+    <string name="settings_goal_reached_summary">Μια ειδοποίηση όταν επιτυγχάνεται ένας στόχος άσκησης</string>
+    <string name="settings_notifications_note">Ποιοι στόχοι σας ειδοποιούν ορίζεται σε κάθε στόχο: «Ειδοποίησέ με όταν πλησιάζω» και η υπενθύμισή του.</string>
+
+    <string name="settings_theme">Θέμα</string>
+    <string name="settings_system">Σύστημα</string>
+    <string name="settings_light">Ανοιχτό</string>
+    <string name="settings_dark">Σκούρο</string>
+    <string name="settings_dynamic_color">Δυναμικά χρώματα</string>
+    <string name="settings_dynamic_color_summary">Χρώματα από την ταπετσαρία σας</string>
+
+    <string name="settings_privacy">Απόρρητο</string>
+    <string name="settings_on_device">Η χρήση επεξεργάζεται σε αυτό το τηλέφωνο</string>
+    <string name="settings_privacy_text">Το Taskmonium δεν έχει λογαριασμό, διακομιστή ούτε άδεια πρόσβασης στο διαδίκτυο. Τα βήματα και οι δραστηριότητες μόνο διαβάζονται από το Health Connect και δεν αλλάζουν ποτέ εκεί. Το Android μπορεί να αποθηκεύσει αντίγραφο του ιστορικού χρήσης και άσκησης και των ρυθμίσεων στον λογαριασμό σας Google ή να τα μεταφέρει σε νέο τηλέφωνο, ανάλογα με τις ρυθμίσεις αντιγράφων της συσκευής. Τα αντίγραφα που φτιάχνετε στα Δεδομένα &amp; αντίγραφα πηγαίνουν μόνο εκεί που τα αποθηκεύετε.</string>
+    <string name="settings_privacy_policy">Πολιτική απορρήτου</string>
+    <string name="settings_privacy_policy_summary">Τι αποθηκεύεται, πού, και πώς διαγράφεται · ανοίγει τον browser</string>
+    <string name="settings_not_medical">Όχι ιατρική συμβουλή</string>
+    <string name="settings_health_text">Ο χρόνος οθόνης, τα βήματα και οι δραστηριότητες είναι εκτιμήσεις από το Android και το Health Connect. Οι στόχοι αφορούν τις δικές σας συνήθειες· το Taskmonium δεν είναι ιατροτεχνολογικό προϊόν και δεν δίνει ιατρικές συμβουλές.</string>
+    <string name="settings_about_section">Πληροφορίες</string>
+    <string name="settings_feedback">Αποστολή σχολίων</string>
+    <string name="settings_feedback_summary">Γράψτε στο %1$s · ανοίγει την εφαρμογή email</string>
+    <string name="settings_version">Έκδοση</string>
+    <string name="settings_licenses_summary">Οι βιβλιοθήκες με τις οποίες είναι φτιαγμένο το Taskmonium</string>
+
+    <string name="settings_export">Εξαγωγή αντιγράφου</string>
+    <string name="settings_export_summary">Ο χρόνος οθόνης, οι εφαρμογές, οι κατηγορίες, οι στόχοι και το ημερολόγιο στόχων ως zip με αρχεία CSV και JSON που ανοίγουν σε υπολογιστικό φύλλο και που η Εισαγωγή αντιγράφου διαβάζει σε αυτό ή άλλο τηλέφωνο. Τα δεδομένα άσκησης δεν περιλαμβάνονται ακόμη.</string>
+</resources>

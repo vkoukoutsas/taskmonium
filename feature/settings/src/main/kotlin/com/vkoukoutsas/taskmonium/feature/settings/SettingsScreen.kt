@@ -1,7 +1,9 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
 import android.content.Intent
+import android.content.res.Resources
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -47,13 +51,13 @@ import com.vkoukoutsas.taskmonium.core.ui.rememberHealthConnectPermissionRequest
 import kotlinx.coroutines.launch
 
 /** UX-19 A: the subpages of Settings. Data & backup, Diagnostics and Hidden apps have their own screens. */
-enum class SettingsPage(val title: String) {
-    TRACKING("Tracking"),
-    NOTIFICATIONS("Notifications"),
-    FITNESS("Fitness & Health Connect"),
-    APPEARANCE("Appearance"),
-    ABOUT("Privacy & about"),
-    LICENSES("Open-source licenses"),
+enum class SettingsPage(@StringRes val title: Int) {
+    TRACKING(R.string.settings_tracking),
+    NOTIFICATIONS(R.string.settings_notifications),
+    FITNESS(R.string.settings_fitness),
+    APPEARANCE(R.string.settings_appearance),
+    ABOUT(R.string.settings_about),
+    LICENSES(R.string.settings_licenses),
 }
 
 /** What the Settings pages open elsewhere. */
@@ -115,11 +119,14 @@ internal fun SettingsContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(page?.title ?: "Settings") },
+                title = { Text(stringResource(page?.title ?: R.string.settings_title)) },
                 navigationIcon = {
                     if (page != null) {
                         IconButton(onClick = actions.navigation.onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.settings_back),
+                            )
                         }
                     }
                 },
@@ -158,37 +165,42 @@ internal fun SettingsContent(
 @Composable
 private fun SettingsHome(state: SettingsUiState.Success, actions: SettingsActions) {
     val nav = actions.navigation
+    val res = LocalResources.current
     UsageAccessRow(state, actions.onUsageAccessClick)
-    NavigationRow("Tracking", trackingSummary(state)) { nav.onPageClick(SettingsPage.TRACKING) }
-    NavigationRow("Notifications", "Limit alerts and reminders, per kind") {
-        nav.onPageClick(SettingsPage.NOTIFICATIONS)
-    }
-    state.fitness?.let { fitness ->
-        NavigationRow("Fitness & Health Connect", fitnessSummary(fitness)) { nav.onPageClick(SettingsPage.FITNESS) }
-    }
-    NavigationRow("Appearance", appearanceSummary(state.preferences)) { nav.onPageClick(SettingsPage.APPEARANCE) }
+    PageRow(SettingsPage.TRACKING, trackingSummary(res, state), nav)
+    PageRow(SettingsPage.NOTIFICATIONS, stringResource(R.string.settings_notifications_summary), nav)
+    state.fitness?.let { fitness -> PageRow(SettingsPage.FITNESS, fitnessSummary(res, fitness), nav) }
+    PageRow(SettingsPage.APPEARANCE, appearanceSummary(res, state.preferences), nav)
     HorizontalDivider()
-    NavigationRow("Data & backup", "Back up your history and goals to a file, or restore one", nav.onDataBackupClick)
     NavigationRow(
-        "Diagnostics",
-        "Crashes and background jobs on this phone, to share if something goes wrong",
+        stringResource(R.string.settings_data_backup),
+        stringResource(R.string.settings_data_backup_summary),
+        nav.onDataBackupClick,
+    )
+    NavigationRow(
+        stringResource(R.string.settings_diagnostics),
+        stringResource(R.string.settings_diagnostics_summary),
         nav.onDiagnosticsClick,
     )
-    NavigationRow("Privacy & about", "Version ${state.appVersion} · privacy · feedback · licenses") {
-        nav.onPageClick(SettingsPage.ABOUT)
-    }
+    PageRow(SettingsPage.ABOUT, stringResource(R.string.settings_about_summary, state.appVersion), nav)
+}
+
+@Composable
+private fun PageRow(page: SettingsPage, supporting: String, nav: SettingsNavigation) {
+    NavigationRow(stringResource(page.title), supporting) { nav.onPageClick(page) }
 }
 
 @Composable
 internal fun UsageAccessRow(state: SettingsUiState.Success, onClick: () -> Unit) {
     ListItem(
-        content = { Text("Usage access") },
+        content = { Text(stringResource(R.string.settings_usage_access)) },
         supportingContent = {
+            val last = state.lastRefreshedAt
             Text(
-                if (state.hasUsageAccess) {
-                    "Allowed" + (state.lastRefreshedAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
-                } else {
-                    "Off: nothing is tracked. Tap to open Android settings."
+                when {
+                    !state.hasUsageAccess -> stringResource(R.string.settings_usage_access_off)
+                    last == null -> stringResource(R.string.settings_allowed)
+                    else -> stringResource(R.string.settings_allowed_updated, formatTimeOfDay(last))
                 },
             )
         },
@@ -214,33 +226,40 @@ internal fun NavigationRow(title: String, supporting: String, onClick: () -> Uni
     )
 }
 
-internal fun trackingSummary(state: SettingsUiState.Success): String {
-    val hidden = when (state.hiddenAppCount) {
-        0 -> "No hidden apps"
-        1 -> "1 hidden app"
-        else -> "${state.hiddenAppCount} hidden apps"
+internal fun trackingSummary(res: Resources, state: SettingsUiState.Success): String {
+    val count = state.hiddenAppCount
+    val hidden = if (count == 0) {
+        res.getString(R.string.settings_no_hidden_apps)
+    } else {
+        res.getQuantityString(R.plurals.settings_hidden_apps, count, count)
     }
     val weeks = when (state.preferences.weekStart) {
-        WeekStart.ISO -> "weeks start Monday"
-        WeekStart.LOCALE -> "weeks follow your region"
+        WeekStart.ISO -> res.getString(R.string.settings_weeks_monday)
+        WeekStart.LOCALE -> res.getString(R.string.settings_weeks_region)
     }
     return "$hidden · $weeks"
 }
 
-internal fun fitnessSummary(status: FitnessSyncStatus): String = when {
-    !status.enabled -> "Off"
-    status.connected -> "Connected" + (status.lastSyncAt?.let { " · updated ${formatTimeOfDay(it)}" } ?: "")
-    status.disconnectedAt != null -> "Disconnected; imported data is kept"
-    else -> "Not connected"
+internal fun fitnessSummary(res: Resources, status: FitnessSyncStatus): String {
+    val last = status.lastSyncAt
+    return when {
+        !status.enabled -> res.getString(R.string.settings_fitness_off)
+        status.connected && last != null -> res.getString(R.string.settings_connected_updated, formatTimeOfDay(last))
+        status.connected -> res.getString(R.string.settings_connected)
+        status.disconnectedAt != null -> res.getString(R.string.settings_disconnected)
+        else -> res.getString(R.string.settings_not_connected)
+    }
 }
 
-internal fun appearanceSummary(preferences: UserPreferences): String {
-    val theme = when (preferences.themeMode) {
-        ThemeMode.SYSTEM -> "Theme follows the system"
-        ThemeMode.LIGHT -> "Light theme"
-        ThemeMode.DARK -> "Dark theme"
-    }
-    return if (preferences.useDynamicColor) "$theme · wallpaper colors" else theme
+internal fun appearanceSummary(res: Resources, preferences: UserPreferences): String {
+    val theme = res.getString(
+        when (preferences.themeMode) {
+            ThemeMode.SYSTEM -> R.string.settings_theme_system
+            ThemeMode.LIGHT -> R.string.settings_theme_light
+            ThemeMode.DARK -> R.string.settings_theme_dark
+        },
+    )
+    return if (preferences.useDynamicColor) res.getString(R.string.settings_wallpaper_colors, theme) else theme
 }
 
 @Preview

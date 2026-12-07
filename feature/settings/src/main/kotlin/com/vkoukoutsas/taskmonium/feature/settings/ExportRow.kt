@@ -12,20 +12,17 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 /** DATA-01 / DATA-14: export in the open format (docs/EXPORT_FORMAT.md), with its progress while it runs. */
 @Composable
 internal fun ExportRow(progress: Float?, enabled: Boolean, onExport: () -> Unit) {
     ListItem(
-        content = { Text("Export backup") },
+        content = { Text(stringResource(R.string.settings_export)) },
         supportingContent = {
             Column {
-                Text(
-                    "Your screen time, apps, categories, goals and goal log as a zip of CSV and JSON files that " +
-                        "a spreadsheet can open, and Import backup reads on this or another phone. Fitness data is " +
-                        "not included yet.",
-                )
+                Text(stringResource(R.string.settings_export_summary))
                 if (progress != null) {
                     LinearProgressIndicator(
                         progress = { progress },

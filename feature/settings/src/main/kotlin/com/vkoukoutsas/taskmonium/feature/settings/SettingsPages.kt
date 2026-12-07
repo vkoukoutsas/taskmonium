@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.feature.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -69,25 +72,30 @@ internal fun SettingsPageContent(
 @Composable
 private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent) -> Unit, actions: SettingsActions) {
     UsageAccessRow(state, actions.onUsageAccessClick)
+    val count = state.hiddenAppCount
     NavigationRow(
-        "Hidden apps",
-        when (state.hiddenAppCount) {
-            0 -> "None. Hide an app from its detail screen."
-            1 -> "1 app left out of totals · tap to review"
-            else -> "${state.hiddenAppCount} apps left out of totals · tap to review"
+        stringResource(R.string.settings_hidden_apps_title),
+        if (count == 0) {
+            stringResource(R.string.settings_hidden_apps_none)
+        } else {
+            pluralStringResource(R.plurals.settings_hidden_apps_review, count, count)
         },
         actions.navigation.onHiddenAppsClick,
     )
     // DNT-06: unlike hidden apps, these have no detail left.
-    NavigationRow("Not tracked apps", "Apps whose sessions are not stored", actions.navigation.onNotTrackedAppsClick)
+    NavigationRow(
+        stringResource(R.string.settings_not_tracked_apps),
+        stringResource(R.string.settings_not_tracked_apps_summary),
+        actions.navigation.onNotTrackedAppsClick,
+    )
     // TODO(SET-05): day starts at (e.g. 04:00 for night owls).
     ListItem(
-        content = { Text("Weeks") },
+        content = { Text(stringResource(R.string.settings_weeks)) },
         supportingContent = {
             Text(
                 when (state.preferences.weekStart) {
-                    WeekStart.ISO -> "Start on Monday, ISO 8601 week numbers"
-                    WeekStart.LOCALE -> "First day and week numbers follow your language and region"
+                    WeekStart.ISO -> stringResource(R.string.settings_weeks_iso_summary)
+                    WeekStart.LOCALE -> stringResource(R.string.settings_weeks_locale_summary)
                 },
             )
         },
@@ -101,8 +109,8 @@ private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent
             ) {
                 Text(
                     when (weekStart) {
-                        WeekStart.ISO -> "ISO (Monday)"
-                        WeekStart.LOCALE -> "Follow my locale"
+                        WeekStart.ISO -> stringResource(R.string.settings_weeks_iso)
+                        WeekStart.LOCALE -> stringResource(R.string.settings_weeks_locale)
                     },
                 )
             }
@@ -112,16 +120,31 @@ private fun TrackingPage(state: SettingsUiState.Success, onEvent: (SettingsEvent
 }
 
 /** One notification channel as Settings › Notifications shows it. */
-internal data class ChannelRow(val id: String, val title: String, val description: String)
+internal data class ChannelRow(val id: String, @StringRes val title: Int, @StringRes val description: Int)
 
 /** UX-19: the channels in the order of the page; fitness only while fitness is shown. */
 internal fun notificationChannelRows(fitnessShown: Boolean): List<ChannelRow> = listOfNotNull(
-    ChannelRow(NotificationChannelIds.LIMITS, "Limits", "When an app, category or all screen time gets close"),
-    ChannelRow(NotificationChannelIds.GOALS, "Goal reminders", "A daily reminder while a screen-time goal is open"),
-    ChannelRow(NotificationChannelIds.PERSONAL, "Personal reminders", "For the personal goals you set a reminder on"),
-    ChannelRow(NotificationChannelIds.FITNESS, "Fitness reminders", "Step and activity goals, and reached goals")
-        .takeIf { fitnessShown },
-    ChannelRow(NotificationChannelIds.ACHIEVEMENTS, "Achievements", "When you earn an achievement for your goals"),
+    ChannelRow(
+        NotificationChannelIds.LIMITS,
+        R.string.settings_channel_limits,
+        R.string.settings_channel_limits_summary,
+    ),
+    ChannelRow(NotificationChannelIds.GOALS, R.string.settings_channel_goals, R.string.settings_channel_goals_summary),
+    ChannelRow(
+        NotificationChannelIds.PERSONAL,
+        R.string.settings_channel_personal,
+        R.string.settings_channel_personal_summary,
+    ),
+    ChannelRow(
+        NotificationChannelIds.FITNESS,
+        R.string.settings_channel_fitness,
+        R.string.settings_channel_fitness_summary,
+    ).takeIf { fitnessShown },
+    ChannelRow(
+        NotificationChannelIds.ACHIEVEMENTS,
+        R.string.settings_channel_achievements,
+        R.string.settings_channel_achievements_summary,
+    ),
 )
 
 /**
@@ -140,9 +163,9 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
     }
     val appEnabled = remember(resumes) { manager.areNotificationsEnabled() }
     ListItem(
-        content = { Text("Notifications") },
+        content = { Text(stringResource(R.string.settings_notifications)) },
         supportingContent = {
-            Text(if (appEnabled) "Allowed" else "Off for Taskmonium: no alerts or reminders. Tap to change.")
+            Text(stringResource(if (appEnabled) R.string.settings_allowed else R.string.settings_notifications_off))
         },
         leadingContent = {
             if (appEnabled) {
@@ -160,13 +183,16 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
         },
     )
     HorizontalDivider()
-    SectionHeader("Kinds")
+    SectionHeader(stringResource(R.string.settings_kinds))
     val fitnessShown = state.fitness?.enabled == true
     notificationChannelRows(fitnessShown).forEach { channel ->
         val off = remember(resumes, channel.id) {
             manager.getNotificationChannelCompat(channel.id)?.importance == NotificationManagerCompat.IMPORTANCE_NONE
         }
-        NavigationRow(channel.title, if (off) "Off" else channel.description) {
+        NavigationRow(
+            stringResource(channel.title),
+            stringResource(if (off) R.string.settings_off else channel.description),
+        ) {
             context.startActivity(
                 Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -176,14 +202,14 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
     }
     if (fitnessShown) {
         SwitchListItem(
-            title = "Goal reached notifications",
-            supportingText = "A notification when a fitness goal is reached",
+            title = stringResource(R.string.settings_goal_reached),
+            supportingText = stringResource(R.string.settings_goal_reached_summary),
             checked = state.preferences.celebrateFitnessGoals,
             onCheckedChange = { onEvent(SettingsEvent.SetCelebrateFitness(it)) },
         )
     }
     Text(
-        "Which goals alert you is set in each goal: \"Alert me when I get close\" and its reminder.",
+        stringResource(R.string.settings_notifications_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(16.dp),
@@ -192,7 +218,7 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
 
 @Composable
 private fun AppearancePage(state: SettingsUiState.Success, onEvent: (SettingsEvent) -> Unit) {
-    ListItem(content = { Text("Theme") })
+    ListItem(content = { Text(stringResource(R.string.settings_theme)) })
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         ThemeMode.entries.forEachIndexed { index, mode ->
             SegmentedButton(
@@ -202,17 +228,17 @@ private fun AppearancePage(state: SettingsUiState.Success, onEvent: (SettingsEve
             ) {
                 Text(
                     when (mode) {
-                        ThemeMode.SYSTEM -> "System"
-                        ThemeMode.LIGHT -> "Light"
-                        ThemeMode.DARK -> "Dark"
+                        ThemeMode.SYSTEM -> stringResource(R.string.settings_system)
+                        ThemeMode.LIGHT -> stringResource(R.string.settings_light)
+                        ThemeMode.DARK -> stringResource(R.string.settings_dark)
                     },
                 )
             }
         }
     }
     SwitchListItem(
-        title = "Dynamic color",
-        supportingText = "Use colors from your wallpaper",
+        title = stringResource(R.string.settings_dynamic_color),
+        supportingText = stringResource(R.string.settings_dynamic_color_summary),
         checked = state.preferences.useDynamicColor,
         onCheckedChange = { onEvent(SettingsEvent.SetDynamicColor(it)) },
     )
@@ -222,25 +248,30 @@ private fun AppearancePage(state: SettingsUiState.Success, onEvent: (SettingsEve
 @Composable
 private fun AboutPage(state: SettingsUiState.Success, navigation: SettingsNavigation) {
     val context = LocalContext.current
-    SectionHeader("Privacy")
+    SectionHeader(stringResource(R.string.settings_privacy))
     ListItem(
-        content = { Text("Usage is processed on this phone") },
-        supportingContent = { Text(PRIVACY_TEXT) },
+        content = { Text(stringResource(R.string.settings_on_device)) },
+        supportingContent = { Text(stringResource(R.string.settings_privacy_text)) },
     )
-    NavigationRow("Privacy policy", "What is stored, where, and how to delete it · opens your browser") {
-        context.openPrivacyPolicy()
-    }
+    NavigationRow(
+        stringResource(R.string.settings_privacy_policy),
+        stringResource(R.string.settings_privacy_policy_summary),
+    ) { context.openPrivacyPolicy() }
     ListItem(
-        content = { Text("Not medical advice") },
-        supportingContent = { Text(HEALTH_TEXT) },
+        content = { Text(stringResource(R.string.settings_not_medical)) },
+        supportingContent = { Text(stringResource(R.string.settings_health_text)) },
     )
     HorizontalDivider()
-    SectionHeader("About")
-    NavigationRow("Send feedback", "Write to ${AppLinks.FEEDBACK_EMAIL} · opens your mail app") {
-        context.sendFeedback(state.appVersion)
-    }
-    ListItem(content = { Text("Version") }, supportingContent = { Text(state.appVersion) })
-    NavigationRow("Open-source licenses", "The libraries Taskmonium is built with") {
+    SectionHeader(stringResource(R.string.settings_about_section))
+    NavigationRow(
+        stringResource(R.string.settings_feedback),
+        stringResource(R.string.settings_feedback_summary, AppLinks.FEEDBACK_EMAIL),
+    ) { context.sendFeedback(state.appVersion) }
+    ListItem(
+        content = { Text(stringResource(R.string.settings_version)) },
+        supportingContent = { Text(state.appVersion) },
+    )
+    NavigationRow(stringResource(R.string.settings_licenses), stringResource(R.string.settings_licenses_summary)) {
         navigation.onPageClick(SettingsPage.LICENSES)
     }
 }
@@ -251,13 +282,3 @@ internal fun LicensesPage(contentPadding: PaddingValues, modifier: Modifier = Mo
     val libraries by produceLibraries { context -> Libs.Builder().withContext(context).build() }
     LibrariesContainer(libraries, modifier, contentPadding = contentPadding)
 }
-
-internal const val PRIVACY_TEXT =
-    "Taskmonium has no account, no server and no internet permission. Steps and activities are only read from " +
-        "Health Connect, never changed there. Android may back up your usage and fitness history and settings to " +
-        "your Google account, or transfer them to a new phone, depending on your device's backup settings. Backups " +
-        "you make under Data & backup go only where you save them."
-
-internal const val HEALTH_TEXT =
-    "Screen time, steps and activities are estimates from Android and Health Connect. Goals are for your own " +
-        "habits; Taskmonium is not a medical device and gives no medical advice."

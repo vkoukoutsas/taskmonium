@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Settings texts. Greek in values-el. -->
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_tracking">Tracking</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_fitness">Fitness &amp; Health Connect</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_about">Privacy &amp; about</string>
+    <string name="settings_licenses">Open-source licenses</string>
+    <string name="settings_notifications_summary">Limit alerts and reminders, per kind</string>
+    <string name="settings_data_backup">Data &amp; backup</string>
+    <string name="settings_data_backup_summary">Back up your history and goals to a file, or restore one</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_diagnostics_summary">Crashes and background jobs on this phone, to share if something goes wrong</string>
+    <string name="settings_about_summary">Version %1$s · privacy · feedback · licenses</string>
+
+    <string name="settings_usage_access">Usage access</string>
+    <string name="settings_allowed">Allowed</string>
+    <string name="settings_allowed_updated">Allowed · updated %1$s</string>
+    <string name="settings_usage_access_off">Off: nothing is tracked. Tap to open Android settings.</string>
+
+    <string name="settings_no_hidden_apps">No hidden apps</string>
+    <plurals name="settings_hidden_apps">
+        <item quantity="one">%d hidden app</item>
+        <item quantity="other">%d hidden apps</item>
+    </plurals>
+    <string name="settings_weeks_monday">weeks start Monday</string>
+    <string name="settings_weeks_region">weeks follow your region</string>
+    <string name="settings_fitness_off">Off</string>
+    <string name="settings_connected">Connected</string>
+    <string name="settings_connected_updated">Connected · updated %1$s</string>
+    <string name="settings_disconnected">Disconnected; imported data is kept</string>
+    <string name="settings_not_connected">Not connected</string>
+    <string name="settings_theme_system">Theme follows the system</string>
+    <string name="settings_theme_light">Light theme</string>
+    <string name="settings_theme_dark">Dark theme</string>
+    <string name="settings_wallpaper_colors">%1$s · wallpaper colors</string>
+
+    <string name="settings_hidden_apps_title">Hidden apps</string>
+    <string name="settings_hidden_apps_none">None. Hide an app from its detail screen.</string>
+    <plurals name="settings_hidden_apps_review">
+        <item quantity="one">%d app left out of totals · tap to review</item>
+        <item quantity="other">%d apps left out of totals · tap to review</item>
+    </plurals>
+    <string name="settings_not_tracked_apps">Not tracked apps</string>
+    <string name="settings_not_tracked_apps_summary">Apps whose sessions are not stored</string>
+    <string name="settings_weeks">Weeks</string>
+    <string name="settings_weeks_iso_summary">Start on Monday, ISO 8601 week numbers</string>
+    <string name="settings_weeks_locale_summary">First day and week numbers follow your language and region</string>
+    <string name="settings_weeks_iso">ISO (Monday)</string>
+    <string name="settings_weeks_locale">Follow my locale</string>
+
+    <string name="settings_keep_history">Keep history</string>
+    <string name="settings_retention_forever">Forever</string>
+    <string name="settings_retention_year">1 year</string>
+    <string name="settings_retention_90">90 days</string>
+    <string name="settings_retention_confirm">Keep %1$s?</string>
+    <string name="settings_delete_older">Delete older history</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_retention_kept_forever">Screen-time history is kept forever</string>
+    <string name="settings_retention_summary">Screen time older than %1$d days is deleted every hour. Goals, goal history and fitness stay.</string>
+    <string name="settings_retention_warning">Screen time older than %1$d days is deleted from this phone within the hour and can\'t be brought back, unless you restore a backup or export that has it. Goals, goal history and fitness stay.</string>
+
+    <string name="settings_channel_limits">Limits</string>
+    <string name="settings_channel_limits_summary">When an app, category or all screen time gets close</string>
+    <string name="settings_channel_goals">Goal reminders</string>
+    <string name="settings_channel_goals_summary">A daily reminder while a screen-time goal is open</string>
+    <string name="settings_channel_personal">Personal reminders</string>
+    <string name="settings_channel_personal_summary">For the personal goals you set a reminder on</string>
+    <string name="settings_channel_fitness">Fitness reminders</string>
+    <string name="settings_channel_fitness_summary">Step and activity goals, and reached goals</string>
+    <string name="settings_channel_achievements">Achievements</string>
+    <string name="settings_channel_achievements_summary">When you earn an achievement for your goals</string>
+    <string name="settings_notifications_off">Off for Taskmonium: no alerts or reminders. Tap to change.</string>
+    <string name="settings_kinds">Kinds</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_goal_reached">Goal reached notifications</string>
+    <string name="settings_goal_reached_summary">A notification when a fitness goal is reached</string>
+    <string name="settings_notifications_note">Which goals alert you is set in each goal: \"Alert me when I get close\" and its reminder.</string>
+
+    <string name="settings_theme">Theme</string>
+    <string name="settings_system">System</string>
+    <string name="settings_light">Light</string>
+    <string name="settings_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_summary">Use colors from your wallpaper</string>
+
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_on_device">Usage is processed on this phone</string>
+    <string name="settings_privacy_text">Taskmonium has no account, no server and no internet permission. Steps and activities are only read from Health Connect, never changed there. Android may back up your usage and fitness history and settings to your Google account, or transfer them to a new phone, depending on your device\'s backup settings. Backups you make under Data &amp; backup go only where you save them.</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_summary">What is stored, where, and how to delete it · opens your browser</string>
+    <string name="settings_not_medical">Not medical advice</string>
+    <string name="settings_health_text">Screen time, steps and activities are estimates from Android and Health Connect. Goals are for your own habits; Taskmonium is not a medical device and gives no medical advice.</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_feedback">Send feedback</string>
+    <string name="settings_feedback_summary">Write to %1$s · opens your mail app</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_licenses_summary">The libraries Taskmonium is built with</string>
+
+    <string name="settings_export">Export backup</string>
+    <string name="settings_export_summary">Your screen time, apps, categories, goals and goal log as a zip of CSV and JSON files that a spreadsheet can open, and Import backup reads on this or another phone. Fitness data is not included yet.</string>
+</resources>
