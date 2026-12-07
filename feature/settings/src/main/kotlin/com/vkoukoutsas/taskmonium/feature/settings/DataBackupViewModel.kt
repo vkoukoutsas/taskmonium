@@ -155,7 +155,10 @@ class DataBackupViewModel @Inject constructor(
                 _effects.send(DataBackupEffect.Restart)
             }
 
-            DataBackupEvent.DismissRestore -> pending.value = null
+            DataBackupEvent.DismissRestore -> {
+                pending.value = null
+                viewModelScope.launch { backups.discardStaged() }
+            }
 
             is DataBackupEvent.SetAutoBackupFolder -> launchTask(R.string.settings_msg_folder_failed) {
                 say(BackupMessage.AutoBackup(autoBackups.setFolder(event.tree)))
