@@ -5,7 +5,7 @@ import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthDataGroup
 import com.vkoukoutsas.taskmonium.core.model.HealthDataType
 import com.vkoukoutsas.taskmonium.core.model.HealthStorage
-import com.vkoukoutsas.taskmonium.core.ui.label
+import com.vkoukoutsas.taskmonium.core.ui.labelRes
 import java.text.NumberFormat
 
 /** HCD-12: one type in a group: allowed or not, its import state and what is stored. */
@@ -35,9 +35,9 @@ internal fun healthGroupRows(
         val allowed = types.count { it in permissions.readable }
         val lines = types.map { type ->
             val text = typeText(res, type, type in permissions.readable, counts[type] ?: 0, status)
-            HealthTypeLine(type, type.label, text)
+            HealthTypeLine(type, res.getString(type.labelRes), text)
         }
-        HealthGroupRow(group, group.label, groupSummary(res, group, allowed, types.size), lines)
+        HealthGroupRow(group, res.getString(group.labelRes), groupSummary(res, group, allowed, types.size), lines)
     }
 }
 

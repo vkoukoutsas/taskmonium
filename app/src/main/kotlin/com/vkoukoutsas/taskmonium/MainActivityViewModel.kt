@@ -53,8 +53,8 @@ class MainActivityViewModel @Inject constructor(
         if (hadUsageAccess == true && !hasAccess) {
             appMessages.post(
                 AppMessage(
-                    "Usage access was turned off, so screen time isn't updated.",
-                    actionLabel = "Turn on",
+                    R.string.app_usage_access_lost,
+                    actionLabel = R.string.app_turn_on,
                     action = AppMessageAction.OPEN_USAGE_ACCESS,
                 ),
             )

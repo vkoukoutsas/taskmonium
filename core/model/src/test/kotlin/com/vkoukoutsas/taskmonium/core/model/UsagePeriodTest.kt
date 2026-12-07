@@ -229,23 +229,14 @@ class UsagePeriodTest {
     // --- Labels -----------------------------------------------------------------------------------------------------
 
     @Test
-    fun `titles`() {
+    fun `date spans`() {
         val uk = Locale.UK
-        assertThat(UsagePeriod.Day(today).title(today, uk)).isEqualTo("Today")
-        assertThat(UsagePeriod.Day(today.minusDays(1)).title(today, uk)).isEqualTo("Yesterday")
-        assertThat(UsagePeriod.Week.containing(LocalDate.of(2026, 11, 25)).title(today, uk))
-            .isEqualTo("Week 48 · 23–29 Nov 2026")
-        assertThat(UsagePeriod.Week.containing(today).title(today, uk)).isEqualTo("Week 49 · 30 Nov – 6 Dec 2026")
-        assertThat(UsagePeriod.Week.containing(LocalDate.of(2026, 1, 1)).title(today, uk))
-            .isEqualTo("Week 1 · 29 Dec 2025 – 4 Jan 2026")
-        assertThat(
-            UsagePeriod.Week.containing(LocalDate.of(2026, 1, 1)).shortTitle(today, uk),
-        ).isEqualTo("Week 1, 2026")
-        assertThat(UsagePeriod.Month(YearMonth.of(2026, 9)).title(today, Locale.ENGLISH)).isEqualTo("September 2026")
-        assertThat(UsagePeriod.Year(2026).title(today, uk)).isEqualTo("2026")
-        assertThat(UsagePeriod.Rolling.Last24Hours.title(today, uk)).isEqualTo("Last 24 hours")
+        assertThat(dateSpan(LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 29), uk)).isEqualTo("23–29 Nov 2026")
+        assertThat(dateSpan(LocalDate.of(2026, 11, 30), LocalDate.of(2026, 12, 6), uk))
+            .isEqualTo("30 Nov – 6 Dec 2026")
+        assertThat(dateSpan(LocalDate.of(2025, 12, 29), LocalDate.of(2026, 1, 4), uk))
+            .isEqualTo("29 Dec 2025 – 4 Jan 2026")
     }
-
     private companion object {
         const val HOUR = 3_600_000L
     }

@@ -62,14 +62,13 @@ import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
-import com.vkoukoutsas.taskmonium.core.model.title
 import com.vkoukoutsas.taskmonium.core.ui.AppIcon
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.EditorMessageEffect
 import com.vkoukoutsas.taskmonium.core.ui.alerts
-import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
+import com.vkoukoutsas.taskmonium.core.ui.periodTitle
 import com.vkoukoutsas.taskmonium.core.ui.ruleAmountText
 import java.time.LocalDate
 
@@ -240,7 +239,7 @@ private fun MemberList(
                 ) {
                     CategoryDot(state.category?.colorArgb, size = 16.dp)
                     Text(
-                        state.period.title(state.today, currentLocale()),
+                        periodTitle(LocalResources.current, state.period, state.today),
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }

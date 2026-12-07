@@ -9,7 +9,8 @@ import javax.inject.Singleton
 /** What a message's button does; the app shell carries it out. */
 enum class AppMessageAction { OPEN_USAGE_ACCESS, }
 
-data class AppMessage(val text: String, val actionLabel: String? = null, val action: AppMessageAction? = null)
+/** [text] and [actionLabel] are string resource ids (I18N-01): the app shell words them in the current language. */
+data class AppMessage(val text: Int, val actionLabel: Int? = null, val action: AppMessageAction? = null)
 
 /**
  * UI-03: messages for the app-wide snackbar, from anywhere (a worker result, a lost permission). Each message is shown

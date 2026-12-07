@@ -17,6 +17,7 @@ object AppLinks {
     // TODO(PROD-11): replace the placeholder with the dedicated support address once it exists (also in site/).
     const val FEEDBACK_EMAIL = "vkoukoutsas@placeholder.com"
 
+    // The subject and the version line stay English (I18N-01): they are read by the developer, not the user.
     const val FEEDBACK_SUBJECT = "Taskmonium feedback"
 
     /** The mail body's first lines: only the app and Android version, nothing about usage. */
@@ -45,6 +46,6 @@ private fun Context.startOrTell(intent: Intent) {
     try {
         startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, "No app on this phone can open this", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.ui_no_app_can_open, Toast.LENGTH_SHORT).show()
     }
 }

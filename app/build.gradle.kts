@@ -76,6 +76,7 @@ android {
     // lives in the build, not on a developer's machine:  ./gradlew pixel9Api37DebugAndroidTest
     // (first run downloads the system image). See docs/TESTING.md#devices.
     testOptions {
+        unitTests.isIncludeAndroidResources = true // I18N-01: Robolectric text tests read string resources
         managedDevices {
             allDevices {
                 create<ManagedVirtualDevice>("pixel9Api37") {
@@ -178,6 +179,7 @@ dependencies {
 
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)
+    testImplementation(libs.robolectric) // I18N-01: text helpers read string resources in tests
 
     androidTestImplementation(projects.core.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)

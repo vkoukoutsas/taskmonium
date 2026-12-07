@@ -1,8 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Taskmonium</string>
+    <string name="app_name" translatable="false">Taskmonium</string>
     <string name="tab_screen_time">Screen time</string>
     <string name="tab_fitness">Fitness</string>
     <string name="tab_goals">Goals</string>
     <string name="tab_settings">Settings</string>
+
+    <!-- UI-03: app-wide snackbar -->
+    <string name="app_usage_access_lost">Usage access was turned off, so screen time isn\'t updated.</string>
+    <string name="app_turn_on">Turn on</string>
+
+    <!-- FIT-02 / HCD-12: Health Connect privacy rationale -->
+    <string name="rationale_title">How Taskmonium uses Health Connect</string>
+    <string name="rationale_intro">Taskmonium reads this data from Health Connect, only the types you allow, to show it next to your screen time and to track your goals:</string>
+    <string name="rationale_bullet">• %1$s</string>
+    <string name="rationale_cycle">Cycle tracking and sexual activity are kept in a separate file on this phone. They are never part of Android backup, a transfer to a new phone or a backup file you save.</string>
+    <string name="rationale_routes">If you allow exercise routes, each workout\'s route is kept with it and is part of Android backup.</string>
+    <string name="rationale_read_only">It only reads. It never writes, changes or deletes anything in Health Connect.</string>
+    <string name="rationale_on_device">The data is copied into Taskmonium\'s database on this phone. Taskmonium has no account, no server and no internet permission, so nothing is sent anywhere by the app. Android may include the database in your device backup, depending on your backup settings.</string>
+    <string name="rationale_history">“Past data” lets Taskmonium import your whole history; without it, Health Connect only allows about 30 days before you connected. “Background” lets it update every hour and send fitness reminders.</string>
+    <string name="rationale_disconnect">You can disconnect in Taskmonium\'s Settings or remove access in Health Connect at any time. Data already imported stays in the app until you remove it with Settings › Fitness › Delete fitness data.</string>
+    <string name="rationale_policy">Read the full privacy policy</string>
+    <string name="rationale_feedback">Questions? Send feedback</string>
+    <string name="rationale_close">Close</string>
 </resources>

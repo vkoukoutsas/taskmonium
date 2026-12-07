@@ -21,13 +21,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.dateSpan
-import com.vkoukoutsas.taskmonium.core.model.shortTitle
-import com.vkoukoutsas.taskmonium.core.model.title
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -51,11 +51,13 @@ fun PeriodPickerDialog(
         is UsagePeriod.Day -> DayPicker(period.date, first, today, onSelect, onDismiss)
 
         is UsagePeriod.Week, is UsagePeriod.Month, is UsagePeriod.Year -> ListPicker(
-            title = when (period) {
-                is UsagePeriod.Week -> "Choose a week"
-                is UsagePeriod.Month -> "Choose a month"
-                else -> "Choose a year"
-            },
+            title = stringResource(
+                when (period) {
+                    is UsagePeriod.Week -> R.string.ui_choose_week
+                    is UsagePeriod.Month -> R.string.ui_choose_month
+                    else -> R.string.ui_choose_year
+                },
+            ),
             options = remember(period.kind, (period as? UsagePeriod.Week)?.weekFields, first, today) {
                 pickerOptions(period, first, today)
             },
@@ -116,9 +118,9 @@ private fun DayPicker(
         confirmButton = {
             TextButton(
                 onClick = { state.selectedDateMillis?.let { onSelect(UsagePeriod.Day(utcDate(it))) } ?: onDismiss() },
-            ) { Text("OK") }
+            ) { Text(stringResource(R.string.ui_ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     ) {
         DatePicker(state = state)
     }
@@ -133,7 +135,8 @@ private fun ListPicker(
     onSelect: (UsagePeriod) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val locale = currentLocale()
+    val res = LocalResources.current
+    val locale = res.locale
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = options.indexOf(selected).coerceAtLeast(0))
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -143,11 +146,11 @@ private fun ListPicker(
                 items(options, key = { it.firstDay.toEpochDay() }) { option ->
                     val isSelected = option == selected
                     ListItem(
-                        content = { Text(option.shortTitle(today, locale)) },
+                        content = { Text(periodShortTitle(res, option, today)) },
                         supportingContent = if (option is UsagePeriod.Week) {
                             { Text(dateSpan(option.firstDay, option.lastDay, locale)) }
                         } else if (option.isCurrent(today)) {
-                            { Text("Current") }
+                            { Text(stringResource(R.string.ui_picker_current)) }
                         } else {
                             null
                         },
@@ -158,13 +161,17 @@ private fun ListPicker(
                         },
                         modifier = Modifier
                             .semantics { this.selected = isSelected }
-                            .clickable(onClickLabel = "Show ${option.title(today, locale)}") { onSelect(option) },
+                            .clickable(
+                                onClickLabel = res.getString(R.string.ui_picker_show, periodTitle(res, option, today)),
+                            ) {
+                                onSelect(option)
+                            },
                     )
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }
 

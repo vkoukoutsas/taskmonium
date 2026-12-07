@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,16 +81,16 @@ fun CategoryEditDialog(
         !trimmed.equals(initial?.name, ignoreCase = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New category" else "Edit category") },
+        title = { Text(stringResource(if (initial == null) R.string.ui_new_category else R.string.ui_edit_category)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(CATEGORY_NAME_MAX_LENGTH) },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.ui_category_name)) },
                     singleLine = true,
                     isError = duplicate,
-                    supportingText = { if (duplicate) Text("A category with this name exists") },
+                    supportingText = { if (duplicate) Text(stringResource(R.string.ui_category_name_taken)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ColorChoices(selected = color, onSelect = { color = it })
@@ -95,26 +98,28 @@ fun CategoryEditDialog(
         },
         confirmButton = {
             TextButton(onClick = { onSave(trimmed, color) }, enabled = trimmed.isNotEmpty() && !duplicate) {
-                Text("Save")
+                Text(stringResource(R.string.ui_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorChoices(selected: Long, onSelect: (Long) -> Unit) {
+    val res = LocalResources.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CategoryColors.palette.forEach { argb ->
             val isSelected = argb == selected
+            val name = res.getString(categoryColorName(argb))
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
                     .background(Color(argb.toInt()), CircleShape)
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(argb) })
-                    .semantics { contentDescription = categoryColorName(argb) },
+                    .semantics { contentDescription = name },
             ) {
                 if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = checkTintOn(argb))
             }
@@ -124,23 +129,24 @@ private fun ColorChoices(selected: Long, onSelect: (Long) -> Unit) {
 
 /** Spoken names for [CategoryColors.palette], in the same order (UX-09). */
 private val PaletteNames = listOf(
-    "Teal",
-    "Blue",
-    "Deep purple",
-    "Pink",
-    "Red",
-    "Deep orange",
-    "Amber",
-    "Light green",
-    "Green",
-    "Brown",
-    "Blue grey",
-    "Purple",
+    R.string.ui_color_teal,
+    R.string.ui_color_blue,
+    R.string.ui_color_deep_purple,
+    R.string.ui_color_pink,
+    R.string.ui_color_red,
+    R.string.ui_color_deep_orange,
+    R.string.ui_color_amber,
+    R.string.ui_color_light_green,
+    R.string.ui_color_green,
+    R.string.ui_color_brown,
+    R.string.ui_color_blue_grey,
+    R.string.ui_color_purple,
 )
 
 /** The name TalkBack reads for a category color; a color outside the palette falls back to "Custom color". */
-internal fun categoryColorName(argb: Long): String =
-    PaletteNames.getOrNull(CategoryColors.palette.indexOf(argb)) ?: "Custom color"
+@StringRes
+internal fun categoryColorName(argb: Long): Int =
+    PaletteNames.getOrNull(CategoryColors.palette.indexOf(argb)) ?: R.string.ui_color_custom
 
 /**
  * Black or white, whichever has the higher WCAG contrast on [argb], so the check mark stays visible on light
@@ -167,7 +173,7 @@ fun CategoryPickerSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
-            "Category",
+            stringResource(R.string.ui_category),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -178,11 +184,13 @@ fun CategoryPickerSheet(
                 }
             }
             item(key = "none") {
-                PickerRow("Uncategorized", colorArgb = null, selected = selectedId == null) { onSelect(null) }
+                PickerRow(stringResource(R.string.ui_uncategorized), colorArgb = null, selected = selectedId == null) {
+                    onSelect(null)
+                }
             }
             item(key = "new") {
                 ListItem(
-                    content = { Text("New category") },
+                    content = { Text(stringResource(R.string.ui_new_category)) },
                     leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
                     modifier = Modifier.clickable(onClick = onCreateNew),
                 )

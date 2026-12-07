@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,7 @@ data class BreakdownSegment(val label: String, val millis: Long, val colorArgb: 
  * Uncategorized and Other (not-tracked apps, DNT-08) come last. Unused groups are left out.
  */
 fun breakdownSegments(
+    res: Resources,
     groups: List<CategoryUsage>,
     otherMillis: Long = 0,
     maxCategories: Int = MAX_CATEGORIES,
@@ -48,19 +51,23 @@ fun breakdownSegments(
     }
     val rest = used.drop(maxCategories)
     val more = rest.takeIf { it.isNotEmpty() }?.let { r ->
-        BreakdownSegment("${r.size} more", r.sumOf { it.second }, null, BreakdownSegment.Kind.MORE)
+        val label = res.getString(R.string.ui_more_categories, r.size)
+        BreakdownSegment(label, r.sumOf { it.second }, null, BreakdownSegment.Kind.MORE)
     }
     val uncategorized = groups.filter { it.category == null }.sumOf { it.foregroundMillis }.takeIf { it > 0 }?.let {
-        BreakdownSegment("Uncategorized", it, null, BreakdownSegment.Kind.UNCATEGORIZED)
+        BreakdownSegment(res.getString(R.string.ui_uncategorized), it, null, BreakdownSegment.Kind.UNCATEGORIZED)
     }
-    val other = otherMillis.takeIf { it > 0 }?.let { BreakdownSegment("Other", it, null, BreakdownSegment.Kind.OTHER) }
+    val other = otherMillis.takeIf { it > 0 }
+        ?.let { BreakdownSegment(res.getString(R.string.ui_other), it, null, BreakdownSegment.Kind.OTHER) }
     return shown + listOfNotNull(more, uncategorized, other)
 }
 
 /** "Social 45 %, Games 30 %, …" for TalkBack; shares are whole percents of the bar. */
-fun breakdownDescription(segments: List<BreakdownSegment>): String {
-    val total = segments.sumOf { it.millis }.takeIf { it > 0 } ?: return "No usage"
-    return segments.joinToString(", ") { "${it.label} ${(it.millis * PERCENT / total.toDouble()).roundToInt()} %" }
+fun breakdownDescription(res: Resources, segments: List<BreakdownSegment>): String {
+    val total = segments.sumOf { it.millis }.takeIf { it > 0 } ?: return res.getString(R.string.ui_no_usage)
+    return segments.joinToString(", ") {
+        res.getString(R.string.ui_share_percent, it.label, (it.millis * PERCENT / total.toDouble()).roundToInt())
+    }
 }
 
 /** A stacked bar of [segments] with a legend; nothing when there is no usage. */
@@ -70,6 +77,7 @@ fun CategoryBreakdownBar(segments: List<BreakdownSegment>, modifier: Modifier = 
     val total = segments.sumOf { it.millis }
     if (total <= 0) return
     val colors = MaterialTheme.colorScheme
+    val description = breakdownDescription(LocalResources.current, segments)
     fun colorOf(segment: BreakdownSegment): Color = when (segment.kind) {
         BreakdownSegment.Kind.CATEGORY -> Color((segment.colorArgb ?: 0).toInt())
         BreakdownSegment.Kind.MORE -> colors.secondary
@@ -77,7 +85,7 @@ fun CategoryBreakdownBar(segments: List<BreakdownSegment>, modifier: Modifier = 
         BreakdownSegment.Kind.OTHER -> colors.outlineVariant
     }
     Column(
-        modifier.semantics { contentDescription = breakdownDescription(segments) },
+        modifier.semantics { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(

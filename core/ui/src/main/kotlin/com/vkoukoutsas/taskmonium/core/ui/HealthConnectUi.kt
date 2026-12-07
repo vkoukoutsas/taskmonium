@@ -10,6 +10,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -72,13 +73,13 @@ fun ScreenTimeViewSwitch(
             selected = !showingCategories,
             onClick = { if (showingCategories) onApps() },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            label = { Text("Apps") },
+            label = { Text(stringResource(R.string.ui_view_apps)) },
         )
         SegmentedButton(
             selected = showingCategories,
             onClick = { if (!showingCategories) onCategories() },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            label = { Text("Categories") },
+            label = { Text(stringResource(R.string.ui_view_categories)) },
         )
     }
 }

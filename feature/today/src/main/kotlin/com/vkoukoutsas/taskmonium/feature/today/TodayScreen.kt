@@ -250,7 +250,7 @@ private fun TotalCard(state: TodayUiState.Success) {
             PeriodChart(usage = state.usage, today = state.today)
             // TODAY-05 / CAT-04: by category; Other (not-tracked apps) only where it is part of the total.
             val other = state.usage.other.takeUnless { it.isApproximate }?.totalMillis ?: 0
-            CategoryBreakdownBar(breakdownSegments(state.categoryGroups, other))
+            CategoryBreakdownBar(breakdownSegments(LocalResources.current, state.categoryGroups, other))
         }
     }
 }

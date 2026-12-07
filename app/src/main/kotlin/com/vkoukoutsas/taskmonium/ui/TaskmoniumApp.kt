@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -57,11 +58,12 @@ fun TaskmoniumApp(
     onMessageAction: (AppMessageAction) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val res = LocalResources.current
     LaunchedEffect(messages) {
         messages.collect { message ->
             val result = snackbarHostState.showSnackbar(
-                message = message.text,
-                actionLabel = message.actionLabel,
+                message = res.getString(message.text),
+                actionLabel = message.actionLabel?.let(res::getString),
                 withDismissAction = message.actionLabel == null,
                 duration = SnackbarDuration.Long,
             )

@@ -32,16 +32,20 @@ class MainActivityViewModelTest {
         usage.usageAccess = false
         viewModel.onResume()
         viewModel.onResume() // still off: no second message
-        messages.post(AppMessage("marker"))
+        messages.post(AppMessage(MARKER))
 
         val shown = viewModel.messages.take(2).toList()
         assertThat(shown.first().action).isEqualTo(AppMessageAction.OPEN_USAGE_ACCESS)
-        assertThat(shown.last().text).isEqualTo("marker")
+        assertThat(shown.last().text).isEqualTo(MARKER)
     }
 
     @Test
     fun `a message posted while no one listens waits`() = runTest {
-        messages.post(AppMessage("Saved"))
-        assertThat(viewModel.messages.first().text).isEqualTo("Saved")
+        messages.post(AppMessage(MARKER))
+        assertThat(viewModel.messages.first().text).isEqualTo(MARKER)
+    }
+
+    private companion object {
+        const val MARKER = 42
     }
 }

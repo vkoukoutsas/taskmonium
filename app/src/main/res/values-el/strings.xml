@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_screen_time">Χρόνος οθόνης</string>
+    <string name="tab_fitness">Άσκηση</string>
+    <string name="tab_goals">Στόχοι</string>
+    <string name="tab_settings">Ρυθμίσεις</string>
+
+    <string name="app_usage_access_lost">Η πρόσβαση χρήσης απενεργοποιήθηκε, οπότε ο χρόνος οθόνης δεν ενημερώνεται.</string>
+    <string name="app_turn_on">Ενεργοποίηση</string>
+
+    <string name="rationale_title">Πώς χρησιμοποιεί το Taskmonium το Health Connect</string>
+    <string name="rationale_intro">Το Taskmonium διαβάζει αυτά τα δεδομένα από το Health Connect, μόνο τους τύπους που επιτρέπετε, για να τα δείχνει δίπλα στον χρόνο οθόνης σας και για να παρακολουθεί τους στόχους σας:</string>
+    <string name="rationale_bullet">• %1$s</string>
+    <string name="rationale_cycle">Η παρακολούθηση κύκλου και η σεξουαλική δραστηριότητα φυλάσσονται σε ξεχωριστό αρχείο σε αυτό το τηλέφωνο. Δεν περιλαμβάνονται ποτέ στο αντίγραφο ασφαλείας του Android, στη μεταφορά σε νέο τηλέφωνο ή σε αρχείο αντιγράφου ασφαλείας που αποθηκεύετε.</string>
+    <string name="rationale_routes">Αν επιτρέψετε τις διαδρομές άσκησης, η διαδρομή κάθε προπόνησης φυλάσσεται μαζί της και περιλαμβάνεται στο αντίγραφο ασφαλείας του Android.</string>
+    <string name="rationale_read_only">Μόνο διαβάζει. Δεν γράφει, δεν αλλάζει και δεν διαγράφει ποτέ τίποτα στο Health Connect.</string>
+    <string name="rationale_on_device">Τα δεδομένα αντιγράφονται στη βάση δεδομένων του Taskmonium σε αυτό το τηλέφωνο. Το Taskmonium δεν έχει λογαριασμό, διακομιστή ούτε άδεια πρόσβασης στο διαδίκτυο, οπότε η εφαρμογή δεν στέλνει τίποτα πουθενά. Το Android μπορεί να συμπεριλάβει τη βάση δεδομένων στο αντίγραφο ασφαλείας της συσκευής σας, ανάλογα με τις ρυθμίσεις σας.</string>
+    <string name="rationale_history">Τα «Παλαιότερα δεδομένα» επιτρέπουν στο Taskmonium να εισαγάγει όλο το ιστορικό σας· χωρίς αυτά, το Health Connect επιτρέπει μόνο περίπου 30 ημέρες πριν από τη σύνδεση. Το «Παρασκήνιο» του επιτρέπει να ενημερώνεται κάθε ώρα και να στέλνει υπενθυμίσεις άσκησης.</string>
+    <string name="rationale_disconnect">Μπορείτε να αποσυνδεθείτε από τις Ρυθμίσεις του Taskmonium ή να αφαιρέσετε την πρόσβαση στο Health Connect οποιαδήποτε στιγμή. Τα δεδομένα που έχουν ήδη εισαχθεί μένουν στην εφαρμογή μέχρι να τα αφαιρέσετε από Ρυθμίσεις › Άσκηση › Διαγραφή δεδομένων άσκησης.</string>
+    <string name="rationale_policy">Διαβάστε ολόκληρη την πολιτική απορρήτου</string>
+    <string name="rationale_feedback">Ερωτήσεις; Στείλτε σχόλια</string>
+    <string name="rationale_close">Κλείσιμο</string>
+</resources>

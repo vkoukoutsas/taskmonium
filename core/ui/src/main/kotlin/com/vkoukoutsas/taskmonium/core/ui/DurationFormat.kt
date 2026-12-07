@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.content.res.Resources
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -25,7 +26,18 @@ fun formatDurationText(millis: Long, prefix: String = "", suffix: String = ""): 
     append(suffix)
 }
 
-/** Spoken form for TalkBack: "2 hours 5 minutes". */
+/** Spoken form for TalkBack in the resources' language: "2 hours 5 minutes". */
+fun formatDurationForAccessibility(res: Resources, millis: Long): String {
+    val totalMinutes = (millis / 60_000).toInt()
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return buildList {
+        if (hours > 0) add(res.getQuantityString(R.plurals.ui_hours_spoken, hours, hours))
+        if (minutes > 0 || hours == 0) add(res.getQuantityString(R.plurals.ui_minutes_spoken, minutes, minutes))
+    }.joinToString(" ")
+}
+
+/** Spoken form in English, for texts not yet in resources (I18N-01: the rule texts). */
 fun formatDurationForAccessibility(millis: Long): String {
     val totalMinutes = millis / 60_000
     val hours = totalMinutes / 60

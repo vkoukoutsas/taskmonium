@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,10 +39,11 @@ fun AppUsageRow(
     modifier: Modifier = Modifier,
     limitBadge: RuleStatus? = null,
 ) {
-    val opens = if (usage.sessionCount == 1) "1 open" else "${usage.sessionCount} opens"
+    val res = LocalResources.current
+    val opens = pluralStringResource(R.plurals.ui_opens, usage.sessionCount, usage.sessionCount)
     val badge = when (limitBadge) {
-        RuleStatus.WARNING -> "Near limit"
-        RuleStatus.EXCEEDED -> "Over limit"
+        RuleStatus.WARNING -> stringResource(R.string.ui_near_limit)
+        RuleStatus.EXCEEDED -> stringResource(R.string.ui_over_limit)
         else -> null
     }
     ListItem(
@@ -49,7 +53,7 @@ fun AppUsageRow(
                 contentDescription =
                     listOfNotNull(
                         usage.app.label,
-                        formatDurationForAccessibility(usage.foregroundMillis),
+                        formatDurationForAccessibility(res, usage.foregroundMillis),
                         opens,
                         badge,
                     ).joinToString(", ")

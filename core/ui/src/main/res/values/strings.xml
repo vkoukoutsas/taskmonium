@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- I18N-01: shared domain UI (core:ui). Prefix ui_. -->
+    <string name="ui_ok">OK</string>
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_save">Save</string>
+    <string name="ui_no_app_can_open">No app on this phone can open this</string>
+
+    <!-- Periods -->
+    <string name="ui_period_today">Today</string>
+    <string name="ui_period_yesterday">Yesterday</string>
+    <string name="ui_period_last_hours">Last %1$d hours</string>
+    <string name="ui_period_last_7_days">Last 7 days</string>
+    <string name="ui_period_week_title">Week %1$d · %2$s</string>
+    <string name="ui_period_week_short">Week %1$d, %2$d</string>
+    <string name="ui_chip_24h">24h</string>
+    <string name="ui_chip_48h">48h</string>
+    <string name="ui_chip_7d">7d</string>
+    <string name="ui_chip_day">Day</string>
+    <string name="ui_chip_week">Week</string>
+    <string name="ui_chip_month">Month</string>
+    <string name="ui_chip_year">Year</string>
+    <string name="ui_previous_24h">previous 24 h</string>
+    <string name="ui_previous_48h">previous 48 h</string>
+    <string name="ui_previous_7_days">previous 7 days</string>
+    <string name="ui_previous_day">previous day</string>
+    <string name="ui_previous_week">previous week</string>
+    <string name="ui_previous_month">previous month</string>
+    <string name="ui_previous_year">previous year</string>
+    <string name="ui_change_vs">%1$s vs %2$s</string>
+    <string name="ui_change_per_day_vs">%1$s per day vs %2$s</string>
+    <string name="ui_so_far">so far</string>
+    <string name="ui_average_per_day">avg %1$s/day</string>
+    <string name="ui_now">Now</string>
+    <string name="ui_go_previous_day">Previous day</string>
+    <string name="ui_go_previous_week">Previous week</string>
+    <string name="ui_go_previous_month">Previous month</string>
+    <string name="ui_go_previous_year">Previous year</string>
+    <string name="ui_go_next_day">Next day</string>
+    <string name="ui_go_next_week">Next week</string>
+    <string name="ui_go_next_month">Next month</string>
+    <string name="ui_go_next_year">Next year</string>
+    <string name="ui_choose_day">Choose a day</string>
+    <string name="ui_choose_week">Choose a week</string>
+    <string name="ui_choose_month">Choose a month</string>
+    <string name="ui_choose_year">Choose a year</string>
+    <string name="ui_picker_current">Current</string>
+    <string name="ui_picker_show">Show %1$s</string>
+    <string name="ui_chart_total">%1$s: %2$s</string>
+    <string name="ui_chart_busiest">%1$s. Busiest %2$s: %3$s</string>
+
+    <!-- Durations, spoken -->
+    <plurals name="ui_hours_spoken">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="ui_minutes_spoken">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+
+    <!-- App rows and lists -->
+    <plurals name="ui_opens">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d opens</item>
+    </plurals>
+    <string name="ui_near_limit">Near limit</string>
+    <string name="ui_over_limit">Over limit</string>
+    <string name="ui_view_apps">Apps</string>
+    <string name="ui_view_categories">Categories</string>
+
+    <!-- Categories -->
+    <string name="ui_category">Category</string>
+    <string name="ui_uncategorized">Uncategorized</string>
+    <string name="ui_other">Other</string>
+    <string name="ui_more_categories">%1$d more</string>
+    <string name="ui_no_usage">No usage</string>
+    <string name="ui_share_percent">%1$s %2$d %%</string>
+    <string name="ui_new_category">New category</string>
+    <string name="ui_edit_category">Edit category</string>
+    <string name="ui_category_name">Name</string>
+    <string name="ui_category_name_taken">A category with this name exists</string>
+    <string name="ui_color_teal">Teal</string>
+    <string name="ui_color_blue">Blue</string>
+    <string name="ui_color_deep_purple">Deep purple</string>
+    <string name="ui_color_pink">Pink</string>
+    <string name="ui_color_red">Red</string>
+    <string name="ui_color_deep_orange">Deep orange</string>
+    <string name="ui_color_amber">Amber</string>
+    <string name="ui_color_light_green">Light green</string>
+    <string name="ui_color_green">Green</string>
+    <string name="ui_color_brown">Brown</string>
+    <string name="ui_color_blue_grey">Blue grey</string>
+    <string name="ui_color_purple">Purple</string>
+    <string name="ui_color_custom">Custom color</string>
+
+    <!-- Health Connect groups and types (HCD-12) -->
+    <string name="ui_group_list">%1$s: %2$s</string>
+    <string name="ui_health_group_activity">Activity</string>
+    <string name="ui_health_group_body">Body measurements</string>
+    <string name="ui_health_group_vitals">Vitals</string>
+    <string name="ui_health_group_sleep">Sleep</string>
+    <string name="ui_health_group_nutrition">Nutrition</string>
+    <string name="ui_health_group_cycle">Cycle tracking</string>
+    <string name="ui_health_group_mindfulness">Mindfulness</string>
+    <string name="ui_health_steps">Steps</string>
+    <string name="ui_health_exercise">Exercise</string>
+    <string name="ui_health_sleep">Sleep</string>
+    <string name="ui_health_distance">Distance</string>
+    <string name="ui_health_active_calories">Active calories</string>
+    <string name="ui_health_total_calories">Total calories</string>
+    <string name="ui_health_floors">Floors climbed</string>
+    <string name="ui_health_elevation">Elevation gained</string>
+    <string name="ui_health_wheelchair_pushes">Wheelchair pushes</string>
+    <string name="ui_health_heart_rate">Heart rate</string>
+    <string name="ui_health_speed">Speed</string>
+    <string name="ui_health_power">Power</string>
+    <string name="ui_health_step_cadence">Step cadence</string>
+    <string name="ui_health_cycling_cadence">Cycling cadence</string>
+    <string name="ui_health_hydration">Hydration</string>
+    <string name="ui_health_nutrition">Nutrition</string>
+    <string name="ui_health_weight">Weight</string>
+    <string name="ui_health_height">Height</string>
+    <string name="ui_health_body_fat">Body fat</string>
+    <string name="ui_health_lean_body_mass">Lean body mass</string>
+    <string name="ui_health_bone_mass">Bone mass</string>
+    <string name="ui_health_body_water_mass">Body water mass</string>
+    <string name="ui_health_basal_metabolic_rate">Basal metabolic rate</string>
+    <string name="ui_health_resting_heart_rate">Resting heart rate</string>
+    <string name="ui_health_hrv">Heart rate variability</string>
+    <string name="ui_health_blood_pressure">Blood pressure</string>
+    <string name="ui_health_blood_glucose">Blood glucose</string>
+    <string name="ui_health_oxygen_saturation">Oxygen saturation</string>
+    <string name="ui_health_respiratory_rate">Respiratory rate</string>
+    <string name="ui_health_body_temperature">Body temperature</string>
+    <string name="ui_health_basal_body_temperature">Basal body temperature</string>
+    <string name="ui_health_skin_temperature">Skin temperature</string>
+    <string name="ui_health_vo2_max">VO2 max</string>
+    <string name="ui_health_mindfulness">Mindfulness</string>
+    <string name="ui_health_training_plans">Training plans</string>
+    <string name="ui_health_menstruation">Menstruation</string>
+    <string name="ui_health_menstrual_flow">Menstrual flow</string>
+    <string name="ui_health_spotting">Spotting</string>
+    <string name="ui_health_cervical_mucus">Cervical mucus</string>
+    <string name="ui_health_ovulation_test">Ovulation test</string>
+    <string name="ui_health_sexual_activity">Sexual activity</string>
+</resources>

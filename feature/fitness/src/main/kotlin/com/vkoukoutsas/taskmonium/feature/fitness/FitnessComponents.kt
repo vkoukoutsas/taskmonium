@@ -40,13 +40,13 @@ import com.vkoukoutsas.taskmonium.core.model.ActivityType
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.HealthAvailability
-import com.vkoukoutsas.taskmonium.core.model.title
 import com.vkoukoutsas.taskmonium.core.ui.bucketLabel
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatChange
 import com.vkoukoutsas.taskmonium.core.ui.formatDuration
 import com.vkoukoutsas.taskmonium.core.ui.formatTimeOfDay
 import com.vkoukoutsas.taskmonium.core.ui.openHealthConnectInStore
+import com.vkoukoutsas.taskmonium.core.ui.periodTitle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -244,7 +244,7 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
                 valueLabel = { max ->
                     if (group == null) Amounts.number(max.toLong(), locale) else formatDuration(max.toLong())
                 },
-                contentDescription = "${state.period.title(state.today, locale)}: " +
+                contentDescription = "${periodTitle(res, state.period, state.today)}: " +
                     if (group == null) {
                         summary.steps?.let { Amounts.steps(it, locale) }
                             ?: res.getString(R.string.fitness_no_steps_lower)

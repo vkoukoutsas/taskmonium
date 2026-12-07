@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -197,7 +198,7 @@ private fun CategoryList(
         item {
             // DES-05 / CAT-04: shares at a glance; the rows below give the exact times.
             CategoryBreakdownBar(
-                breakdownSegments(state.groups),
+                breakdownSegments(LocalResources.current, state.groups),
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
@@ -226,7 +227,7 @@ private fun CategoryRow(group: CategoryUsage, total: Long, modifier: Modifier, o
     val description = stringResource(
         R.string.categories_row_description,
         name,
-        formatDurationForAccessibility(group.foregroundMillis),
+        formatDurationForAccessibility(LocalResources.current, group.foregroundMillis),
         percent,
         apps,
     )

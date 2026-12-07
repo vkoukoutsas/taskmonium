@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,9 +38,6 @@ import com.vkoukoutsas.taskmonium.core.model.PeriodStats
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TimeBucket
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
-import com.vkoukoutsas.taskmonium.core.model.chipLabel
-import com.vkoukoutsas.taskmonium.core.model.previousLabel
-import com.vkoukoutsas.taskmonium.core.model.title
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -54,7 +54,11 @@ fun PeriodSelector(selected: PeriodKind, onSelect: (PeriodKind) -> Unit, modifie
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PeriodKind.entries.forEach { kind ->
-            FilterChip(selected = kind == selected, onClick = { onSelect(kind) }, label = { Text(kind.chipLabel) })
+            FilterChip(
+                selected = kind == selected,
+                onClick = { onSelect(kind) },
+                label = { Text(stringResource(chipLabelRes(kind))) },
+            )
         }
     }
 }
@@ -75,25 +79,25 @@ fun PeriodNavigator(
     modifier: Modifier = Modifier,
     onTitleClick: (() -> Unit)? = null,
 ) {
-    val title = period.title(today, currentLocale())
-    val unit = period.kind.chipLabel.lowercase()
+    val title = periodTitle(LocalResources.current, period, today)
+    val labels = periodNavLabels(period.kind)
     Row(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (period.kind.isCalendar) {
+        if (labels != null) {
             IconButton(onClick = onPrevious, enabled = canGoBack) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous $unit")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(labels.previous))
             }
         }
         Row(
             modifier = Modifier
                 .weight(1f)
                 .then(
-                    if (onTitleClick != null && period.kind.isCalendar) {
-                        Modifier.clickable(onClickLabel = "Choose a $unit", onClick = onTitleClick)
+                    if (onTitleClick != null && labels != null) {
+                        Modifier.clickable(onClickLabel = stringResource(labels.choose), onClick = onTitleClick)
                     } else {
                         Modifier
                     },
                 )
-                .padding(horizontal = if (period.kind.isCalendar) 0.dp else 8.dp, vertical = 12.dp),
+                .padding(horizontal = if (labels != null) 0.dp else 8.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -103,16 +107,16 @@ fun PeriodNavigator(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
-            if (onTitleClick != null && period.kind.isCalendar) {
+            if (onTitleClick != null && labels != null) {
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
             }
         }
-        if (period.kind.isCalendar) {
+        if (labels != null) {
             if (!period.isCurrent(today)) {
-                AssistChip(onClick = onNow, label = { Text("Now") })
+                AssistChip(onClick = onNow, label = { Text(stringResource(R.string.ui_now)) })
             }
             IconButton(onClick = onNext, enabled = canGoForward) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next $unit")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(labels.next))
             }
         }
     }
@@ -124,11 +128,14 @@ fun PeriodNavigator(
  */
 @Composable
 fun PeriodStatsSummary(stats: PeriodStats, kind: PeriodKind, modifier: Modifier = Modifier, detail: String? = null) {
+    val res = LocalResources.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(formatDurationText(stats.totalMillis), style = MaterialTheme.typography.displaySmall)
         val secondary = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
-            listOfNotNull("so far".takeIf { stats.isPartial }, detail).joinToString(" · ").ifEmpty { " " },
+            listOfNotNull(res.getString(R.string.ui_so_far).takeIf { stats.isPartial }, detail)
+                .joinToString(" · ")
+                .ifEmpty { " " },
             style = MaterialTheme.typography.bodyMedium,
             color = secondary,
         )
@@ -137,11 +144,8 @@ fun PeriodStatsSummary(stats: PeriodStats, kind: PeriodKind, modifier: Modifier 
         if (average != null || change != null) {
             Text(
                 buildList {
-                    if (average != null) add("avg ${formatDuration(average)}/day")
-                    if (change != null) {
-                        val perDay = if (stats.isPerDayChange) " per day" else ""
-                        add("${formatChange(change)}$perDay vs ${kind.previousLabel()}")
-                    }
+                    if (average != null) add(res.getString(R.string.ui_average_per_day, formatDuration(average)))
+                    if (change != null) add(changeText(res, change, kind, stats.isPerDayChange))
                 }.joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = secondary,
@@ -153,7 +157,8 @@ fun PeriodStatsSummary(stats: PeriodStats, kind: PeriodKind, modifier: Modifier 
 /** Chart for a period (RANGE-03): hourly, daily or monthly bars, the current bucket highlighted. */
 @Composable
 fun PeriodChart(usage: PeriodUsage, today: LocalDate, modifier: Modifier = Modifier, height: Dp = 112.dp) {
-    val locale = currentLocale()
+    val res = LocalResources.current
+    val locale = res.locale
     val size = usage.period.bucketSize
     val count = usage.buckets.size
     BarChart(
@@ -164,7 +169,7 @@ fun PeriodChart(usage: PeriodUsage, today: LocalDate, modifier: Modifier = Modif
                 highlighted = b.isCurrent,
             )
         },
-        contentDescription = chartSummary(usage, usage.period.title(today, locale), locale),
+        contentDescription = chartSummary(res, usage, periodTitle(res, usage.period, today)),
         modifier = modifier,
         height = height,
         valueLabel = { formatDuration(it.toLong()) },
@@ -189,12 +194,17 @@ fun bucketLabel(bucket: TimeBucket, size: BucketSize, bucketCount: Int, locale: 
 /**
  * TalkBack summary: "Week 48 · 23–29 Nov 2026: 20 hours 5 minutes. Busiest Tuesday 24 November: 4 hours 10 minutes".
  */
-fun chartSummary(usage: PeriodUsage, title: String, locale: Locale): String {
-    val total = "$title: ${formatDurationForAccessibility(usage.stats.totalMillis)}"
+fun chartSummary(res: Resources, usage: PeriodUsage, title: String): String {
+    val spokenTotal = formatDurationForAccessibility(res, usage.stats.totalMillis)
+    val total = res.getString(R.string.ui_chart_total, title, spokenTotal)
     val busiest = usage.buckets.maxByOrNull { it.foregroundMillis }?.takeIf { it.foregroundMillis > 0 }
         ?: return total
-    return "$total. Busiest ${spokenBucket(busiest, usage.period.bucketSize, locale)}: " +
-        formatDurationForAccessibility(busiest.foregroundMillis)
+    return res.getString(
+        R.string.ui_chart_busiest,
+        total,
+        spokenBucket(busiest, usage.period.bucketSize, res.locale),
+        formatDurationForAccessibility(res, busiest.foregroundMillis),
+    )
 }
 
 private fun spokenBucket(bucket: BucketTotal, size: BucketSize, locale: Locale): String = when (size) {
