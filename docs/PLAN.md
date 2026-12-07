@@ -79,6 +79,94 @@ Design and plan: [features/custom-goals.md](features/custom-goals.md) · backlog
 - Pull logging, StrictMode, compiler reports, screenshot suites or benchmarks forward when they solve a demonstrated problem. Keep the configurable day cutoff (SET-05) pending its cross-feature time policy.
 - **Exit:** a signed install on reference hardware opens, preserves history through the supported migration/restore path and can be distributed through the chosen channel.
 
+## Execution plan for the open items (2026-12-07)
+
+Remaining code work, in order, for one implementer working without a phone. It lists only work that is still open;
+items whose code is done and that only wait for a device check go to the final test bundle (step 6).
+
+**Rules for every step**
+- One backlog item (or sub-step) per commit; message `<ID>: <what>`. Stage only the files you changed
+  (`git add <paths>`, never `git add -A`): other contributors may have uncommitted work in the tree.
+- Before each commit: `.\gradlew.bat spotlessApply detekt`, the smallest relevant JVM test task, then the JVM suite
+  `.\gradlew.bat testDebugUnitTest :core:model:test :core:portability:test`. Report test, failure and skip counts.
+- No instrumentation, managed-device or `androidTest` runs, and no install on the phone (AGENTS.md, TRK-09 freeze).
+  Compiling `androidTest` sources is fine. Write JVM or Robolectric tests; add every device check to step 6.
+- A Room schema change needs a migration, a `MigrationJvmTest`, the androidTest `MigrationTest` list,
+  a [DB_MIGRATION_PLAN.md](DB_MIGRATION_PLAN.md) row and a schema history comment. Never destructive migration.
+- No `INTERNET` permission, no network or account code. User-visible text goes to `strings.xml` in English and Greek.
+- When a decision is needed, make the smallest reasonable assumption, record it as an `A-<ID>` row in
+  [ASSUMPTIONS.md](ASSUMPTIONS.md) and continue. Never invent the feedback address (PROD-11) or Play settings.
+- After each item, update its BACKLOG row: what was done, the tests, and "device check: final bundle".
+
+### Step 0 · Bring BACKLOG statuses up to date (S)
+- REV-01 to REV-22 and REV-26 have commits but their rows still say ☐ (REV-01 ◐). Compare each commit
+  (`git log --grep '^REV-NN'`) with the row's acceptance criteria. Mark done sub-points; list any missing sub-point
+  in the row and fix it in step 1. Known gap: REV-16's feedback address is still the placeholder (owner input).
+- TRK-11 has a partial commit (device-close boundaries). Mark it ◐ and note what is left (step 3).
+- HCD-04 to HCD-14 are ☐, but the code has routes, sleep stages, health records, laps, series summaries, cycle data and
+  `deleted_in_hc_ms`. Check each row against the code, set the true status, and move real gaps to step 3.
+- ACH-02's summary notification "waits for ACH-04": check whether ACH-04 landed it; if not, add it to step 3.
+
+### Step 1 · Finish the review items (REV)
+1. **REV-23** (accessibility, 200 % font) and **REV-24** (copy, cards, Categories parity, Data & backup layout). The
+   working tree may hold uncommitted changes for both (EmptyState, CategoryUi, CategoryBreakdown, RuleTiles,
+   HiddenAppsScreen, AchievementsScreen, Today, Categories, Fitness, onboarding strings). If those changes are still
+   uncommitted and not yours, ask the owner before touching these files; otherwise finish and commit them.
+2. **REV-25** (Goals tab: Combined editor history and badges, read-only progress sheet for non-personal tiles, group
+   filter chips, Achievements shortcut, editor drafts in `SavedStateHandle`). Keep C9 (Combined tab stays).
+3. Any sub-point step 0 found missing in REV-01 to REV-22.
+
+### Step 2 · Finish translation (I18N-01, REV-19 remainder)
+1. Remove the last English built below the UI: `core:model` `Amounts` / `RuleTexts` ("steps", "times", "Steps",
+   "Walking & hiking"), `Durations.format` ("2h 05m"), about 36 literals in `core:domain` (notification and reminder
+   texts) and about 18 in `core:work` (channel names and descriptions, `PUBLIC_TITLE`). Use the `Texts` interface
+   planned in A-I18N-01: English default in `core:model` for JVM tests, a resource-backed implementation injected by
+   the app, plurals there. Replace the 10 remaining `Amounts.*` calls in `feature:*` and `core:ui`.
+2. Add an EN/EL key-parity JVM test over every module's `strings.xml`, then make lint `MissingTranslation` an error in
+   the convention plugin. Mark I18N-01 and REV-19 done (native Greek review stays an owner task).
+
+### Step 3 · Remaining feature gaps (code only)
+| Item | Open work |
+|---|---|
+| TRK-11 | JVM replay fixtures for PiP, travel (zone change), stale resume, quick lock/unlock and fast app switching; define overlap accounting in [USAGE_TRACKING.md](USAGE_TRACKING.md); system-surface defaults |
+| HCD-04…14 | Only the gaps step 0 finds |
+| GOAL-08 | The min-goal celebration notification (reminder part is done) |
+| GOAL-20 | "Provisional" label on history windows that are not final yet (GOAL-03 history exists now) |
+| GOAL-18 | JVM tests for DST and zone-change backfill |
+| RANGE-10 | Goals part: per-day results over the selected period |
+| CAT-02 | Suggestion chip that offers a category for apps seen after seeding |
+| CAT-05 | Manual category reorder (or record in ASSUMPTIONS that the time sort replaces it) |
+| INFRA-14 | CI check that exported schema JSON matches the entities; JVM test of ingestion after a restored v1 database |
+| INFRA-08 | Raise `core:data` line coverage to the 80 % gate with JVM fixtures |
+| DATA-14 | Mirror status row: only together with DATA-07, so it stays open |
+
+### Step 4 · Day cutoff (SET-05, L)
+Implement [features/day-cutoff.md](features/day-cutoff.md) in its outline order: `DayBoundary` in `core:model`,
+`UsagePeriod` and `ClockSnapshot`, instant-range twins of day-column queries, goal windows and finalization, the setting
+and manifest field, then the listed JVM tests. No schema change. Do it last among code items: it touches every
+day-based query.
+
+### Step 5 · Not for the implementer
+- **Owner or hosted:** INFRA-04 (hosted CI evidence), REL-01…09 (Play, signing, Fastlane, yearly `targetSdk`),
+  REL-10 `Gemfile.lock` (deferred to Play setup), PROD-11 feedback address, Pages publication for SET-03,
+  native Greek review.
+- **Deferred by decision:** TRK-07, GOAL-07 (ADR-0009), CAT-08, INFRA-03c (waits for Detekt 2.0.0 stable).
+- **Phase B portability**, only after DATA-18 passes on a device (M4): DATA-07 mirror, DATA-12 encryption,
+  DATA-09 device aliases, DATA-13 provider guide.
+- INFRA-09 (Baseline Profile and Macrobenchmark): optional, P3. Its measurements need a device.
+
+### Step 6 · Final test bundle (after the code steps, once the owner lifts the freeze)
+Run once, on a disposable install or the managed `pixel9Api37` device unless a check names the Pixel 8 Pro. Back up
+the phone's database before installing. Record results in [TESTING.md](TESTING.md) and close the rows.
+1. `connectedDebugAndroidTest` and `pixel9Api37DebugAndroidTest`: `MigrationTest` from v1 through v15 with populated
+   data, DAO tests waiting on the freeze (RANGE-11/12, CAT-02, UsageSessionDao), the app navigation journey (INFRA-06).
+2. TRK-09 sign-off (seven-day comparison), then the phone checks: FIT-15, HCD-15, CUS-13; CMB-07 repeat counts;
+   GOAL-06b notification lag; RANGE-14 Year-view timing; DATA-01 export timing; DNT-05 WAL cleanup with active readers.
+3. Restore paths: DATA-03 (Android backup and device transfer), DATA-18 (reinstall, repeated import, second phone),
+   DATA-08 / DATA-09a (import a real export, reinstall then import), REL-08 (signed release-like install and restore).
+4. UI on hardware: A11Y-01 (TalkBack, 200 % font, touch targets), DES-03 launcher icon, SET-04 Key Chain check,
+   Greek UI pass, and the device checks of every REV item from steps 0–1.
+
 ## Later
 
 Keep Phase 2 product epics in [BACKLOG.md](BACKLOG.md). Google SSO belongs with hosted sync or hosted web identity. Local usage, goals and file recovery stay available offline.
