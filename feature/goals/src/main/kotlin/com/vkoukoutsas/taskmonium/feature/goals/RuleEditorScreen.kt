@@ -108,9 +108,10 @@ internal fun RuleEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val history by historyViewModel.history.collectAsStateWithLifecycle()
+    val badges by historyViewModel.badges.collectAsStateWithLifecycle()
     // UX-31: saved, archived or deleted closes with a confirmation on the previous screen; ✕ closes quietly.
     LaunchedEffect(viewModel) { viewModel.closed.collect { message -> onClose(message) } }
-    RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) }, history = history)
+    RuleEditorContent(uiState, viewModel::onEvent, onClose = { onClose(null) }, history = history, badges = badges)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +122,7 @@ internal fun RuleEditorContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     history: GoalHistory? = null,
+    badges: GoalBadges? = null,
 ) {
     val editing = uiState as? RuleEditorUiState.Editing
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -163,7 +165,7 @@ internal fun RuleEditorContent(
                 modifier = Modifier.padding(padding),
             )
 
-            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding), history)
+            is RuleEditorUiState.Editing -> EditorForm(uiState, onEvent, Modifier.padding(padding), history, badges)
         }
     }
     if (confirmDelete) {
@@ -260,6 +262,7 @@ private fun EditorForm(
     onEvent: (RuleEditorEvent) -> Unit,
     modifier: Modifier,
     history: GoalHistory?,
+    badges: GoalBadges?,
 ) {
     val form = state.form
     Column(
@@ -287,6 +290,7 @@ private fun EditorForm(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         history?.let { GoalHistoryCard(it) }
+        badges?.let { GoalBadgesCard(it) }
         when (state.domain) {
             TrackingDomain.FITNESS -> FitnessTargetSection(state, onEvent)
 

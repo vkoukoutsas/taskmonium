@@ -7,6 +7,8 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Achievements on each goal:** the goal editor shows that goal's badges with the dates earned and how many more
+  completions until the next one (ACH-04).
 - **Since you last looked:** the main goal ring on the Goals tab highlights what was added since you last left the tab
   ("+1,200") (GOAL-17).
 - **Other phones:** after importing another phone's export, Today shows chips to see this phone, all devices or
