@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.settings
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,9 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.vkoukoutsas.taskmonium.core.model.ImportCounts
 import com.vkoukoutsas.taskmonium.core.model.ImportPreview
 import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import java.time.Instant
@@ -39,13 +41,8 @@ import java.time.format.FormatStyle
 @Composable
 internal fun ImportRow(enabled: Boolean, onImport: () -> Unit) {
     ListItem(
-        content = { Text("Import backup") },
-        supportingContent = {
-            Text(
-                "Adds what an exported backup holds and this phone doesn't: earlier history, categories, goals and " +
-                    "the goal log. Nothing here is overwritten, and you see what will be added first.",
-            )
-        },
+        content = { Text(stringResource(R.string.settings_import)) },
+        supportingContent = { Text(stringResource(R.string.settings_import_summary)) },
         leadingContent = { Icon(Icons.Outlined.Unarchive, contentDescription = null) },
         modifier = Modifier.clickable(enabled = enabled, onClick = onImport),
     )
@@ -56,25 +53,30 @@ internal fun ImportRow(enabled: Boolean, onImport: () -> Unit) {
 internal fun ImportDialog(preview: ImportPreview, onConfirm: (ImportSource) -> Unit, onDismiss: () -> Unit) {
     var source by rememberSaveable(preview) { mutableStateOf(preview.knownSource ?: preview.suggestedSource) }
     val counts = preview.counts(source)
+    val res = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Import this backup?") },
+        title = { Text(stringResource(R.string.settings_import_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(fileText(preview))
+                Text(fileText(res, preview))
                 if (preview.knownSource == null) {
                     SourceChoice(source, onChoose = { source = it })
                 } else if (preview.knownSource == ImportSource.OTHER_PHONE) {
-                    Text("This is another phone's backup.", Modifier.padding(top = 12.dp))
+                    Text(stringResource(R.string.settings_import_other_phone), Modifier.padding(top = 12.dp))
                 }
-                Text(importPreviewText(counts, source), Modifier.padding(top = 12.dp))
+                Text(importPreviewText(res, counts, source), Modifier.padding(top = 12.dp))
             }
         },
         confirmButton = {
-            if (!counts.addsNothing) TextButton(onClick = { onConfirm(source) }) { Text("Import") }
+            if (!counts.addsNothing) {
+                TextButton(onClick = { onConfirm(source) }) { Text(stringResource(R.string.settings_import_confirm)) }
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(if (counts.addsNothing) "Close" else "Cancel") }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(if (counts.addsNothing) R.string.settings_close else R.string.settings_cancel))
+            }
         },
     )
 }
@@ -82,14 +84,14 @@ internal fun ImportDialog(preview: ImportPreview, onConfirm: (ImportSource) -> U
 @Composable
 private fun SourceChoice(selected: ImportSource, onChoose: (ImportSource) -> Unit) {
     Column(Modifier.padding(top = 12.dp).selectableGroup()) {
-        Text("Where was it made?", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.settings_import_where), style = MaterialTheme.typography.titleSmall)
         SourceOption(
-            text = "On this phone, before a reinstall or reset",
+            text = stringResource(R.string.settings_import_this_phone),
             selected = selected == ImportSource.THIS_PHONE,
             onClick = { onChoose(ImportSource.THIS_PHONE) },
         )
         SourceOption(
-            text = "On another phone",
+            text = stringResource(R.string.settings_import_another_phone),
             selected = selected == ImportSource.OTHER_PHONE,
             onClick = { onChoose(ImportSource.OTHER_PHONE) },
         )
@@ -107,38 +109,15 @@ private fun SourceOption(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun fileText(preview: ImportPreview): String {
+private fun fileText(res: Resources, preview: ImportPreview): String {
     val made = Instant.ofEpochMilli(preview.exportedAtMillis).atZone(ZoneId.systemDefault()).format(MADE)
+    val sessions = res.count(R.plurals.settings_sessions, preview.sessionsInFile)
     val first = preview.firstDay
     val last = preview.lastDay
-    val days = if (first != null && last != null) ", $first to $last" else ""
-    return "Exported from ${preview.sourceLabel} on $made: " +
-        DataBackupViewModel.plural(preview.sessionsInFile, "session") + days + "."
-}
-
-/** The preview's list of what an import adds and keeps. */
-internal fun importPreviewText(counts: ImportCounts, source: ImportSource): String {
-    if (counts.addsNothing) return "Nothing new: everything in this file is already on this phone."
-    val plural = DataBackupViewModel::plural
-    val lines = buildList {
-        val skipped = if (counts.sessionsSkipped > 0) " (${counts.sessionsSkipped} already here)" else ""
-        add("Screen time: adds ${plural(counts.sessionsAdded, "session", "sessions")}$skipped")
-        if (counts.sessionsRemoved > 0) {
-            add("Replaces ${plural(counts.sessionsRemoved, "older session", "older sessions")} of that phone")
-        }
-        add("Categories: ${counts.categoriesAdded} new, ${counts.categoriesKept} kept as they are here")
-        add("Goals: ${counts.goalsAdded} new, ${counts.goalsSkipped} already here")
-        add("Goal log: ${plural(counts.entriesAdded, "entry", "entries")} new")
+    return if (first != null && last != null) {
+        res.getString(R.string.settings_import_file_range, preview.sourceLabel, made, sessions, "$first", "$last")
+    } else {
+        res.getString(R.string.settings_import_file, preview.sourceLabel, made, sessions)
     }
-    val note = when (source) {
-        ImportSource.THIS_PHONE ->
-            "Only days before your history here are added: Android's own log covers the rest."
-
-        ImportSource.OTHER_PHONE ->
-            "Another phone's screen time is kept apart: it is stored and included in your exports, but the " +
-                "screens show this phone only for now."
-    }
-    return lines.joinToString("\n") + "\n\n" + note
 }
-
 private val MADE: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)

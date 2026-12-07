@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -58,13 +59,13 @@ internal fun GoalHistoryRow(enabled: Boolean, viewModel: GoalHistoryViewModel = 
     var confirming by rememberSaveable { mutableStateOf(false) }
     val running = progress
     ListItem(
-        content = { Text("Recalculate goal history") },
+        content = { Text(stringResource(R.string.settings_recalculate)) },
         supportingContent = {
             Column {
                 if (running == null) {
-                    Text("Work out every past day, week and month again with your goals as they are set now.")
+                    Text(stringResource(R.string.settings_recalculate_summary))
                 } else {
-                    Text("Working… ${running.percent} %")
+                    Text(stringResource(R.string.settings_recalculate_working, running.percent))
                     LinearProgressIndicator(
                         progress = { running.percent / 100f },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -73,27 +74,25 @@ internal fun GoalHistoryRow(enabled: Boolean, viewModel: GoalHistoryViewModel = 
             }
         },
         leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
-        trailingContent = running?.let { { TextButton(onClick = viewModel::cancel) { Text("Cancel") } } },
+        trailingContent = running?.let {
+            { TextButton(onClick = viewModel::cancel) { Text(stringResource(R.string.settings_cancel)) } }
+        },
         modifier = Modifier.clickable(enabled = enabled && running == null) { confirming = true },
     )
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Recalculate goal history?") },
-            text = {
-                Text(
-                    "Your goals' current settings are applied to the past: a goal you raised last month will count " +
-                        "as missed on days it was reached then. Stored results are replaced; screen time, fitness " +
-                        "data and your log are not changed.",
-                )
-            },
+            title = { Text(stringResource(R.string.settings_recalculate_title)) },
+            text = { Text(stringResource(R.string.settings_recalculate_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
                     viewModel.recalculate()
-                }) { Text("Recalculate") }
+                }) { Text(stringResource(R.string.settings_recalculate_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.settings_cancel)) }
+            },
         )
     }
 }

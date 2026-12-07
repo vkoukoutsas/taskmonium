@@ -102,4 +102,110 @@
 
     <string name="settings_export">Εξαγωγή αντιγράφου</string>
     <string name="settings_export_summary">Ο χρόνος οθόνης, οι εφαρμογές, οι κατηγορίες, οι στόχοι και το ημερολόγιο στόχων ως zip με αρχεία CSV και JSON που ανοίγουν σε υπολογιστικό φύλλο και που η Εισαγωγή αντιγράφου διαβάζει σε αυτό ή άλλο τηλέφωνο. Τα δεδομένα άσκησης δεν περιλαμβάνονται ακόμη.</string>
+    <string name="settings_backup_section">Αντίγραφο ασφαλείας</string>
+    <string name="settings_back_up_now">Αντίγραφο τώρα</string>
+    <string name="settings_back_up_now_summary">Ακριβές αντίγραφο του ιστορικού, των στόχων, του ημερολογίου στόχων, των κατηγοριών και των κρυφών εφαρμογών, αποθηκευμένο όπου επιλέξετε: Λήψεις, cloud ή USB. Οι ρυθμίσεις της εφαρμογής, όπως το θέμα, δεν περιλαμβάνονται.</string>
+    <string name="settings_restore_backup">Επαναφορά από αντίγραφο</string>
+    <string name="settings_restore_backup_summary">Αντικαθιστά τα πάντα σε αυτό το τηλέφωνο με ένα αρχείο αντιγράφου. Τα τρέχοντα δεδομένα κρατιούνται πρώτα ως αντίγραφο και το Taskmonium επανεκκινείται.</string>
+    <string name="settings_db_size">Μέγεθος βάσης δεδομένων</string>
+    <string name="settings_db_size_near_limit">%1$s. Το αντίγραφο Google του Android σταματά να ενημερώνεται πάνω από 25 MB: κρατάτε αντίγραφα εδώ τακτικά.</string>
+    <string name="settings_kept_here">Σε αυτό το τηλέφωνο</string>
+    <string name="settings_kept_here_note">Το Taskmonium κρατά αντίγραφο πριν από κάθε αναβάθμιση της βάσης και πριν από μια επαναφορά, και μετακινεί μια κατεστραμμένη βάση αντί να τη διαγράψει. Αυτά τα αντίγραφα δεν περιλαμβάνονται στο αντίγραφο του Android.</string>
+    <string name="settings_no_copies">Δεν υπάρχουν αντίγραφα ακόμη</string>
+    <string name="settings_damaged_title">Η βάση δεδομένων καταστράφηκε</string>
+    <string name="settings_damaged_body">Στις %1$s το Taskmonium βρήκε τη βάση του κατεστραμμένη, ξεκίνησε νέα και κράτησε το κατεστραμμένο αρχείο παρακάτω. Επαναφέρετε το πιο πρόσφατο αντίγραφο για να πάρετε πίσω το ιστορικό.</string>
+    <string name="settings_auto_backup">Αντίγραφο κάθε εβδομάδα</string>
+    <string name="settings_turn_off">Απενεργοποίηση</string>
+    <string name="settings_auto_off">Ανενεργό. Επιλέξτε φάκελο, για παράδειγμα έναν που συγχρονίζεται με cloud: κάθε εβδομάδα αποθηκεύονται εκεί ένα αντίγραφο και μια εξαγωγή και κρατιούνται τα τελευταία %1$d από το καθένα.</string>
+    <string name="settings_auto_last">τελευταίο %1$s</string>
+    <string name="settings_auto_no_copy">κανένα αντίγραφο ακόμη</string>
+    <string name="settings_auto_on">Στο «%1$s» · %2$s · κρατά %3$d</string>
+    <string name="settings_auto_failed">%1$s. Η τελευταία προσπάθεια απέτυχε· πατήστε για να επιλέξετε ξανά φάκελο.</string>
+    <string name="settings_save">Αποθήκευση</string>
+    <string name="settings_restore">Επαναφορά</string>
+    <string name="settings_restore_title">Επαναφορά αυτού του αντιγράφου;</string>
+    <string name="settings_restore_no_history">κανένα ιστορικό χρήσης</string>
+    <string name="settings_restore_usage_day">χρήση από %1$s</string>
+    <string name="settings_restore_usage_range">χρήση από %1$s έως %2$s</string>
+    <plurals name="settings_goals">
+        <item quantity="one">%d στόχο</item>
+        <item quantity="other">%d στόχους</item>
+    </plurals>
+    <string name="settings_restore_body">Περιέχει %1$s και %2$s (%3$s). Όλα σε αυτό το τηλέφωνο αντικαθίστανται· τα τρέχοντα δεδομένα κρατιούνται πρώτα ως αντίγραφο. Το Taskmonium επανεκκινείται και μετά προσθέτει τη χρήση που κρατά ακόμη το Android (περίπου μία εβδομάδα).</string>
+    <string name="settings_copy_before_upgrade">Πριν από αναβάθμιση</string>
+    <string name="settings_copy_before_upgrade_version">Πριν από αναβάθμιση (έκδοση βάσης %1$d)</string>
+    <string name="settings_copy_damaged">Κατεστραμμένη βάση δεδομένων</string>
+    <string name="settings_copy_before_restore">Πριν από επαναφορά</string>
+
+    <string name="settings_msg_backup_failed">Δεν ήταν δυνατή η εγγραφή του αντιγράφου.</string>
+    <string name="settings_msg_export_failed">Δεν ήταν δυνατή η εγγραφή της εξαγωγής.</string>
+    <string name="settings_msg_copy_failed">Δεν ήταν δυνατή η αποθήκευση του αντιγράφου.</string>
+    <string name="settings_msg_file_unreadable">Δεν ήταν δυνατή η ανάγνωση του αρχείου.</string>
+    <string name="settings_msg_copy_unreadable">Δεν ήταν δυνατή η ανάγνωση του αντιγράφου.</string>
+    <string name="settings_msg_nothing_changed">Δεν άλλαξε τίποτα.</string>
+    <string name="settings_msg_folder_failed">Δεν ήταν δυνατή η χρήση του φακέλου.</string>
+    <string name="settings_msg_backup_saved">Το αντίγραφο αποθηκεύτηκε (%1$s)</string>
+    <string name="settings_msg_copy_saved">Το αντίγραφο αποθηκεύτηκε</string>
+    <plurals name="settings_sessions">
+        <item quantity="one">%d συνεδρία</item>
+        <item quantity="other">%d συνεδρίες</item>
+    </plurals>
+    <string name="settings_msg_export_saved">Η εξαγωγή αποθηκεύτηκε (%1$s, %2$s)</string>
+    <string name="settings_msg_export_saved_day">Η εξαγωγή αποθηκεύτηκε (%1$s, %2$s της %3$s)</string>
+    <string name="settings_msg_export_saved_range">Η εξαγωγή αποθηκεύτηκε (%1$s, %2$s από %3$s έως %4$s)</string>
+    <string name="settings_msg_nothing_new">Τίποτα νέο: όλα όσα έχει το αρχείο υπάρχουν ήδη εδώ</string>
+    <plurals name="settings_categories">
+        <item quantity="one">%d κατηγορία</item>
+        <item quantity="other">%d κατηγορίες</item>
+    </plurals>
+    <plurals name="settings_log_entries">
+        <item quantity="one">%d καταχώριση ημερολογίου</item>
+        <item quantity="other">%d καταχωρίσεις ημερολογίου</item>
+    </plurals>
+    <plurals name="settings_apps">
+        <item quantity="one">%d εφαρμογή</item>
+        <item quantity="other">%d εφαρμογές</item>
+    </plurals>
+    <plurals name="settings_older_sessions">
+        <item quantity="one">%d παλαιότερη συνεδρία</item>
+        <item quantity="other">%d παλαιότερες συνεδρίες</item>
+    </plurals>
+    <string name="settings_msg_imported">Εισήχθησαν %1$s</string>
+    <string name="settings_msg_imported_changes">αλλαγές</string>
+    <string name="settings_msg_imported_replaced">Εισήχθησαν %1$s, αντικαταστάθηκαν %2$s</string>
+    <string name="settings_msg_auto_off">Το αυτόματο αντίγραφο απενεργοποιήθηκε. Όσα αντίγραφα υπάρχουν στον φάκελο μένουν εκεί.</string>
+    <string name="settings_msg_auto_on">Το αυτόματο αντίγραφο είναι ενεργό</string>
+    <string name="settings_msg_auto_saved">Το εβδομαδιαίο αντίγραφο είναι ενεργό. Το πρώτο αποθηκεύτηκε (%1$s)</string>
+    <string name="settings_msg_auto_failed">Ο φάκελος ορίστηκε, αλλά το πρώτο αντίγραφο απέτυχε: %1$s</string>
+
+    <string name="settings_import">Εισαγωγή αντιγράφου</string>
+    <string name="settings_import_summary">Προσθέτει ό,τι έχει μια εξαγωγή και δεν έχει αυτό το τηλέφωνο: παλαιότερο ιστορικό, κατηγορίες, στόχους και το ημερολόγιο στόχων. Τίποτα εδώ δεν αντικαθίσταται, και βλέπετε πρώτα τι θα προστεθεί.</string>
+    <string name="settings_import_title">Εισαγωγή αυτού του αντιγράφου;</string>
+    <string name="settings_import_other_phone">Αυτό είναι αντίγραφο άλλου τηλεφώνου.</string>
+    <string name="settings_import_confirm">Εισαγωγή</string>
+    <string name="settings_close">Κλείσιμο</string>
+    <string name="settings_import_where">Πού δημιουργήθηκε;</string>
+    <string name="settings_import_this_phone">Σε αυτό το τηλέφωνο, πριν από επανεγκατάσταση ή επαναφορά</string>
+    <string name="settings_import_another_phone">Σε άλλο τηλέφωνο</string>
+    <string name="settings_import_file">Εξαγωγή από %1$s στις %2$s: %3$s.</string>
+    <string name="settings_import_file_range">Εξαγωγή από %1$s στις %2$s: %3$s, %4$s έως %5$s.</string>
+    <string name="settings_preview_nothing_new">Τίποτα νέο: όλα όσα έχει το αρχείο υπάρχουν ήδη σε αυτό το τηλέφωνο.</string>
+    <string name="settings_preview_sessions">Χρόνος οθόνης: προσθέτει %1$s</string>
+    <string name="settings_preview_sessions_skipped">Χρόνος οθόνης: προσθέτει %1$s (%2$d υπάρχουν ήδη)</string>
+    <string name="settings_preview_replaces">Αντικαθιστά %1$s εκείνου του τηλεφώνου</string>
+    <string name="settings_preview_categories">Κατηγορίες: %1$d νέες, %2$d μένουν όπως είναι εδώ</string>
+    <string name="settings_preview_goals">Στόχοι: %1$d νέοι, %2$d υπάρχουν ήδη</string>
+    <plurals name="settings_preview_entries">
+        <item quantity="one">Ημερολόγιο στόχων: %d νέα καταχώριση</item>
+        <item quantity="other">Ημερολόγιο στόχων: %d νέες καταχωρίσεις</item>
+    </plurals>
+    <string name="settings_preview_this_phone">Προστίθενται μόνο ημέρες πριν από το ιστορικό σας εδώ: το υπόλοιπο το καλύπτει το αρχείο του Android.</string>
+    <string name="settings_preview_other_phone">Ο χρόνος οθόνης άλλου τηλεφώνου κρατιέται χωριστά: αποθηκεύεται και περιλαμβάνεται στις εξαγωγές, αλλά οι οθόνες δείχνουν προς το παρόν μόνο αυτό το τηλέφωνο.</string>
+
+    <string name="settings_recalculate">Επανυπολογισμός ιστορικού στόχων</string>
+    <string name="settings_recalculate_summary">Υπολογίζει ξανά κάθε παλαιότερη ημέρα, εβδομάδα και μήνα με τους στόχους όπως είναι τώρα.</string>
+    <string name="settings_recalculate_working">Γίνεται υπολογισμός… %1$d %%</string>
+    <string name="settings_recalculate_title">Επανυπολογισμός ιστορικού στόχων;</string>
+    <string name="settings_recalculate_body">Οι τρέχουσες ρυθμίσεις των στόχων εφαρμόζονται στο παρελθόν: ένας στόχος που αυξήσατε τον προηγούμενο μήνα θα μετρά ως αποτυχία τις ημέρες που είχε επιτευχθεί τότε. Τα αποθηκευμένα αποτελέσματα αντικαθίστανται· ο χρόνος οθόνης, τα δεδομένα άσκησης και το ημερολόγιο δεν αλλάζουν.</string>
+    <string name="settings_recalculate_confirm">Επανυπολογισμός</string>
 </resources>

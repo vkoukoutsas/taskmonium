@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.feature.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -42,13 +43,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
 import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
-import com.vkoukoutsas.taskmonium.core.model.AutoBackupPolicy
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupStatus
 import com.vkoukoutsas.taskmonium.core.model.BackupSummary
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopy
@@ -65,10 +68,13 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val res = LocalResources.current
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is DataBackupEffect.Message -> snackbar.showSnackbar(effect.text, withDismissAction = true)
+                is DataBackupEffect.Message ->
+                    snackbar.showSnackbar(backupMessageText(res, effect.message), withDismissAction = true)
+
                 DataBackupEffect.Restart -> restartApp(context)
             }
         }
@@ -134,10 +140,13 @@ internal fun DataBackupContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Data & backup") },
+                title = { Text(stringResource(R.string.settings_data_backup)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                        )
                     }
                 },
             )
@@ -151,17 +160,11 @@ internal fun DataBackupContent(
             uiState.copies.firstOrNull { it.kind == DatabaseCopyKind.DAMAGED }?.let { damaged ->
                 item { DamagedNotice(damaged) }
             }
-            item { SectionHeader("Backup") }
+            item { SectionHeader(stringResource(R.string.settings_backup_section)) }
             item {
                 ListItem(
-                    content = { Text("Back up now") },
-                    supportingContent = {
-                        Text(
-                            "An exact copy of your history, goals, goal log, categories and hidden apps, saved " +
-                                "where you choose: Downloads, a cloud drive or a USB stick. App settings such as " +
-                                "the theme are not included.",
-                        )
-                    },
+                    content = { Text(stringResource(R.string.settings_back_up_now)) },
+                    supportingContent = { Text(stringResource(R.string.settings_back_up_now_summary)) },
                     leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
                     modifier = Modifier.clickable(enabled = !uiState.busy, onClick = onBackUp),
                 )
@@ -179,45 +182,39 @@ internal fun DataBackupContent(
             }
             item {
                 ListItem(
-                    content = { Text("Restore from a backup") },
-                    supportingContent = {
-                        Text(
-                            "Replaces everything on this phone with a backup file. Your current data is kept as " +
-                                "a copy first, and Taskmonium restarts.",
-                        )
-                    },
+                    content = { Text(stringResource(R.string.settings_restore_backup)) },
+                    supportingContent = { Text(stringResource(R.string.settings_restore_backup_summary)) },
                     leadingContent = { Icon(Icons.Outlined.Restore, contentDescription = null) },
                     modifier = Modifier.clickable(enabled = !uiState.busy, onClick = onRestoreFile),
                 )
             }
             item {
                 ListItem(
-                    content = { Text("Database size") },
+                    content = { Text(stringResource(R.string.settings_db_size)) },
                     supportingContent = {
+                        val size = formatBytes(uiState.databaseSizeBytes)
                         Text(
-                            formatBytes(uiState.databaseSizeBytes) + if (uiState.nearCloudLimit) {
-                                ". Android's Google backup stops updating above 25 MB: back up here regularly."
+                            if (uiState.nearCloudLimit) {
+                                stringResource(R.string.settings_db_size_near_limit, size)
                             } else {
-                                ""
+                                size
                             },
                         )
                     },
                 )
             }
             item { HorizontalDivider() }
-            item { SectionHeader("Kept on this phone") }
+            item { SectionHeader(stringResource(R.string.settings_kept_here)) }
             item {
                 Text(
-                    "Taskmonium keeps a copy before each database upgrade and before a restore, and moves a " +
-                        "damaged database aside instead of deleting it. These copies are not part of Android's " +
-                        "backup.",
+                    stringResource(R.string.settings_kept_here_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             if (uiState.copies.isEmpty()) {
-                item { ListItem(content = { Text("No copies yet") }) }
+                item { ListItem(content = { Text(stringResource(R.string.settings_no_copies)) }) }
             }
             items(uiState.copies, key = { it.name }) { copy ->
                 CopyRow(
@@ -252,12 +249,9 @@ private fun DamagedNotice(copy: DatabaseCopy) {
         modifier = Modifier.fillMaxWidth().padding(16.dp),
     ) {
         ListItem(
-            content = { Text("Your database was damaged") },
+            content = { Text(stringResource(R.string.settings_damaged_title)) },
             supportingContent = {
-                Text(
-                    "On ${formatTime(copy.createdAtMillis)} Taskmonium found its database damaged, started a new " +
-                        "one and kept the damaged file below. Restore your latest backup to get your history back.",
-                )
+                Text(stringResource(R.string.settings_damaged_body, formatTime(copy.createdAtMillis)))
             },
             leadingContent = { Icon(Icons.Outlined.Warning, contentDescription = null) },
             colors = androidx.compose.material3.ListItemDefaults.colors(
@@ -271,35 +265,30 @@ private fun DamagedNotice(copy: DatabaseCopy) {
 @Composable
 private fun AutoBackupRow(status: AutoBackupStatus, enabled: Boolean, onChoose: () -> Unit, onTurnOff: () -> Unit) {
     ListItem(
-        content = { Text("Back up every week") },
-        supportingContent = { Text(autoBackupText(status) { formatTime(it) }) },
+        content = { Text(stringResource(R.string.settings_auto_backup)) },
+        supportingContent = { Text(autoBackupText(LocalResources.current, status) { formatTime(it) }) },
         leadingContent = { Icon(Icons.Outlined.EventRepeat, contentDescription = null) },
         trailingContent = {
-            if (status.enabled) TextButton(onClick = onTurnOff, enabled = enabled) { Text("Turn off") }
+            if (status.enabled) {
+                TextButton(onClick = onTurnOff, enabled = enabled) { Text(stringResource(R.string.settings_turn_off)) }
+            }
         },
         modifier = Modifier.clickable(enabled = enabled, onClick = onChoose),
     )
 }
 
-/** What the weekly-backup row says; [time] formats a moment. */
-internal fun autoBackupText(status: AutoBackupStatus, time: (Long) -> String): String {
-    val folder = status.folderName ?: return "Off. Choose a folder, for example one your cloud drive syncs: a " +
-        "backup and an export are saved there every week and the last ${AutoBackupPolicy.KEEP} of each are kept."
-    val last = status.lastBackupAt?.let { "last ${time(it)}" } ?: "no copy yet"
-    val failed = if (status.lastFailed) ". The last try failed; tap to choose the folder again." else ""
-    return "To \"$folder\" · $last · keeps ${AutoBackupPolicy.KEEP}$failed"
-}
-
 @Composable
 private fun CopyRow(copy: DatabaseCopy, enabled: Boolean, onSave: () -> Unit, onRestore: () -> Unit) {
     ListItem(
-        content = { Text(copy.title()) },
+        content = { Text(copy.title(LocalResources.current)) },
         supportingContent = { Text("${formatTime(copy.createdAtMillis)} · ${formatBytes(copy.sizeBytes)}") },
         trailingContent = {
             Row {
-                TextButton(onClick = onSave, enabled = enabled) { Text("Save") }
+                TextButton(onClick = onSave, enabled = enabled) { Text(stringResource(R.string.settings_save)) }
                 if (copy.kind != DatabaseCopyKind.DAMAGED) {
-                    TextButton(onClick = onRestore, enabled = enabled) { Text("Restore") }
+                    TextButton(onClick = onRestore, enabled = enabled) {
+                        Text(stringResource(R.string.settings_restore))
+                    }
                 }
             }
         },
@@ -309,31 +298,32 @@ private fun CopyRow(copy: DatabaseCopy, enabled: Boolean, onSave: () -> Unit, on
 @Composable
 private fun RestoreDialog(summary: BackupSummary, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val first = summary.firstDay
+    val last = summary.lastDay
     val days = when {
-        first == null -> "no usage history"
-        first == summary.lastDay -> "usage from ${first.format(DAY)}"
-        else -> "usage from ${first.format(DAY)} to ${summary.lastDay?.format(DAY)}"
+        first == null -> stringResource(R.string.settings_restore_no_history)
+        last == null || first == last -> stringResource(R.string.settings_restore_usage_day, first.format(DAY))
+        else -> stringResource(R.string.settings_restore_usage_range, first.format(DAY), last.format(DAY))
     }
-    val goals = if (summary.goalCount == 1L) "1 goal" else "${summary.goalCount} goals"
+    val goalCount = summary.goalCount.toInt()
+    val goals = pluralStringResource(R.plurals.settings_goals, goalCount, goalCount)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Restore this backup?") },
-        text = {
-            Text(
-                "It holds $days and $goals (${formatBytes(summary.sizeBytes)}). Everything on this phone is " +
-                    "replaced; your current data is kept as a copy first. Taskmonium restarts, then copies the " +
-                    "usage Android still keeps (about a week) on top.",
-            )
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Restore") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.settings_restore_title)) },
+        text = { Text(stringResource(R.string.settings_restore_body, days, goals, formatBytes(summary.sizeBytes))) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_restore)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
 
-private fun DatabaseCopy.title(): String = when (kind) {
-    DatabaseCopyKind.BEFORE_UPGRADE -> "Before an upgrade" + (schemaVersion?.let { " (database version $it)" } ?: "")
-    DatabaseCopyKind.DAMAGED -> "Damaged database"
-    DatabaseCopyKind.BEFORE_RESTORE -> "Before a restore"
+private fun DatabaseCopy.title(res: Resources): String = when (kind) {
+    DatabaseCopyKind.BEFORE_UPGRADE ->
+        schemaVersion
+            ?.let { res.getString(R.string.settings_copy_before_upgrade_version, it) }
+            ?: res.getString(R.string.settings_copy_before_upgrade)
+
+    DatabaseCopyKind.DAMAGED -> res.getString(R.string.settings_copy_damaged)
+
+    DatabaseCopyKind.BEFORE_RESTORE -> res.getString(R.string.settings_copy_before_restore)
 }
 
 private fun formatTime(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(TIME)

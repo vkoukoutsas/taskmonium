@@ -102,4 +102,110 @@
 
     <string name="settings_export">Export backup</string>
     <string name="settings_export_summary">Your screen time, apps, categories, goals and goal log as a zip of CSV and JSON files that a spreadsheet can open, and Import backup reads on this or another phone. Fitness data is not included yet.</string>
+    <string name="settings_backup_section">Backup</string>
+    <string name="settings_back_up_now">Back up now</string>
+    <string name="settings_back_up_now_summary">An exact copy of your history, goals, goal log, categories and hidden apps, saved where you choose: Downloads, a cloud drive or a USB stick. App settings such as the theme are not included.</string>
+    <string name="settings_restore_backup">Restore from a backup</string>
+    <string name="settings_restore_backup_summary">Replaces everything on this phone with a backup file. Your current data is kept as a copy first, and Taskmonium restarts.</string>
+    <string name="settings_db_size">Database size</string>
+    <string name="settings_db_size_near_limit">%1$s. Android\'s Google backup stops updating above 25 MB: back up here regularly.</string>
+    <string name="settings_kept_here">Kept on this phone</string>
+    <string name="settings_kept_here_note">Taskmonium keeps a copy before each database upgrade and before a restore, and moves a damaged database aside instead of deleting it. These copies are not part of Android\'s backup.</string>
+    <string name="settings_no_copies">No copies yet</string>
+    <string name="settings_damaged_title">Your database was damaged</string>
+    <string name="settings_damaged_body">On %1$s Taskmonium found its database damaged, started a new one and kept the damaged file below. Restore your latest backup to get your history back.</string>
+    <string name="settings_auto_backup">Back up every week</string>
+    <string name="settings_turn_off">Turn off</string>
+    <string name="settings_auto_off">Off. Choose a folder, for example one your cloud drive syncs: a backup and an export are saved there every week and the last %1$d of each are kept.</string>
+    <string name="settings_auto_last">last %1$s</string>
+    <string name="settings_auto_no_copy">no copy yet</string>
+    <string name="settings_auto_on">To \"%1$s\" · %2$s · keeps %3$d</string>
+    <string name="settings_auto_failed">%1$s. The last try failed; tap to choose the folder again.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_restore">Restore</string>
+    <string name="settings_restore_title">Restore this backup?</string>
+    <string name="settings_restore_no_history">no usage history</string>
+    <string name="settings_restore_usage_day">usage from %1$s</string>
+    <string name="settings_restore_usage_range">usage from %1$s to %2$s</string>
+    <plurals name="settings_goals">
+        <item quantity="one">%d goal</item>
+        <item quantity="other">%d goals</item>
+    </plurals>
+    <string name="settings_restore_body">It holds %1$s and %2$s (%3$s). Everything on this phone is replaced; your current data is kept as a copy first. Taskmonium restarts, then copies the usage Android still keeps (about a week) on top.</string>
+    <string name="settings_copy_before_upgrade">Before an upgrade</string>
+    <string name="settings_copy_before_upgrade_version">Before an upgrade (database version %1$d)</string>
+    <string name="settings_copy_damaged">Damaged database</string>
+    <string name="settings_copy_before_restore">Before a restore</string>
+
+    <string name="settings_msg_backup_failed">The backup could not be written.</string>
+    <string name="settings_msg_export_failed">The export could not be written.</string>
+    <string name="settings_msg_copy_failed">The copy could not be saved.</string>
+    <string name="settings_msg_file_unreadable">The file could not be read.</string>
+    <string name="settings_msg_copy_unreadable">The copy could not be read.</string>
+    <string name="settings_msg_nothing_changed">Nothing was changed.</string>
+    <string name="settings_msg_folder_failed">The folder could not be used.</string>
+    <string name="settings_msg_backup_saved">Backup saved (%1$s)</string>
+    <string name="settings_msg_copy_saved">Copy saved</string>
+    <plurals name="settings_sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <string name="settings_msg_export_saved">Export saved (%1$s, %2$s)</string>
+    <string name="settings_msg_export_saved_day">Export saved (%1$s, %2$s of %3$s)</string>
+    <string name="settings_msg_export_saved_range">Export saved (%1$s, %2$s from %3$s to %4$s)</string>
+    <string name="settings_msg_nothing_new">Nothing new: everything in this file is already here</string>
+    <plurals name="settings_categories">
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
+    </plurals>
+    <plurals name="settings_log_entries">
+        <item quantity="one">%d log entry</item>
+        <item quantity="other">%d log entries</item>
+    </plurals>
+    <plurals name="settings_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="settings_older_sessions">
+        <item quantity="one">%d older session</item>
+        <item quantity="other">%d older sessions</item>
+    </plurals>
+    <string name="settings_msg_imported">Imported %1$s</string>
+    <string name="settings_msg_imported_changes">changes</string>
+    <string name="settings_msg_imported_replaced">Imported %1$s, %2$s replaced</string>
+    <string name="settings_msg_auto_off">Automatic backup is off. Copies already in the folder stay there.</string>
+    <string name="settings_msg_auto_on">Automatic backup is on</string>
+    <string name="settings_msg_auto_saved">Weekly backup is on. First copy saved (%1$s)</string>
+    <string name="settings_msg_auto_failed">The folder is set, but the first copy failed: %1$s</string>
+
+    <string name="settings_import">Import backup</string>
+    <string name="settings_import_summary">Adds what an exported backup holds and this phone doesn\'t: earlier history, categories, goals and the goal log. Nothing here is overwritten, and you see what will be added first.</string>
+    <string name="settings_import_title">Import this backup?</string>
+    <string name="settings_import_other_phone">This is another phone\'s backup.</string>
+    <string name="settings_import_confirm">Import</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_import_where">Where was it made?</string>
+    <string name="settings_import_this_phone">On this phone, before a reinstall or reset</string>
+    <string name="settings_import_another_phone">On another phone</string>
+    <string name="settings_import_file">Exported from %1$s on %2$s: %3$s.</string>
+    <string name="settings_import_file_range">Exported from %1$s on %2$s: %3$s, %4$s to %5$s.</string>
+    <string name="settings_preview_nothing_new">Nothing new: everything in this file is already on this phone.</string>
+    <string name="settings_preview_sessions">Screen time: adds %1$s</string>
+    <string name="settings_preview_sessions_skipped">Screen time: adds %1$s (%2$d already here)</string>
+    <string name="settings_preview_replaces">Replaces %1$s of that phone</string>
+    <string name="settings_preview_categories">Categories: %1$d new, %2$d kept as they are here</string>
+    <string name="settings_preview_goals">Goals: %1$d new, %2$d already here</string>
+    <plurals name="settings_preview_entries">
+        <item quantity="one">Goal log: %d entry new</item>
+        <item quantity="other">Goal log: %d entries new</item>
+    </plurals>
+    <string name="settings_preview_this_phone">Only days before your history here are added: Android\'s own log covers the rest.</string>
+    <string name="settings_preview_other_phone">Another phone\'s screen time is kept apart: it is stored and included in your exports, but the screens show this phone only for now.</string>
+
+    <string name="settings_recalculate">Recalculate goal history</string>
+    <string name="settings_recalculate_summary">Work out every past day, week and month again with your goals as they are set now.</string>
+    <string name="settings_recalculate_working">Working… %1$d %%</string>
+    <string name="settings_recalculate_title">Recalculate goal history?</string>
+    <string name="settings_recalculate_body">Your goals\' current settings are applied to the past: a goal you raised last month will count as missed on days it was reached then. Stored results are replaced; screen time, fitness data and your log are not changed.</string>
+    <string name="settings_recalculate_confirm">Recalculate</string>
 </resources>
