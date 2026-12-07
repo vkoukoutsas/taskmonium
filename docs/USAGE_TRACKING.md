@@ -137,7 +137,8 @@ are coarse. Consequences:
 - Nothing is deleted by age (D-6: no retention limit). An ingestion run that finds nothing new writes nothing (ARCH-06).
 - If the app wasn't run for longer than `SAFE_RECOMPUTE_DAYS` (3), the ingester only rewrites from the first event
   the OS still returns, because the start of the last-run day may already be gone from the OS.
-- First run backfills whatever the OS still has (up to 9 days). TRK-07 adds approximate older days from buckets.
+- First run backfills whatever the OS still has (up to 9 days). TRK-07 (approximate older days from daily buckets) is
+  deferred: daily buckets don't outlive the raw log (A-TRK-07).
 
 ## 6. Goals and limits: how enforcement can work without system APIs
 
