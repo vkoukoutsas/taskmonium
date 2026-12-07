@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -108,11 +110,11 @@ internal fun FitnessContent(
         topBar = {
             TopAppBar(
                 scrollBehavior = scrollBehavior,
-                title = { Text("Fitness") },
+                title = { Text(stringResource(R.string.fitness_title)) },
                 actions = {
                     if (uiState is FitnessUiState.Success && uiState.status.connected) {
                         IconButton(onClick = { onEvent(FitnessEvent.Refresh) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.fitness_refresh))
                         }
                     }
                 },
@@ -127,9 +129,9 @@ internal fun FitnessContent(
             is FitnessUiState.Success -> when {
                 !uiState.status.enabled -> EmptyState(
                     icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-                    title = "Fitness is off",
-                    body = "Turn it on to see steps and rides from Health Connect.",
-                    actionLabel = "Turn on",
+                    title = stringResource(R.string.fitness_off_title),
+                    body = stringResource(R.string.fitness_off_body),
+                    actionLabel = stringResource(R.string.fitness_turn_on),
                     onAction = { onEvent(FitnessEvent.EnableFitness) },
                     modifier = Modifier.padding(padding),
                 )
@@ -215,7 +217,11 @@ private fun ViewChips(selected: FitnessView, onSelect: (FitnessView) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FitnessView.entries.forEach { view ->
-            FilterChip(selected = view == selected, onClick = { onSelect(view) }, label = { Text(view.label) })
+            FilterChip(
+                selected = view == selected,
+                onClick = { onSelect(view) },
+                label = { Text(stringResource(view.label)) },
+            )
         }
     }
 }
@@ -226,14 +232,14 @@ private fun LazyListScope.goalsSection(goals: List<RuleProgressItem>, onEditRule
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
         ) {
-            SectionHeader("Goals today", Modifier.weight(1f), inset = false)
-            TextButton(onClick = onAdd) { Text("Add goal") }
+            SectionHeader(stringResource(R.string.fitness_goals_today), Modifier.weight(1f), inset = false)
+            TextButton(onClick = onAdd) { Text(stringResource(R.string.fitness_add_goal)) }
         }
     }
     if (goals.isEmpty()) {
         item(key = "goals-empty") {
             Text(
-                "No fitness goals yet. Try 8,000 steps a day or 3 rides a week.",
+                stringResource(R.string.fitness_goals_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -255,11 +261,11 @@ private fun LazyListScope.goalsSection(goals: List<RuleProgressItem>, onEditRule
 
 private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onActivityClick: (String) -> Unit) {
     val activities = state.activities
-    item(key = "activities-header") { SectionHeader("Rides") }
+    item(key = "activities-header") { SectionHeader(stringResource(R.string.fitness_rides)) }
     if (activities.isEmpty()) {
         item(key = "activities-empty") {
             Text(
-                "No rides in Health Connect for this period.",
+                stringResource(R.string.fitness_rides_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -276,7 +282,7 @@ private fun LazyListScope.activitiesSection(state: FitnessUiState.Success, onAct
 private fun LazyListScope.hiddenSection(state: FitnessUiState.Success, onActivityClick: (String) -> Unit) {
     val hidden = state.hiddenActivities
     if (hidden.isEmpty()) return
-    item(key = "hidden-header") { SectionHeader(hiddenHeader(hidden.size)) }
+    item(key = "hidden-header") { SectionHeader(hiddenHeader(LocalResources.current, hidden.size)) }
     items(hidden, key = { "hidden-${it.id}" }) { session ->
         ActivityRow(
             ActivityCluster(listOf(session)),
@@ -285,5 +291,3 @@ private fun LazyListScope.hiddenSection(state: FitnessUiState.Success, onActivit
         )
     }
 }
-
-internal fun hiddenHeader(count: Int): String = if (count == 1) "1 hidden ride" else "$count hidden rides"

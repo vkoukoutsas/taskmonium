@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.fitness
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,9 +46,9 @@ import javax.inject.Inject
  * What the chips under the period show: steps, or the time and count of rides. FIT-20 (W1–W3): walks and hikes are
  * still imported and can be goals, but the Fitness tab shows only steps and rides.
  */
-enum class FitnessView(val group: ActivityGroup?, val label: String) {
-    STEPS(null, "Steps"),
-    CYCLING(ActivityGroup.CYCLING, "Cycling"),
+enum class FitnessView(val group: ActivityGroup?, @StringRes val label: Int) {
+    STEPS(null, R.string.fitness_view_steps),
+    CYCLING(ActivityGroup.CYCLING, R.string.fitness_view_cycling),
     ;
 
     companion object {

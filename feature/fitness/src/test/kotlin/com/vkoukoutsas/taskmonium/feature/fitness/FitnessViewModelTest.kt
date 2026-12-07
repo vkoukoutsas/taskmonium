@@ -120,7 +120,7 @@ class FitnessViewModelTest {
             assertThat(state.activities).isEmpty()
             assertThat(state.summary.activities.map { it.primary.id }).containsExactly("walk")
             assertThat(state.hiddenActivities.map { it.id }).containsExactly("ride")
-            assertThat(hiddenHeader(state.hiddenActivities.size)).isEqualTo("1 hidden ride")
+            assertThat(state.hiddenActivities).hasSize(1)
             fitness.setHidden("ride", hidden = false)
             val shown = expectMostRecentItem() as FitnessUiState.Success
             assertThat(shown.activities.map { it.primary.id }).containsExactly("ride")

@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vkoukoutsas.taskmonium.core.designsystem.component.Bar
@@ -60,38 +62,34 @@ internal fun ConnectState(status: FitnessSyncStatus, onConnect: () -> Unit, modi
     when (status.availability) {
         HealthAvailability.NOT_INSTALLED -> EmptyState(
             icon = Icons.Outlined.CloudDownload,
-            title = "Get Health Connect",
-            body = "Taskmonium reads steps, walks, hikes and rides from Health Connect, where your phone, watch and " +
-                "fitness apps keep them.",
-            actionLabel = "Get Health Connect",
+            title = stringResource(R.string.fitness_get_hc),
+            body = stringResource(R.string.fitness_get_hc_body),
+            actionLabel = stringResource(R.string.fitness_get_hc),
             onAction = { openHealthConnectInStore(context) },
             modifier = modifier,
         )
 
         HealthAvailability.UPDATE_REQUIRED -> EmptyState(
             icon = Icons.Outlined.CloudDownload,
-            title = "Update Health Connect",
-            body = "This version of Health Connect is too old for Taskmonium.",
-            actionLabel = "Update",
+            title = stringResource(R.string.fitness_update_hc),
+            body = stringResource(R.string.fitness_update_hc_body),
+            actionLabel = stringResource(R.string.fitness_update),
             onAction = { openHealthConnectInStore(context) },
             modifier = modifier,
         )
 
         HealthAvailability.UNSUPPORTED -> EmptyState(
             icon = Icons.Outlined.LinkOff,
-            title = "Health Connect isn't available",
-            body = "This phone or profile has no Health Connect, so fitness can't be tracked here. You can hide " +
-                "fitness in Settings.",
+            title = stringResource(R.string.fitness_hc_unavailable),
+            body = stringResource(R.string.fitness_hc_unavailable_body),
             modifier = modifier,
         )
 
         HealthAvailability.AVAILABLE -> EmptyState(
             icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-            title = "Track steps, walks and rides",
-            body = "Taskmonium reads your steps and your walks, hikes and bike rides from Health Connect, where your " +
-                "phone, watch and fitness apps keep them. It only reads, and everything stays on this phone. " +
-                "Allow “past data” to import your whole history, and “background” for hourly updates and reminders.",
-            actionLabel = "Connect Health Connect",
+            title = stringResource(R.string.fitness_connect_title),
+            body = stringResource(R.string.fitness_connect_body),
+            actionLabel = stringResource(R.string.fitness_connect),
             onAction = onConnect,
             modifier = modifier,
         )
@@ -108,25 +106,27 @@ internal fun LazyListScope.statusBanners(
     val permissions = status.permissions
     when {
         !status.connected -> item(key = "banner-connect") {
-            val since = status.disconnectedAt?.let { " since ${shortDay(it)}" }.orEmpty()
-            Banner(
-                Icons.Outlined.LinkOff,
-                "Not connected$since. Showing the data imported so far.",
-                "Reconnect",
-                onConnect,
-            )
+            val res = LocalResources.current
+            val text = status.disconnectedAt
+                ?.let { res.getString(R.string.fitness_not_connected_since, shortDay(res, it)) }
+                ?: res.getString(R.string.fitness_not_connected)
+            Banner(Icons.Outlined.LinkOff, text, stringResource(R.string.fitness_reconnect), onConnect)
         }
 
         !permissions.steps || !permissions.exercise -> item(key = "banner-partial") {
-            val missing = if (!permissions.steps) "Steps aren't" else "Walks, hikes and rides aren't"
-            Banner(Icons.Outlined.Lock, "$missing allowed in Health Connect.", "Allow", onConnect)
+            val missing = if (!permissions.steps) {
+                R.string.fitness_steps_not_allowed
+            } else {
+                R.string.fitness_exercise_not_allowed
+            }
+            Banner(Icons.Outlined.Lock, stringResource(missing), stringResource(R.string.fitness_allow), onConnect)
         }
 
         permissions.backgroundAvailable && !permissions.background -> item(key = "banner-background") {
             Banner(
                 Icons.Outlined.Schedule,
-                "Updates when you open the app. Allow background access for hourly updates and reminders.",
-                "Allow",
+                stringResource(R.string.fitness_background_off),
+                stringResource(R.string.fitness_allow),
                 onConnect,
             )
         }
@@ -137,7 +137,12 @@ internal fun LazyListScope.statusBanners(
     }
     if (status.lastSyncFailed && status.connected) {
         item(key = "banner-failed") {
-            Banner(Icons.Outlined.ErrorOutline, "Couldn't read Health Connect.", "Retry", onRetry)
+            Banner(
+                Icons.Outlined.ErrorOutline,
+                stringResource(R.string.fitness_sync_failed),
+                stringResource(R.string.fitness_retry),
+                onRetry,
+            )
         }
     }
 }
@@ -146,14 +151,18 @@ internal fun LazyListScope.statusBanners(
 private fun ImportProgress(status: FitnessSyncStatus, today: LocalDate) {
     val import = status.import
     val fraction = import.fraction(today)
-    val back = import.floor?.let { " back to ${it.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale()))}" }
+    val res = LocalResources.current
+    val title = import.floor?.let {
+        val month = it.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale()))
+        res.getString(R.string.fitness_importing_back, month)
+    } ?: res.getString(R.string.fitness_importing)
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (import.pausedByRateLimit) {
-                    "Importing history… paused, continues later"
-                } else {
-                    "Importing history${back.orEmpty()}" + (fraction?.let { " · ${(it * PERCENT).toInt()} %" } ?: "")
+                when {
+                    import.pausedByRateLimit -> res.getString(R.string.fitness_import_paused)
+                    fraction == null -> title
+                    else -> res.getString(R.string.fitness_import_percent, title, (fraction * PERCENT).toInt())
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -165,7 +174,7 @@ private fun ImportProgress(status: FitnessSyncStatus, today: LocalDate) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             Text(
-                "Recent weeks are already here. Older periods fill in as the import goes on.",
+                stringResource(R.string.fitness_import_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -196,18 +205,21 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
     val summary = state.summary
     val group = state.view.group
     val locale = currentLocale()
+    val res = LocalResources.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (group == null) {
                 Text(
-                    summary.steps?.let { Amounts.steps(it, locale) } ?: "No steps",
+                    summary.steps?.let { Amounts.steps(it, locale) } ?: stringResource(R.string.fitness_no_steps),
                     style = MaterialTheme.typography.displaySmall,
                 )
                 val detail = buildList {
-                    if (state.isCurrent) add("so far")
-                    summary.stepsDailyAverage?.let { add("avg ${Amounts.number(it, locale)} a day") }
-                    summary.stepsChange?.let { add("${formatChange(it)} per day") }
+                    if (state.isCurrent) add(res.getString(R.string.fitness_so_far))
+                    summary.stepsDailyAverage?.let {
+                        add(res.getString(R.string.fitness_average_day, Amounts.number(it, locale)))
+                    }
+                    summary.stepsChange?.let { add(res.getString(R.string.fitness_change_day, formatChange(it))) }
                 }
                 if (detail.isNotEmpty()) Text(detail.joinToString(" · "), color = secondary)
             } else {
@@ -234,7 +246,8 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
                 },
                 contentDescription = "${state.period.title(state.today, locale)}: " +
                     if (group == null) {
-                        summary.steps?.let { Amounts.steps(it, locale) } ?: "no steps"
+                        summary.steps?.let { Amounts.steps(it, locale) }
+                            ?: res.getString(R.string.fitness_no_steps_lower)
                     } else {
                         formatDuration(summary.groups.getValue(group).activeMillis)
                     },
@@ -249,18 +262,21 @@ internal fun FitnessTotalCard(state: FitnessUiState.Success) {
 internal fun ActivityRow(cluster: ActivityCluster, today: LocalDate, modifier: Modifier = Modifier) {
     val session = cluster.primary
     val locale = currentLocale()
+    val res = LocalResources.current
     val active = cluster.activeMillisIn(cluster.startMillis, cluster.endMillis)
+    val others = cluster.alsoRecordedBy.size
     val details = listOfNotNull(
         formatDuration(active),
         session.steps?.let { Amounts.steps(it, locale) },
-        "Added manually".takeIf { session.isManual },
-        cluster.alsoRecordedBy.takeIf { it.isNotEmpty() }?.let { "also recorded by ${it.size} more app(s)" },
+        res.getString(R.string.fitness_added_manually).takeIf { session.isManual },
+        res.getQuantityString(R.plurals.fitness_also_recorded, others, others).takeIf { others > 0 },
     )
+    val name = session.title ?: res.getString(activityNameRes(session.type))
     ListItem(
         modifier = modifier.semantics(mergeDescendants = true) {},
         leadingContent = { Icon(activityIcon(session.type), contentDescription = null) },
         content = {
-            Text("${session.title ?: activityName(session.type)} · ${dayAndTime(session.startMillis, today)}")
+            Text("$name · ${dayAndTime(res, session.startMillis, today)}")
         },
         supportingContent = { Text(details.joinToString(" · ")) },
     )
@@ -271,7 +287,7 @@ internal fun ActivityRow(cluster: ActivityCluster, today: LocalDate, modifier: M
 internal fun SyncStatusLine(status: FitnessSyncStatus, modifier: Modifier = Modifier) {
     val last = status.lastSyncAt ?: return
     Text(
-        "Updated ${formatTimeOfDay(last)} from Health Connect",
+        stringResource(R.string.fitness_updated, formatTimeOfDay(last)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier,

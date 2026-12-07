@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: Fitness texts. Greek in values-el. -->
+<resources>
+    <string name="fitness_title">Fitness</string>
+    <string name="fitness_refresh">Refresh</string>
+    <string name="fitness_off_title">Fitness is off</string>
+    <string name="fitness_off_body">Turn it on to see steps and rides from Health Connect.</string>
+    <string name="fitness_turn_on">Turn on</string>
+    <string name="fitness_goals_today">Goals today</string>
+    <string name="fitness_add_goal">Add goal</string>
+    <string name="fitness_goals_empty">No fitness goals yet. Try 8,000 steps a day or 3 rides a week.</string>
+    <string name="fitness_rides">Rides</string>
+    <string name="fitness_rides_empty">No rides in Health Connect for this period.</string>
+    <plurals name="fitness_hidden_rides">
+        <item quantity="one">%d hidden ride</item>
+        <item quantity="other">%d hidden rides</item>
+    </plurals>
+    <string name="fitness_view_steps">Steps</string>
+    <string name="fitness_view_cycling">Cycling</string>
+
+    <string name="fitness_walk">Walk</string>
+    <string name="fitness_hike">Hike</string>
+    <string name="fitness_ride">Ride</string>
+    <string name="fitness_static_bike">Static bike</string>
+    <string name="fitness_today_at">Today %1$s</string>
+    <string name="fitness_yesterday_at">Yesterday %1$s</string>
+
+    <string name="fitness_get_hc">Get Health Connect</string>
+    <string name="fitness_get_hc_body">Taskmonium reads steps, walks, hikes and rides from Health Connect, where your phone, watch and fitness apps keep them.</string>
+    <string name="fitness_update_hc">Update Health Connect</string>
+    <string name="fitness_update_hc_body">This version of Health Connect is too old for Taskmonium.</string>
+    <string name="fitness_update">Update</string>
+    <string name="fitness_hc_unavailable">Health Connect isn\'t available</string>
+    <string name="fitness_hc_unavailable_body">This phone or profile has no Health Connect, so fitness can\'t be tracked here. You can hide fitness in Settings.</string>
+    <string name="fitness_connect_title">Track steps, walks and rides</string>
+    <string name="fitness_connect_body">Taskmonium reads your steps and your walks, hikes and bike rides from Health Connect, where your phone, watch and fitness apps keep them. It only reads, and everything stays on this phone. Allow “past data” to import your whole history, and “background” for hourly updates and reminders.</string>
+    <string name="fitness_connect">Connect Health Connect</string>
+
+    <string name="fitness_not_connected">Not connected. Showing the data imported so far.</string>
+    <string name="fitness_not_connected_since">Not connected since %1$s. Showing the data imported so far.</string>
+    <string name="fitness_reconnect">Reconnect</string>
+    <string name="fitness_steps_not_allowed">Steps aren\'t allowed in Health Connect.</string>
+    <string name="fitness_exercise_not_allowed">Walks, hikes and rides aren\'t allowed in Health Connect.</string>
+    <string name="fitness_allow">Allow</string>
+    <string name="fitness_background_off">Updates when you open the app. Allow background access for hourly updates and reminders.</string>
+    <string name="fitness_sync_failed">Couldn\'t read Health Connect.</string>
+    <string name="fitness_retry">Retry</string>
+    <string name="fitness_import_paused">Importing history… paused, continues later</string>
+    <string name="fitness_importing">Importing history</string>
+    <string name="fitness_importing_back">Importing history back to %1$s</string>
+    <string name="fitness_import_percent">%1$s · %2$d %%</string>
+    <string name="fitness_import_note">Recent weeks are already here. Older periods fill in as the import goes on.</string>
+
+    <string name="fitness_no_steps">No steps</string>
+    <string name="fitness_no_steps_lower">no steps</string>
+    <string name="fitness_so_far">so far</string>
+    <string name="fitness_average_day">avg %1$s a day</string>
+    <string name="fitness_change_day">%1$s per day</string>
+    <string name="fitness_added_manually">Added manually</string>
+    <plurals name="fitness_also_recorded">
+        <item quantity="one">also recorded by %d more app</item>
+        <item quantity="other">also recorded by %d more apps</item>
+    </plurals>
+    <string name="fitness_updated">Updated %1$s from Health Connect</string>
+
+    <string name="fitness_activity">Activity</string>
+    <string name="fitness_back">Back</string>
+    <string name="fitness_not_found">Activity not found</string>
+    <string name="fitness_not_found_body">It isn\'t in the imported data.</string>
+    <string name="fitness_date">Date</string>
+    <string name="fitness_time">Time</string>
+    <string name="fitness_local_time">Local time there</string>
+    <string name="fitness_duration">Duration</string>
+    <string name="fitness_active_time">Active time</string>
+    <string name="fitness_steps">Steps</string>
+    <string name="fitness_not_recorded">Not recorded</string>
+    <string name="fitness_type">Type</string>
+    <string name="fitness_entry">Entry</string>
+    <string name="fitness_recorded_by">Recorded by</string>
+    <string name="fitness_open_in">Open in %1$s</string>
+    <string name="fitness_read_only">Read from Health Connect. Taskmonium doesn\'t change or delete it there.</string>
+    <string name="fitness_hidden_note">Hidden. This activity doesn\'t count toward totals or goals.</string>
+    <string name="fitness_show_in_totals">Show in totals and goals</string>
+    <string name="fitness_hide_from_totals">Hide from totals and goals</string>
+</resources>

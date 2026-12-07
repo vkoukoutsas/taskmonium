@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- I18N-01: first Greek draft, needs a native review (A-I18N-01). -->
+<resources>
+    <string name="fitness_title">Άσκηση</string>
+    <string name="fitness_refresh">Ανανέωση</string>
+    <string name="fitness_off_title">Η άσκηση είναι απενεργοποιημένη</string>
+    <string name="fitness_off_body">Ενεργοποιήστε την για να βλέπετε βήματα και διαδρομές από το Health Connect.</string>
+    <string name="fitness_turn_on">Ενεργοποίηση</string>
+    <string name="fitness_goals_today">Στόχοι σήμερα</string>
+    <string name="fitness_add_goal">Νέος στόχος</string>
+    <string name="fitness_goals_empty">Δεν υπάρχουν ακόμη στόχοι άσκησης. Δοκιμάστε 8.000 βήματα την ημέρα ή 3 διαδρομές την εβδομάδα.</string>
+    <string name="fitness_rides">Διαδρομές</string>
+    <string name="fitness_rides_empty">Καμία διαδρομή στο Health Connect για αυτή την περίοδο.</string>
+    <plurals name="fitness_hidden_rides">
+        <item quantity="one">%d κρυφή διαδρομή</item>
+        <item quantity="other">%d κρυφές διαδρομές</item>
+    </plurals>
+    <string name="fitness_view_steps">Βήματα</string>
+    <string name="fitness_view_cycling">Ποδήλατο</string>
+
+    <string name="fitness_walk">Περπάτημα</string>
+    <string name="fitness_hike">Πεζοπορία</string>
+    <string name="fitness_ride">Ποδήλατο</string>
+    <string name="fitness_static_bike">Στατικό ποδήλατο</string>
+    <string name="fitness_today_at">Σήμερα %1$s</string>
+    <string name="fitness_yesterday_at">Χθες %1$s</string>
+
+    <string name="fitness_get_hc">Λήψη Health Connect</string>
+    <string name="fitness_get_hc_body">Το Taskmonium διαβάζει βήματα, περπάτημα, πεζοπορίες και διαδρομές από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές άσκησης.</string>
+    <string name="fitness_update_hc">Ενημέρωση Health Connect</string>
+    <string name="fitness_update_hc_body">Αυτή η έκδοση του Health Connect είναι πολύ παλιά για το Taskmonium.</string>
+    <string name="fitness_update">Ενημέρωση</string>
+    <string name="fitness_hc_unavailable">Το Health Connect δεν είναι διαθέσιμο</string>
+    <string name="fitness_hc_unavailable_body">Αυτό το τηλέφωνο ή προφίλ δεν έχει Health Connect, οπότε η άσκηση δεν μπορεί να καταγραφεί εδώ. Μπορείτε να την αποκρύψετε στις Ρυθμίσεις.</string>
+    <string name="fitness_connect_title">Καταγραφή βημάτων, περπατήματος και διαδρομών</string>
+    <string name="fitness_connect_body">Το Taskmonium διαβάζει τα βήματά σας, το περπάτημα, τις πεζοπορίες και τις διαδρομές με ποδήλατο από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές άσκησης. Μόνο τα διαβάζει, και όλα μένουν σε αυτό το τηλέφωνο. Επιτρέψτε τα «προηγούμενα δεδομένα» για να εισαγάγετε όλο το ιστορικό, και το «παρασκήνιο» για ωριαίες ενημερώσεις και υπενθυμίσεις.</string>
+    <string name="fitness_connect">Σύνδεση με Health Connect</string>
+
+    <string name="fitness_not_connected">Χωρίς σύνδεση. Εμφανίζονται τα δεδομένα που έχουν εισαχθεί.</string>
+    <string name="fitness_not_connected_since">Χωρίς σύνδεση από %1$s. Εμφανίζονται τα δεδομένα που έχουν εισαχθεί.</string>
+    <string name="fitness_reconnect">Επανασύνδεση</string>
+    <string name="fitness_steps_not_allowed">Τα βήματα δεν επιτρέπονται στο Health Connect.</string>
+    <string name="fitness_exercise_not_allowed">Το περπάτημα, οι πεζοπορίες και οι διαδρομές δεν επιτρέπονται στο Health Connect.</string>
+    <string name="fitness_allow">Άδεια</string>
+    <string name="fitness_background_off">Ενημερώνεται όταν ανοίγετε την εφαρμογή. Επιτρέψτε την πρόσβαση στο παρασκήνιο για ωριαίες ενημερώσεις και υπενθυμίσεις.</string>
+    <string name="fitness_sync_failed">Δεν ήταν δυνατή η ανάγνωση του Health Connect.</string>
+    <string name="fitness_retry">Επανάληψη</string>
+    <string name="fitness_import_paused">Εισαγωγή ιστορικού… σε παύση, θα συνεχιστεί αργότερα</string>
+    <string name="fitness_importing">Εισαγωγή ιστορικού</string>
+    <string name="fitness_importing_back">Εισαγωγή ιστορικού έως %1$s</string>
+    <string name="fitness_import_percent">%1$s · %2$d %%</string>
+    <string name="fitness_import_note">Οι πρόσφατες εβδομάδες είναι ήδη εδώ. Οι παλαιότερες περίοδοι συμπληρώνονται όσο προχωρά η εισαγωγή.</string>
+
+    <string name="fitness_no_steps">Χωρίς βήματα</string>
+    <string name="fitness_no_steps_lower">χωρίς βήματα</string>
+    <string name="fitness_so_far">μέχρι τώρα</string>
+    <string name="fitness_average_day">μ.ό. %1$s την ημέρα</string>
+    <string name="fitness_change_day">%1$s την ημέρα</string>
+    <string name="fitness_added_manually">Προστέθηκε χειροκίνητα</string>
+    <plurals name="fitness_also_recorded">
+        <item quantity="one">καταγράφηκε και από %d ακόμη εφαρμογή</item>
+        <item quantity="other">καταγράφηκε και από %d ακόμη εφαρμογές</item>
+    </plurals>
+    <string name="fitness_updated">Ενημέρωση %1$s από το Health Connect</string>
+
+    <string name="fitness_activity">Δραστηριότητα</string>
+    <string name="fitness_back">Πίσω</string>
+    <string name="fitness_not_found">Η δραστηριότητα δεν βρέθηκε</string>
+    <string name="fitness_not_found_body">Δεν υπάρχει στα δεδομένα που έχουν εισαχθεί.</string>
+    <string name="fitness_date">Ημερομηνία</string>
+    <string name="fitness_time">Ώρα</string>
+    <string name="fitness_local_time">Τοπική ώρα εκεί</string>
+    <string name="fitness_duration">Διάρκεια</string>
+    <string name="fitness_active_time">Ενεργός χρόνος</string>
+    <string name="fitness_steps">Βήματα</string>
+    <string name="fitness_not_recorded">Δεν καταγράφηκαν</string>
+    <string name="fitness_type">Τύπος</string>
+    <string name="fitness_entry">Καταχώριση</string>
+    <string name="fitness_recorded_by">Καταγράφηκε από</string>
+    <string name="fitness_open_in">Άνοιγμα στο %1$s</string>
+    <string name="fitness_read_only">Διαβάστηκε από το Health Connect. Το Taskmonium δεν το αλλάζει ούτε το διαγράφει εκεί.</string>
+    <string name="fitness_hidden_note">Κρυφή. Αυτή η δραστηριότητα δεν μετρά στα σύνολα ούτε στους στόχους.</string>
+    <string name="fitness_show_in_totals">Εμφάνιση στα σύνολα και τους στόχους</string>
+    <string name="fitness_hide_from_totals">Απόκρυψη από τα σύνολα και τους στόχους</string>
+</resources>

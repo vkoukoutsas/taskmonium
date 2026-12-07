@@ -26,13 +26,13 @@ class ActivityDetailViewModelTest {
             var state = awaitItem()
             if (state == ActivityDetailUiState.Loading) state = awaitItem()
             assertThat((state as ActivityDetailUiState.Success).isHidden).isFalse()
-            assertThat(hiddenActionLabel(state.isHidden)).isEqualTo("Hide from totals and goals")
+            assertThat(hiddenActionLabel(state.isHidden)).isEqualTo(R.string.fitness_hide_from_totals)
 
             vm.setHidden(true)
             val hidden = awaitItem() as ActivityDetailUiState.Success
             assertThat(hidden.isHidden).isTrue()
             assertThat(hidden.session.id).isEqualTo("ride")
-            assertThat(hiddenActionLabel(hidden.isHidden)).isEqualTo("Show in totals and goals")
+            assertThat(hiddenActionLabel(hidden.isHidden)).isEqualTo(R.string.fitness_show_in_totals)
 
             vm.setHidden(false)
             assertThat((awaitItem() as ActivityDetailUiState.Success).isHidden).isFalse()
