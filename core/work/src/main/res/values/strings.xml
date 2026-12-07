@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CUS-14: Quick Settings tile. -->
+    <string name="goal_tile_label">Log goal</string>
+    <string name="goal_tile_empty">No personal goal today</string>
+</resources>

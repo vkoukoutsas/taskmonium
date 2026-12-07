@@ -8,5 +8,17 @@
         <receiver
             android:name="com.vkoukoutsas.taskmonium.core.work.notifications.GoalLogReceiver"
             android:exported="false" />
+
+        <!-- CUS-14: one-tap logging of a personal goal from Quick Settings. Only System UI can bind it. -->
+        <service
+            android:name="com.vkoukoutsas.taskmonium.core.work.tile.GoalTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification_goal"
+            android:label="@string/goal_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -260,7 +260,7 @@ entries, so the tiles, ring, order, statuses and reminders are reused. Suggested
 | CUS-11 | Streaks and history (D10): current and best streak per recurring goal, week strip and month calendar on the log sheet | Streak counts windows reached in a row; paused days and inactive weekdays don't break it. Done 2026-12-07: streak, best and the last 14 windows on the log sheet; month calendar under "Show month" for daily goals (A-STR-4) | P3 | M | — | ✓ |
 | CUS-12 | Export and import of custom goals and `goal_entries` (next export format version) | With the DATA epic; entries referenced by rule uid; round-trip test | P3 | M | M4 | ✓ (in format v1 as `goal_entries.csv` with custom goals in `rules.json`; round-trip tested) |
 | CUS-13 | Verify on the Pixel 8 Pro for a week: create, log, undo, reminders with and without a time, notification action, one-off due and overdue, archive | Results in TESTING.md | P2 | S | MC | ☐ |
-| CUS-14 | Home-screen widget (Glance) or Quick Settings tile for one-tap logging | After CUS-09; reuses `LogCustomGoalUseCase` | P3 | M | — | ☐ |
+| CUS-14 | Home-screen widget (Glance) or Quick Settings tile for one-tap logging | After CUS-09; reuses `LogCustomGoalUseCase`. Done 2026-12-07 (A-CUS-14): Quick Settings tile; widget and device check pending | P3 | M | — | ✓ |
 | CUS-15 | ADR-0016 "Custom goals are rules with manual entries" after the decisions | Records the rejected separate habit feature and the day-based entries | P2 | S | MC | ☑ |
 
 ## CMB: Combined goals (feature:goals, core:model, core:database, core:domain, core:work)

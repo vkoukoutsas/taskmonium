@@ -51,7 +51,7 @@ internal object CustomNotificationTexts {
     }
 
     /** "5 of 8 glasses": the unit once, after the goal. */
-    private fun numbers(progress: RuleProgress): String {
+    fun numbers(progress: RuleProgress): String {
         val used = Amounts.format(RuleMetric.CUSTOM_COUNT, progress.used)
         return "$used of ${progress.rule.formatAmount(progress.targetAmount)}"
     }
