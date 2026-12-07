@@ -56,12 +56,14 @@ import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.ui.AppUsageRow
+import com.vkoukoutsas.taskmonium.core.ui.CategoryBreakdownBar
 import com.vkoukoutsas.taskmonium.core.ui.PeriodChart
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.PeriodStatsSummary
 import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
+import com.vkoukoutsas.taskmonium.core.ui.breakdownSegments
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -230,6 +232,9 @@ private fun TotalCard(state: TodayUiState.Success) {
                 detail = "${if (apps == 1) "1 app" else "$apps apps"} · ${stats.opens} opens",
             )
             PeriodChart(usage = state.usage, today = state.today)
+            // TODAY-05 / CAT-04: by category; Other (not-tracked apps) only where it is part of the total.
+            val other = state.usage.other.takeUnless { it.isApproximate }?.totalMillis ?: 0
+            CategoryBreakdownBar(breakdownSegments(state.categoryGroups, other))
         }
     }
 }

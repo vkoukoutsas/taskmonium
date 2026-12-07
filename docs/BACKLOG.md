@@ -68,7 +68,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | DES-02 | Typography: tabular figures (`tnum`) for every displayed duration (`formatDurationText`, only the number part of mixed text) and for the stacked session times on App detail | P2 | S | M5 | ☑ |
 | DES-03 | Final launcher icon (adaptive + themed monochrome) | P2 | S | M5 | ☐ |
 | DES-04 | Components: `EmptyState`, `BarChart` (Canvas), `AppIcon`, `AppUsageRow` + previews | P1 | M | M1 | ☑ |
-| DES-05 | Donut/stacked chart for category breakdown | P2 | M | M2 | ☐ |
+| DES-05 | Donut/stacked chart for category breakdown | P2 | M | M2 | ✓ |
 
 ## ONB: Onboarding (feature:onboarding)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
@@ -83,7 +83,7 @@ Review baseline and rationale: [IMPLEMENTATION_REVIEW.md](IMPLEMENTATION_REVIEW.
 | TODAY-02 | I can go back day by day (and jump to Today) | Never before first recorded day, never into the future; survives rotation | P1 | S | M1 | ☑ |
 | TODAY-03 | ~~Seven-day mini chart on Day~~ → RANGE-03: hourly Day chart; daily bars in the separate 7d selection | See RANGE-03 | — | — | — | ➜ RANGE |
 | TODAY-04 | ~~Date picker~~ → RANGE-07 (period picker: any day, week, month, year) | — | — | — | — | ➜ RANGE |
-| TODAY-05 | Category breakdown on Today after CAT-01/03; reconcile against tracked non-hidden usage | — | P2 | S | M2 | ☐ |
+| TODAY-05 | Category breakdown on Today after CAT-01/03; reconcile against tracked non-hidden usage | — | P2 | S | M2 | ✓ |
 
 ## DET: App detail (feature:appdetail)
 | ID | Story | Acceptance criteria | Pri | Size | M | Status |
@@ -141,7 +141,7 @@ Spec: [features/do-not-track.md](features/do-not-track.md) · Decision: [ADR-001
 | CAT-01 | Show daily category totals and drill-down, with Uncategorized last | Category totals reconcile with tracked, non-hidden usage. Other is separately accounted for when DNT lands. Implemented: Categories tab with the period selector (any range, viewing zone), time and share per category, unused categories listed, Uncategorized last; drill-down per category with members (unused ones too). JVM tests pass; device check pending | P1 | M | M2 | ◐ |
 | CAT-02 | Seed defaults and infer first assignments once | Idempotent after retry; deleting all categories or clearing an assignment never triggers default re-seeding. Implemented: `CategoryDao.seedIfEmpty` (one transaction, only into an empty table, only uncategorized apps) + DataStore `categories_seeded`, run when Categories opens. Apps seen later are not auto-assigned (suggestion chip still open). JVM tests pass; `CategoryDaoTest` pending the freeze | P1 | M | M2 | ◐ |
 | CAT-03 | Assign apps to a category: **bulk** multi-select from the category screen, single app from App detail (DET-03) | Re-assignment reflected everywhere immediately. Implemented: "Add apps" multi-select with search (apps from another category move, shown as "In Social"), remove per app, snackbar Undo; App Detail via DET-03. JVM tests pass | P1 | M | M2 | ◐ |
-| CAT-04 | Category breakdown chart (Today + Categories) | — | P2 | M | M2 | ☐ |
+| CAT-04 | Category breakdown chart (Today + Categories) | — | P2 | M | M2 | ✓ |
 | CAT-05 | Create / rename / recolor / reorder / delete categories | Deleting → apps Uncategorized (FK SET NULL); rules handled by CAT-07. Implemented: create (tab), rename/recolor/delete (detail), 12-color palette, duplicate names refused. New categories go last; manual reorder not built (the list sorts by time) | P1 | M | M2 | ◐ |
 | CAT-06 | **History semantics v1:** category totals for past days use the app's *current* category (the query joins sessions to today's assignment); make that explicit in the UI | Info text on Categories ("Totals use current categories, also for past days"); decision recorded in ADR-0013. Implemented (footer of the Categories list) | P1 | S | M2 | ☑ |
 | CAT-07 | Delete a category and resolve dependent rules atomically before enabling category rules | List affected rules. Default Disable keeps a retargetable draft with a NULL category FK. Verify rollback, SET NULL and that no enabled orphan rule remains. Implemented: `CategoryDao.deleteWithRules` (one transaction), delete dialog lists the rules with Disable rules / Delete rules; Room-on-JVM DAO tests for both paths, SET NULL and no enabled orphan. Rollback relies on Room's @Transaction (no fault-injection test) | P1 | M | Before category rules | ◐ |

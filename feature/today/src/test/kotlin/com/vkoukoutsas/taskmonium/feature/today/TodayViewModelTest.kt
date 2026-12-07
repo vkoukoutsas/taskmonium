@@ -20,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.model.WeekStart
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.data.TestData
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestTrackingPolicyRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
@@ -45,6 +46,7 @@ class TodayViewModelTest {
     private val usage = TestUsageRepository()
     private val prefs = TestUserDataRepository()
     private val rules = TestUsageRuleRepository()
+    private val categories = TestCategoryRepository()
     private val time = object : TimeSource {
         var now = today.atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
 
@@ -62,6 +64,7 @@ class TodayViewModelTest {
         EvaluateUsageRulesUseCase(usage, rules, TestUserDataRepository(), TestTrackingPolicyRepository()),
         ObserveClockUseCase(usage, time),
         time,
+        categories,
     )
 
     private fun session(day: LocalDate, minutes: Int): UsageSession {
@@ -80,6 +83,17 @@ class TodayViewModelTest {
             assertThat(state.usage.stats.isPartial).isTrue()
             assertThat(state.usage.buckets).hasSize(24)
             assertThat(state.canGoForward).isFalse()
+        }
+    }
+
+    @Test
+    fun `TODAY-05 groups the period's apps by category`() = runTest {
+        usage.setSessions(listOf(session(today, 30)))
+        categories.setCategories(emptyList())
+        viewModel().uiState.test {
+            val state = awaitItem() as TodayUiState.Success
+            assertThat(state.categoryGroups.map { it.category }).containsExactly(null)
+            assertThat(state.categoryGroups.sumOf { it.foregroundMillis }).isEqualTo(state.usage.stats.totalMillis)
         }
     }
 

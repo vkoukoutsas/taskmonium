@@ -45,12 +45,14 @@ import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
+import com.vkoukoutsas.taskmonium.core.ui.CategoryBreakdownBar
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
 import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
+import com.vkoukoutsas.taskmonium.core.ui.breakdownSegments
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import java.time.LocalDate
@@ -185,6 +187,13 @@ private fun CategoryList(
                 formatDurationText(total, suffix = if (state.isCurrent) " so far" else ""),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        item {
+            // DES-05 / CAT-04: shares at a glance; the rows below give the exact times.
+            CategoryBreakdownBar(
+                breakdownSegments(state.groups),
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
         items(state.groups, key = { it.category?.id ?: UNCATEGORIZED_ID }) { group ->

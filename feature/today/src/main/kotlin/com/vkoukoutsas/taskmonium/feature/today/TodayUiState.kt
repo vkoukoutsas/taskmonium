@@ -1,5 +1,6 @@
 package com.vkoukoutsas.taskmonium.feature.today
 
+import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
@@ -27,6 +28,8 @@ sealed interface TodayUiState {
         val refreshStatus: RefreshStatus = RefreshStatus(),
         /** Today's goals and limits (GOAL-04/05); shown only on the current Day, the period rules are about. */
         val rules: List<RuleProgress> = emptyList(),
+        /** TODAY-05: the period's tracked usage by category (Uncategorized last). */
+        val categoryGroups: List<CategoryUsage> = emptyList(),
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
 

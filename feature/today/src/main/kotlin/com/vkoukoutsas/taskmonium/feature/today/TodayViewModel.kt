@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.domain.ClockSnapshot
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.GetCategoryUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
@@ -40,6 +42,7 @@ class TodayViewModel @Inject constructor(
     private val evaluateRules: EvaluateUsageRulesUseCase,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
+    private val categoryRepository: CategoryRepository,
 ) : ViewModel() {
 
     /**
@@ -76,12 +79,12 @@ class TodayViewModel @Inject constructor(
 
     /** Everything in one render comes from [snapshot]: range, buckets, "today", bounds and staleness. */
     private fun state(period: UsagePeriod, snapshot: ClockSnapshot): Flow<TodayUiState> = combine(
-        getPeriodUsage(period, clock = snapshot),
+        combine(getPeriodUsage(period, clock = snapshot), categoryRepository.observeCategories(), ::Pair),
         isRefreshing,
         lastAttemptFailed,
         usageRepository.lastRefreshedAt,
         evaluateRules(snapshot), // GOAL-04/05: today's goals and limits
-    ) { usage, refreshing, failed, lastSuccess, rules ->
+    ) { (usage, categories), refreshing, failed, lastSuccess, rules ->
         val today = snapshot.today
         TodayUiState.Success(
             period = period,
@@ -96,6 +99,8 @@ class TodayViewModel @Inject constructor(
                 isStale = lastSuccess == null || snapshot.nowMillis - lastSuccess > STALE_AFTER_MILLIS,
             ),
             rules = rules,
+            // TODAY-05: the same non-hidden app totals as the list, so the groups add up to the tracked total.
+            categoryGroups = GetCategoryUsageUseCase.group(usage.apps, categories),
         )
     }
 
