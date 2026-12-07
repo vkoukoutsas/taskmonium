@@ -6,6 +6,7 @@ import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
@@ -25,6 +26,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestAppRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -67,6 +69,15 @@ class PersonalGoalsViewModelTest {
         log,
         entries,
         userData,
+        FinalizeRuleResultsUseCase(
+            EvaluateUsageRulesUseCase(usage, rules, userData),
+            EvaluateFitnessRulesUseCase(fitness, rules, userData),
+            EvaluateCustomGoalsUseCase(entries, rules, userData),
+            usage,
+            fitness,
+            TestRuleResultRepository(),
+            time,
+        ),
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =

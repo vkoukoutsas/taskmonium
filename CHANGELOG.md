@@ -7,6 +7,11 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Goal history is kept:** how each goal's day, week or month ended (reached, missed, kept under, over, no data,
+  paused) is now stored once that period is over and its data is in, and never changes afterwards. After this update
+  the app works out the history of every goal once, from the first day it has data, with a progress banner on Goals.
+  Streaks, achievements and repeat counts will build on it. The database is upgraded once, history is kept
+  (schema 11, GOAL-10, GOAL-18, GOAL-20).
 - **Combined goals:** Goals has a new **Combined** tab. "Combine two goals" makes one goal that is met when either
   of two "at least" goals is, from any area: "5,000 steps or a ride today", "20m of Duolingo or a logged swim". It can
   be for today only, for a chosen day, or repeat. The tile shows both parts and which one made it; one reminder

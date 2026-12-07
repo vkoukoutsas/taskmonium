@@ -41,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -79,6 +80,8 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.ResultSource
+import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -404,6 +407,7 @@ private fun RuleList(
                 )
             }
         }
+        state.history?.let { history -> item(key = "history") { HistoryBanner(history) } }
         // GOAL-13: the tiles answer "how am I doing?" at a glance; a tap opens the goal.
         if (state.hero != null) item(key = "tiles") { GoalTiles(state, clicks) }
         // Nothing runs today: the group is the whole list, so it is open.
@@ -567,6 +571,24 @@ private fun LazyListScope.fitnessBanners(state: GoalsUiState.Success, onOpenFitn
     }
     banner?.let { (icon, text, action) ->
         item(key = "fitness-banner") { Banner(icon, text, action, onOpenFitness) }
+    }
+}
+
+/** GOAL-18 / GOAL-19: the goal history is being worked out; goals work as usual meanwhile. */
+@Composable
+private fun HistoryBanner(progress: ResultsProgress) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            val verb = if (progress.source == ResultSource.RECALC) "Recalculating" else "Working out"
+            Text("$verb your goal history… ${progress.percent} %", style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(
+                progress = { progress.percent / 100f },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+        }
     }
 }
 

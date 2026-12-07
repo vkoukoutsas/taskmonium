@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
+import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.time.Duration
@@ -18,6 +19,9 @@ import java.time.Duration
 /**
  * Copies new OS usage events into Room. WorkManager guarantees it runs eventually (even after the app is killed
  * or the phone reboots). No network needed: everything is on-device.
+ *
+ * GOAL-20: after each copy, goal windows that became final are stored ([FinalizeRuleResultsUseCase]); the first run
+ * after installing schema 11 works out the goal history once (GOAL-18). Recorded as its own job in Diagnostics.
  */
 @HiltWorker
 internal class UsageIngestionWorker @AssistedInject constructor(
@@ -25,23 +29,33 @@ internal class UsageIngestionWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val usageRepository: UsageRepository,
     private val diagnostics: DiagnosticsRepository,
+    private val finalizeResults: FinalizeRuleResultsUseCase,
 ) : CoroutineWorker(appContext, params) {
 
     // Cancellation propagates from refresh(): WorkManager stopped us (constraints no longer met) and reschedules.
-    override suspend fun doWork(): Result = diagnostics.recordRun(NAME, runAttemptCount, MAX_ATTEMPTS) {
-        when (val result = usageRepository.refresh()) {
-            is IngestResult.Success, IngestResult.NothingNew -> RunResult.Done
+    override suspend fun doWork(): Result {
+        val result = diagnostics.recordRun(NAME, runAttemptCount, MAX_ATTEMPTS) {
+            when (val ingest = usageRepository.refresh()) {
+                is IngestResult.Success, IngestResult.NothingNew -> RunResult.Done
 
-            // Not an error to retry: the user hasn't granted (or revoked) Usage access. Next period tries again.
-            IngestResult.NoUsageAccess -> RunResult.Done
+                // Not an error to retry: the user hasn't granted (or revoked) Usage access. Next period tries again.
+                IngestResult.NoUsageAccess -> RunResult.Done
 
-            is IngestResult.Failed -> RunResult.Failed(result.cause)
+                is IngestResult.Failed -> RunResult.Failed(ingest.cause)
+            }
         }
+        // A failed goal-history run is recorded and tried again next hour; it never fails the usage copy.
+        diagnostics.recordRun(GOAL_HISTORY, runAttemptCount, maxAttempts = 0) {
+            finalizeResults()
+            RunResult.Done
+        }
+        return result
     }
 
     companion object {
         const val UNIQUE_PERIODIC = "usage-ingestion-periodic"
         const val NAME = "Usage copy"
+        const val GOAL_HISTORY = "Goal history"
         private const val MAX_ATTEMPTS = 3
         private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
 

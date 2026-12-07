@@ -226,6 +226,23 @@ flowchart LR
 - Deleting a part pauses the combined goal (a draft with one part); deleting a combined goal deletes the `part_only`
   goals made inside it. Assumptions: [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
+## Stored goal results (GOAL-10/18/20, implemented 2026-12-07)
+
+```mermaid
+flowchart LR
+    W[UsageIngestionWorker<br/>hourly] & G[GoalsViewModel<br/>refresh] --> F[FinalizeRuleResultsUseCase<br/>Mutex · progress]
+    F -->|each day D up to today−2, as of the end of D| E[the four area evaluators]
+    F --> R[RuleResultRepository] --> DB[(Room v11<br/>rule_results)] & DS[(DataStore<br/>final-through day)]
+```
+
+- A window is stored once it is final: it ended at least a full local day ago (C13) and screen time / Health Connect
+  data was refreshed after its end. Results are inserted with IGNORE, so a stored result never changes; only
+  `recalculate()` (GOAL-19) replaces them.
+- No cursor means the first run: the backfill over all history (`BACKFILL`), written in 31-day batches with the cursor,
+  so a killed run resumes. Later runs write `FINAL` results only for goals that existed when the window ended.
+- Each result carries a JSON snapshot of the goal's definition and, for combined goals, the part that met it.
+  `rule_results` has no foreign key: results outlive a deleted goal.
+
 ## Threading
 
 - Coroutines everywhere. Room and DataStore are main-safe. `queryEvents` runs on the injected IO dispatcher and

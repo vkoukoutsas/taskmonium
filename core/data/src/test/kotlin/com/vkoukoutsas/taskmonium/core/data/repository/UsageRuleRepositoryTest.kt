@@ -181,9 +181,23 @@ class UsageRuleRepositoryTest {
         assertThat(dao.rows.getValue(ids[2]).periodEnd).isNull()
 
         val read = repository.observeRules().first()
-        assertThat(read.map { it.copy(id = 0, uid = "") })
+        assertThat(read.all { it.createdAt != null }).isTrue() // GOAL-10: a new goal records when it was made
+        assertThat(read.map { it.copy(id = 0, uid = "", createdAt = null) })
             .containsExactly(water, rent, books)
             .inOrder()
+    }
+
+    @Test
+    fun `an edit keeps when the goal was made, even when the editor doesn't pass it`() = runTest {
+        val goal = rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1).copy(targetLabel = "Walk")
+        val id = repository.saveRule(goal)
+        val created = dao.rows.getValue(id).createdAtMs
+        assertThat(created).isNotNull()
+
+        repository.saveRule(goal.copy(id = id, amount = 2, createdAt = null))
+
+        assertThat(dao.rows.getValue(id).createdAtMs).isEqualTo(created)
+        assertThat(dao.rows.getValue(id).minutesPerDay).isEqualTo(2)
     }
 
     @Test

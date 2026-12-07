@@ -45,6 +45,8 @@ data class UsageRule(
      * combined goal.
      */
     val partOnly: Boolean = false,
+    /** GOAL-10: when it was first saved (epoch millis); null for goals made before schema 11. */
+    val createdAt: Long? = null,
 ) {
     val metric: RuleMetric get() = target.metric
     val domain: TrackingDomain get() = metric.domain

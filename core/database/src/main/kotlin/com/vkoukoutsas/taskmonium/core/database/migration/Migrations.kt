@@ -286,6 +286,29 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
+/**
+ * 10 -> 11 (GOAL-10 / CMB-07): `usage_rules.repeat_unit` / `repeat_count` (NULL: no repeat count) and `created_at_ms`
+ * (NULL for goals made before; the history calculation covers all of it, C12), and the empty `rule_results` table.
+ * Additive; the migration evaluates nothing (GOAL-18 fills the table in the app).
+ */
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `repeat_unit` TEXT")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `repeat_count` INTEGER")
+        db.execSQL("ALTER TABLE `usage_rules` ADD COLUMN `created_at_ms` INTEGER")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `rule_results` (`rule_uid` TEXT NOT NULL, `unit` TEXT NOT NULL,
+                `window_start_day` INTEGER NOT NULL, `window_end_day` INTEGER NOT NULL, `status` TEXT NOT NULL,
+                `amount` INTEGER, `target` INTEGER, `met_by_part_uid` TEXT, `definition` TEXT NOT NULL,
+                `source` TEXT NOT NULL, `computed_at_ms` INTEGER NOT NULL,
+                PRIMARY KEY(`rule_uid`, `unit`, `window_start_day`))
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_rule_results_day` ON `rule_results` (`window_end_day`)")
+    }
+}
+
 /** Every manual migration, oldest first. */
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -297,4 +320,5 @@ val ALL_MIGRATIONS = arrayOf(
     MIGRATION_7_8,
     MIGRATION_8_9,
     MIGRATION_9_10,
+    MIGRATION_10_11,
 )

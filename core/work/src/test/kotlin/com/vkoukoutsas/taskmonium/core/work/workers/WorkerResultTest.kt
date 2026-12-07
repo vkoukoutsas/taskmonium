@@ -8,17 +8,28 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateCustomGoalsUseCase
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateFitnessRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
+import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** ARCH-12: what the hourly workers tell WorkManager for each outcome (success, retry with backoff, give up). */
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +40,21 @@ class WorkerResultTest {
     private val fitness = TestFitnessRepository()
     private val userData = TestUserDataRepository()
     private val diagnostics = TestDiagnosticsRepository()
+    private val rules = TestUsageRuleRepository()
+    private val results = TestRuleResultRepository()
+    private val time = object : TimeSource {
+        override fun nowMillis() = TODAY.atTime(9, 0).atZone(zone()).toInstant().toEpochMilli()
+        override fun zone(): ZoneId = ZoneId.of("Europe/Berlin")
+    }
+    private val finalize = FinalizeRuleResultsUseCase(
+        EvaluateUsageRulesUseCase(usage, rules, userData),
+        EvaluateFitnessRulesUseCase(fitness, rules, userData),
+        EvaluateCustomGoalsUseCase(TestGoalEntryRepository(), rules, userData),
+        usage,
+        fitness,
+        results,
+        time,
+    )
 
     private val factory = object : WorkerFactory() {
         override fun createWorker(
@@ -41,6 +67,7 @@ class WorkerResultTest {
                 workerParameters,
                 usage,
                 diagnostics,
+                finalize,
             )
 
             FitnessSyncWorker::class.java.name -> FitnessSyncWorker(
@@ -73,6 +100,13 @@ class WorkerResultTest {
     }
 
     @Test
+    fun `each usage copy stores the goal windows that became final (GOAL-20)`() = runTest {
+        usage.setFirstDay(TODAY.minusDays(4))
+        assertThat(run<UsageIngestionWorker>()).isEqualTo(Result.success())
+        assertThat(results.finalThroughDay.first()).isEqualTo(TODAY.minusDays(2))
+    }
+
+    @Test
     fun `failed ingestion retries, then gives up after three attempts`() = runTest {
         usage.refreshResult = IngestResult.Failed(IllegalStateException("db"))
         assertThat(run<UsageIngestionWorker>(attempt = 0)).isEqualTo(Result.retry())
@@ -100,3 +134,5 @@ class WorkerResultTest {
         assertThat(fitness.importRequests).isEqualTo(1)
     }
 }
+
+private val TODAY: LocalDate = LocalDate.of(2026, 12, 7)

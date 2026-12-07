@@ -22,6 +22,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.DefaultCategoryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultFitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultNotificationLogRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.DefaultRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DefaultUserDataRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
@@ -29,6 +30,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.LocalDatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.OfflineFirstUsageRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.SafAutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
@@ -44,6 +46,7 @@ import dagger.multibindings.ElementsIntoSet
 /** Interface -> implementation bindings. Tests replace this module with fakes (@TestInstallIn). */
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // one binding per repository
 internal abstract class DataModule {
     @Binds abstract fun bindsUsageRepository(impl: OfflineFirstUsageRepository): UsageRepository
 
@@ -58,6 +61,8 @@ internal abstract class DataModule {
     @Binds abstract fun bindsFitnessRepository(impl: DefaultFitnessRepository): FitnessRepository
 
     @Binds abstract fun bindsGoalEntryRepository(impl: DefaultGoalEntryRepository): GoalEntryRepository
+
+    @Binds abstract fun bindsRuleResultRepository(impl: DefaultRuleResultRepository): RuleResultRepository
 
     @Binds abstract fun bindsDiagnosticsRepository(impl: LocalDiagnosticsRepository): DiagnosticsRepository
 

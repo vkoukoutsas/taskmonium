@@ -69,4 +69,9 @@ data class UsageRuleEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: Long? = null,
     /** Schema v10 (CMB-01): made inside a combined goal; no tile or reminder of its own, deleted with it. */
     @ColumnInfo(name = "part_only", defaultValue = "0") val partOnly: Boolean = false,
+    /** Schema v11 (CMB-07): DAY or WEEK, counted [repeatCount] times in the period; NULL = no repeat count. */
+    @ColumnInfo(name = "repeat_unit") val repeatUnit: String? = null,
+    @ColumnInfo(name = "repeat_count") val repeatCount: Int? = null,
+    /** Schema v11 (GOAL-10): when the goal was made; NULL for goals made before v11. */
+    @ColumnInfo(name = "created_at_ms") val createdAtMs: Long? = null,
 )

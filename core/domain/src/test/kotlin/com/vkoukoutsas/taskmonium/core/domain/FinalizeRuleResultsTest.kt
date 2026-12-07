@@ -1,0 +1,241 @@
+package com.vkoukoutsas.taskmonium.core.domain
+
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
+import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.ResultSource
+import com.vkoukoutsas.taskmonium.core.model.ResultStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleMetric
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleStatus
+import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.UsageSession
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** GOAL-10 / GOAL-18 / GOAL-19 / GOAL-20: results stored once a window is final, backfilled once, recalculated. */
+class FinalizeRuleResultsTest {
+    private val zone = ZoneId.of("Europe/Berlin")
+    private var today = LocalDate.of(2026, 12, 7) // Monday
+    private val time = object : TimeSource {
+        override fun nowMillis() = today.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        override fun zone(): ZoneId = this@FinalizeRuleResultsTest.zone
+    }
+    private val rules = TestUsageRuleRepository()
+    private val usage = TestUsageRepository()
+    private val fitness = TestFitnessRepository()
+    private val entries = TestGoalEntryRepository()
+    private val userData = TestUserDataRepository()
+    private val results = TestRuleResultRepository()
+    private val finalize = FinalizeRuleResultsUseCase(
+        EvaluateUsageRulesUseCase(usage, rules, userData),
+        EvaluateFitnessRulesUseCase(fitness, rules, userData),
+        EvaluateCustomGoalsUseCase(entries, rules, userData),
+        usage,
+        fitness,
+        results,
+        time,
+    )
+
+    private val vitamin = UsageRule(0, RuleTarget.Custom(), RuleType.MIN_GOAL, 1, targetLabel = "Vitamin D")
+    private val dec1 = LocalDate.of(2026, 12, 1) // Tuesday
+
+    private fun millis(day: LocalDate, hour: Int) = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+
+    private suspend fun statuses(uid: String) = results.all().filter { it.ruleUid == uid }
+        .associate { it.window.first to it.status }
+
+    @Test
+    fun `the first run backfills every final day, later runs add only new final days`() = runTest {
+        val id = rules.saveRule(vitamin)
+        usage.setFirstDay(dec1)
+        entries.log("uid-$id", LocalDate.of(2026, 12, 3), 1, 0)
+
+        assertThat(finalize()).isEqualTo(5) // Dec 1..5: the 6th is final at the end of the 7th (C13)
+        val stored = results.all()
+        assertThat(stored.map { it.window.first }).containsExactlyElementsIn((1..5).map { dec1.withDayOfMonth(it) })
+        assertThat(stored.map { it.source }.toSet()).containsExactly(ResultSource.BACKFILL)
+        assertThat(statuses("uid-$id")[LocalDate.of(2026, 12, 3)]).isEqualTo(ResultStatus.MET)
+        assertThat(statuses("uid-$id")[LocalDate.of(2026, 12, 4)]).isEqualTo(ResultStatus.NOT_MET)
+        assertThat(stored.first().amount).isEqualTo(0) // a personal goal with nothing logged is a real zero
+        assertThat(stored.first().target).isEqualTo(1)
+
+        // Logging late for a final day changes nothing; the next day adds one new final day.
+        entries.log("uid-$id", LocalDate.of(2026, 12, 4), 1, 0)
+        today = today.plusDays(1)
+        assertThat(finalize()).isEqualTo(1)
+        assertThat(statuses("uid-$id")[LocalDate.of(2026, 12, 4)]).isEqualTo(ResultStatus.NOT_MET)
+        val dec6 = results.all().single { it.window.first == LocalDate.of(2026, 12, 6) }
+        assertThat(dec6.source).isEqualTo(ResultSource.FINAL)
+        assertThat(finalize()).isEqualTo(0) // nothing new the same day
+    }
+
+    @Test
+    fun `weekly windows end on the week's last day, other weekdays and paused goals are recorded as such`() = runTest {
+        val weekly = rules.saveRule(vitamin.copy(period = RulePeriod.Weekly, amount = 3, targetLabel = "Gym"))
+        val weekdays = rules.saveRule(vitamin.copy(activeDays = setOf(DayOfWeek.MONDAY), targetLabel = "Mon"))
+        val paused = rules.saveRule(vitamin.copy(enabled = false, targetLabel = "Off"))
+        usage.setFirstDay(LocalDate.of(2026, 11, 23)) // a Monday
+        today = LocalDate.of(2026, 12, 10)
+
+        finalize()
+
+        // Weeks of Nov 23 and Nov 30 (ISO) ended on the 29th and the 6th; the week of Dec 7 isn't over.
+        assertThat(statuses("uid-$weekly").keys).containsExactly(LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 30))
+        val firstWeek = results.all().first { it.ruleUid == "uid-$weekly" }
+        assertThat(firstWeek.window.last).isEqualTo(LocalDate.of(2026, 11, 29))
+        assertThat(statuses("uid-$weekdays")[LocalDate.of(2026, 11, 30)]).isEqualTo(ResultStatus.NOT_MET)
+        assertThat(statuses("uid-$weekdays")[LocalDate.of(2026, 12, 1)]).isEqualTo(ResultStatus.INACTIVE)
+        assertThat(statuses("uid-$paused").values.toSet()).containsExactly(ResultStatus.PAUSED)
+        assertThat(results.all().first { it.status == ResultStatus.PAUSED }.amount).isNull()
+    }
+
+    @Test
+    fun `screen time waits until usage was copied past the window's end`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60))
+        usage.setFirstDay(dec1)
+        usage.setLastRefreshedAt(millis(LocalDate.of(2026, 12, 3), 10)) // last copy on the 3rd
+
+        finalize()
+
+        assertThat(results.all().map { it.window.last }.max()).isEqualTo(LocalDate.of(2026, 12, 2))
+        assertThat(results.finalThroughDay.first()).isEqualTo(LocalDate.of(2026, 12, 2))
+    }
+
+    @Test
+    fun `limits are respected or over, measured from the sessions of the window`() = runTest {
+        val id = rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 60))
+        usage.setFirstDay(dec1)
+        usage.setLastRefreshedAt(millis(today, 8))
+        usage.setSessions(
+            listOf(
+                UsageSession("a", millis(dec1, 10), millis(dec1, 10) + 30 * 60_000, dec1),
+                UsageSession("a", millis(dec1.plusDays(1), 10), millis(dec1.plusDays(1), 12), dec1.plusDays(1)),
+            ),
+        )
+
+        finalize()
+
+        assertThat(statuses("uid-$id")[dec1]).isEqualTo(ResultStatus.RESPECTED)
+        assertThat(statuses("uid-$id")[dec1.plusDays(1)]).isEqualTo(ResultStatus.OVER)
+        assertThat(results.all().first { it.window.first == dec1.plusDays(1) }.amount).isEqualTo(2 * 3_600_000L)
+        assertThat(results.all().first().target).isEqualTo(3_600_000L)
+    }
+
+    @Test
+    fun `daily runs skip goals made after the window ended, the backfill and a recalculation take them`() = runTest {
+        results.setCursor(LocalDate.of(2026, 12, 3))
+        usage.setFirstDay(dec1)
+        val late = rules.saveRule(vitamin.copy(createdAt = millis(LocalDate.of(2026, 12, 5), 12)))
+
+        finalize()
+        assertThat(statuses("uid-$late").keys).containsExactly(LocalDate.of(2026, 12, 5)) // made during the 5th
+
+        assertThat(finalize.recalculate()).isEqualTo(5)
+        val all = results.all()
+        assertThat(all.map { it.window.first }).hasSize(5)
+        assertThat(all.map { it.source }.toSet()).containsExactly(ResultSource.RECALC) // the 5th was replaced too
+        assertThat(finalize.progress.value).isNull()
+    }
+
+    @Test
+    fun `archived goals and parts made inside a combined goal get no results`() = runTest {
+        val archived = rules.saveRule(vitamin)
+        rules.setArchived(archived, 1)
+        rules.saveRule(vitamin.copy(partOnly = true, targetLabel = "Part"))
+        usage.setFirstDay(dec1)
+
+        finalize()
+
+        assertThat(results.all()).isEmpty()
+        assertThat(results.finalThroughDay.first()).isEqualTo(LocalDate.of(2026, 12, 5))
+    }
+
+    @Test
+    fun `a combined goal records which part met it`() = runTest {
+        val a = rules.saveRule(vitamin.copy(targetLabel = "A"))
+        val b = rules.saveRule(vitamin.copy(targetLabel = "B"))
+        val either = rules.saveRule(
+            UsageRule(
+                0,
+                RuleTarget.Combined(listOf("uid-$a", "uid-$b")),
+                RuleType.MIN_GOAL,
+                UsageRule.COMBINED_AMOUNT,
+            ),
+        )
+        usage.setFirstDay(LocalDate.of(2026, 12, 5))
+        entries.log("uid-$b", LocalDate.of(2026, 12, 5), 1, 0)
+
+        finalize()
+
+        val result = results.all().single { it.ruleUid == "uid-$either" }
+        assertThat(result.status).isEqualTo(ResultStatus.MET)
+        assertThat(result.metByPartUid).isEqualTo("uid-$b")
+        assertThat(result.definition).contains("""parts":["uid-$a","uid-$b"]""")
+    }
+
+    @Test
+    fun `fitness waits for a first sync while Health Connect is connected`() = runTest {
+        rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 5000))
+        usage.setFirstDay(dec1)
+
+        assertThat(finalize()).isEqualTo(0)
+        assertThat(results.finalThroughDay.first()).isNull()
+
+        fitness.updateStatus { it.copy(lastSyncAt = millis(today, 8)) }
+        finalize()
+        val stored = results.all()
+        assertThat(stored).hasSize(5)
+        assertThat(stored.map { it.status }.toSet()).containsExactly(ResultStatus.NO_DATA) // Health Connect had nothing
+        assertThat(stored.first().amount).isNull()
+    }
+
+    @Test
+    fun `windows end on their last day, a one-off goal on its due day only`() {
+        val day = LocalDate.of(2026, 12, 31)
+        assertThat(FinalizeRuleResultsUseCase.endingWindow(vitamin.copy(period = RulePeriod.Monthly), day))
+            .isEqualTo(DateWindow(LocalDate.of(2026, 12, 1), day))
+        assertThat(FinalizeRuleResultsUseCase.endingWindow(vitamin.copy(period = RulePeriod.Monthly), day.minusDays(1)))
+            .isNull()
+        val start = LocalDate.of(2026, 12, 20)
+        val once = vitamin.copy(period = RulePeriod.Once(start, day))
+        assertThat(FinalizeRuleResultsUseCase.endingWindow(once, day)).isEqualTo(DateWindow(start, day))
+        assertThat(FinalizeRuleResultsUseCase.endingWindow(once, day.plusDays(1))).isNull() // overdue days add none
+        val openEnded = vitamin.copy(period = RulePeriod.Once(start))
+        assertThat(FinalizeRuleResultsUseCase.endingWindow(openEnded, day)).isNull()
+    }
+
+    @Test
+    fun `status mapping and a definition that survives odd names`() {
+        val limit = UsageRule(1, RuleTarget.App("x\"y"), RuleType.MAX_GOAL, 10, uid = "u")
+        val window = DateWindow(dec1, dec1)
+        fun status(rule: UsageRule, status: RuleStatus, hasData: Boolean = true) =
+            FinalizeRuleResultsUseCase.statusOf(RuleProgress(rule, 0, status, window, hasData = hasData))
+
+        assertThat(status(limit, RuleStatus.WARNING)).isEqualTo(ResultStatus.RESPECTED)
+        assertThat(status(limit, RuleStatus.EXCEEDED)).isEqualTo(ResultStatus.OVER)
+        assertThat(status(vitamin, RuleStatus.OVERDUE)).isEqualTo(ResultStatus.NOT_MET)
+        assertThat(status(vitamin, RuleStatus.ON_TRACK, hasData = false)).isEqualTo(ResultStatus.NO_DATA)
+        assertThat(status(vitamin, RuleStatus.NOT_ACTIVE_TODAY)).isEqualTo(ResultStatus.INACTIVE)
+
+        val definition = FinalizeRuleResultsUseCase.definitionOf(limit, zone)
+        assertThat(definition).isEqualTo(
+            """{"type":"MAX_GOAL","metric":"SCREEN_TIME","amount":10,"period":"DAY",""" +
+                """"days":["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"],""" +
+                """"target":"app:x\"y","zone":"Europe/Berlin"}""",
+        )
+    }
+}

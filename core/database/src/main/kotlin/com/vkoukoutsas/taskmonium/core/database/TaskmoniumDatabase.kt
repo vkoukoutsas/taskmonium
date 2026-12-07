@@ -9,6 +9,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
+import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.ActivitySessionEntity
@@ -24,6 +25,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.HealthRecordValueEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.RulePartEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.SleepStageEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
@@ -51,6 +53,8 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
  *       devices table of imported phones (DATA-08, DATA-09a). Additive: [MIGRATION_8_9].
  *  10 - combined goals (CMB-01): rule_parts (combined_uid, part_uid, position; FKs to usage_rules.uid, cascade) and
  *       usage_rules part_only. Additive: [MIGRATION_9_10].
+ *  11 - stored goal results (GOAL-10): rule_results; usage_rules repeat_unit, repeat_count (CMB-07) and created_at_ms.
+ *       Additive: [MIGRATION_10_11].
  * Next changes -> bump DatabaseFiles.CURRENT_VERSION + migration + MigrationTest (INFRA-14). Register manual
  * migrations in DatabaseModule.
  */
@@ -73,6 +77,7 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
         ExerciseRoutePointEntity::class,
         DeviceEntity::class,
         RulePartEntity::class,
+        RuleResultEntity::class,
     ],
     version = DatabaseFiles.CURRENT_VERSION,
     exportSchema = true,
@@ -88,4 +93,5 @@ abstract class TaskmoniumDatabase : RoomDatabase() {
     abstract fun healthRecordDao(): HealthRecordDao
     abstract fun deviceDao(): DeviceDao
     abstract fun importDao(): ImportDao
+    abstract fun ruleResultDao(): RuleResultDao
 }

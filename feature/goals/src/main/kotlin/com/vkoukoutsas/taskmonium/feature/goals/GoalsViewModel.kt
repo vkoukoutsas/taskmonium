@@ -8,6 +8,7 @@ import com.vkoukoutsas.taskmonium.core.data.repository.GoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
+import com.vkoukoutsas.taskmonium.core.domain.FinalizeRuleResultsUseCase
 import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
@@ -16,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncStatus
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -72,6 +74,8 @@ sealed interface GoalsUiState {
         val logSheet: RuleProgressItem? = null,
         /** C9: the "Goals" or the "Combined" tab. */
         val tab: GoalsTab = GoalsTab.GOALS,
+        /** GOAL-18 / GOAL-19: the goal history being worked out (a banner with the percent); null otherwise. */
+        val history: ResultsProgress? = null,
     ) : GoalsUiState {
         /** The areas goals can be in: Screen time, Fitness (when turned on), Personal (CUS-01). Not Combined (C9). */
         val domains: List<TrackingDomain>
@@ -259,6 +263,7 @@ class GoalsViewModel @Inject constructor(
     private val logCustomGoal: LogCustomGoalUseCase,
     private val entryRepository: GoalEntryRepository,
     private val userDataRepository: UserDataRepository,
+    private val finalizeResults: FinalizeRuleResultsUseCase,
 ) : ViewModel() {
 
     /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
@@ -286,13 +291,13 @@ class GoalsViewModel @Inject constructor(
         combine(
             observeRuleProgress(snapshot),
             combine(hasAccess, usageRepository.lastRefreshedAt, ::Pair),
-            fitnessRepository.status,
+            combine(fitnessRepository.status, finalizeResults.progress, ::Pair),
             combine(ruleRepository.observeRuleOrder(), reordering, ::Pair),
             custom,
         ) {
                 items,
                 (access, lastRefreshed),
-                fitness,
+                (fitness, history),
                 (order, reorder),
                 (archivedRules, showArchived, sheetId, shownTab),
             ->
@@ -309,6 +314,7 @@ class GoalsViewModel @Inject constructor(
                 showsArchived = showArchived,
                 logSheet = sheetId?.let { id -> items.firstOrNull { it.rule.id == id } },
                 tab = shownTab,
+                history = history,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalsUiState.Loading)
@@ -430,6 +436,8 @@ class GoalsViewModel @Inject constructor(
                 if (hasAccess.value && usageRepository.refresh() == IngestResult.NoUsageAccess) hasAccess.value = false
                 fitnessRepository.refreshConnection()
                 fitnessRepository.sync()
+                // GOAL-20: store goal windows that became final (the first time: the whole history, GOAL-18).
+                finalizeResults()
             } finally {
                 // ARCH-07: a run that stored data moves lastRefreshedAt, which the clock follows.
                 refreshing = false

@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_10_11
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_1_2
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_2_3
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_3_4
@@ -65,7 +66,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            10,
+            11,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -76,7 +77,17 @@ class MigrationTest {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
         ).use { db ->
+            db.query("SELECT repeat_unit IS NULL, created_at_ms IS NULL FROM usage_rules").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0)) // v11 (GOAL-10): older goals have no repeat count
+                assertEquals(1, it.getInt(1))
+            }
+            db.query("SELECT COUNT(*) FROM rule_results").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
             db.query("SELECT part_only FROM usage_rules").use {
                 it.moveToFirst()
                 assertEquals(0, it.getInt(0)) // v10 (CMB-01): existing goals are not part-only

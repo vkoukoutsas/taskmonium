@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
@@ -407,6 +408,75 @@ class MigrationJvmTest {
         }
     }
 
+    /** GOAL-10 / CMB-07: goals keep every value with no repeat count and no creation time; results start empty. */
+    @Test
+    @Suppress("LongMethod") // one upgrade, checked column by column
+    fun `10 to 11 keeps every goal and its parts and adds an empty results table`() = runTest {
+        createVersion(10) { db ->
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 1)
+                    put("uid", "u-1")
+                    put("target_type", "FITNESS")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 5000)
+                    put("active_days_mask", 0b0011111)
+                    put("enabled", 1)
+                    put("period_type", "WEEK")
+                    put("metric", "STEPS")
+                    put("part_only", 1)
+                },
+            )
+            db.insertOrThrow(
+                "usage_rules",
+                null,
+                ContentValues().apply {
+                    put("id", 2)
+                    put("uid", "c-1")
+                    put("target_type", "COMBINED")
+                    put("type", "MIN_GOAL")
+                    put("minutes_per_day", 100)
+                    put("active_days_mask", 0b1111111)
+                    put("enabled", 0)
+                    put("metric", "COMBINED")
+                },
+            )
+            db.insertOrThrow(
+                "rule_parts",
+                null,
+                ContentValues().apply {
+                    put("combined_uid", "c-1")
+                    put("part_uid", "u-1")
+                    put("position", 0)
+                },
+            )
+        }
+        withMigratedRoom { room ->
+            val rules = room.usageRuleDao().all()
+            assertThat(rules.map { it.uid }).containsExactly("u-1", "c-1").inOrder()
+            assertThat(rules.first().periodType).isEqualTo("WEEK")
+            assertThat(rules.first().partOnly).isTrue()
+            assertThat(rules.map { it.repeatUnit }).containsExactly(null, null)
+            assertThat(rules.map { it.repeatCount }).containsExactly(null, null)
+            assertThat(rules.map { it.createdAtMs }).containsExactly(null, null)
+            assertThat(room.usageRuleDao().allParts().single().partUid).isEqualTo("u-1")
+            val results = room.ruleResultDao()
+            assertThat(results.count()).isEqualTo(0)
+            // A final result is written once: a second write of the same window is ignored, a recalculation replaces.
+            val first = result("u-1", status = "MET")
+            results.insertNew(listOf(first))
+            results.insertNew(listOf(first.copy(status = "NOT_MET")))
+            assertThat(results.all().single().status).isEqualTo("MET")
+            results.replace(listOf(first.copy(status = "NOT_MET", source = "RECALC")))
+            assertThat(results.all().single().status).isEqualTo("NOT_MET")
+            // Results outlive the goal.
+            room.usageRuleDao().deleteWithEntries(1)
+            assertThat(results.count()).isEqualTo(1)
+        }
+    }
+
     @Test
     fun `a v1 database migrates through every version to the latest`() = runTest {
         createV1 { db ->
@@ -420,6 +490,8 @@ class MigrationJvmTest {
             assertThat(rule.periodType).isEqualTo("DAY")
             assertThat(rule.customStep).isEqualTo(1)
             assertThat(rule.partOnly).isFalse()
+            assertThat(rule.repeatUnit).isNull()
+            assertThat(room.ruleResultDao().count()).isEqualTo(0)
             assertThat(room.usageRuleDao().allParts()).isEmpty()
             val day = DAY.toEpochDay()
             val total = room.usageSessionDao().observeTotalInRange(0, DAY_MS, day - 1, day + 1, null).first()
@@ -433,6 +505,20 @@ class MigrationJvmTest {
         createV1 { }
         withMigratedRoom { room -> assertThat(room.usageRuleDao().observeAll().first()).isEmpty() }
     }
+
+    private fun result(uid: String, status: String) = RuleResultEntity(
+        ruleUid = uid,
+        unit = "PERIOD",
+        windowStartDay = 20_000,
+        windowEndDay = 20_006,
+        status = status,
+        amount = 40_000,
+        target = 35_000,
+        metByPartUid = null,
+        definition = "{}",
+        source = "FINAL",
+        computedAtMs = 1,
+    )
 
     private fun createV1(populate: (SQLiteDatabase) -> Unit) = createVersion(1, populate)
 

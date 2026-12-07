@@ -75,6 +75,7 @@ internal fun UsageRuleEntity.toUsageRule(partUids: List<String> = emptyList()): 
         reminderMinute = reminderMinute,
         archivedAt = archivedAt,
         partOnly = partOnly,
+        createdAt = createdAtMs,
     )
 }
 
@@ -184,6 +185,7 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         reminderMinute = reminderMinute,
         archivedAt = archivedAt,
         partOnly = partOnly,
+        createdAtMs = createdAt,
     )
 }
 

@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
+import com.vkoukoutsas.taskmonium.core.database.dao.RuleResultDao
 import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
@@ -74,4 +75,6 @@ internal object DatabaseModule {
     @Provides fun providesDeviceDao(db: TaskmoniumDatabase): DeviceDao = db.deviceDao()
 
     @Provides fun providesImportDao(db: TaskmoniumDatabase): ImportDao = db.importDao()
+
+    @Provides fun providesRuleResultDao(db: TaskmoniumDatabase): RuleResultDao = db.ruleResultDao()
 }

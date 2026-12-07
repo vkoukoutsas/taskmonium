@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.combinedPartProblems
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
@@ -68,7 +69,13 @@ internal class DefaultUsageRuleRepository @Inject constructor(
     override suspend fun saveRule(rule: UsageRule): Long {
         val problems = rule.problems()
         require(problems.isEmpty()) { "Invalid rule: $problems" }
-        val withUid = if (rule.uid.isBlank()) rule.copy(uid = UUID.randomUUID().toString()) else rule
+        // GOAL-10: a new goal records when it was made; an edit keeps the stored time (null before schema 11).
+        val createdAt = rule.createdAt
+            ?: if (rule.id == 0L) System.currentTimeMillis() else ruleDao.observeById(rule.id).first()?.createdAtMs
+        val withUid = rule.copy(
+            uid = rule.uid.ifBlank { UUID.randomUUID().toString() },
+            createdAt = createdAt,
+        )
         val combined = rule.target as? RuleTarget.Combined
         val rowId = if (combined != null) {
             val rules = ruleDao.all().toUsageRules(ruleDao.allParts()).associateBy { it.uid }
