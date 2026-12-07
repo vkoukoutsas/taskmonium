@@ -28,7 +28,11 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
     data class Limits(val maxEntries: Int = DEFAULT_MAX_ENTRIES, val maxTotalBytes: Long = DEFAULT_MAX_TOTAL_BYTES)
 
+    private val strings = HashMap<String, String>()
+
+    /** Not thread-safe: one reader per archive at a time. */
     fun read(input: InputStream): ExportArchive {
+        strings.clear()
         val entries = unzip(input)
         val manifest = decode(ExportFormat.MANIFEST, entries[ExportFormat.MANIFEST], Manifest.serializer())
             ?: fail("No manifest.json: not a Taskmonium export, or an incomplete one")
@@ -98,8 +102,10 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         ensure(manifest.encryption == null || manifest.encryption == JsonNull) {
             "Encrypted exports can't be read by this version"
         }
+        instant(manifest.exportedAt)
         val ids = manifest.devices.map { it.id }
         ensure(ids.size == ids.toSet().size) { "A device is listed twice" }
+        ensure(manifest.sourceDevice.id in ids) { "The source device isn't listed" }
         manifest.coverage.forEach {
             ensure(it.deviceId in ids) { "Coverage for an unlisted device ${it.deviceId}" }
             ensure(instant(it.from).isBefore(instant(it.to))) { "Empty coverage window" }
@@ -128,8 +134,9 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val devices = manifest.devices.map { it.id }.toSet()
         val rows = table(name, bytes, ExportFormat.SESSION_COLUMNS, manifest.files.getValue(name).rows) { get ->
             SessionRow(
-                deviceId = get("device_id"),
-                packageName = get("package_name"),
+                // Years of history repeat a few hundred package names: one String each, not one per row.
+                deviceId = strings.intern(get("device_id")),
+                packageName = strings.intern(get("package_name")),
                 startMs = long(name, get("start_ms")),
                 endMs = long(name, get("end_ms")),
                 day = day(name, get("day")),
@@ -230,6 +237,8 @@ private fun <T> unique(what: String, keys: List<T>): Set<T> {
     keys.forEach { ensure(set.add(it)) { "Duplicate $what: $it" } }
     return set
 }
+
+private fun HashMap<String, String>.intern(value: String): String = getOrPut(value) { value }
 
 private fun long(name: String, value: String): Long = value.toLongOrNull() ?: fail("$name: \"$value\" is not a number")
 

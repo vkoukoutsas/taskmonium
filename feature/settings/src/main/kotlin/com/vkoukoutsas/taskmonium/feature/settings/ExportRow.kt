@@ -23,8 +23,8 @@ internal fun ExportRow(progress: Float?, enabled: Boolean, onExport: () -> Unit)
             Column {
                 Text(
                     "Your screen time, apps, categories, goals and goal log as a zip of CSV and JSON files that " +
-                        "a spreadsheet can open. Importing it comes in a later version; fitness data is not " +
-                        "included yet.",
+                        "a spreadsheet can open, and Import backup reads on this or another phone. Fitness data is " +
+                        "not included yet.",
                 )
                 if (progress != null) {
                     LinearProgressIndicator(

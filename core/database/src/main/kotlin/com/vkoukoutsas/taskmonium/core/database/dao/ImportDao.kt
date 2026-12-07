@@ -1,0 +1,115 @@
+package com.vkoukoutsas.taskmonium.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
+import com.vkoukoutsas.taskmonium.core.database.model.ImportOutcome
+import com.vkoukoutsas.taskmonium.core.database.model.SessionKeyRow
+
+/** Room returns -1 for a row an IGNORE insert skipped. */
+private const val NOT_INSERTED = -1L
+private const val CATEGORY = "CATEGORY"
+
+/**
+ * DATA-08 / DATA-16: reads what an import plan needs and writes a prepared [ImportBatch] in one transaction, so an
+ * import is applied completely or not at all. Every insert ignores what is already there (sessions by device, package
+ * and start; categories, goals and entries by uid), which makes importing the same file twice add nothing.
+ */
+@Suppress("TooManyFunctions") // one statement per table the import touches
+@Dao
+interface ImportDao {
+
+    @Transaction
+    suspend fun apply(batch: ImportBatch): ImportOutcome {
+        batch.devices.forEach { upsertDevice(it) }
+        val removed = batch.replaceWindows.sumOf { deleteDeviceSessions(it.deviceId, it.fromMs, it.toMs) }
+        val sessionsAdded = insertSessions(batch.sessions).count { it != NOT_INSERTED }
+        if (batch.sessions.isNotEmpty()) {
+            markStarts(batch.sessions.minOf { it.dayEpoch }, batch.sessions.maxOf { it.dayEpoch } + 1)
+        }
+        val categoriesAdded = insertCategories(batch.categories).count { it != NOT_INSERTED }
+        val appsAdded = batch.newApps.count { (app, uid) ->
+            insertApp(app.copy(categoryId = uid?.let { categoryIdOf(it) })) != NOT_INSERTED
+        }
+        batch.appCategories.forEach { (packageName, uid) -> setCategoryIfUnset(packageName, uid) }
+        batch.appHidden.forEach { (packageName, hidden) -> setHiddenIfUnset(packageName, hidden) }
+        val rulesAdded = batch.rules.count { (rule, uid) ->
+            val categoryId = uid?.let { categoryIdOf(it) }
+            // A category goal whose category could not be matched becomes a disabled draft, as CAT-07 leaves it.
+            val resolved = if (rule.targetType == CATEGORY && categoryId == null) {
+                rule.copy(targetCategoryId = null, enabled = false)
+            } else {
+                rule.copy(targetCategoryId = categoryId)
+            }
+            insertRule(resolved) != NOT_INSERTED
+        }
+        val entriesAdded = insertGoalEntries(batch.goalEntries).count { it != NOT_INSERTED }
+        return ImportOutcome(sessionsAdded, removed, categoriesAdded, appsAdded, rulesAdded, entriesAdded)
+    }
+
+    // --- Reads for the plan --------------------------------------------------------------------------------------
+
+    /** Stored sessions of another phone, to tell new rows from ones already imported. */
+    @Query("SELECT package_name, start_ms FROM usage_sessions WHERE device_id = :deviceId")
+    suspend fun sessionKeysOf(deviceId: String): List<SessionKeyRow>
+
+    @Query("SELECT uid FROM usage_rules")
+    suspend fun ruleUids(): List<String>
+
+    @Query("SELECT uid FROM goal_entries")
+    suspend fun goalEntryUids(): List<String>
+
+    // --- Writes ----------------------------------------------------------------------------------------------------
+
+    @Upsert
+    suspend fun upsertDevice(device: DeviceEntity)
+
+    @Query("DELETE FROM usage_sessions WHERE device_id = :deviceId AND start_ms >= :fromMs AND start_ms < :toMs")
+    suspend fun deleteDeviceSessions(deviceId: String, fromMs: Long, toMs: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSessions(sessions: List<UsageSessionEntity>): List<Long>
+
+    /** Same as [UsageSessionDao.markStarts]. */
+    @Query(
+        "UPDATE usage_sessions SET is_start = CASE WHEN " + CONTINUES_A_PIECE + " THEN 0 ELSE 1 END " +
+            "WHERE day_epoch BETWEEN :fromDay AND :toDay",
+    )
+    suspend fun markStarts(fromDay: Long, toDay: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCategories(categories: List<CategoryEntity>): List<Long>
+
+    @Query("SELECT id FROM categories WHERE uid = :uid")
+    suspend fun categoryIdOf(uid: String): Long?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertApp(app: AppEntity): Long
+
+    @Query(
+        """
+        UPDATE apps SET category_id = (SELECT id FROM categories WHERE uid = :categoryUid)
+        WHERE package_name = :packageName AND category_id IS NULL
+        """,
+    )
+    suspend fun setCategoryIfUnset(packageName: String, categoryUid: String)
+
+    @Query("UPDATE apps SET user_excluded = :hidden WHERE package_name = :packageName AND user_excluded IS NULL")
+    suspend fun setHiddenIfUnset(packageName: String, hidden: Boolean)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertRule(rule: UsageRuleEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertGoalEntries(entries: List<GoalEntryEntity>): List<Long>
+}

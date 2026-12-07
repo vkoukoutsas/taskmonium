@@ -6,9 +6,11 @@ import com.vkoukoutsas.taskmonium.core.database.SensitiveHealthDatabase
 import com.vkoukoutsas.taskmonium.core.database.TaskmoniumDatabase
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.FitnessDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.HealthRecordDao
+import com.vkoukoutsas.taskmonium.core.database.dao.ImportDao
 import com.vkoukoutsas.taskmonium.core.database.dao.SensitiveRecordDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
@@ -22,6 +24,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+// One provider per DAO.
+@Suppress("TooManyFunctions")
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DatabaseModule {
@@ -66,4 +70,8 @@ internal object DatabaseModule {
     @Provides fun providesGoalEntryDao(db: TaskmoniumDatabase): GoalEntryDao = db.goalEntryDao()
 
     @Provides fun providesHealthRecordDao(db: TaskmoniumDatabase): HealthRecordDao = db.healthRecordDao()
+
+    @Provides fun providesDeviceDao(db: TaskmoniumDatabase): DeviceDao = db.deviceDao()
+
+    @Provides fun providesImportDao(db: TaskmoniumDatabase): ImportDao = db.importDao()
 }

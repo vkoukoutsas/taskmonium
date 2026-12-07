@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_4_5
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_5_6
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_6_7
 import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_7_8
+import com.vkoukoutsas.taskmonium.core.database.migration.MIGRATION_8_9
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -63,7 +64,7 @@ class MigrationTest {
         }
         helper.runMigrationsAndValidate(
             DB,
-            8,
+            9,
             true,
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -72,7 +73,16 @@ class MigrationTest {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         ).use { db ->
+            db.query("SELECT COUNT(*) FROM usage_sessions WHERE device_id IS NULL").use {
+                it.moveToFirst()
+                assertEquals(1, it.getInt(0)) // v9 (DATA-08): every stored session is this phone's
+            }
+            db.query("SELECT COUNT(*) FROM devices").use {
+                it.moveToFirst()
+                assertEquals(0, it.getInt(0))
+            }
             db.query("SELECT name, length(uid) FROM categories").use {
                 it.moveToFirst()
                 assertEquals("Social", it.getString(0))

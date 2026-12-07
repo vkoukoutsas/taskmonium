@@ -1,0 +1,144 @@
+package com.vkoukoutsas.taskmonium.core.database
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
+import com.vkoukoutsas.taskmonium.core.database.model.ImportBatch
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedApp
+import com.vkoukoutsas.taskmonium.core.database.model.ImportedRule
+import com.vkoukoutsas.taskmonium.core.database.model.SessionWindow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** DATA-08 / DATA-16 on the JVM: the import transaction and what schema 9 keeps apart per phone. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
+class ImportDaoJvmTest {
+    private lateinit var db: TaskmoniumDatabase
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, TaskmoniumDatabase::class.java).allowMainThreadQueries().build()
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    @Test
+    fun `another phone's sessions are stored once and never shown or rebuilt as this phone's`() = runTest {
+        db.usageSessionDao().insertAll(listOf(session(null, 0, 1_000)))
+        val other = listOf(session(OTHER, 0, 2_000), session(OTHER, 2_000, 3_000), session(OTHER, 5_000, 6_000))
+        val batch = ImportBatch(devices = listOf(DeviceEntity(OTHER, "Pixel 7")), sessions = other)
+
+        assertThat(db.importDao().apply(batch).sessionsAdded).isEqualTo(3)
+        assertThat(db.importDao().apply(batch).sessionsAdded).isEqualTo(0) // the same file again adds nothing
+
+        val dao = db.usageSessionDao()
+        val total = dao.observeTotalInRange(0, DAY_MS, DAY - 1, DAY + 1, null).first()
+        assertThat(total.foregroundMs).isEqualTo(1_000) // only this phone
+        assertThat(dao.observeSessionsInRange(0, DAY_MS, DAY - 1, DAY + 1, null).first()).hasSize(1)
+        assertThat(dao.latestSessionEnd()).isEqualTo(1_000)
+        assertThat(dao.earliestSessionStart()).isEqualTo(0)
+
+        // A refresh from 0 replaces this phone's rows only.
+        dao.replaceFrom(0, DAY - 1, listOf(session(null, 0, 500)))
+        val stored = dao.sessionsOfDays(DAY, DAY)
+        assertThat(stored.filter { it.deviceId == null }.map { it.endMillis }).containsExactly(500L)
+        assertThat(stored.count { it.deviceId == OTHER }).isEqualTo(3)
+        // The other phone's 2000 piece continues its own 0..2000 piece; this phone's rows never join it.
+        assertThat(stored.filter { it.deviceId == OTHER }.map { it.isStart }).containsExactly(true, false, true)
+        assertThat(db.importDao().sessionKeysOf(OTHER)).hasSize(3)
+    }
+
+    @Test
+    fun `a newer export replaces another phone's sessions inside its window only`() = runTest {
+        val before = listOf(session(OTHER, 0, 100), session(OTHER, 1_000, 1_100), session(OTHER, 9_000, 9_100))
+        db.importDao().apply(ImportBatch(sessions = before))
+        val outcome = db.importDao().apply(
+            ImportBatch(
+                replaceWindows = listOf(SessionWindow(OTHER, 500, 5_000)),
+                sessions = listOf(session(OTHER, 1_000, 1_500), session(OTHER, 2_000, 2_100)),
+            ),
+        )
+        assertThat(outcome.sessionsRemoved).isEqualTo(1)
+        assertThat(outcome.sessionsAdded).isEqualTo(2)
+        val ends = db.usageSessionDao().sessionsOfDays(DAY, DAY).associate { it.startMillis to it.endMillis }
+        assertThat(ends).containsExactly(0L, 100L, 1_000L, 1_500L, 2_000L, 2_100L, 9_000L, 9_100L)
+    }
+
+    @Test
+    fun `categories, apps, goals and entries are added by uid and keep this phone's choices`() = runTest {
+        val workId = db.categoryDao().insert(CategoryEntity(name = "Work", colorArgb = 1, uid = "work"))
+        db.appDao().insertIgnore(listOf(app("mail", categoryId = workId), app("game")))
+        db.appDao().setUserExcluded("mail", false)
+        val batch = ImportBatch(
+            categories = listOf(CategoryEntity(name = "Play", colorArgb = 2, uid = "play")),
+            newApps = listOf(ImportedApp(app("chess"), "play")),
+            appCategories = listOf("mail" to "play", "game" to "play"),
+            appHidden = listOf("mail" to true, "game" to true),
+            rules = listOf(
+                ImportedRule(rule("r1", "CATEGORY"), "play"),
+                ImportedRule(rule("r2", "CATEGORY"), "gone"),
+                ImportedRule(rule("r3", "TOTAL"), null),
+            ),
+            goalEntries = listOf(GoalEntryEntity(uid = "e1", ruleUid = "r3", day = DAY, loggedAtMs = 1, amount = 1)),
+        )
+
+        val first = db.importDao().apply(batch)
+        assertThat(listOf(first.categoriesAdded, first.appsAdded, first.rulesAdded, first.entriesAdded))
+            .containsExactly(1, 1, 3, 1).inOrder()
+        val again = db.importDao().apply(batch)
+        assertThat(listOf(again.categoriesAdded, again.appsAdded, again.rulesAdded, again.entriesAdded))
+            .containsExactly(0, 0, 0, 0).inOrder()
+
+        val playId = db.importDao().categoryIdOf("play")
+        val apps = db.appDao().all().associateBy { it.packageName }
+        assertThat(apps.getValue("mail").categoryId).isEqualTo(workId) // kept
+        assertThat(apps.getValue("mail").userExcluded).isFalse() // kept
+        assertThat(apps.getValue("game").categoryId).isEqualTo(playId)
+        assertThat(apps.getValue("game").userExcluded).isTrue()
+        assertThat(apps.getValue("chess").categoryId).isEqualTo(playId)
+        val rules = db.usageRuleDao().all().associateBy { it.uid }
+        assertThat(rules.getValue("r1").targetCategoryId).isEqualTo(playId)
+        assertThat(rules.getValue("r2").targetCategoryId).isNull()
+        assertThat(rules.getValue("r2").enabled).isFalse() // a draft, as CAT-07 leaves it
+        assertThat(rules.getValue("r3").enabled).isTrue()
+        assertThat(db.importDao().goalEntryUids()).containsExactly("e1")
+    }
+
+    private fun session(device: String?, start: Long, end: Long) =
+        UsageSessionEntity(packageName = "duo", startMillis = start, endMillis = end, dayEpoch = DAY, deviceId = device)
+
+    private fun app(pkg: String, categoryId: Long? = null) = AppEntity(
+        packageName = pkg,
+        label = pkg,
+        systemCategory = "UNDEFINED",
+        isInstalled = true,
+        excludedByDefault = false,
+        categoryId = categoryId,
+        firstSeenMillis = 0,
+    )
+
+    private fun rule(uid: String, targetType: String) =
+        UsageRuleEntity(uid = uid, targetType = targetType, type = "LIMIT", minutesPerDay = 60)
+
+    private companion object {
+        const val OTHER = "other-phone"
+        const val DAY = 0L
+        const val DAY_MS = 86_400_000L
+    }
+}

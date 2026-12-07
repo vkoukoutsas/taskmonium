@@ -9,8 +9,14 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 - Settings › Data & backup › **Export backup** saves your screen time, apps, categories, goals and goal log as a zip
   of CSV and JSON files where you choose, with progress and a summary when done. The format is open and documented
-  (docs/EXPORT_FORMAT.md); importing it comes later, and fitness data is not included yet (DATA-01, DATA-04, DATA-05,
-  DATA-14).
+  (docs/EXPORT_FORMAT.md); fitness data is not included yet (DATA-01, DATA-04, DATA-05, DATA-14).
+- **Import backup** reads such a file back. It shows what it would add and keep before changing anything, never
+  overwrites what is on this phone, and adds nothing when imported twice. After a reinstall, say the file was made on
+  this phone and the days before your current history come back; another phone's screen time is kept apart (stored
+  and exported, not shown yet) (DATA-08, DATA-09a, DATA-16).
+- The weekly automatic backup also saves an export next to the database copy, keeping the last 4 of each (DATA-15).
+- Each session now records which phone it came from: the database is upgraded once, history is kept and stays this
+  phone's (schema 9, DATA-06).
 - Categories get a permanent id so exports and imports can match them: the database is upgraded once, history is
   kept (schema 8, DATA-06).
 - The Fitness tab shows steps and rides only. Walks and hikes are still imported, and walking goals, their

@@ -1,8 +1,9 @@
 # Taskmonium export format, version 1
 
 > **Status 2026-12-07:** version 1 is final (DATA-04). Settings › Data & backup › **Export backup** writes it (DATA-01);
-> `core:portability` holds the writer and the checking reader (DATA-05). Import into the app (DATA-08), the mirror
-> folder (DATA-07) and encryption (DATA-12) come later. The database backup (D-2, `VACUUM INTO`) stays alongside it.
+> `core:portability` holds the writer and the checking reader (DATA-05); **Import backup** reads it back (DATA-08, §6.2)
+> and the weekly automatic backup writes one next to its database copy (DATA-15). The mirror folder (DATA-07) and
+> encryption (DATA-12) come later. The database backup (D-2, `VACUUM INTO`) stays alongside it.
 >
 > This document is a **public contract**: the Android importer, the mirror folder and the planned web platform (WEB
 > epic) depend on it. Change it only following [§7 Versioning](#7-versioning). JSON schemas and a golden sample are
@@ -100,9 +101,10 @@ every session device `deviceId` recorded, so a session of that device missing in
 removed). Outside the windows the export says nothing: an importer may only replace or remove existing sessions of
 that device within a window, and only adds sessions outside one (DATA-08).
 
-Taskmonium writes one window per export: from the first stored session to the end of the last completed ingestion,
-read before any data, so the window never claims more than the export holds. An export with no sessions, or before
-the first ingestion, has no window.
+Taskmonium writes one window per export, for the phone that wrote it: from the first session that phone stored to
+the end of the last completed ingestion, read before any data, so the window never claims more than the export holds.
+An export with no sessions, or before the first ingestion, has no window. Imported phones get no window: their
+sessions are included, but this phone can't vouch that it holds all of them.
 
 ## 4. `sessions/YYYY-MM.csv`
 
@@ -200,15 +202,34 @@ A reader checks the whole archive before using any of it (`ArchiveReader`), and 
 - **Bounds:** at most 2,000 entries and 256 MB unpacked (defaults); entry names must be relative, without `..`, `.`,
   `\` or `:`, and unique.
 - **Manifest:** present, `format` = `taskmonium-export`, `formatVersion` between 1 and the reader's version,
-  `encryption` `null`, device ids unique, every coverage window for a listed device and not empty.
+  `encryption` `null`, `exportedAt` an instant, device ids unique, `sourceDevice` listed in `devices`, every coverage
+  window for a listed device and not empty.
 - **Files:** every listed file present with its size, SHA-256 and row count. Unlisted files are ignored.
 - **Rows:** required CSV columns present (extra columns ignored, by name); sessions have a package, `end_ms > start_ms`,
   a `day` in their month file and a listed device; identity keys unique; numbers, days and instants parse.
 - **References:** an app's category, a rule's category and an entry's goal exist in the archive; colors are
   `#AARRGGBB`.
 
-Import (DATA-08) stages a checked archive before changing anything, and replaces existing data only within coverage
-(§3.1).
+### 6.2 Importing (Android, DATA-08)
+
+Settings › Data & backup › **Import backup** reads and checks the whole file (§6.1), shows what it would add and keep,
+and writes nothing until the user confirms. The import then runs in one database transaction, never at the same time
+as an ingestion. Importing the same file again adds nothing.
+
+- **Whose sessions.** A device id is resolved through `aliasOf`. Ids this phone knows are used as they are; for an
+  unknown source the user says whether the file was made on **this phone** (before a reinstall or reset, when the
+  export id changed: DATA-09a) or on **another phone**. The same model name suggests this phone.
+- **This phone:** only sessions starting before the first session stored here are added, the last one clipped to end
+  there, as this phone's own history. Android's log and ingestion own everything after it. The old id is remembered
+  as an alias of this phone, and later exports list it with `aliasOf`.
+- **Another phone:** its sessions keep their device id and are never merged with this phone's (a piece continues only
+  a piece of the same device). Inside that device's coverage windows, stored sessions are replaced, but only by an
+  export newer (`exportedAt`) than the last one imported for it; elsewhere rows are only added, by identity key. They
+  are stored and exported; the app's screens show this phone only until per-device views (DATA-10).
+- **Categories** match by `uid`, then by name (case and surrounding spaces ignored); unmatched ones are added after
+  this phone's. **Apps** missing here are added; for apps this phone has, an imported category or hidden choice is
+  applied only where this phone has none. **Goals** and **log entries** are added by `uid`; a category goal whose
+  category could not be matched is added as a disabled draft.
 
 ## 7. Versioning
 - **Additive changes** (new optional JSON fields, new CSV columns **appended at the end**, new files): same
@@ -265,5 +286,6 @@ Do-not-track is not implemented yet, so version 1 has none of this. When it ship
 - Import replaces records only within a window of verified coverage; elsewhere it only adds.
 - Recorded days (`day`, local) and instants (`*_ms`, `*At`, UTC) are separate fields with separate types.
 - Validation and bounds: §6.1. Changing the meaning of an existing field needs a new `formatVersion` (§7).
-- Still to add with import (DATA-08): fixtures for mixed devices, unknown or partial coverage, duplicate and older
-  archives, local privacy cutoffs and metadata conflicts.
+- Import (DATA-08, 2026-12-07): §6.2. Covered by `ImportPlannerTest` (this phone, aliases, another phone's newer and
+  older exports, categories, apps, goals) and `ImportDaoJvmTest` (idempotent writes, windows, per-device starts).
+  Still to add: local privacy cutoffs (with do-not-track) and golden multi-device fixtures.

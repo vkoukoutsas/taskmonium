@@ -2,7 +2,7 @@ package com.vkoukoutsas.taskmonium.core.database.migration
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.vkoukoutsas.taskmonium.core.database.dao.CONTINUES_A_PIECE
+import com.vkoukoutsas.taskmonium.core.database.dao.CONTINUES_A_PIECE_V6
 import java.util.UUID
 
 /**
@@ -143,14 +143,14 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
 
 /**
  * 5 -> 6 (ARCH-03 C): `usage_sessions.is_start`, whether a session is a new "open". Computed once for every stored
- * row with the same rule the range queries used per row until now ([CONTINUES_A_PIECE]), so opens counts don't
+ * row with the same rule the range queries used per row until now ([CONTINUES_A_PIECE_V6]), so opens counts don't
  * change. Only an added column and its values: every session keeps its times and day. One pass over the table (a
  * few seconds at most for years of history); the copy before the upgrade (D-2) is kept as usual.
  */
 val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `usage_sessions` ADD COLUMN `is_start` INTEGER NOT NULL DEFAULT 1")
-        db.execSQL("UPDATE `usage_sessions` SET `is_start` = 0 WHERE $CONTINUES_A_PIECE")
+        db.execSQL("UPDATE `usage_sessions` SET `is_start` = 0 WHERE $CONTINUES_A_PIECE_V6")
     }
 }
 
@@ -244,6 +244,37 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+/**
+ * 8 -> 9 (DATA-08 / DATA-09a): `usage_sessions.device_id` (NULL = recorded by this phone, so every existing session
+ * stays this phone's), a unique index for importing other phones idempotently, and the `devices` table of imported
+ * phones. Additive; `is_start` keeps its values because the start rule now also matches the device and every existing
+ * row has the same (NULL) device.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `usage_sessions` ADD COLUMN `device_id` TEXT")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_usage_sessions_device_id_package_name_start_ms` " +
+                "ON `usage_sessions` (`device_id`, `package_name`, `start_ms`)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `devices` (`id` TEXT NOT NULL, `label` TEXT NOT NULL,
+                `this_phone` INTEGER NOT NULL DEFAULT 0, `last_export_ms` INTEGER, `imported_at_ms` INTEGER,
+                PRIMARY KEY(`id`))
+            """.trimIndent(),
+        )
+    }
+}
+
 /** Every manual migration, oldest first. */
-val ALL_MIGRATIONS =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+val ALL_MIGRATIONS = arrayOf(
+    MIGRATION_1_2,
+    MIGRATION_2_3,
+    MIGRATION_3_4,
+    MIGRATION_4_5,
+    MIGRATION_5_6,
+    MIGRATION_6_7,
+    MIGRATION_7_8,
+    MIGRATION_8_9,
+)

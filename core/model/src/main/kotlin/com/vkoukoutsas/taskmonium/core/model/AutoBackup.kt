@@ -24,7 +24,10 @@ sealed interface AutoBackupOutcome {
 
 /** File names, due time and retention of automatic backups. Pure, so it is tested on the JVM. */
 object AutoBackupPolicy {
-    /** Copies kept in the folder: about a month. Older automatic copies are deleted; other files are never touched. */
+    /**
+     * Copies of each kind kept in the folder: about a month. Older automatic copies are deleted; other files are never
+     * touched.
+     */
     const val KEEP = 4
 
     /**
@@ -33,17 +36,25 @@ object AutoBackupPolicy {
      */
     val INTERVAL: Duration = Duration.ofDays(7).minusHours(12)
 
-    private val NAME = Regex("""^taskmonium-auto-(\d{4}-\d{2}-\d{2})\.db$""")
+    private val NAME = Regex("""^taskmonium-auto-(\d{4}-\d{2}-\d{2})\.(db|zip)$""")
 
+    /** The exact database copy, for "Restore from a backup". */
     fun fileName(day: LocalDate): String = "taskmonium-auto-$day.db"
+
+    /** DATA-15: the same day as an export in the open format, for "Import backup" here or on another phone. */
+    fun exportFileName(day: LocalDate): String = "taskmonium-auto-$day.zip"
 
     fun isDue(lastBackupAt: Long?, now: Long): Boolean =
         lastBackupAt == null || now < lastBackupAt || now - lastBackupAt >= INTERVAL.toMillis()
 
-    /** The automatic copies among [names] beyond the newest [keep], oldest last. Other names are left alone. */
+    /**
+     * The automatic copies among [names] beyond the newest [keep] of each kind (database, export), oldest last. Other
+     * names are left alone.
+     */
     fun toDelete(names: Collection<String>, keep: Int = KEEP): List<String> = names
-        .mapNotNull { name -> NAME.matchEntire(name)?.let { name to it.groupValues[1] } }
-        .sortedByDescending { (_, day) -> day }
-        .drop(keep)
-        .map { (name, _) -> name }
+        .mapNotNull { name -> NAME.matchEntire(name)?.let { Triple(name, it.groupValues[1], it.groupValues[2]) } }
+        .groupBy { (_, _, kind) -> kind }
+        .values
+        .flatMap { copies -> copies.sortedByDescending { (_, day) -> day }.drop(keep) }
+        .map { (name) -> name }
 }

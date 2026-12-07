@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
+import com.vkoukoutsas.taskmonium.core.data.export.ImportRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.AutoBackupRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.DatabaseBackupRepository
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
@@ -12,6 +13,10 @@ import com.vkoukoutsas.taskmonium.core.model.BackupCheck
 import com.vkoukoutsas.taskmonium.core.model.BackupSummary
 import com.vkoukoutsas.taskmonium.core.model.DatabaseCopy
 import com.vkoukoutsas.taskmonium.core.model.ExportSummary
+import com.vkoukoutsas.taskmonium.core.model.ImportCounts
+import com.vkoukoutsas.taskmonium.core.model.ImportException
+import com.vkoukoutsas.taskmonium.core.model.ImportPreview
+import com.vkoukoutsas.taskmonium.core.model.ImportSource
 import com.vkoukoutsas.taskmonium.core.model.formatBytes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -38,6 +43,8 @@ data class DataBackupUiState(
     val autoBackup: AutoBackupStatus = AutoBackupStatus(),
     /** DATA-14: how far an export in the open format is (0..1); null when none is running. */
     val exportProgress: Float? = null,
+    /** DATA-08: a checked export waiting for the user's confirmation (and answer: whose phone). */
+    val pendingImport: ImportPreview? = null,
 ) {
     /** RES-08: Android's Google backup stops updating an app's backup above 25 MB. */
     val nearCloudLimit: Boolean get() = databaseSizeBytes >= CLOUD_WARNING_BYTES
@@ -65,6 +72,16 @@ sealed interface DataBackupEvent {
     data class SetAutoBackupFolder(val tree: Uri?) : DataBackupEvent
 }
 
+/** DATA-08 / DATA-14: "Import backup" of an export in the open format. */
+sealed interface ImportEvent : DataBackupEvent {
+    /** The file chosen in the "Open" picker: read and checked, then previewed. */
+    data class Preview(val uri: Uri) : ImportEvent
+
+    /** Import the previewed file; [source] answers "whose phone" when the preview did not know. */
+    data class Confirm(val source: ImportSource) : ImportEvent
+    data object Dismiss : ImportEvent
+}
+
 /** One-off effects: a snackbar text, or the restart after a restore. */
 sealed interface DataBackupEffect {
     data class Message(val text: String) : DataBackupEffect
@@ -77,12 +94,14 @@ class DataBackupViewModel @Inject constructor(
     private val backups: DatabaseBackupRepository,
     private val autoBackups: AutoBackupRepository,
     private val exports: ExportRepository,
+    private val imports: ImportRepository,
 ) : ViewModel() {
 
     private val busy = MutableStateFlow(false)
     private val pending = MutableStateFlow<BackupSummary?>(null)
     private val size = MutableStateFlow(backups.databaseSizeBytes())
     private val exportProgress = MutableStateFlow<Float?>(null)
+    private val pendingImport = MutableStateFlow<ImportPreview?>(null)
     private val _effects = Channel<DataBackupEffect>(Channel.BUFFERED)
     val effects: Flow<DataBackupEffect> = _effects.receiveAsFlow()
 
@@ -90,6 +109,7 @@ class DataBackupViewModel @Inject constructor(
         combine(size, backups.copies, busy, pending, autoBackups.status) { s, c, b, p, auto ->
             DataBackupUiState(s, c, b, p, auto)
         }.combine(exportProgress) { state, progress -> state.copy(exportProgress = progress) }
+            .combine(pendingImport) { state, preview -> state.copy(pendingImport = preview) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DataBackupUiState())
 
     /** The name the "Save as" picker offers for an export. */
@@ -127,6 +147,26 @@ class DataBackupViewModel @Inject constructor(
             is DataBackupEvent.SetAutoBackupFolder -> launchTask("The folder could not be used.") {
                 say(autoBackupMessage(autoBackups.setFolder(event.tree)))
             }
+
+            is ImportEvent -> onImport(event)
+        }
+    }
+
+    private fun onImport(event: ImportEvent) {
+        when (event) {
+            is ImportEvent.Preview -> launchTask("The file could not be read.") {
+                pendingImport.value = imports.preview(event.uri)
+            }
+
+            is ImportEvent.Confirm -> launchTask("Nothing was changed.") {
+                pendingImport.value = null
+                say(importMessage(imports.importPreviewed(event.source)))
+            }
+
+            ImportEvent.Dismiss -> {
+                pendingImport.value = null
+                imports.discard()
+            }
         }
     }
 
@@ -156,6 +196,8 @@ class DataBackupViewModel @Inject constructor(
                 block()
             } catch (e: IOException) {
                 say(e.message ?: failure)
+            } catch (e: ImportException) {
+                say(e.message ?: failure)
             } finally {
                 busy.value = false
             }
@@ -178,6 +220,23 @@ class DataBackupViewModel @Inject constructor(
             }
             return "Export saved (${formatBytes(summary.bytes)}, $sessions$days)"
         }
+
+        /** The snackbar after an import: what was added; what this phone already had is not news. */
+        internal fun importMessage(counts: ImportCounts): String {
+            if (counts.addsNothing) return "Nothing new: everything in this file is already here"
+            val parts = listOfNotNull(
+                counts.sessionsAdded.takeIf { it > 0 }?.let { plural(it, "session") },
+                counts.categoriesAdded.takeIf { it > 0 }?.let { plural(it, "category", "categories") },
+                counts.goalsAdded.takeIf { it > 0 }?.let { plural(it, "goal") },
+                counts.entriesAdded.takeIf { it > 0 }?.let { plural(it, "log entry", "log entries") },
+                counts.appsAdded.takeIf { it > 0 }?.let { plural(it, "app") },
+            )
+            val replaced = counts.sessionsRemoved.takeIf { it > 0 }?.let { ", ${plural(it, "older session")} replaced" }
+            return "Imported " + parts.joinToString(", ").ifEmpty { "changes" } + replaced.orEmpty()
+        }
+
+        internal fun plural(count: Int, one: String, many: String = one + "s"): String =
+            if (count == 1) "1 $one" else "$count $many"
 
         /** The snackbar after choosing a folder or turning automatic backup off. */
         internal fun autoBackupMessage(outcome: AutoBackupOutcome): String = when (outcome) {

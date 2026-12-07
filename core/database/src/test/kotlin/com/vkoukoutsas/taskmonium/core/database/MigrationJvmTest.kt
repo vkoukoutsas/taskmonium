@@ -324,6 +324,31 @@ class MigrationJvmTest {
         }
     }
 
+    /** DATA-08 / DATA-09a: every stored session becomes this phone's; opens, totals and categories are unchanged. */
+    @Test
+    fun `8 to 9 makes every session this phone's and adds an empty devices table`() = runTest {
+        val day = DAY.toEpochDay()
+        createVersion(8) { db ->
+            db.insertOrThrow("usage_sessions", null, session("duo", start = 0))
+            db.insertOrThrow("usage_sessions", null, session("duo", start = 500)) // continues the first
+            db.execSQL("UPDATE usage_sessions SET is_start = 0 WHERE start_ms = 500")
+            db.insertOrThrow("categories", null, category(id = 7, name = "Social").apply { put("uid", "u-7") })
+        }
+        withMigratedRoom { room ->
+            val sessions = room.usageSessionDao().sessionsOfDays(day, day)
+            assertThat(sessions.map { it.deviceId }).containsExactly(null, null)
+            assertThat(sessions.map { it.isStart }).containsExactly(true, false).inOrder()
+            val total = room.usageSessionDao().observeTotalInRange(0, DAY_MS, day - 1, day + 1, null).first()
+            assertThat(total.foregroundMs).isEqualTo(1_000)
+            assertThat(total.sessionCount).isEqualTo(1)
+            assertThat(room.deviceDao().all()).isEmpty()
+            assertThat(room.categoryDao().all().single().uid).isEqualTo("u-7")
+            // Two local rows may share a start (NULLs are distinct in the unique index): ingestion never relied on it.
+            room.usageSessionDao().insertAll(listOf(sessions.first().copy(id = 0)))
+            assertThat(room.usageSessionDao().sessionsOfDays(day, day)).hasSize(3)
+        }
+    }
+
     @Test
     fun `a v1 database migrates through every version to the latest`() = runTest {
         createV1 { db ->

@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.Dispatcher
+import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
 import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseMaintenance
 import com.vkoukoutsas.taskmonium.core.datastore.AutoBackupDataSource
 import com.vkoukoutsas.taskmonium.core.model.AutoBackupOutcome
@@ -27,8 +28,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * D-2 / DATA-15 (scaled down): every week a backup like "Back up now" is written to a folder the user chose (a cloud
- * drive's folder, Downloads, a USB stick), and only the newest [AutoBackupPolicy.KEEP] automatic copies are kept.
+ * D-2 / DATA-15: every week a backup like "Back up now" and an export like "Export backup" are written to a folder the
+ * user chose (a cloud drive's folder, Downloads, a USB stick), and only the newest [AutoBackupPolicy.KEEP] automatic
+ * copies of each are kept. The database copy restores this phone exactly; the export can be imported anywhere.
  * Nothing leaves the phone unless the chosen folder belongs to an app that syncs it; Taskmonium itself has no network.
  */
 interface AutoBackupRepository {
@@ -49,6 +51,7 @@ internal class SafAutoBackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: DatabaseMaintenance,
     private val store: AutoBackupDataSource,
+    private val exports: ExportRepository,
     @Dispatcher(AppDispatchers.IO) private val io: CoroutineDispatcher,
 ) : AutoBackupRepository {
     private val clock: Clock = Clock.systemDefaultZone()
@@ -75,7 +78,7 @@ internal class SafAutoBackupRepository @Inject constructor(
         val now = clock.millis()
         if (!force && !AutoBackupPolicy.isDue(state.lastBackupAt, now)) return@withContext AutoBackupOutcome.NotDue
         val outcome = try {
-            write(tree, AutoBackupPolicy.fileName(LocalDate.now(clock)))
+            write(tree, LocalDate.now(clock))
         } catch (e: IOException) {
             AutoBackupOutcome.Failed(e.message ?: FAILED)
         } catch (e: SecurityException) {
@@ -89,27 +92,31 @@ internal class SafAutoBackupRepository @Inject constructor(
         outcome
     }
 
-    private fun write(tree: Uri, name: String): AutoBackupOutcome.Saved {
+    private suspend fun write(tree: Uri, day: LocalDate): AutoBackupOutcome.Saved {
+        val name = AutoBackupPolicy.fileName(day)
+        val exportName = AutoBackupPolicy.exportFileName(day)
         val folder = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val children = children(tree)
         val temp = File(context.cacheDir, "auto-backup-${System.nanoTime()}.db")
         try {
             database.vacuumInto(temp)
             // A second run on the same day overwrites that day's copy instead of making "name (1).db".
-            val target = children[name]
-                ?: DocumentsContract.createDocument(resolver, folder, MIME, name)
-                ?: throw IOException(FAILED)
+            val target = children[name] ?: create(folder, MIME, name)
             val out = resolver.openOutputStream(target, "wt") ?: throw IOException(FAILED)
             out.use { stream -> temp.inputStream().use { it.copyTo(stream) } }
-            val size = temp.length()
-            AutoBackupPolicy.toDelete(children.keys + name).forEach { old ->
+            val exportTarget = children[exportName] ?: create(folder, ZIP_MIME, exportName)
+            val exported = exports.exportTo(exportTarget)
+            AutoBackupPolicy.toDelete(children.keys + name + exportName).forEach { old ->
                 children[old]?.let { DocumentsContract.deleteDocument(resolver, it) }
             }
-            return AutoBackupOutcome.Saved(name, size)
+            return AutoBackupOutcome.Saved(name, temp.length() + exported.bytes)
         } finally {
             temp.delete()
         }
     }
+
+    private fun create(folder: Uri, mime: String, name: String): Uri =
+        DocumentsContract.createDocument(resolver, folder, mime, name) ?: throw IOException(FAILED)
 
     /** Display name → document URI of the files directly in the folder. */
     private fun children(tree: Uri): Map<String, Uri> {
@@ -140,6 +147,7 @@ internal class SafAutoBackupRepository @Inject constructor(
     private companion object {
         const val ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         const val MIME = "application/vnd.sqlite3"
+        const val ZIP_MIME = "application/zip"
         const val FAILED = "The backup could not be written to the folder."
     }
 }

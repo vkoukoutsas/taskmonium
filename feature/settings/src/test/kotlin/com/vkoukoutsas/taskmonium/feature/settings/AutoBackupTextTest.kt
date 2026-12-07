@@ -14,7 +14,7 @@ class AutoBackupTextTest {
     fun `off explains what choosing a folder does`() {
         val text = autoBackupText(AutoBackupStatus(), time)
         assertTrue(text, text.startsWith("Off. Choose a folder"))
-        assertTrue(text, "last 4 are kept" in text)
+        assertTrue(text, "a backup and an export are saved there every week and the last 4 of each are kept" in text)
     }
 
     @Test

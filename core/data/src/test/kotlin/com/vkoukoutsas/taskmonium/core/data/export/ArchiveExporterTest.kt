@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.data.export
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
@@ -134,12 +135,36 @@ class ArchiveExporterTest {
         assertThat(archive.sessions.single().endMs).isEqualTo(ms(2026, 12, 1, 9, 10))
     }
 
+    @Test
+    fun `imported phones keep their id, earlier installs of this phone are aliases, coverage is this phone's`() =
+        runTest {
+            val day = LocalDate.of(2026, 12, 1)
+            source.devices += DeviceEntity("old-install", "Pixel 8 Pro", thisPhone = true)
+            source.devices += DeviceEntity("tablet", "Pixel Tablet", lastExportMs = 1)
+            source.sessions +=
+                session("insta", ms(2026, 12, 1, 8), ms(2026, 12, 1, 8, 5), day).copy(deviceId = "tablet")
+            source.sessions += session("insta", ms(2026, 12, 1, 8), ms(2026, 12, 1, 8, 7), day)
+            source.sessions += session("insta", ms(2026, 12, 1, 9), ms(2026, 12, 1, 9, 5), day)
+
+            val archive = exportAndRead()
+
+            assertThat(archive.sessions.map { it.deviceId }).containsExactly(DEVICE, "tablet", DEVICE).inOrder()
+            assertThat(archive.manifest.devices.map { Triple(it.id, it.label, it.aliasOf) }).containsExactly(
+                Triple(DEVICE, "Pixel 8 Pro", null),
+                Triple("old-install", "Pixel 8 Pro", DEVICE),
+                Triple("tablet", "Pixel Tablet", null),
+            ).inOrder()
+            assertThat(archive.manifest.coverage.single().deviceId).isEqualTo(DEVICE)
+            assertThat(archive.manifest.coverage.single().from).isEqualTo("2026-12-01T08:00:00Z")
+        }
+
     private class FakeSource : ExportSource {
         val apps = mutableListOf<AppEntity>()
         val categories = mutableListOf<CategoryEntity>()
         val rules = mutableListOf<UsageRuleEntity>()
         val entries = mutableListOf<GoalEntryEntity>()
         val sessions = mutableListOf<UsageSessionEntity>()
+        val devices = mutableListOf<DeviceEntity>()
 
         override suspend fun apps() = apps
         override suspend fun categories() = categories
@@ -149,7 +174,9 @@ class ArchiveExporterTest {
             DayBoundsRow(sessions.minOfOrNull { it.dayEpoch }, sessions.maxOfOrNull { it.dayEpoch })
         override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) =
             sessions.filter { it.dayEpoch in fromDay..toDay }.sortedBy { it.startMillis }
-        override suspend fun earliestSessionStart() = sessions.minOfOrNull { it.startMillis }
+        override suspend fun earliestSessionStart() =
+            sessions.filter { it.deviceId == null }.minOfOrNull { it.startMillis }
+        override suspend fun devices() = devices
     }
 
     private companion object {

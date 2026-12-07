@@ -5,8 +5,10 @@ import com.vkoukoutsas.taskmonium.core.data.diagnostics.DiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.diagnostics.LocalDiagnosticsRepository
 import com.vkoukoutsas.taskmonium.core.data.export.ExportRepository
 import com.vkoukoutsas.taskmonium.core.data.export.ExportSource
+import com.vkoukoutsas.taskmonium.core.data.export.ImportRepository
 import com.vkoukoutsas.taskmonium.core.data.export.RoomExportSource
 import com.vkoukoutsas.taskmonium.core.data.export.ZipExportRepository
+import com.vkoukoutsas.taskmonium.core.data.export.ZipImportRepository
 import com.vkoukoutsas.taskmonium.core.data.fitness.CatalogImporter
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthStore
 import com.vkoukoutsas.taskmonium.core.data.fitness.HealthTypeImporter
@@ -75,6 +77,8 @@ internal abstract class ExportModule {
     @Binds abstract fun bindsExportRepository(impl: ZipExportRepository): ExportRepository
 
     @Binds abstract fun bindsExportSource(impl: RoomExportSource): ExportSource
+
+    @Binds abstract fun bindsImportRepository(impl: ZipImportRepository): ImportRepository
 }
 
 /**

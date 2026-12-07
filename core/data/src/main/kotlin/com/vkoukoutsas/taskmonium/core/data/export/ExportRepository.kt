@@ -3,7 +3,6 @@ package com.vkoukoutsas.taskmonium.core.data.export
 import android.content.Context
 import android.database.SQLException
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import com.vkoukoutsas.taskmonium.core.common.app.AppVersionProvider
 import com.vkoukoutsas.taskmonium.core.common.dispatchers.AppDispatchers
@@ -13,17 +12,14 @@ import com.vkoukoutsas.taskmonium.core.database.safety.DatabaseFiles
 import com.vkoukoutsas.taskmonium.core.datastore.IngestionCheckpointDataSource
 import com.vkoukoutsas.taskmonium.core.model.ExportSummary
 import com.vkoukoutsas.taskmonium.core.portability.AppInfo
-import com.vkoukoutsas.taskmonium.core.portability.SourceDevice
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +42,7 @@ interface ExportRepository {
 internal class ZipExportRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val exporter: ArchiveExporter,
+    private val device: ExportDevice,
     private val checkpoint: IngestionCheckpointDataSource,
     private val appVersion: AppVersionProvider,
     private val time: TimeSource,
@@ -54,20 +51,14 @@ internal class ZipExportRepository @Inject constructor(
 
     override fun suggestedFileName(): String {
         val stamp = STAMP.format(Instant.ofEpochMilli(time.nowMillis()).atZone(time.zone()))
-        val label = Build.MODEL.orEmpty().replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').ifEmpty { "phone" }
+        val label = device.model.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').ifEmpty { "phone" }
         return "taskmonium-$label-$stamp.zip"
     }
 
     override suspend fun exportTo(uri: Uri, onProgress: (Float) -> Unit): ExportSummary = withContext(io) {
         // Read before the data: coverage then never claims more than what the export holds.
         val origin = ExportOrigin(
-            device = SourceDevice(
-                id = deviceId(),
-                label = Build.MODEL.orEmpty().ifEmpty { "Android phone" },
-                model = Build.MODEL.orEmpty(),
-                sdkInt = Build.VERSION.SDK_INT,
-                timeZone = time.zone().id,
-            ),
+            device = device.source(),
             app = AppInfo(context.packageName, appVersion.versionName(), DatabaseFiles.CURRENT_VERSION),
             exportedAtMs = time.nowMillis(),
             lastIngestedAtMs = checkpoint.lastIngestedAtNow(),
@@ -92,18 +83,6 @@ internal class ZipExportRepository @Inject constructor(
         }
     }
 
-    /**
-     * A random id for this installation, so exports of several phones merge without collisions (EXPORT_FORMAT §1).
-     * Kept in `noBackupFilesDir`: a phone restored from Android backup is a new device with its own id.
-     */
-    private fun deviceId(): String {
-        val file = File(context.noBackupFilesDir, DEVICE_ID_FILE)
-        file.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-        val id = UUID.randomUUID().toString()
-        file.writeText(id)
-        return id
-    }
-
     private fun discard(uri: Uri) {
         runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
@@ -125,7 +104,6 @@ internal class ZipExportRepository @Inject constructor(
 
     private companion object {
         const val BUFFER = 64 * 1024
-        const val DEVICE_ID_FILE = "export-device-id"
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
     }
 }

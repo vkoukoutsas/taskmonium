@@ -2,11 +2,13 @@ package com.vkoukoutsas.taskmonium.core.data.export
 
 import com.vkoukoutsas.taskmonium.core.database.dao.AppDao
 import com.vkoukoutsas.taskmonium.core.database.dao.CategoryDao
+import com.vkoukoutsas.taskmonium.core.database.dao.DeviceDao
 import com.vkoukoutsas.taskmonium.core.database.dao.GoalEntryDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageRuleDao
 import com.vkoukoutsas.taskmonium.core.database.dao.UsageSessionDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.DeviceEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalEntryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
@@ -44,6 +46,7 @@ internal interface ExportSource {
     suspend fun dayBounds(): DayBoundsRow
     suspend fun sessionsOfDays(fromDay: Long, toDay: Long): List<UsageSessionEntity>
     suspend fun earliestSessionStart(): Long?
+    suspend fun devices(): List<DeviceEntity>
 }
 
 internal class RoomExportSource @Inject constructor(
@@ -52,6 +55,7 @@ internal class RoomExportSource @Inject constructor(
     private val ruleDao: UsageRuleDao,
     private val goalEntryDao: GoalEntryDao,
     private val sessionDao: UsageSessionDao,
+    private val deviceDao: DeviceDao,
 ) : ExportSource {
     override suspend fun apps() = appDao.all()
     override suspend fun categories() = categoryDao.all()
@@ -60,6 +64,7 @@ internal class RoomExportSource @Inject constructor(
     override suspend fun dayBounds() = sessionDao.dayBounds()
     override suspend fun sessionsOfDays(fromDay: Long, toDay: Long) = sessionDao.sessionsOfDays(fromDay, toDay)
     override suspend fun earliestSessionStart() = sessionDao.earliestSessionStart()
+    override suspend fun devices() = deviceDao.all()
 }
 
 /** Who wrote the export: this phone and app. */
@@ -105,7 +110,7 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
                 .filter { it.endMillis > it.startMillis } // an empty piece is no session
                 // The identity key is (device, package, start): keep the longest if a start was ever stored twice.
                 .sortedByDescending { it.endMillis }
-                .distinctBy { it.packageName to it.startMillis }
+                .distinctBy { Triple(it.deviceId, it.packageName, it.startMillis) }
                 .map { it.toRow(deviceId) }
             if (rows.isNotEmpty()) writer.writeSessions(month, rows)
             onProgress(i + 2, total)
@@ -118,7 +123,7 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
                 exportedAt = Instant.ofEpochMilli(origin.exportedAtMs).toString(),
                 app = origin.app,
                 sourceDevice = origin.device,
-                devices = listOf(DeviceEntry(deviceId, origin.device.label)),
+                devices = devices(origin),
                 range = if (first != null && last != null) DayRange(first.toString(), last.toString()) else null,
                 coverage = coverage(deviceId, origin.lastIngestedAtMs),
             ),
@@ -136,7 +141,18 @@ internal class ArchiveExporter @Inject constructor(private val source: ExportSou
             .toList()
     }
 
-    /** From the first stored session to the last completed ingestion: every session this phone recorded. */
+    /**
+     * This phone, then every imported phone. Earlier installs of this phone (DATA-09a) are aliases: their sessions are
+     * stored as this phone's and exported under its id.
+     */
+    private suspend fun devices(origin: ExportOrigin): List<DeviceEntry> {
+        val id = origin.device.id
+        return listOf(DeviceEntry(id, origin.device.label)) + source.devices().filter { it.id != id }.map {
+            DeviceEntry(it.id, it.label, aliasOf = if (it.thisPhone) id else null)
+        }
+    }
+
+    /** From the first session this phone stored to the last completed ingestion: every session this phone recorded. */
     private suspend fun coverage(deviceId: String, lastIngestedAtMs: Long?): List<Coverage> {
         val from = source.earliestSessionStart()
         val to = lastIngestedAtMs
@@ -190,8 +206,9 @@ internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>) = ExportedRule
     archivedAt = archivedAt?.let { Instant.ofEpochMilli(it).toString() },
 )
 
-internal fun UsageSessionEntity.toRow(deviceId: String) =
-    SessionRow(deviceId, packageName, startMillis, endMillis, LocalDate.ofEpochDay(dayEpoch))
+/** [thisDeviceId] for a session this phone recorded (`device_id` NULL); another phone's keeps its id. */
+internal fun UsageSessionEntity.toRow(thisDeviceId: String) =
+    SessionRow(this.deviceId ?: thisDeviceId, packageName, startMillis, endMillis, LocalDate.ofEpochDay(dayEpoch))
 
 internal fun GoalEntryEntity.toRow() = GoalEntryRow(uid, ruleUid, LocalDate.ofEpochDay(day), loggedAtMs, amount, note)
 

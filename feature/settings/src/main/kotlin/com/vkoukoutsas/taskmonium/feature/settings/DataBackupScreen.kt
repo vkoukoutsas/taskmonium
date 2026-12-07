@@ -89,6 +89,9 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { viewModel.onEvent(DataBackupEvent.Check(it)) }
     }
+    val openExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.onEvent(ImportEvent.Preview(it)) }
+    }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         tree?.let { viewModel.onEvent(DataBackupEvent.SetAutoBackupFolder(it)) }
     }
@@ -97,6 +100,7 @@ internal fun DataBackupScreen(onBack: () -> Unit, viewModel: DataBackupViewModel
         onBack = onBack,
         onBackUp = { createBackup.launch(DataBackupViewModel.suggestedName()) },
         onExport = { createExport.launch(viewModel.suggestedExportName()) },
+        onImport = { openExport.launch(IMPORT_MIMES) },
         onRestoreFile = { openBackup.launch(arrayOf("*/*")) },
         onChooseAutoFolder = { chooseFolder.launch(null) },
         onSaveCopy = { copy ->
@@ -119,6 +123,7 @@ internal fun DataBackupContent(
     onEvent: (DataBackupEvent) -> Unit,
     modifier: Modifier = Modifier,
     onExport: () -> Unit = {},
+    onImport: () -> Unit = {},
     onChooseAutoFolder: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -159,6 +164,7 @@ internal fun DataBackupContent(
                 )
             }
             item { ExportRow(progress = uiState.exportProgress, enabled = !uiState.busy, onExport = onExport) }
+            item { ImportRow(enabled = !uiState.busy, onImport = onImport) }
             item {
                 AutoBackupRow(
                     status = uiState.autoBackup,
@@ -225,6 +231,13 @@ internal fun DataBackupContent(
                 onDismiss = { onEvent(DataBackupEvent.DismissRestore) },
             )
         }
+        uiState.pendingImport?.let { preview ->
+            ImportDialog(
+                preview = preview,
+                onConfirm = { onEvent(ImportEvent.Confirm(it)) },
+                onDismiss = { onEvent(ImportEvent.Dismiss) },
+            )
+        }
     }
 }
 
@@ -267,7 +280,7 @@ private fun AutoBackupRow(status: AutoBackupStatus, enabled: Boolean, onChoose: 
 /** What the weekly-backup row says; [time] formats a moment. */
 internal fun autoBackupText(status: AutoBackupStatus, time: (Long) -> String): String {
     val folder = status.folderName ?: return "Off. Choose a folder, for example one your cloud drive syncs: a " +
-        "backup is saved there every week and the last ${AutoBackupPolicy.KEEP} are kept."
+        "backup and an export are saved there every week and the last ${AutoBackupPolicy.KEEP} of each are kept."
     val last = status.lastBackupAt?.let { "last ${time(it)}" } ?: "no copy yet"
     val failed = if (status.lastFailed) ". The last try failed; tap to choose the folder again." else ""
     return "To \"$folder\" · $last · keeps ${AutoBackupPolicy.KEEP}$failed"
@@ -330,6 +343,9 @@ private fun restartApp(context: Context) {
 
 private const val MIME = "application/vnd.sqlite3"
 private const val ZIP_MIME = "application/zip"
+
+/** Some providers label a zip differently, or not at all. */
+private val IMPORT_MIMES = arrayOf(ZIP_MIME, "application/x-zip-compressed", "application/octet-stream")
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 private val DAY: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 

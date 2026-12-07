@@ -55,6 +55,14 @@ class AutoBackupPolicyTest {
     }
 
     @Test
+    fun `database copies and exports are kept four each`() {
+        val days = listOf("2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29")
+        val names = days.map { "taskmonium-auto-$it.db" } + days.drop(1).map { "taskmonium-auto-$it.zip" }
+        assertEquals(listOf("taskmonium-auto-2026-11-01.db"), AutoBackupPolicy.toDelete(names))
+        assertEquals("taskmonium-auto-2026-12-07.zip", AutoBackupPolicy.exportFileName(LocalDate.of(2026, 12, 7)))
+    }
+
+    @Test
     fun `nothing to delete while there are at most four`() {
         assertEquals(emptyList<String>(), AutoBackupPolicy.toDelete(listOf("taskmonium-auto-2026-12-06.db")))
     }

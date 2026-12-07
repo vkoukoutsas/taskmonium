@@ -71,6 +71,9 @@ class UsageIngestor @Inject constructor(
     /** ARCH-06: package → (info, read at). One PackageManager call per app per [APP_INFO_TTL_MILLIS]; mutex-guarded. */
     private val appInfoCache = HashMap<String, Pair<InstalledAppInfo?, Long>>()
 
+    /** DATA-08: runs [block] while no ingestion runs, so an import and a refresh never interleave. */
+    suspend fun <T> exclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
     suspend fun ingest(): IngestResult = mutex.withLock {
         if (!usageAccessChecker.hasUsageAccess()) return IngestResult.NoUsageAccess
 

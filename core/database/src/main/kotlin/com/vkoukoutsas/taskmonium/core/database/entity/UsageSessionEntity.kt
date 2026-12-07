@@ -15,6 +15,7 @@ import androidx.room.PrimaryKey
     indices = [
         Index("day_epoch"),
         Index("package_name", "day_epoch"),
+        Index(value = ["device_id", "package_name", "start_ms"], unique = true),
     ],
 )
 data class UsageSessionEntity(
@@ -29,4 +30,11 @@ data class UsageSessionEntity(
      * ingestion cutoff), so it is not a new "open". Set by `UsageSessionDao.insertAll`, never by callers.
      */
     @ColumnInfo(name = "is_start", defaultValue = "1") val isStart: Boolean = true,
+    /**
+     * DATA-06 / DATA-10: the phone that recorded this session, as an export device id (`devices`). NULL means this
+     * installation recorded it, or it came from an export of this same phone (DATA-09a). Only NULL rows are rebuilt by
+     * ingestion and shown in the views; rows of other phones are kept and exported. The unique index makes importing
+     * another phone's export twice add nothing (SQLite treats NULLs as distinct, so local rows are not constrained).
+     */
+    @ColumnInfo(name = "device_id") val deviceId: String? = null,
 )

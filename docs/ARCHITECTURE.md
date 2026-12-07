@@ -125,9 +125,14 @@ flowchart LR
   `core:data` gets `PortabilityRepository`.
 - **Built so far (2026-12-07):** `core:portability` exists (`ArchiveWriter`, `ArchiveReader`, format v1 types; no
   Android dependency). Export runs through `ExportRepository` → `ArchiveExporter` in `core:data`, reading Room through
-  the narrow `ExportSource`; the Export backup row lives in `feature:settings` (Data & backup) for now. Sessions carry
-  no device id in Room yet: the export stamps this phone's id (kept in `noBackupFilesDir`) on every row.
-- **Provenance migration (DATA-06):** sessions get a source identity. Replacement is scoped to covered local input, preserving imported and uncertain history. Final schema version follows the agreed migration order.
+  the narrow `ExportSource`; the Export and Import backup rows live in `feature:settings` (Data & backup) for now.
+- **Import (DATA-08/09a/16):** `ImportRepository` reads the file with `ArchiveReader`, plans with the pure
+  `ImportPlanner` (no Android, JVM-tested) and writes one `ImportDao.apply` transaction under `UsageIngestor.exclusive`,
+  so an import and an ingestion never interleave. Rules in EXPORT_FORMAT §6.2.
+- **Provenance (DATA-06, schema 9):** `usage_sessions.device_id` is NULL for this phone's sessions (every row from
+  before schema 9, and history imported as "this phone") and the export id of another phone otherwise; `devices` holds
+  imported phones and this phone's earlier ids (aliases). Ingestion replaces and the views read NULL rows only, and
+  `is_start` links pieces of the same device only. `ExportDevice` keeps this installation's id in `noBackupFilesDir`.
 - The app still has **no INTERNET permission**. Files go through SAF to wherever the user points it, and any cloud
   upload is done by that provider or sync app.
 
