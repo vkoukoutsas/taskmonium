@@ -12,6 +12,7 @@ import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.CombinedGoalTexts
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
@@ -38,6 +39,8 @@ data class CombinedForm(
     val days: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     val name: String = "",
     val enabled: Boolean = true,
+    /** CMB-07: either part met on this many days or weeks of [period]; null = once over the whole period. */
+    val repeat: RuleRepeat? = null,
 )
 
 /** A goal that can be a part: its rule, name and icon, and its amount ("At least 5,000 steps a day"). */
@@ -127,6 +130,7 @@ class CombinedEditorViewModel @Inject constructor(
                     days = rule.activeDays,
                     name = rule.targetLabel.orEmpty(),
                     enabled = rule.enabled,
+                    repeat = rule.repeat,
                 )
             } else {
                 form.value = CombinedForm()
@@ -230,6 +234,8 @@ class CombinedEditorViewModel @Inject constructor(
         targetLabel = form.name.trim().takeIf { it.isNotEmpty() },
         period = form.period,
         archivedAt = original?.archivedAt,
+        repeat = form.repeat,
+        createdAt = original?.createdAt,
     )
 
     internal companion object {
@@ -252,10 +258,21 @@ internal fun CombinedForm.toggling(uid: String): CombinedForm = when {
     else -> copy(partUids = partUids + uid)
 }
 
-/** Period and weekdays from the shared editor sections. */
+/** Period, weekdays and repeat count (CMB-07) from the shared editor sections. */
 internal fun CombinedForm.scheduling(event: RuleEditorEvent): CombinedForm = when (event) {
-    is RuleEditorEvent.SetPeriod -> copy(period = event.period)
-    is RuleEditorEvent.ToggleDay -> copy(days = if (event.day in days) days - event.day else days + event.day)
-    is RuleEditorEvent.SetDays -> copy(days = event.days)
+    is RuleEditorEvent.SetPeriod -> copy(
+        period = event.period,
+        repeat = repeat?.let { fitRepeat(it.unit, it.count, event.period, days) },
+    )
+
+    is RuleEditorEvent.SetRepeat -> copy(repeat = event.unit?.let { fitRepeat(it, event.count, period, days) })
+
+    is RuleEditorEvent.ToggleDay -> withDays(if (event.day in days) days - event.day else days + event.day)
+
+    is RuleEditorEvent.SetDays -> withDays(event.days)
+
     else -> this
 }
+
+private fun CombinedForm.withDays(newDays: Set<DayOfWeek>): CombinedForm =
+    copy(days = newDays, repeat = repeat?.let { fitRepeat(it.unit, it.count, period, newDays) ?: it })

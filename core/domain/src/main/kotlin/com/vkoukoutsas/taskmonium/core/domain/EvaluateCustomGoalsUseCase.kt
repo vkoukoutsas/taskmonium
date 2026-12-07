@@ -31,7 +31,7 @@ class EvaluateCustomGoalsUseCase @Inject constructor(
 
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
         clock = clock,
-        select = { it.domain == TrackingDomain.CUSTOM && !it.isArchived },
+        select = { it.domain == TrackingDomain.CUSTOM && !it.isArchived && it.repeat == null },
         observeWindow = { window -> entryRepository.observeTotals(window) },
         evaluate = ::evaluate,
     )

@@ -8,8 +8,10 @@ import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
 import com.vkoukoutsas.taskmonium.core.datastore.UserPreferencesDataSource
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
@@ -186,6 +188,38 @@ class UsageRuleRepositoryTest {
             .containsExactly(water, rent, books)
             .inOrder()
     }
+
+    @Test
+    fun `repeat counts and yearly goals round-trip, invalid counts are rejected and unknown units read as none`() =
+        runTest {
+            val walk = rule(RuleTarget.Custom(), RuleType.MIN_GOAL, 1).copy(
+                targetLabel = "Walk",
+                period = RulePeriod.Weekly,
+                repeat = RuleRepeat(RepeatUnit.DAY, 5),
+            )
+            val gym = walk.copy(
+                targetLabel = "Gym",
+                period = RulePeriod.Yearly,
+                repeat = RuleRepeat(RepeatUnit.WEEK, 40),
+            )
+            val ids = listOf(walk, gym).map { repository.saveRule(it) }
+
+            assertThat(dao.rows.getValue(ids[0]).repeatUnit).isEqualTo("DAY")
+            assertThat(dao.rows.getValue(ids[0]).repeatCount).isEqualTo(5)
+            assertThat(dao.rows.getValue(ids[1]).periodType).isEqualTo("YEAR")
+            assertThat(repository.observeRules().first().map { it.copy(id = 0, uid = "", createdAt = null) })
+                .containsExactly(walk, gym)
+                .inOrder()
+
+            assertThrows(IllegalArgumentException::class.java) {
+                val tooMany = walk.copy(repeat = RuleRepeat(RepeatUnit.DAY, 8))
+                kotlinx.coroutines.runBlocking { repository.saveRule(tooMany) }
+            }
+
+            dao.rows[ids[0]] = dao.rows.getValue(ids[0]).copy(repeatUnit = "FORTNIGHT")
+            dao.changes.value++
+            assertThat(repository.observeRules().first().first().repeat).isNull()
+        }
 
     @Test
     fun `an edit keeps when the goal was made, even when the editor doesn't pass it`() = runTest {

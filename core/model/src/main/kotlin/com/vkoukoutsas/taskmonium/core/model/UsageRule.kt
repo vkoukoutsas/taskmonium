@@ -47,6 +47,11 @@ data class UsageRule(
     val partOnly: Boolean = false,
     /** GOAL-10: when it was first saved (epoch millis); null for goals made before schema 11. */
     val createdAt: Long? = null,
+    /**
+     * CMB-07 (C5): met on [RuleRepeat.count] days or weeks of each [period] (a week, month or year) instead of once
+     * over it; [amount] is then for each day or week. Null = the amount is for the whole period.
+     */
+    val repeat: RuleRepeat? = null,
 ) {
     val metric: RuleMetric get() = target.metric
     val domain: TrackingDomain get() = metric.domain
@@ -81,6 +86,7 @@ data class UsageRule(
             add(RuleProblem.INVALID_DATES)
         }
         (target as? RuleTarget.Combined)?.let { if (!it.isValid(enabled)) add(RuleProblem.INVALID_PARTS) }
+        repeat?.let { if (!it.isValidFor(period, activeDays)) add(RuleProblem.INVALID_REPEAT) }
         if (reminderMinute != null && reminderMinute !in REMINDER_ANY_TIME until MAX_MINUTES) {
             add(RuleProblem.INVALID_REMINDER)
         }
@@ -96,8 +102,19 @@ data class UsageRule(
 
     fun minAmount(): Int = metric.minPerDay
 
-    /** The largest amount: the metric's daily maximum for every day in the period (24 h a day for time). */
-    fun maxAmount(): Int = metric.maxPerDay * period.maxDays
+    /**
+     * The largest amount: the metric's daily maximum for every day in the period (24 h a day for time); with a repeat
+     * count, for every day of one day or week (CMB-07).
+     */
+    fun maxAmount(): Int = metric.maxPerDay * unitPeriod.maxDays
+
+    /** CMB-07: what [amount] is for: one day or week of a repeat count, otherwise the whole [period]. */
+    val unitPeriod: RulePeriod
+        get() = when (repeat?.unit) {
+            RepeatUnit.DAY -> RulePeriod.Daily
+            RepeatUnit.WEEK -> RulePeriod.Weekly
+            null -> period
+        }
 
     /** [amount] in the metric's base unit: milliseconds for time, otherwise the amount itself. */
     val targetAmount: Long get() = amount * metric.baseUnitsPerAmount
@@ -143,6 +160,9 @@ enum class RuleProblem {
      * the same goal twice, a combined goal as a part, or a part that is not valid on its own.
      */
     INVALID_PARTS,
+
+    /** CMB-07: a repeat count for a period it doesn't fit, or more days or weeks than the period has. */
+    INVALID_REPEAT,
 }
 
 /**
@@ -195,6 +215,9 @@ sealed interface RulePeriod {
     /** Each calendar month. */
     data object Monthly : RulePeriod
 
+    /** CMB-07: each calendar year. */
+    data object Yearly : RulePeriod
+
     /** Once, from [start] to [end] inclusive, e.g. a two-week course. */
     data class Custom(val start: LocalDate, val end: LocalDate) : RulePeriod {
         val isValid: Boolean
@@ -215,6 +238,7 @@ sealed interface RulePeriod {
             Daily -> 1
             Weekly -> DAYS_IN_WEEK
             Monthly -> MAX_DAYS_IN_MONTH
+            Yearly -> MAX_CUSTOM_DAYS
             is Custom -> if (isValid) (ChronoUnit.DAYS.between(start, end) + 1).toInt() else 1
             is Once -> MAX_CUSTOM_DAYS
         }
@@ -229,6 +253,8 @@ sealed interface RulePeriod {
         }
 
         Monthly -> YearMonth.from(today).let { DateWindow(it.atDay(1), it.atEndOfMonth()) }
+
+        Yearly -> DateWindow(today.withDayOfYear(1), today.withDayOfYear(today.lengthOfYear()))
 
         is Custom -> DateWindow(start, end).takeIf { isValid && today in it }
 
@@ -393,6 +419,8 @@ data class RuleProgress(
      * other rules. A part without data ([hasData] false) is "not measured", never zero.
      */
     val parts: List<RuleProgress> = emptyList(),
+    /** CMB-07: a repeat-count goal's days or weeks so far; null for other goals. */
+    val repeat: RepeatProgress? = null,
 ) {
     /** CMB-04: the part that met the combined goal (the first one, if both did). */
     val metPart: RuleProgress? get() = parts.firstOrNull { it.status == RuleStatus.REACHED }
@@ -402,7 +430,12 @@ data class RuleProgress(
         get() = metPart ?: parts.filter { it.hasData }.maxByOrNull { it.fraction }
 
     val targetAmount: Long get() = rule.targetAmount
-    val fraction: Float get() = if (targetAmount == 0L) 0f else used.toFloat() / targetAmount
+    val fraction: Float
+        get() = when {
+            repeat != null -> repeat.done.toFloat() / repeat.count
+            targetAmount == 0L -> 0f
+            else -> used.toFloat() / targetAmount
+        }
 
     /** What's left before a cap is reached, or still needed for a minimum goal; 0 once past it. */
     val remaining: Long get() = (targetAmount - used).coerceAtLeast(0)

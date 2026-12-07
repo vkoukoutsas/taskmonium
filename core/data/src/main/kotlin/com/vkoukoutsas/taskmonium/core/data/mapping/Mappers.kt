@@ -13,8 +13,10 @@ import com.vkoukoutsas.taskmonium.core.model.AppUsage
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.GoalEntry
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.SystemAppCategory
@@ -76,7 +78,14 @@ internal fun UsageRuleEntity.toUsageRule(partUids: List<String> = emptyList()): 
         archivedAt = archivedAt,
         partOnly = partOnly,
         createdAt = createdAtMs,
+        repeat = toRepeat(),
     )
+}
+
+/** CMB-07: an unknown unit or a count below 1 (a newer app version's goal) means no repeat count. */
+private fun UsageRuleEntity.toRepeat(): RuleRepeat? {
+    val unit = RepeatUnit.entries.firstOrNull { it.name == repeatUnit } ?: return null
+    return repeatCount?.takeIf { it > 0 }?.let { RuleRepeat(unit, it) }
 }
 
 /** CMB-01: rules with their parts; [parts] are all `rule_parts` rows, in order. */
@@ -91,6 +100,8 @@ private fun UsageRuleEntity.toRulePeriod(): RulePeriod? = when (periodType) {
     PERIOD_WEEK -> RulePeriod.Weekly
 
     PERIOD_MONTH -> RulePeriod.Monthly
+
+    PERIOD_YEAR -> RulePeriod.Yearly
 
     PERIOD_CUSTOM -> {
         val start = periodStart
@@ -161,6 +172,7 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
             RulePeriod.Daily -> PERIOD_DAY
             RulePeriod.Weekly -> PERIOD_WEEK
             RulePeriod.Monthly -> PERIOD_MONTH
+            RulePeriod.Yearly -> PERIOD_YEAR
             is RulePeriod.Custom -> PERIOD_CUSTOM
             is RulePeriod.Once -> PERIOD_ONCE
         },
@@ -186,6 +198,8 @@ internal fun UsageRule.toEntity(): UsageRuleEntity {
         archivedAt = archivedAt,
         partOnly = partOnly,
         createdAtMs = createdAt,
+        repeatUnit = repeat?.unit?.name,
+        repeatCount = repeat?.count,
     )
 }
 
@@ -220,4 +234,5 @@ private const val PERIOD_ONCE = "ONCE"
 private const val PERIOD_DAY = "DAY"
 private const val PERIOD_WEEK = "WEEK"
 private const val PERIOD_MONTH = "MONTH"
+private const val PERIOD_YEAR = "YEAR"
 private const val PERIOD_CUSTOM = "CUSTOM"

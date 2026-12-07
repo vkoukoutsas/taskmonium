@@ -156,8 +156,12 @@ device_id,package_name,start_ms,end_ms,day
 - `type`: `LIMIT` | `MAX_GOAL` | `MIN_GOAL` (see features/goals.md).
 - `metric`: `SCREEN_TIME` (minutes) | `STEPS` | `ACTIVITY_MINUTES` | `ACTIVITY_SESSIONS` | `CUSTOM` (the custom goal's
   unit). `amount` is for the whole period, in that unit.
-- `period.type`: `DAY` | `WEEK` | `MONTH` | `CUSTOM` (`startDay`..`endDay`, inclusive) | `ONCE` (`startDay`, optional
-  due day `endDay`).
+- `period.type`: `DAY` | `WEEK` | `MONTH` | `YEAR` (calendar year, CMB-07, additive) | `CUSTOM`
+  (`startDay`..`endDay`, inclusive) | `ONCE` (`startDay`, optional due day `endDay`).
+- **Repeat counts (CMB-07, additive):** `repeatUnit` `DAY` | `WEEK` with `repeatCount` N: the goal is met on N days
+  (of its `activeDays`) or N weeks of its `WEEK`, `MONTH` or `YEAR` period, and `amount` is for each day or week. A
+  week counts in the month or year it ends in. Absent or `null` = no repeat count. A reader that doesn't know a
+  `repeatUnit` value ignores the repeat count.
 - `custom`: for `CUSTOM` targets, `{ "kind": "CHECK" | "AMOUNT", "unit": …, "step": … }`; `icon` is an emoji.
 - `reminderMinute`: minute of the day (0–1439), `null` = a random time in the shared window. `archivedAt`: instant,
   `null` = active.

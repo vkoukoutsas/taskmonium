@@ -44,7 +44,7 @@ class EvaluateUsageRulesUseCase @Inject constructor(
 
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
         clock = clock,
-        select = { it.domain == TrackingDomain.SCREEN_TIME },
+        select = { it.domain == TrackingDomain.SCREEN_TIME && it.repeat == null },
         observeWindow = { window -> usageRepository.observeAppUsageInRange(window.rangeUntil(clock)) },
         evaluate = ::evaluate,
     )

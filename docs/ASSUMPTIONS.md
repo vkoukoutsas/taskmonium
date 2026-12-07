@@ -22,6 +22,19 @@ Mark a line ✔ (keep) or ✘ (change) and I'll pick it up. Newest last.
 | A-CMB-12 | Import: a combined goal new to this phone brings its links; a link is written only when both goals exist after the import; a combined goal this phone already has keeps its own links. Export format stays version 1, with the additive `parts` and `partOnly` fields; the golden sample was regenerated. | Additive fields are allowed in v1 (§7); never overwrite local data (DATA-16). | Bump the format version. |
 | A-CMB-13 | The combined editor's name is optional; without one the goal is called after its parts ("Steps or Cycling"). | Saves a step; the parts already say what it is. | Make the name required. |
 
+## CMB-07: Repeat counts and yearly goals (2026-12-07)
+
+| ID | Assumption | Why | To change |
+|----|------------|-----|-----------|
+| A-CMB-14 | Repeat counts exist for weekly, monthly and yearly goals only: days of a week, month or year, and weeks of a month or year. Daily goals, custom dates and one-off goals have none. | "N days a day" or "N weeks a week" mean nothing; custom dates and one-offs have no regular period. | Allow custom dates (days of the range). |
+| A-CMB-15 | The most N allowed: days = the goal's active days in the period (7 a week; month = min(31, active days × 5); year = min(366, active days × 53)); weeks = 5 a month, 53 a year. A month with fewer such days makes a high N impossible that month. | Simple, stable caps; the exact number varies by month. | Cap by the current month's real count. |
+| A-CMB-16 | Pausing a repeat goal pauses the whole goal (status Paused), like other goals. Days while it was paused count as missed, not as fewer days needed. | No pause history is stored (A-GOAL-4), so "a pause lowers what is possible" (C4) can't be worked out for past days. | Store pause periods and leave them out of the units. |
+| A-CMB-17 | An "at most" repeat goal counts a day or week only once it is over and was measured and kept under; reaching the cap counts as over (as everywhere in the app). The current day, once over the cap, counts as missed right away. "No longer possible" turns the tile red (Exceeded). | A limit can't be "kept" before the day ends. | Count today as kept until it's over the cap. |
+| A-CMB-18 | Live progress uses stored DAY/WEEK results for final days and evaluates at most the last 7 other days or weeks live (normally 1–2). Before the goal history is worked out, older days without a result count as missed. | Keeps the Goals tab fast on yearly goals; the backfill fills in the rest within a run. | Raise the live limit. |
+| A-CMB-19 | Stored results of a repeat goal: one DAY or WEEK result per day or week (amount and target for that day or week), and a PERIOD result when the period ends with amount = days or weeks met and target = N. The PERIOD result is MET/NOT_MET (RESPECTED/OVER for "at most"), PAUSED when its last day or week was paused, NO_DATA when none was measured. | Achievements (ACH-02) count PERIOD results; streaks can use DAY results. | — |
+| A-CMB-20 | The editor's "Counts" section offers "Over the whole week/month/year", "On some days" and "In some weeks" (when the period allows), with −/+ for N. Choosing one starts at 5 days a week, 20 a month, 200 a year, 3 weeks a month or 40 a year (capped). With "On some days" the Days section is shown for weekly, monthly and yearly goals too. | Usual targets; days matter for counting days (C4). | Other defaults. |
+| A-CMB-21 | Yearly amount presets for screen time are 50 h, 100 h, 200 h, 400 h and 600 h; other metrics use their monthly presets for a year. Reminders and limit alerts for a repeat goal are about its current day or week and stop once N is met or out of reach. | No usage data on yearly targets yet. | Tune the presets. |
+
 ## GOAL: Stored goal results (schema 11, 2026-12-07)
 
 | ID | Assumption | Why | To change |

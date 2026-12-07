@@ -5,18 +5,23 @@ import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.ResultSource
 import com.vkoukoutsas.taskmonium.core.model.ResultStatus
 import com.vkoukoutsas.taskmonium.core.model.ResultUnit
 import com.vkoukoutsas.taskmonium.core.model.ResultsProgress
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleResult
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
+import com.vkoukoutsas.taskmonium.core.model.isSuccess
+import com.vkoukoutsas.taskmonium.core.model.unitCopy
+import com.vkoukoutsas.taskmonium.core.model.unitsOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,7 +96,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         val batch = mutableListOf<RuleResult>()
         try {
             while (!day.isAfter(last)) {
-                batch += resultsFor(set, day, zone, source)
+                batch += resultsFor(set, day, zone, source, batch)
                 done++
                 if (done % BATCH_DAYS == 0 || day == last) {
                     results.store(batch.toList(), day, replace = recalc)
@@ -106,14 +111,27 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         return total
     }
 
-    /** Every result for windows that end on [day], evaluated as of the end of [day]. */
-    private suspend fun resultsFor(set: RuleSet, day: LocalDate, zone: ZoneId, source: ResultSource): List<RuleResult> {
-        val ending = set.rules.filter { it.counts(day, zone, source) }
-            .mapNotNull { rule -> endingWindow(rule, day, set.weekFields)?.let { rule.uid to it } }
+    /**
+     * Every result for windows that end on [day], evaluated as of the end of [day]. CMB-07: a repeat-count goal is
+     * evaluated as its daily or weekly copy ([unitCopy]) and gets a DAY or WEEK result for each day or week, plus a
+     * PERIOD result counting them when its own period ends; [pending] are this run's results not stored yet.
+     */
+    private suspend fun resultsFor(
+        set: RuleSet,
+        day: LocalDate,
+        zone: ZoneId,
+        source: ResultSource,
+        pending: List<RuleResult>,
+    ): List<RuleResult> {
+        val counted = set.rules.filter { it.counts(day, zone, source) }
+        val ending = counted
+            .mapNotNull { rule -> endingWindow(rule.unitCopy(), day, set.weekFields)?.let { rule.uid to it } }
             .toMap()
-        if (ending.isEmpty()) return emptyList()
+        val periodEnds = counted.any { it.repeat != null && endingWindow(it, day, set.weekFields) != null }
+        if (ending.isEmpty() && !periodEnds) return emptyList()
         val clock = ClockSnapshot(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1, zone)
-        val ruleSet = set
+        val ruleSet = RuleSet(set.rules.map { if (it.repeat != null) it.unitCopy() else it }, set.weekFields)
+        val byUid = counted.associateBy { it.uid }
         val progress = combine(
             evaluateRules.forRuleSet(ruleSet, clock),
             evaluateFitnessRules.forRuleSet(ruleSet, clock),
@@ -122,9 +140,20 @@ class FinalizeRuleResultsUseCase @Inject constructor(
                 .forRuleSet(ruleSet, clock),
         ) { a, b, c, d -> a + b + c + d }.first().associateBy { it.rule.uid }
         val now = timeSource.nowMillis()
-        return ending.mapNotNull { (uid, window) ->
-            progress[uid]?.let { resultOf(it, window, source, now, definitionOf(it.rule, zone)) }
+        val own = ending.mapNotNull { (uid, window) ->
+            val rule = byUid.getValue(uid)
+            progress[uid]?.let { resultOf(it.copy(rule = rule), window, source, now, definitionOf(rule, zone)) }
         }
+        val periods = counted.filter { it.repeat != null }.mapNotNull { rule ->
+            endingWindow(rule, day, set.weekFields)?.let { window ->
+                val unit = unitOf(rule)
+                val units = (results.observe(rule.uid, unit, window.withWeekBefore()).first() + pending + own)
+                    .filter { it.ruleUid == rule.uid && it.unit == unit }
+                    .associateBy { it.window }
+                repeatResultOf(rule, window, units, set.weekFields, source, now, definitionOf(rule, zone))
+            }
+        }
+        return own + periods
     }
 
     /**
@@ -169,6 +198,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
         fitnessRepository.observeFirstDataMillis().first()?.let { dayOf(it, zone) },
     ).minOrNull()
 
+    @Suppress("TooManyFunctions") // the pure parts of finalizing, tested directly
     companion object {
         /** C13: windows ending on day D are final from day D + 2. */
         const val FINAL_AFTER_DAYS = 2L
@@ -216,6 +246,10 @@ class FinalizeRuleResultsUseCase @Inject constructor(
             else -> ResultStatus.RESPECTED
         }
 
+        /**
+         * How a window ended. CMB-07: for a repeat-count goal [progress] is one day's or week's (the rule may be the
+         * repeat goal itself), stored as a DAY or WEEK result.
+         */
         fun resultOf(
             progress: RuleProgress,
             window: DateWindow,
@@ -228,12 +262,56 @@ class FinalizeRuleResultsUseCase @Inject constructor(
                 status != ResultStatus.INACTIVE
             return RuleResult(
                 ruleUid = progress.rule.uid,
-                unit = ResultUnit.PERIOD,
+                unit = if (progress.rule.repeat != null) unitOf(progress.rule) else ResultUnit.PERIOD,
                 window = window,
                 status = status,
                 amount = progress.used.takeIf { measured },
                 target = progress.targetAmount,
                 metByPartUid = progress.metPart?.let { met -> partUid(progress, met) },
+                definition = definition,
+                source = source,
+                computedAtMs = computedAtMs,
+            )
+        }
+
+        /** CMB-07: what a repeat-count goal's day or week results are stored as. */
+        fun unitOf(rule: UsageRule): ResultUnit =
+            if (rule.repeat?.unit == RepeatUnit.WEEK) ResultUnit.WEEK else ResultUnit.DAY
+
+        /**
+         * CMB-07: a repeat-count goal's period from its days' or weeks' results ([units] by window): met (or kept)
+         * when at least the count of them succeeded; paused when its last one was; no data when none was measured.
+         * The amount is how many succeeded, the target the count.
+         */
+        @Suppress("LongParameterList") // the same inputs as [resultOf], plus the units
+        fun repeatResultOf(
+            rule: UsageRule,
+            window: DateWindow,
+            units: Map<DateWindow, RuleResult>,
+            weekFields: WeekFields,
+            source: ResultSource,
+            computedAtMs: Long,
+            definition: String,
+        ): RuleResult {
+            val repeat = requireNotNull(rule.repeat)
+            val own = repeat.unitsOf(window, rule.activeDays, weekFields).mapNotNull { units[it] }
+            val done = own.count { RuleRepeat.isSuccess(rule.type, it.status) }
+            val measured = own.any { it.amount != null }
+            val min = rule.type == RuleType.MIN_GOAL
+            val status = when {
+                own.lastOrNull()?.status == ResultStatus.PAUSED -> ResultStatus.PAUSED
+                !measured -> ResultStatus.NO_DATA
+                done >= repeat.count -> if (min) ResultStatus.MET else ResultStatus.RESPECTED
+                else -> if (min) ResultStatus.NOT_MET else ResultStatus.OVER
+            }
+            return RuleResult(
+                ruleUid = rule.uid,
+                unit = ResultUnit.PERIOD,
+                window = window,
+                status = status,
+                amount = done.toLong().takeIf { status != ResultStatus.PAUSED && measured },
+                target = repeat.count.toLong(),
+                metByPartUid = null,
                 definition = definition,
                 source = source,
                 computedAtMs = computedAtMs,
@@ -266,7 +344,13 @@ class FinalizeRuleResultsUseCase @Inject constructor(
 
                 else -> Unit
             }
-            if (rule.period == RulePeriod.Daily) fields["days"] = rule.activeDays.sorted().map { it.name }
+            rule.repeat?.let {
+                fields["repeat"] = it.unit.name
+                fields["count"] = it.count
+            }
+            if (rule.period == RulePeriod.Daily || rule.repeat != null) {
+                fields["days"] = rule.activeDays.sorted().map { it.name }
+            }
             fields["target"] = targetKey(rule.target)
             (rule.target as? RuleTarget.Combined)?.let { fields["parts"] = it.partUids }
             fields["zone"] = zone.id
@@ -294,6 +378,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
             RulePeriod.Daily -> "DAY"
             RulePeriod.Weekly -> "WEEK"
             RulePeriod.Monthly -> "MONTH"
+            RulePeriod.Yearly -> "YEAR"
             is RulePeriod.Custom -> "CUSTOM"
             is RulePeriod.Once -> "ONCE"
         }

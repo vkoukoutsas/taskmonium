@@ -414,6 +414,9 @@ private fun targetAccent(target: RuleTarget): Color = when (target) {
 
 /** Line under the number: the status, or what's left before a limit while it's fine. */
 fun tileStatusText(progress: RuleProgress): String = when {
+    // CMB-07: the count of days or weeks met is what matters: "3 of 5 days · 4 days left".
+    progress.repeat != null -> statusText(progress) ?: ""
+
     progress.status == RuleStatus.ON_TRACK && !progress.hasData -> "No data yet"
 
     // Custom goals: "Not done yet", "3 glasses to go · due 5 Dec" (CUS-01).
@@ -463,6 +466,7 @@ private fun periodTitle(period: RulePeriod): String = when (period) {
     RulePeriod.Daily -> "Today"
     RulePeriod.Weekly -> "This week"
     RulePeriod.Monthly -> "This month"
+    RulePeriod.Yearly -> "This year"
     is RulePeriod.Custom -> "Until ${shortDate(period.end)}"
     is RulePeriod.Once -> period.due?.let { "Due ${shortDate(it)}" } ?: "In total"
 }

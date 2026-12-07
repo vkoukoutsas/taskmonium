@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.core.domain
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.DateWindow
+import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import kotlinx.coroutines.flow.Flow
@@ -51,3 +52,6 @@ internal fun <T> RuleSet.evaluateWindows(
         evaluate(selected, pairs.toMap(), today, weekFields)
     }
 }
+
+/** CMB-07: results are looked up by their window's start; a week ending in [this] may start up to 6 days before it. */
+internal fun DateWindow.withWeekBefore(): DateWindow = DateWindow(first.minusDays(RulePeriod.DAYS_IN_WEEK - 1L), last)

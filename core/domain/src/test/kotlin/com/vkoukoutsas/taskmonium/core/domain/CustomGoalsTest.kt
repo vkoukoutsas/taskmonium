@@ -16,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestGoalEntryRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestNotificationLogRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestRuleResultRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
@@ -48,6 +49,7 @@ class CustomGoalsTest {
         evaluate,
         TestAppRepository(),
         TestCategoryRepository(),
+        TestRuleResultRepository(),
     )
 
     private val vitamin = UsageRule(

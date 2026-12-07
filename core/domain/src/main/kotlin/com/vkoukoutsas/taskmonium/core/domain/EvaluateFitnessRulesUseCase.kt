@@ -48,7 +48,7 @@ class EvaluateFitnessRulesUseCase @Inject constructor(
 
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> = set.evaluateWindows(
         clock = clock,
-        select = { it.domain == TrackingDomain.FITNESS },
+        select = { it.domain == TrackingDomain.FITNESS && it.repeat == null },
         observeWindow = { window -> observeWindow(window, clock) },
         evaluate = ::evaluate,
     )

@@ -29,7 +29,9 @@
     "reminderMinute": null,
     "archivedAt": null,
     "parts": [],
-    "partOnly": false
+    "partOnly": false,
+    "repeatUnit": null,
+    "repeatCount": null
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000003",
@@ -63,7 +65,9 @@
     "reminderMinute": null,
     "archivedAt": "2026-12-01T10:00:00Z",
     "parts": [],
-    "partOnly": false
+    "partOnly": false,
+    "repeatUnit": null,
+    "repeatCount": null
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000004",
@@ -97,7 +101,9 @@
     "reminderMinute": 1080,
     "archivedAt": null,
     "parts": [],
-    "partOnly": false
+    "partOnly": false,
+    "repeatUnit": null,
+    "repeatCount": null
   },
   {
     "uid": "a1f0c9e2-0000-4000-8000-000000000002",
@@ -135,6 +141,8 @@
     "reminderMinute": null,
     "archivedAt": null,
     "parts": [],
-    "partOnly": false
+    "partOnly": false,
+    "repeatUnit": null,
+    "repeatCount": null
   }
 ]

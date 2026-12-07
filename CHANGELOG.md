@@ -7,6 +7,10 @@ Play's "What's new". IDs refer to [docs/BACKLOG.md](docs/BACKLOG.md) and [docs/r
 
 ## Unreleased
 
+- **Goals on some days:** weekly, monthly and yearly goals can count days or weeks instead of the whole period:
+  "8,000 steps on 5 days a week", "under 2 h on 5 of 7 days", "the gym twice a week, in 3 weeks a month". The tile
+  shows "3 of 5 days · 4 days left", "Done: 5 of 5 days" or "No longer possible this week"; reminders are about
+  today. Goals can also be **each year**. Works for combined goals too, and backups include it (CMB-07).
 - **Goal history is kept:** how each goal's day, week or month ended (reached, missed, kept under, over, no data,
   paused) is now stored once that period is over and its data is in, and never changes afterwards. After this update
   the app works out the history of every goal once, from the first day it has data, with a progress banner on Goals.

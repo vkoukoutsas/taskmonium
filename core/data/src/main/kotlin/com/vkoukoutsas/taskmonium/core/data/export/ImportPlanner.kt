@@ -299,6 +299,8 @@ internal fun ExportedRule.toEntity() = UsageRuleEntity(
     reminderMinute = reminderMinute,
     archivedAt = archivedAt?.let { Instant.parse(it).toEpochMilli() },
     partOnly = partOnly,
+    repeatUnit = repeatUnit,
+    repeatCount = repeatCount,
 )
 
 private const val DAY_LETTERS = 3

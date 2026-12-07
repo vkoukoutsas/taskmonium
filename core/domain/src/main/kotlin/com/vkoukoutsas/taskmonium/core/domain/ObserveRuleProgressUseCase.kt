@@ -2,6 +2,7 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.data.repository.AppRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.CategoryRepository
+import com.vkoukoutsas.taskmonium.core.data.repository.RuleResultRepository
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
@@ -51,8 +52,8 @@ data class RuleProgressItem(
 
 /**
  * Today's progress for every rule of all areas (screen time, fitness FIT-12, custom goals CUS-04, combined goals
- * CMB-04), with target names, in creation order, for the Goals tab, App Detail and the notification check. Archived
- * custom goals and parts made inside a combined goal (CMB-01) are left out.
+ * CMB-04, repeat-count goals CMB-07), with target names, in creation order, for the Goals tab, App Detail and the
+ * notification check. Archived custom goals and parts made inside a combined goal (CMB-01) are left out.
  */
 class ObserveRuleProgressUseCase @Inject constructor(
     private val evaluateRules: EvaluateUsageRulesUseCase,
@@ -60,6 +61,7 @@ class ObserveRuleProgressUseCase @Inject constructor(
     private val evaluateCustomGoals: EvaluateCustomGoalsUseCase,
     private val appRepository: AppRepository,
     private val categoryRepository: CategoryRepository,
+    private val ruleResults: RuleResultRepository,
 ) {
     /** The rules and the week setting are observed once and shared by the areas (ARCH-02). */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,7 +73,9 @@ class ObserveRuleProgressUseCase @Inject constructor(
                 evaluateCustomGoals.forRuleSet(set, clock),
                 EvaluateCombinedGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals)
                     .forRuleSet(set, clock),
-            ) { screenTime, fitness, custom, combined -> screenTime + fitness + custom + combined }
+                EvaluateRepeatGoalsUseCase(evaluateRules, evaluateFitnessRules, evaluateCustomGoals, ruleResults)
+                    .forRuleSet(set, clock),
+            ) { screenTime, fitness, custom, combined, repeat -> screenTime + fitness + custom + combined + repeat }
         },
         appRepository.observeApps(),
         categoryRepository.observeCategories(),
@@ -88,7 +92,9 @@ class ObserveRuleProgressUseCase @Inject constructor(
         /** An item with its target's name; a combined goal's parts get theirs too, and name it if it has no name. */
         fun item(progress: RuleProgress, apps: Map<String, TrackedApp>, categories: Map<Long, Category>) =
             if (progress.rule.target is RuleTarget.Combined) {
-                val parts = progress.parts.map { RuleProgressItem(it, describe(it.rule, apps, categories)) }
+                // CMB-07: a repeat-count combined goal shows its current day's or week's parts.
+                val parts = (progress.repeat?.current ?: progress).parts
+                    .map { RuleProgressItem(it, describe(it.rule, apps, categories)) }
                 val name = progress.rule.targetLabel?.trim()?.takeIf { it.isNotEmpty() }
                     ?: parts.joinToString(" or ") { it.target.name }.ifEmpty { "Combined goal" }
                 val missing = parts.size < RuleTarget.Combined.MIN_PARTS

@@ -211,6 +211,8 @@ internal fun UsageRuleEntity.toExported(uidOf: Map<Long, String>, parts: List<St
     archivedAt = archivedAt?.let { Instant.ofEpochMilli(it).toString() },
     parts = parts,
     partOnly = partOnly,
+    repeatUnit = repeatUnit,
+    repeatCount = repeatCount,
 )
 
 /** [thisDeviceId] for a session this phone recorded (`device_id` NULL); another phone's keeps its id. */

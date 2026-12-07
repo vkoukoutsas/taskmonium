@@ -31,7 +31,10 @@ class EvaluateCombinedGoalsUseCase @Inject constructor(
     private val evaluateCustomGoals: EvaluateCustomGoalsUseCase,
 ) {
     fun forRuleSet(set: RuleSet, clock: ClockSnapshot): Flow<List<RuleProgress>> {
-        val combined = set.rules.filter { it.target is RuleTarget.Combined && !it.isArchived && !it.partOnly }
+        // CMB-07: repeat-count goals are evaluated by [EvaluateRepeatGoalsUseCase], one day or week at a time.
+        val combined = set.rules.filter {
+            it.target is RuleTarget.Combined && !it.isArchived && !it.partOnly && it.repeat == null
+        }
         if (combined.isEmpty()) return flowOf(emptyList())
         val byUid = set.rules.associateBy { it.uid }
         // Running goals use the clock; dated goals whose days are over are measured as of the end of their last day.
@@ -138,6 +141,7 @@ class EvaluateCombinedGoalsUseCase @Inject constructor(
                         activeDays = rule.activeDays,
                         enabled = true,
                         archivedAt = null,
+                        repeat = null,
                     )
             }
         }

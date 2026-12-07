@@ -9,7 +9,9 @@ import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.amountSuffix
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.phrase
 import com.vkoukoutsas.taskmonium.core.model.shortDate
+import com.vkoukoutsas.taskmonium.core.model.summary
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -36,7 +38,8 @@ val RuleType.alerts: Boolean get() = this == RuleType.LIMIT
  */
 fun ruleAmountText(rule: UsageRule): String {
     val amount = rule.formatAmount(rule.targetAmount)
-    val suffix = rule.period.amountSuffix()
+    // CMB-07: "At least 8,000 steps on 5 days a week": the amount is for each day or week.
+    val suffix = rule.repeat?.phrase(rule.period) ?: rule.period.amountSuffix()
     val custom = rule.target as? RuleTarget.Custom
     return when {
         // CMB-05: "Either of 2 goals, each day", "Either of 2 goals, on 9 Dec".
@@ -55,6 +58,7 @@ private fun combinedSuffix(rule: UsageRule): String = when (val period = rule.pe
     RulePeriod.Daily -> "each day"
     RulePeriod.Weekly -> "each week"
     RulePeriod.Monthly -> "each month"
+    RulePeriod.Yearly -> "each year"
     is RulePeriod.Custom -> period.amountSuffix()
     is RulePeriod.Once -> "on ${shortDate(period.start)}"
 }
@@ -66,6 +70,7 @@ private fun customGoalText(rule: UsageRule, custom: RuleTarget.Custom, amount: S
         RulePeriod.Daily -> "Every day"
         RulePeriod.Weekly -> "Once a week"
         RulePeriod.Monthly -> "Once a month"
+        RulePeriod.Yearly -> "Once a year"
         is RulePeriod.Custom -> "Once $suffix"
         is RulePeriod.Once -> period.due?.let { "By ${shortDate(it)}" } ?: "Once"
     }
@@ -92,8 +97,15 @@ fun progressText(progress: RuleProgress): String =
     "${progress.rule.formatAmount(progress.used)} of ${progress.rule.formatAmount(progress.targetAmount)}"
 
 /** Short status for a progress row; null when the numbers say enough (on track). */
+fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): String? {
+    // CMB-07: "3 of 5 days · 4 days left", "No longer possible this week".
+    val repeat = progress.repeat
+    if (repeat != null && progress.status != RuleStatus.PAUSED) return repeat.summary(progress.rule.period)
+    return plainStatusText(progress, today)
+}
+
 @Suppress("CyclomaticComplexMethod") // one text per status and period
-fun statusText(progress: RuleProgress, today: LocalDate = LocalDate.now()): String? = when (progress.status) {
+private fun plainStatusText(progress: RuleProgress, today: LocalDate): String? = when (progress.status) {
     RuleStatus.PAUSED -> "Paused"
 
     RuleStatus.NOT_ACTIVE_TODAY -> when (val period = progress.rule.period) {

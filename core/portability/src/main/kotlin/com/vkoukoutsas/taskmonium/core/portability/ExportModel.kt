@@ -77,7 +77,10 @@ data class ExportedRule(
     val type: String,
     /** SCREEN_TIME | STEPS | ACTIVITY_MINUTES | ACTIVITY_SESSIONS | CUSTOM | COMBINED. */
     val metric: String,
-    /** For the whole period, in the metric's unit: minutes, steps, sessions, or the custom goal's unit. */
+    /**
+     * For the whole period (for each day or week with [repeatUnit]), in the metric's unit: minutes, steps, sessions, or
+     * the custom goal's unit.
+     */
     val amount: Int,
     val period: RulePeriod,
     /** MON..SUN. */
@@ -93,6 +96,9 @@ data class ExportedRule(
     val parts: List<String> = emptyList(),
     /** CMB-06: made only as a part of a combined goal; not shown on its own. */
     val partOnly: Boolean = false,
+    /** CMB-07: DAY | WEEK: met on [repeatCount] days or weeks of the period, [amount] being for each; null = once. */
+    val repeatUnit: String? = null,
+    val repeatCount: Int? = null,
 )
 
 @Serializable
@@ -109,7 +115,7 @@ data class RuleTarget(
 
 @Serializable
 data class RulePeriod(
-    /** DAY | WEEK | MONTH | CUSTOM | ONCE. */
+    /** DAY | WEEK | MONTH | YEAR | CUSTOM | ONCE. */
     val type: String,
     val startDay: String? = null,
     val endDay: String? = null,

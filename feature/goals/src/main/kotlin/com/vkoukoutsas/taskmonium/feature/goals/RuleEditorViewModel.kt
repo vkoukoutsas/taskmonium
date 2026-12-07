@@ -13,9 +13,11 @@ import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
+import com.vkoukoutsas.taskmonium.core.model.RuleRepeat
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
@@ -50,7 +52,17 @@ data class RuleForm(
     val name: String = "",
     /** CUS-08 (D3): null = no reminder, [UsageRule.REMINDER_ANY_TIME], or a minute of the day. */
     val reminderMinute: Int? = null,
+    /** CMB-07: met on this many days or weeks of [period]; null = once over the whole period. */
+    val repeat: RuleRepeat? = null,
 ) {
+    /** CMB-07: what [amount] is for: one day or week of a repeat count, otherwise [period]. */
+    val amountPeriod: RulePeriod
+        get() = when (repeat?.unit) {
+            RepeatUnit.DAY -> RulePeriod.Daily
+            RepeatUnit.WEEK -> RulePeriod.Weekly
+            null -> period
+        }
+
     /** The metric of the target; screen time while nothing is chosen. */
     val metric: RuleMetric get() = target?.metric ?: RuleMetric.SCREEN_TIME
 
@@ -137,6 +149,9 @@ sealed interface RuleEditorEvent {
     /** Every day, each week, each month or custom dates; the amount is for the whole period. */
     data class SetPeriod(val period: RulePeriod) : RuleEditorEvent
 
+    /** CMB-07: met on [count] days or weeks of the period; [unit] null = once over the whole period. */
+    data class SetRepeat(val unit: RepeatUnit?, val count: Int) : RuleEditorEvent
+
     /** FIT-13: steps, or an activity group (or any activity). */
     data class SelectFitness(val choice: FitnessChoice) : RuleEditorEvent
 
@@ -216,6 +231,7 @@ class RuleEditorViewModel @Inject constructor(
                     period = rule.period,
                     name = if (rule.target is RuleTarget.Custom) rule.targetLabel.orEmpty() else "",
                     reminderMinute = rule.reminderMinute,
+                    repeat = rule.repeat,
                 )
                 kind.value = rule.target.kind()
                 if (rule.target is RuleTarget.Custom) entryCount.value = entryRepository.countEntries(rule.uid)
@@ -305,16 +321,15 @@ class RuleEditorViewModel @Inject constructor(
 
         is RuleEditorEvent.SetReminder -> copy(reminderMinute = event.minute)
 
-        is RuleEditorEvent.SetAmount -> copy(amount = event.amount.coerceIn(metric.minPerDay, maxAmount(period)))
+        is RuleEditorEvent.SetAmount -> copy(amount = event.amount.coerceIn(metric.minPerDay, maxAmount(amountPeriod)))
 
-        is RuleEditorEvent.SetPeriod -> copy(
-            period = event.period,
-            amount = amount.coerceAtMost(maxAmount(event.period)),
-        )
+        is RuleEditorEvent.SetPeriod -> withPeriod(event.period)
 
-        is RuleEditorEvent.ToggleDay -> copy(days = if (event.day in days) days - event.day else days + event.day)
+        is RuleEditorEvent.SetRepeat -> withRepeat(event.unit, event.count)
 
-        is RuleEditorEvent.SetDays -> copy(days = event.days)
+        is RuleEditorEvent.ToggleDay -> withDays(if (event.day in days) days - event.day else days + event.day)
+
+        is RuleEditorEvent.SetDays -> withDays(event.days)
 
         is RuleEditorEvent.SetEnabled -> copy(enabled = event.enabled)
 
@@ -401,6 +416,8 @@ class RuleEditorViewModel @Inject constructor(
         period = form.period,
         reminderMinute = form.reminderMinute,
         archivedAt = original?.archivedAt,
+        repeat = form.repeat,
+        createdAt = original?.createdAt,
     )
 
     private fun RuleTarget.kind(): TargetKind? = when (this) {

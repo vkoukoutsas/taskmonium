@@ -76,6 +76,7 @@ import com.vkoukoutsas.taskmonium.core.designsystem.theme.TaskmoniumTheme
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
@@ -292,6 +293,7 @@ private fun EditorForm(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEve
             onEvent,
             allowOnce = custom,
         )
+        RepeatSection(form.period, form.repeat, form.days, onEvent)
         AmountSection(form, onEvent)
         MoreOptions(state, onEvent)
     }
@@ -324,7 +326,10 @@ private fun MoreOptions(state: RuleEditorUiState.Editing, onEvent: (RuleEditorEv
         )
         if (expanded) {
             if (state.domain == TrackingDomain.CUSTOM) CustomMoreOptions(form, onEvent)
-            if (form.period == RulePeriod.Daily) DaysSection(form.days, daysError, onEvent)
+            // CMB-07: a count of days counts the goal's days only (C4).
+            if (form.period == RulePeriod.Daily || form.repeat?.unit == RepeatUnit.DAY) {
+                DaysSection(form.days, daysError, onEvent)
+            }
             if (state.domain == TrackingDomain.CUSTOM) ReminderSection(form, onEvent)
             // UX-11: one word for the state, "Paused", as on the Goals tab.
             SwitchListItem(
@@ -453,20 +458,14 @@ private fun AimSection(type: RuleType, onEvent: (RuleEditorEvent) -> Unit) {
 private fun AmountSection(form: RuleForm, onEvent: (RuleEditorEvent) -> Unit) {
     val metric = form.metric
     val amount = form.amount
-    val period = form.period
+    val period = form.amountPeriod // CMB-07: a repeat count's amount is for each day or week
     val step = AmountPresets.step(metric, amount)
     val max = metric.maxPerDay * period.maxDays
     val group = (form.target as? RuleTarget.Fitness)?.group
     val custom = form.custom
     fun text(value: Int) = custom?.let { Amounts.custom(value.toLong(), it) }
         ?: Amounts.format(metric, value * metric.baseUnitsPerAmount, group)
-    val per = when (period) {
-        RulePeriod.Daily -> "per day"
-        RulePeriod.Weekly -> "per week"
-        RulePeriod.Monthly -> "per month"
-        is RulePeriod.Custom -> "in total for these dates"
-        is RulePeriod.Once -> "in total"
-    }
+    val per = perText(period)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
             when {
@@ -594,4 +593,14 @@ private fun RuleEditorPreview() {
             onClose = {},
         )
     }
+}
+
+/** What the amount is for: "per day", "per year", "in total"… */
+private fun perText(period: RulePeriod): String = when (period) {
+    RulePeriod.Daily -> "per day"
+    RulePeriod.Weekly -> "per week"
+    RulePeriod.Monthly -> "per month"
+    RulePeriod.Yearly -> "per year"
+    is RulePeriod.Custom -> "in total for these dates"
+    is RulePeriod.Once -> "in total"
 }

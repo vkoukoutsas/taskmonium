@@ -56,7 +56,7 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     private suspend fun plan(fresh: Set<TrackingDomain>, celebrateFitness: Boolean): List<RuleNotification> {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMillis), clock.zone)
-        val all = observeRuleProgress(clock).first()
+        val all = observeRuleProgress(clock).first().mapNotNull { it.forNotifications() }
         // CMB-05: a combined goal only when every part's area is fresh, so a stale part can't look unmet.
         val items = all.filter { item ->
             if (item.domain == TrackingDomain.COMBINED) item.parts.all { it.domain in fresh } else item.domain in fresh
@@ -68,6 +68,16 @@ class CheckRuleNotificationsUseCase @Inject constructor(
     suspend fun markPosted(notifications: List<RuleNotification>) {
         val today = ClockSnapshot(timeSource.nowMillis(), timeSource.zone()).today
         notificationLog.markSent(notifications.flatMap { it.keys }, today)
+    }
+
+    /**
+     * CMB-07: a repeat-count goal reminds and alerts about its current day or week, as that day's or week's goal;
+     * nothing once its count is met or out of reach.
+     */
+    private fun RuleProgressItem.forNotifications(): RuleProgressItem? {
+        val repeat = progress.repeat ?: return this
+        val current = repeat.current
+        return if (current == null || repeat.isMet || !repeat.isPossible) null else copy(progress = current)
     }
 
     private suspend fun usageIsFresh(): Boolean = when (usageRepository.refresh()) {

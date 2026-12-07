@@ -28,10 +28,13 @@ internal fun editorSummary(form: RuleForm, locale: Locale = Locale.getDefault())
         period = form.period,
         reminderMinute = form.reminderMinute,
         targetLabel = form.name,
+        repeat = form.repeat,
     )
     return listOfNotNull(
         ruleAmountText(rule),
-        form.days.takeIf { form.period == RulePeriod.Daily && it != ALL_DAYS && it.isNotEmpty() }
+        form.days.takeIf {
+            (form.period == RulePeriod.Daily || form.repeat != null) && it != ALL_DAYS && it.isNotEmpty()
+        }
             ?.let { "only ${activeDaysText(it, locale)}" },
         "alerts at 80 % and 100 %".takeIf { form.type.alerts && form.custom == null },
         "daily reminder".takeIf {

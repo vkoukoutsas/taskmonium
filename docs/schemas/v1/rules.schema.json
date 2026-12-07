@@ -26,7 +26,7 @@
         "type": "object",
         "required": ["type"],
         "properties": {
-          "type": { "type": "string", "description": "DAY | WEEK | MONTH | CUSTOM | ONCE" },
+          "type": { "type": "string", "description": "DAY | WEEK | MONTH | YEAR (added in schema 11) | CUSTOM | ONCE" },
           "startDay": { "type": ["string", "null"], "format": "date" },
           "endDay": { "type": ["string", "null"], "format": "date" }
         }
@@ -51,7 +51,12 @@
         "maxItems": 2,
         "description": "COMBINED: the uids of its two goals, 'either' first; empty for other goals. Added in app 0.3 (schema 10), optional"
       },
-      "partOnly": { "type": "boolean", "description": "Made only as a part of a combined goal; optional, default false" }
+      "partOnly": { "type": "boolean", "description": "Made only as a part of a combined goal; optional, default false" },
+      "repeatUnit": {
+        "type": ["string", "null"],
+        "description": "DAY | WEEK: met on repeatCount days or weeks of the period, amount being for each (CMB-07, schema 11); optional, null = none"
+      },
+      "repeatCount": { "type": ["integer", "null"], "minimum": 1, "description": "With repeatUnit; optional" }
     }
   }
 }

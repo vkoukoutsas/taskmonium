@@ -62,6 +62,7 @@ class PersonalGoalsViewModelTest {
             EvaluateCustomGoalsUseCase(entries, rules, userData),
             TestAppRepository(),
             TestCategoryRepository(),
+            TestRuleResultRepository(),
         ),
         ObserveClockUseCase(usage, time),
         fitness,

@@ -49,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vkoukoutsas.taskmonium.core.designsystem.component.EmptyState
 import com.vkoukoutsas.taskmonium.core.designsystem.component.SectionHeader
+import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProblem
 import com.vkoukoutsas.taskmonium.core.ui.RuleTargetIcon
@@ -192,7 +193,8 @@ private fun CombinedForm(
             onEvent = { onEvent(CombinedEditorEvent.Schedule(it)) },
             allowDated = true,
         )
-        if (form.period == RulePeriod.Daily) {
+        RepeatSection(form.period, form.repeat, form.days) { onEvent(CombinedEditorEvent.Schedule(it)) }
+        if (form.period == RulePeriod.Daily || form.repeat?.unit == RepeatUnit.DAY) {
             DaysSection(form.days, show && RuleProblem.NO_ACTIVE_DAYS in state.problems) {
                 onEvent(CombinedEditorEvent.Schedule(it))
             }

@@ -33,11 +33,13 @@ internal fun presetsFor(period: RulePeriod): List<Int> = when (period) {
     RulePeriod.Daily -> DAILY_PRESETS
     RulePeriod.Weekly, is RulePeriod.Custom, is RulePeriod.Once -> WEEKLY_PRESETS
     RulePeriod.Monthly -> MONTHLY_PRESETS
+    RulePeriod.Yearly -> YEARLY_PRESETS
 }
 
 private val DAILY_PRESETS = listOf(5, 15, 30, 60, 120, 180)
 private val WEEKLY_PRESETS = listOf(60, 120, 300, 600, 900, 1200)
 private val MONTHLY_PRESETS = listOf(300, 600, 1200, 1800, 2400, 3600)
+private val YEARLY_PRESETS = listOf(3000, 6000, 12000, 24000, 36000)
 
 /**
  * Every day, each week, each month, or custom dates (GOAL periods). A daily goal can stay low while a weekly or
@@ -92,6 +94,7 @@ internal fun PeriodSection(
                 RulePeriod.Daily to "Every day",
                 RulePeriod.Weekly to "Each week",
                 RulePeriod.Monthly to "Each month",
+                RulePeriod.Yearly to "Each year",
             )
                 .forEach { (option, label) ->
                     FilterChip(
@@ -115,6 +118,8 @@ internal fun PeriodSection(
                         "the week setting."
 
                 RulePeriod.Monthly -> "Counts the whole calendar month."
+
+                RulePeriod.Yearly -> "Counts the whole calendar year."
 
                 is RulePeriod.Custom -> "From ${shortDate(period.start)} to ${shortDate(period.end)}. " +
                     "Tap Dates to change them."

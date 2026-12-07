@@ -86,6 +86,7 @@ fun RulePeriod.amountSuffix(locale: Locale = Locale.getDefault()): String = when
     RulePeriod.Daily -> "a day"
     RulePeriod.Weekly -> "a week"
     RulePeriod.Monthly -> "a month"
+    RulePeriod.Yearly -> "a year"
     is RulePeriod.Custom -> "from ${shortDate(start, locale)} to ${shortDate(end, locale)}"
     is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "in total"
 }
@@ -95,6 +96,7 @@ fun RulePeriod.windowPhrase(locale: Locale = Locale.getDefault()): String = when
     RulePeriod.Daily -> "today"
     RulePeriod.Weekly -> "this week"
     RulePeriod.Monthly -> "this month"
+    RulePeriod.Yearly -> "this year"
     is RulePeriod.Custom -> "by ${shortDate(end, locale)}"
     is RulePeriod.Once -> due?.let { "by ${shortDate(it, locale)}" } ?: "so far"
 }
@@ -102,3 +104,23 @@ fun RulePeriod.windowPhrase(locale: Locale = Locale.getDefault()): String = when
 /** "1 Dec": day and short month in [locale]. */
 fun shortDate(date: LocalDate, locale: Locale = Locale.getDefault()): String =
     date.format(DateTimeFormatter.ofPattern("d MMM", locale))
+
+/** CMB-07: "on 5 days a week", "in 3 weeks a month": how often a repeat-count goal must be met. */
+fun RuleRepeat.phrase(period: RulePeriod): String {
+    val what = when (unit) {
+        RepeatUnit.DAY -> if (count == 1) "on 1 day" else "on $count days"
+        RepeatUnit.WEEK -> if (count == 1) "in 1 week" else "in $count weeks"
+    }
+    return "$what ${period.amountSuffix()}"
+}
+
+/** CMB-07: "3 of 5 days · 4 days left", "No longer possible this week", "Done: 5 of 5 days". */
+fun RepeatProgress.summary(period: RulePeriod): String {
+    val units = if (unit == RepeatUnit.DAY) "days" else "weeks"
+    val one = if (unit == RepeatUnit.DAY) "day" else "week"
+    return when {
+        isMet -> "Done: $done of $count $units"
+        !isPossible -> "No longer possible ${period.windowPhrase()}"
+        else -> "$done of $count $units · ${if (left == 1) "1 $one" else "$left $units"} left"
+    }
+}
