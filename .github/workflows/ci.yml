@@ -66,6 +66,14 @@ jobs:
         run: ./gradlew :app:assembleRelease
         # Unsigned on PRs (no secrets on forks) - that's fine, we only verify it builds.
 
+      # INFRA-14: compiling regenerates core/database/schemas from the entities. A diff means an entity changed without
+      # its exported schema (and so, most likely, without a migration and MigrationJvmTest coverage).
+      - name: Room schema JSON matches the entities
+        run: |
+          git status --porcelain -- core/database/schemas
+          git diff --exit-code -- core/database/schemas
+          test -z "$(git ls-files --others --exclude-standard -- core/database/schemas)"
+
       - name: Permission guard (no INTERNET, nothing outside app/permissions-allowlist.txt)
         run: ./gradlew :app:verifyReleasePermissions
 

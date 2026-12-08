@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.database.dao.PrivacyDao
 import com.vkoukoutsas.taskmonium.core.database.entity.AchievementEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.AppEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.CategoryEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.GoalGroupMemberEntity
@@ -16,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.database.entity.HiddenActivitySessionEnti
 import com.vkoukoutsas.taskmonium.core.database.entity.RuleResultEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UnlockEventEntity
 import com.vkoukoutsas.taskmonium.core.database.entity.UsageRuleEntity
+import com.vkoukoutsas.taskmonium.core.database.entity.UsageSessionEntity
 import com.vkoukoutsas.taskmonium.core.database.migration.ALL_MIGRATIONS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -621,6 +623,65 @@ class MigrationJvmTest {
         }
     }
 
+    /**
+     * INFRA-14: a v1 backup restored onto the current app, then the first ingestion writes into it through the same
+     * DAO calls UsageIngestor makes (`latestSessionEnd`, `replaceFrom`, `upsertMetadata`): old history stays, the new
+     * day is stored once, and the user's category choice survives the metadata refresh.
+     */
+    @Test
+    fun `a restored v1 database takes the first ingestion without losing history or choices`() = runTest {
+        val day = DAY.toEpochDay()
+        val nextDay = day + 1
+        createV1 { db ->
+            db.insertOrThrow("categories", null, category(id = 7, name = "Social"))
+            db.insertOrThrow("apps", null, app("insta", categoryId = 7))
+            db.insertOrThrow("usage_sessions", null, piece("insta", day * DAY_MS, day * DAY_MS + 30 * MIN_MS, day))
+        }
+
+        withMigratedRoom { room ->
+            val sessions = room.usageSessionDao()
+            // No checkpoint after a restore: the ingestor starts from the latest stored session.
+            assertThat(sessions.latestSessionEnd()).isEqualTo(day * DAY_MS + 30 * MIN_MS)
+            val cutoff = nextDay * DAY_MS
+            val fresh = listOf(
+                UsageSessionEntity(
+                    packageName = "insta",
+                    startMillis = cutoff,
+                    endMillis = cutoff + 10 * MIN_MS,
+                    dayEpoch = nextDay,
+                ),
+                UsageSessionEntity(
+                    packageName = "duo",
+                    startMillis = cutoff + HOUR_MS,
+                    endMillis = cutoff + HOUR_MS + 5 * MIN_MS,
+                    dayEpoch = nextDay,
+                ),
+            )
+            assertThat(sessions.replaceFrom(cutoff, nextDay, fresh)).isTrue()
+            assertThat(sessions.replaceFrom(cutoff, nextDay, fresh)).isFalse() // a retry changes nothing
+            room.appDao().upsertMetadata(
+                listOf("insta", "duo").map {
+                    AppEntity(
+                        it,
+                        it.uppercase(),
+                        "SOCIAL",
+                        isInstalled = true,
+                        excludedByDefault = false,
+                        firstSeenMillis = cutoff,
+                    )
+                },
+            )
+
+            val stored = sessions.sessionsOfDays(day, nextDay)
+            assertThat(stored.map { it.packageName to it.dayEpoch })
+                .containsExactly("insta" to day, "insta" to nextDay, "duo" to nextDay)
+            val apps = room.appDao().observeAll().first().associateBy { it.packageName }
+            assertThat(apps.getValue("insta").categoryId).isEqualTo(7) // the user's choice from v1
+            assertThat(apps.getValue("insta").label).isEqualTo("INSTA") // metadata refreshed
+            assertThat(apps.getValue("duo").categoryId).isNull()
+        }
+    }
+
     @Test
     fun `an empty v1 database migrates`() = runTest {
         createV1 { }
@@ -747,6 +808,7 @@ class MigrationJvmTest {
         val DAY: LocalDate = LocalDate.of(2026, 11, 30)
         const val MIN_MS = 60_000L
         const val DAY_MS = 86_400_000L
+        const val HOUR_MS = 3_600_000L
         val UUID_REGEX = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }
 }
