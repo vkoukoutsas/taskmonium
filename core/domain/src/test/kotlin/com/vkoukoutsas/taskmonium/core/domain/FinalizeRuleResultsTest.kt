@@ -40,7 +40,7 @@ import java.time.ZoneId
 
 /** GOAL-10 / GOAL-18 / GOAL-19 / GOAL-20: results stored once a window is final, backfilled once, recalculated. */
 class FinalizeRuleResultsTest {
-    private val zone = ZoneId.of("Europe/Berlin")
+    private var zone = ZoneId.of("Europe/Berlin")
     private var today = LocalDate.of(2026, 12, 7) // Monday
     private val time = object : TimeSource {
         override fun nowMillis() = today.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
@@ -200,6 +200,62 @@ class FinalizeRuleResultsTest {
         assertThat(result.status).isEqualTo(ResultStatus.MET)
         assertThat(result.metByPartUid).isEqualTo("uid-$b")
         assertThat(result.definition).contains("""parts":["uid-$a","uid-$b"]""")
+    }
+
+    @Test
+    fun `GOAL-18 the backfill over both DST changes stores one result per day, measured over the real day`() = runTest {
+        // Berlin: clocks go forward on 2026-03-29 (a 23-hour day) and back on 2026-10-25 (a 25-hour day).
+        val id = rules.saveRule(UsageRule(0, RuleTarget.TotalScreenTime, RuleType.LIMIT, 150))
+        val spring = LocalDate.of(2026, 3, 29)
+        val autumn = LocalDate.of(2026, 10, 25)
+        usage.setFirstDay(spring.minusDays(1))
+        today = autumn.plusDays(3)
+        usage.setLastRefreshedAt(millis(today, 8))
+        val autumnStart = autumn.atStartOfDay(zone).toInstant().toEpochMilli()
+        usage.setSessions(
+            listOf(
+                // 01:00 to 04:00 on the clock is two real hours on the spring day: kept under 2h 30m.
+                UsageSession("a", millis(spring, 1), millis(spring, 4), spring),
+                // 00:00 to 02:00 (second time) is three real hours on the autumn day: over.
+                UsageSession("a", autumnStart, autumnStart + 3 * HOUR, autumn),
+            ),
+        )
+
+        finalize()
+
+        val stored = results.all().filter { it.ruleUid == "uid-$id" }
+        val days = stored.map { it.window.first }
+        assertThat(days).containsNoDuplicates()
+        assertThat(days).hasSize((spring.minusDays(1).datesUntil(today.minusDays(1)).count()).toInt())
+        assertThat(stored.single { it.window.first == spring }.amount).isEqualTo(2 * HOUR)
+        assertThat(statuses("uid-$id")[spring]).isEqualTo(ResultStatus.RESPECTED)
+        assertThat(stored.single { it.window.first == autumn }.amount).isEqualTo(3 * HOUR)
+        assertThat(statuses("uid-$id")[autumn]).isEqualTo(ResultStatus.OVER)
+    }
+
+    @Test
+    fun `GOAL-18 a time-zone change between runs neither skips nor repeats a day, and never rewrites one`() = runTest {
+        val id = rules.saveRule(vitamin)
+        usage.setFirstDay(dec1)
+        finalize() // Berlin, Monday the 7th: Dec 1..5
+
+        // Flown west to New York; two days later the run adds the 6th and 7th once each.
+        zone = ZoneId.of("America/New_York")
+        today = LocalDate.of(2026, 12, 9)
+        assertThat(finalize()).isEqualTo(2)
+        // Far east (UTC+14) the date jumps ahead a day: the 8th is final there.
+        zone = ZoneId.of("Pacific/Kiritimati")
+        today = LocalDate.of(2026, 12, 10)
+        assertThat(finalize()).isEqualTo(1)
+        // Back west (UTC-10) the date is earlier again: nothing new, nothing rewritten.
+        zone = ZoneId.of("Pacific/Honolulu")
+        today = LocalDate.of(2026, 12, 9)
+        entries.log("uid-$id", LocalDate.of(2026, 12, 8), 1, 0)
+        assertThat(finalize()).isEqualTo(0)
+
+        val days = results.all().map { it.window.first }
+        assertThat(days).containsExactlyElementsIn((1..8).map { dec1.withDayOfMonth(it) })
+        assertThat(statuses("uid-$id")[LocalDate.of(2026, 12, 8)]).isEqualTo(ResultStatus.NOT_MET)
     }
 
     @Test
@@ -531,5 +587,9 @@ class FinalizeRuleResultsTest {
         assertThat(decPeriod.window).isEqualTo(DateWindow(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
         assertThat(decPeriod.status).isEqualTo(ResultStatus.MET)
         assertThat(decPeriod.amount).isEqualTo(2L)
+    }
+
+    private companion object {
+        const val HOUR = 3_600_000L
     }
 }
