@@ -33,7 +33,7 @@
     <string name="fitness_hc_unavailable">Health Connect isn\'t available</string>
     <string name="fitness_hc_unavailable_body">This phone or profile has no Health Connect, so fitness can\'t be tracked here. You can hide fitness in Settings.</string>
     <string name="fitness_connect_title">Track steps, walks and rides</string>
-    <string name="fitness_connect_body">Taskmonium reads your steps and your walks, hikes and bike rides from Health Connect, where your phone, watch and fitness apps keep them. It only reads, and everything stays on this phone. Allow “past data” to import your whole history, and “background” for hourly updates and reminders.</string>
+    <string name="fitness_connect_body">Taskmonium reads your steps and your walks, hikes and bike rides from Health Connect, where your phone, watch and fitness apps keep them. It only reads, and everything stays on this phone. Allow “past data” to import your whole history, and “background” for updates every 6 hours and reminders.</string>
     <string name="fitness_connect">Connect Health Connect</string>
 
     <string name="fitness_not_connected">Not connected. Showing the data imported so far.</string>
@@ -42,7 +42,7 @@
     <string name="fitness_steps_not_allowed">Steps aren\'t allowed in Health Connect.</string>
     <string name="fitness_exercise_not_allowed">Walks, hikes and rides aren\'t allowed in Health Connect.</string>
     <string name="fitness_allow">Allow</string>
-    <string name="fitness_background_off">Updates when you open the app. Allow background access for hourly updates and reminders.</string>
+    <string name="fitness_background_off">Updates when you open the app. Allow background access for updates every 6 hours and reminders.</string>
     <string name="fitness_sync_failed">Couldn\'t read Health Connect.</string>
     <string name="fitness_retry">Retry</string>
     <string name="fitness_import_paused">Importing history… paused, continues later</string>

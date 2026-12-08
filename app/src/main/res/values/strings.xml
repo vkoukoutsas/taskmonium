@@ -18,7 +18,7 @@
     <string name="rationale_routes">If you allow exercise routes, each workout\'s route is kept with it and is part of Android backup.</string>
     <string name="rationale_read_only">It only reads. It never writes, changes or deletes anything in Health Connect.</string>
     <string name="rationale_on_device">The data is copied into Taskmonium\'s database on this phone. Taskmonium has no account, no server and no internet permission, so nothing is sent anywhere by the app. Android may include the database in your device backup, depending on your backup settings.</string>
-    <string name="rationale_history">“Past data” lets Taskmonium import your whole history; without it, Health Connect only allows about 30 days before you connected. “Background” lets it update every hour and send fitness reminders.</string>
+    <string name="rationale_history">“Past data” lets Taskmonium import your whole history; without it, Health Connect only allows about 30 days before you connected. “Background” lets it update every 6 hours and send fitness reminders.</string>
     <string name="rationale_disconnect">You can disconnect in Taskmonium\'s Settings or remove access in Health Connect at any time. Data already imported stays in the app until you remove it with Settings › Fitness › Delete fitness data.</string>
     <string name="rationale_policy">Read the full privacy policy</string>
     <string name="rationale_feedback">Questions? Send feedback</string>

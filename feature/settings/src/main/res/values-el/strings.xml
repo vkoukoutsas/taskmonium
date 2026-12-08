@@ -60,8 +60,8 @@
     <string name="settings_delete_older">Διαγραφή παλαιότερου ιστορικού</string>
     <string name="settings_cancel">Ακύρωση</string>
     <string name="settings_retention_kept_forever">Το ιστορικό χρόνου οθόνης διατηρείται για πάντα</string>
-    <string name="settings_retention_summary">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται κάθε ώρα. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
-    <string name="settings_retention_warning">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται από αυτό το τηλέφωνο μέσα στην ώρα και δεν μπορεί να επανέλθει, εκτός αν επαναφέρετε αντίγραφο ή εξαγωγή που τον περιέχει. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
+    <string name="settings_retention_summary">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται κάθε 6 ώρες. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
+    <string name="settings_retention_warning">Ο χρόνος οθόνης παλαιότερος από %1$d ημέρες διαγράφεται από αυτό το τηλέφωνο μέσα σε 6 ώρες και δεν μπορεί να επανέλθει, εκτός αν επαναφέρετε αντίγραφο ή εξαγωγή που τον περιέχει. Οι στόχοι, το ιστορικό στόχων και η άσκηση μένουν.</string>
 
     <string name="settings_channel_limits">Όρια</string>
     <string name="settings_channel_limits_summary">Όταν μια εφαρμογή, κατηγορία ή ο συνολικός χρόνος οθόνης πλησιάζει το όριο</string>
@@ -225,7 +225,7 @@
     <string name="settings_past_data_on">Επιτρέπονται: εισάγεται όλο το ιστορικό</string>
     <string name="settings_past_data_off">Ανενεργά: διαβάζονται μόνο περίπου 30 ημέρες πριν από τη σύνδεση. Πατήστε για άδεια.</string>
     <string name="settings_background">Παρασκήνιο</string>
-    <string name="settings_background_on">Επιτρέπεται: ωριαίες ενημερώσεις και υπενθυμίσεις άσκησης</string>
+    <string name="settings_background_on">Επιτρέπεται: ενημερώσεις κάθε 6 ώρες και υπενθυμίσεις άσκησης</string>
     <string name="settings_background_off">Ανενεργό: ενημερώσεις μόνο όσο η εφαρμογή είναι ανοιχτή, χωρίς υπενθυμίσεις άσκησης. Πατήστε για άδεια.</string>
     <string name="settings_last_update">Τελευταία ενημέρωση</string>
     <string name="settings_last_update_failed">%1$s · η τελευταία προσπάθεια απέτυχε</string>

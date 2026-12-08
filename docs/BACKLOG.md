@@ -241,7 +241,7 @@ Suggested order: GOAL-10/18/20, ACH-01, ACH-02, ACH-03, ACH-07, ACH-04, then ACH
 | ID | Story | Pri | Size | M | Status |
 |----|-------|-----|------|---|--------|
 | SET-03 | Add open-source licenses and a privacy statement to About before distribution. Align with SET-03a and the verified release configuration. Settings › Privacy & about has the statement, a health note, version and AboutLibraries licenses (PROD-10). 2026-12-06: privacy-policy link (`site/privacy.html` on GitHub Pages, PROD-04) and "Send feedback" (placeholder address until PROD-11) added there, in onboarding and on the Health Connect rationale screen; Pages not published yet, device check pending | P1 | S | M5 | ◐ |
-| SET-03a | Align onboarding and Settings privacy copy with DATA-17 before pilot. Explain on-device processing and Android-managed backup and transfer. Copy updated in onboarding, Settings, manifest comment and Fastlane listing; build and on-device check pending | P1 | S | M1 | ◐ |
+| SET-03a | Align onboarding and Settings privacy copy with DATA-17 before pilot. Explain on-device processing and Android-managed backup and transfer. Copy updated in onboarding, Settings, manifest comment and Fastlane listing; release manifest audit 2026-12-08 aligned 6-hour cadence strings and backup/deletion descriptions; on-device check pending | P1 | S | M1 | ◐ |
 | SET-04 | Manage hidden apps and restore visibility, including user-hidden and default-hidden system packages. Cover Key Chain in a manual fixture. Implemented: Settings → Hidden apps (count) → screen with Hidden by you / Hidden by default / Shown by you, Show / Hide again, snackbar Undo, package name and "Not installed" shown. JVM tests pass (bundled pass 2026-11-30); Key Chain check on device pending | P1 | M | M1 | ◐ |
 | SET-05 | Configurable day cutoff. Define historical, range, goal, backup and DNT day-boundary behavior before estimating implementation. Behavior defined 2026-12-07 in [features/day-cutoff.md](features/day-cutoff.md) (A-SET-05); implementation open | P3 | L | — | ◐ |
 
@@ -285,7 +285,7 @@ _Every item in this table is implemented and archived: see [BACKLOG-ARCHIVE-IMPL
 | REL-02 | Upload keystore; base64 + passwords as GitHub Environment secrets; offline backup | P2 | S | M5 | ☐ |
 | REL-03 | First manual upload to internal track | P2 | S | M5 | ☐ |
 | REL-04 | Play service account + Fastlane `internal` lane from CI | P2 | M | M5 | ☐ |
-| REL-05 | Verify the merged release manifest, Usage access declaration and Data Safety answers against the actual app and backup paths. Answers drafted in [PLAY_DECLARATIONS.md](PLAY_DECLARATIONS.md) (PROD-07); verification on the release build pending | P1 | M | M5 | ◐ |
+| REL-05 | Verify the merged release manifest, Usage access declaration and Data Safety answers against the actual app and backup paths. Answers audited against `:app:assembleRelease` + `:app:verifyReleasePermissions` merged release manifest on 2026-12-08 (`11` permissions, no `INTERNET`, debug-only HC types excluded, backup XMLs and exported components verified) in [PLAY_DECLARATIONS.md](PLAY_DECLARATIONS.md) and `site/privacy.html`; Play Console submission pending | P1 | M | M5 | ◐ |
 | REL-06 | Store listing + screenshots (only for a public launch) | P3 | M | — | ☐ |
 | REL-07 | Privacy policy page (required by Play for sensitive permissions even without data collection) | P1 | S | M5 | ☐ |
 | REL-08 | Verify a signed release-like install and history recovery on a disposable reference installation before wider distribution | P1 | M | M5 | ☐ |

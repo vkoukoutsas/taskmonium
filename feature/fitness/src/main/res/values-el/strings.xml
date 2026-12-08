@@ -33,7 +33,7 @@
     <string name="fitness_hc_unavailable">Το Health Connect δεν είναι διαθέσιμο</string>
     <string name="fitness_hc_unavailable_body">Αυτό το τηλέφωνο ή προφίλ δεν έχει Health Connect, οπότε η άσκηση δεν μπορεί να καταγραφεί εδώ. Μπορείτε να την αποκρύψετε στις Ρυθμίσεις.</string>
     <string name="fitness_connect_title">Καταγραφή βημάτων, περπατήματος και διαδρομών</string>
-    <string name="fitness_connect_body">Το Taskmonium διαβάζει τα βήματά σας, το περπάτημα, τις πεζοπορίες και τις διαδρομές με ποδήλατο από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές άσκησης. Μόνο τα διαβάζει, και όλα μένουν σε αυτό το τηλέφωνο. Επιτρέψτε τα «προηγούμενα δεδομένα» για να εισαγάγετε όλο το ιστορικό, και το «παρασκήνιο» για ωριαίες ενημερώσεις και υπενθυμίσεις.</string>
+    <string name="fitness_connect_body">Το Taskmonium διαβάζει τα βήματά σας, το περπάτημα, τις πεζοπορίες και τις διαδρομές με ποδήλατο από το Health Connect, όπου τα αποθηκεύουν το τηλέφωνο, το ρολόι και οι εφαρμογές άσκησης. Μόνο τα διαβάζει, και όλα μένουν σε αυτό το τηλέφωνο. Επιτρέψτε τα «προηγούμενα δεδομένα» για να εισαγάγετε όλο το ιστορικό, και το «παρασκήνιο» για ενημερώσεις κάθε 6 ώρες και υπενθυμίσεις.</string>
     <string name="fitness_connect">Σύνδεση με Health Connect</string>
 
     <string name="fitness_not_connected">Χωρίς σύνδεση. Εμφανίζονται τα δεδομένα που έχουν εισαχθεί.</string>
@@ -42,7 +42,7 @@
     <string name="fitness_steps_not_allowed">Τα βήματα δεν επιτρέπονται στο Health Connect.</string>
     <string name="fitness_exercise_not_allowed">Το περπάτημα, οι πεζοπορίες και οι διαδρομές δεν επιτρέπονται στο Health Connect.</string>
     <string name="fitness_allow">Άδεια</string>
-    <string name="fitness_background_off">Ενημερώνεται όταν ανοίγετε την εφαρμογή. Επιτρέψτε την πρόσβαση στο παρασκήνιο για ωριαίες ενημερώσεις και υπενθυμίσεις.</string>
+    <string name="fitness_background_off">Ενημερώνεται όταν ανοίγετε την εφαρμογή. Επιτρέψτε την πρόσβαση στο παρασκήνιο για ενημερώσεις κάθε 6 ώρες και υπενθυμίσεις.</string>
     <string name="fitness_sync_failed">Δεν ήταν δυνατή η ανάγνωση του Health Connect.</string>
     <string name="fitness_retry">Επανάληψη</string>
     <string name="fitness_import_paused">Εισαγωγή ιστορικού… σε παύση, θα συνεχιστεί αργότερα</string>

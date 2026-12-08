@@ -60,8 +60,8 @@
     <string name="settings_delete_older">Delete older history</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_retention_kept_forever">Screen-time history is kept forever</string>
-    <string name="settings_retention_summary">Screen time older than %1$d days is deleted every hour. Goals, goal history and fitness stay.</string>
-    <string name="settings_retention_warning">Screen time older than %1$d days is deleted from this phone within the hour and can\'t be brought back, unless you restore a backup or export that has it. Goals, goal history and fitness stay.</string>
+    <string name="settings_retention_summary">Screen time older than %1$d days is deleted every 6 hours. Goals, goal history and fitness stay.</string>
+    <string name="settings_retention_warning">Screen time older than %1$d days is deleted from this phone within 6 hours and can\'t be brought back, unless you restore a backup or export that has it. Goals, goal history and fitness stay.</string>
 
     <string name="settings_channel_limits">Limits</string>
     <string name="settings_channel_limits_summary">When an app, category or all screen time gets close</string>
@@ -225,7 +225,7 @@
     <string name="settings_past_data_on">Allowed: the whole history is imported</string>
     <string name="settings_past_data_off">Off: only about 30 days before connecting can be read. Tap to allow.</string>
     <string name="settings_background">Background</string>
-    <string name="settings_background_on">Allowed: hourly updates and fitness reminders</string>
+    <string name="settings_background_on">Allowed: updates every 6 hours and fitness reminders</string>
     <string name="settings_background_off">Off: updates only while the app is open, no fitness reminders. Tap to allow.</string>
     <string name="settings_last_update">Last update</string>
     <string name="settings_last_update_failed">%1$s · last try failed</string>
