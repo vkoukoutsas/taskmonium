@@ -45,12 +45,6 @@
     <string name="today_other">Other</string>
     <string name="today_show_apps">Show apps</string>
     <string name="today_hide_apps">Hide apps</string>
-    <plurals name="today_not_tracked_apps">
-        <item quantity="one">%d not-tracked app</item>
-        <item quantity="other">%d not-tracked apps</item>
-    </plurals>
-    <string name="today_other_rolling">%s · whole days, not in the total above</string>
-    <string name="today_other_calendar">%s · daily totals only</string>
     <string name="today_search_apps">Search apps</string>
     <string name="today_clear_search">Clear search</string>
     <string name="today_sort_time">Time</string>
@@ -60,4 +54,7 @@
     <string name="today_no_matching_apps_body">No apps match \"%1$s\".</string>
     <string name="today_view_day">View day</string>
     <string name="today_clear_selection">Clear selection</string>
+    <string name="today_manage_categories">Manage categories</string>
+    <string name="today_other_hidden_note">Other includes hidden apps, such as the home screen.</string>
+    <string name="today_open_category">Open %1$s</string>
 </resources>

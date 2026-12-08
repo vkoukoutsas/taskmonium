@@ -20,6 +20,7 @@ import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
 import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
+import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,13 +58,13 @@ class TodayViewModel @Inject constructor(
 
     /**
      * The selection survives rotation and process death (one encoded value in SavedStateHandle). Without one, the
-     * screen opens on the current period of the default kind from DataStore (the last kind picked).
+     * screen opens on Today (TODAY-06: the timeframe dropdown defaults to Today).
      */
     private val selection: Flow<Pair<PeriodSelection, WeekFields>> = combine(
         savedStateHandle.getStateFlow<String?>(KEY_SELECTION, null),
         userDataRepository.userPreferences,
     ) { saved, prefs ->
-        val selection = PeriodSelection.decode(saved) ?: PeriodSelection(prefs.defaultPeriodKind)
+        val selection = PeriodSelection.decode(saved) ?: PeriodSelection(PeriodKind.DAY)
         selection to prefs.weekStart.weekFields(Locale.getDefault())
     }
 
@@ -117,7 +118,15 @@ class TodayViewModel @Inject constructor(
     private fun state(period: UsagePeriod, snapshot: ClockSnapshot, choice: DeviceChoice): Flow<TodayUiState> = combine(
         combine(
             getPeriodUsage(period, clock = snapshot, devices = choice.filter),
-            categoryRepository.observeCategories(),
+            // TODAY-06: the donut and its list, hidden apps included (they go under Other).
+            combine(
+                usageRepository.observeAppUsageInRange(
+                    period.range(snapshot.nowMillis, snapshot.zone),
+                    includeExcluded = true,
+                    devices = choice.filter,
+                ),
+                categoryRepository.observeCategories(),
+            ) { apps, categories -> GetCategoryUsageUseCase.breakdown(apps, categories) },
             fitnessToday(period, snapshot),
             ::Triple,
         ),
@@ -125,7 +134,7 @@ class TodayViewModel @Inject constructor(
         lastAttemptFailed,
         usageRepository.lastRefreshedAt,
         evaluateRules(snapshot), // GOAL-04/05: today's goals and limits
-    ) { (usage, categories, fitness), refreshing, failed, lastSuccess, rules ->
+    ) { (usage, breakdown, fitness), refreshing, failed, lastSuccess, rules ->
         val today = snapshot.today
         TodayUiState.Success(
             period = period,
@@ -140,8 +149,7 @@ class TodayViewModel @Inject constructor(
                 isStale = lastSuccess == null || snapshot.nowMillis - lastSuccess > STALE_AFTER_MILLIS,
             ),
             rules = rules,
-            // TODAY-05: the same non-hidden app totals as the list, so the groups add up to the tracked total.
-            categoryGroups = GetCategoryUsageUseCase.group(usage.apps, categories),
+            breakdown = breakdown,
             devices = choice,
             fitness = fitness,
         )

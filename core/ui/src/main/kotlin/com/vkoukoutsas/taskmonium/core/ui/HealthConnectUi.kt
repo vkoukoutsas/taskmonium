@@ -4,13 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -59,27 +53,3 @@ private fun Context.startSafely(intent: Intent): Boolean = try {
 
 private const val STORE_URI =
     "market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"
-
-/** FIT-10: the two views of the Screen time tab, "Apps | Categories". */
-@Composable
-fun ScreenTimeViewSwitch(
-    showingCategories: Boolean,
-    onApps: () -> Unit,
-    onCategories: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        SegmentedButton(
-            selected = !showingCategories,
-            onClick = { if (showingCategories) onApps() },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            label = { Text(stringResource(R.string.ui_view_apps)) },
-        )
-        SegmentedButton(
-            selected = showingCategories,
-            onClick = { if (!showingCategories) onCategories() },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            label = { Text(stringResource(R.string.ui_view_categories)) },
-        )
-    }
-}

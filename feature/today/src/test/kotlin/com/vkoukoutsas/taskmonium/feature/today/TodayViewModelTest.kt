@@ -65,7 +65,14 @@ class TodayViewModelTest {
         override fun zone(): ZoneId = this@TodayViewModelTest.zone
     }
 
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = TodayViewModel(
+    /** The saved selection a test opens on; the screen itself always opens on Today (TODAY-06). */
+    private var startHandle = SavedStateHandle()
+
+    private fun startOn(kind: PeriodKind) {
+        startHandle = SavedStateHandle(mapOf("period_selection" to PeriodSelection(kind).encode()))
+    }
+
+    private fun viewModel(handle: SavedStateHandle = startHandle) = TodayViewModel(
         handle,
         usage,
         prefs,
@@ -125,13 +132,31 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun `TODAY-05 groups the period's apps by category`() = runTest {
+    fun `TODAY-06 the breakdown groups the period's apps by category`() = runTest {
         usage.setSessions(listOf(session(today, 30)))
         categories.setCategories(emptyList())
         viewModel().uiState.test {
             val state = awaitItem() as TodayUiState.Success
-            assertThat(state.categoryGroups.map { it.category }).containsExactly(null)
-            assertThat(state.categoryGroups.sumOf { it.foregroundMillis }).isEqualTo(state.usage.stats.totalMillis)
+            assertThat(state.breakdown.map { it.category }).containsExactly(null)
+            assertThat(state.breakdownMillis).isEqualTo(state.usage.stats.totalMillis)
+        }
+    }
+
+    @Test
+    fun `TODAY-06 hidden apps are in the donut under Other but not in the tracked total`() = runTest {
+        val start = today.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        usage.setApps(listOf(TrackedApp("com.launcher", "Launcher", isExcluded = true)))
+        usage.setSessions(
+            listOf(session(today, 30), UsageSession("com.launcher", start, start + 10 * 60_000L, today)),
+        )
+        categories.setCategories(emptyList())
+        viewModel().uiState.test {
+            val state = awaitItem() as TodayUiState.Success
+            assertThat(state.usage.stats.totalMillis).isEqualTo(30 * 60_000L)
+            assertThat(state.breakdownMillis).isEqualTo(40 * 60_000L)
+            assertThat(state.breakdown.single().apps.map { it.app.packageName })
+                .containsExactly("com.chat", "com.launcher").inOrder()
+            assertThat(state.otherHasHiddenApps).isTrue()
         }
     }
 
@@ -168,10 +193,10 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun `opens with the default kind from preferences`() = runTest {
+    fun `opens on Today even when another kind was picked before`() = runTest {
         prefs.setDefaultPeriodKind(PeriodKind.MONTH)
         viewModel().uiState.test {
-            assertThat(awaitPeriod()).isEqualTo(UsagePeriod.Month(YearMonth.of(2026, 11)))
+            assertThat(awaitPeriod()).isEqualTo(UsagePeriod.Day(today))
         }
     }
 
@@ -221,7 +246,7 @@ class TodayViewModelTest {
 
     @Test
     fun `week navigation stops at the current week and Now returns to it`() = runTest {
-        prefs.setDefaultPeriodKind(PeriodKind.WEEK)
+        startOn(PeriodKind.WEEK)
         usage.setFirstDay(LocalDate.of(2026, 11, 1))
         val vm = viewModel()
         vm.uiState.test {
@@ -356,7 +381,7 @@ class TodayViewModelTest {
 
     @Test
     fun `a rolling window advances on resume`() = runTest {
-        prefs.setDefaultPeriodKind(PeriodKind.LAST_24H)
+        startOn(PeriodKind.LAST_24H)
         val vm = viewModel()
         vm.uiState.test {
             val before = awaitSuccess()
@@ -370,7 +395,7 @@ class TodayViewModelTest {
 
     @Test
     fun `a worker ingestion moves a rolling window while the screen stays visible`() = runTest {
-        prefs.setDefaultPeriodKind(PeriodKind.LAST_24H)
+        startOn(PeriodKind.LAST_24H)
         val vm = viewModel()
         vm.uiState.test {
             val before = awaitSuccess()
@@ -406,7 +431,7 @@ class TodayViewModelTest {
 
     @Test
     fun `week start preference changes week boundaries`() = runTest {
-        prefs.setDefaultPeriodKind(PeriodKind.WEEK)
+        startOn(PeriodKind.WEEK)
         prefs.setWeekStart(WeekStart.LOCALE)
         viewModel().uiState.test {
             val week = awaitPeriod() as UsagePeriod.Week
@@ -597,7 +622,7 @@ class TodayViewModelTest {
     @Test
     fun `daily bars in week, month, and 7d drill into selectable days only`() = runTest {
         usage.setFirstDay(LocalDate.of(2026, 11, 1))
-        prefs.setDefaultPeriodKind(PeriodKind.WEEK)
+        startOn(PeriodKind.WEEK)
         val vm = viewModel()
         vm.uiState.test {
             awaitSuccess()

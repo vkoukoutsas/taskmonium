@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,19 +14,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,6 +72,50 @@ fun PeriodSelector(selected: PeriodKind, onSelect: (PeriodKind) -> Unit, modifie
         }
     }
 }
+
+/** TODAY-06: the timeframe as a dropdown ("Day ▾"); the same choices as [PeriodSelector], in one compact control. */
+@Composable
+fun PeriodDropdown(selected: PeriodKind, onSelect: (PeriodKind) -> Unit, modifier: Modifier = Modifier) {
+    var expanded by remember { mutableStateOf(false) }
+    val res = LocalResources.current
+    val title = stringResource(R.string.ui_timeframe)
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.semantics { stateDescription = kindMenuLabel(res, selected) },
+        ) {
+            Text("$title: ${kindMenuLabel(res, selected)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PeriodKind.entries.forEach { kind ->
+                DropdownMenuItem(
+                    text = { Text(kindMenuLabel(res, kind)) },
+                    onClick = {
+                        expanded = false
+                        if (kind != selected) onSelect(kind)
+                    },
+                    trailingIcon = if (kind == selected) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** "Last 24 hours", "Last 7 days", "Day", "Week"…: the rolling windows spelled out, the calendar kinds as on chips. */
+fun kindMenuLabel(res: Resources, kind: PeriodKind): String = when (kind) {
+    PeriodKind.LAST_24H -> res.getString(R.string.ui_period_last_hours, HOURS_24)
+    PeriodKind.LAST_48H -> res.getString(R.string.ui_period_last_hours, HOURS_48)
+    PeriodKind.LAST_7_DAYS -> res.getString(R.string.ui_period_last_7_days)
+    else -> res.getString(chipLabelRes(kind))
+}
+
+private const val HOURS_24 = 24
+private const val HOURS_48 = 48
 
 /**
  * Title of the period, with ◀ ▶ and a "Now" chip for calendar periods (RANGE-05). Tapping the title opens the

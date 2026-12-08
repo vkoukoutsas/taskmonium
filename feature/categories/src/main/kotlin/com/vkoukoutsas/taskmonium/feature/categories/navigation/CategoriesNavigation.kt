@@ -28,13 +28,13 @@ fun NavController.navigateToCategoryDetail(categoryId: Long, kind: PeriodKind, a
 
 fun NavGraphBuilder.categoriesScreen(
     onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit,
-    onShowApps: () -> Unit = {},
+    onBack: () -> Unit = {},
     onGrantAccessClick: () -> Unit = {},
 ) {
     composable<CategoriesRoute> {
         CategoriesScreen(
             onCategoryClick = onCategoryClick,
-            onShowApps = onShowApps,
+            onBack = onBack,
             onGrantAccessClick = onGrantAccessClick,
         )
     }

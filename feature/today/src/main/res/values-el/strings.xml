@@ -45,12 +45,6 @@
     <string name="today_other">Άλλες</string>
     <string name="today_show_apps">Εμφάνιση εφαρμογών</string>
     <string name="today_hide_apps">Απόκρυψη εφαρμογών</string>
-    <plurals name="today_not_tracked_apps">
-        <item quantity="one">%d εφαρμογή χωρίς καταγραφή</item>
-        <item quantity="other">%d εφαρμογές χωρίς καταγραφή</item>
-    </plurals>
-    <string name="today_other_rolling">%s · ολόκληρες ημέρες, εκτός του παραπάνω συνόλου</string>
-    <string name="today_other_calendar">%s · μόνο ημερήσια σύνολα</string>
     <string name="today_search_apps">Αναζήτηση εφαρμογών</string>
     <string name="today_clear_search">Εκκαθάριση αναζήτησης</string>
     <string name="today_sort_time">Χρόνος</string>
@@ -60,4 +54,7 @@
     <string name="today_no_matching_apps_body">Καμία εφαρμογή δεν ταιριάζει με «%1$s».</string>
     <string name="today_view_day">Προβολή ημέρας</string>
     <string name="today_clear_selection">Καθαρισμός επιλογής</string>
+    <string name="today_manage_categories">Διαχείριση κατηγοριών</string>
+    <string name="today_other_hidden_note">Οι «Άλλες» περιλαμβάνουν και κρυφές εφαρμογές, όπως την αρχική οθόνη.</string>
+    <string name="today_open_category">Άνοιγμα: %1$s</string>
 </resources>

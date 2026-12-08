@@ -50,7 +50,7 @@ import com.vkoukoutsas.taskmonium.feature.today.navigation.todayScreen
  *   - `NavController.navigateToXxx(...)` to be navigated to
  * Features never reference each other; cross-feature navigation is wired HERE via lambdas.
  *
- *   Onboarding ──► Screen time (Apps | Categories) ──► App detail / Category detail
+ *   Onboarding ──► Screen time ──► App detail / Category detail / Manage categories
  *                  Fitness ──► Activity detail
  *                  Goals (Screen time | Fitness) | Settings   (tabs)
  *                  Goals / Fitness / App detail / Category detail ──► Rule editor
@@ -77,8 +77,9 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
         )
         todayScreen(
             onAppClick = navController::navigateToAppDetail,
+            onCategoryClick = navController::navigateToCategoryDetail,
             onGrantAccessClick = { navController.navigateToOnboarding() },
-            // FIT-10: Categories is the second view of the Screen time tab.
+            // TODAY-06: "Manage categories" in the Screen time tab's app bar.
             onShowCategories = {
                 navController.navigateToCategories(navOptions { launchSingleTop = true })
             },
@@ -107,7 +108,7 @@ fun AppNavHost(navController: NavHostController, startWithOnboarding: Boolean, m
         )
         categoriesScreen(
             onCategoryClick = navController::navigateToCategoryDetail,
-            onShowApps = {
+            onBack = {
                 if (!navController.popBackStack(TodayRoute, inclusive = false)) navController.navigateToToday()
             },
             onGrantAccessClick = { navController.navigateToOnboarding() },

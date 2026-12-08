@@ -4,9 +4,7 @@ import android.content.res.Resources
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.model.BucketTotal
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
-import com.vkoukoutsas.taskmonium.core.model.OtherUsage
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
-import com.vkoukoutsas.taskmonium.core.model.RetainedDailyTotal
 import com.vkoukoutsas.taskmonium.core.model.TimeBucket
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +20,6 @@ import java.time.ZoneOffset
 class TodayTextsTest {
     private val res: Resources get() = RuntimeEnvironment.getApplication().resources
     private val day = LocalDate.of(2026, 12, 7)
-    private val totals = listOf(RetainedDailyTotal("game", day, 80 * 60_000L), RetainedDailyTotal("chat", day, 60_000L))
 
     @Test
     fun `unlocks join the detail once any are recorded`() {
@@ -30,18 +27,6 @@ class TodayTextsTest {
         assertThat(totalDetail(res, 4, 12, 0)).isEqualTo("4 apps · 12 opens")
         assertThat(totalDetail(res, 4, 12, 1)).isEqualTo("4 apps · 12 opens · 1 unlock")
         assertThat(totalDetail(res, 4, 12, 40)).isEqualTo("4 apps · 12 opens · 40 unlocks")
-    }
-
-    @Test
-    fun `calendar periods show daily totals, rolling windows an approximate amount kept out of the total`() {
-        val calendar = OtherUsage.of(totals)
-        assertThat(otherAmountText(calendar)).doesNotContain("≈")
-        assertThat(otherSupportingText(res, calendar)).isEqualTo("2 not-tracked apps · daily totals only")
-
-        val rolling = OtherUsage.of(totals.take(1), isApproximate = true)
-        assertThat(otherAmountText(rolling)).startsWith("≈ ")
-        assertThat(otherSupportingText(res, rolling))
-            .isEqualTo("1 not-tracked app · whole days, not in the total above")
     }
 
     @Test

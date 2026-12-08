@@ -66,14 +66,12 @@
     </plurals>
     <string name="ui_near_limit">Near limit</string>
     <string name="ui_over_limit">Over limit</string>
-    <string name="ui_view_apps">Apps</string>
-    <string name="ui_view_categories">Categories</string>
 
     <!-- Categories -->
     <string name="ui_category">Category</string>
     <string name="ui_uncategorized">Uncategorized</string>
     <string name="ui_other">Other</string>
-    <string name="ui_more_categories">%1$d more</string>
+    <string name="ui_timeframe">Timeframe</string>
     <string name="ui_no_usage">No usage</string>
     <string name="ui_share_percent">%1$s %2$d %%</string>
     <string name="ui_new_category">New category</string>

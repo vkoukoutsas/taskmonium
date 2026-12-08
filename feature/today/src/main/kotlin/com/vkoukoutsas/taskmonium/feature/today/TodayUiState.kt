@@ -36,8 +36,11 @@ sealed interface TodayUiState {
         val refreshStatus: RefreshStatus = RefreshStatus(),
         /** Today's goals and limits (GOAL-04/05); shown only on the current Day, the period rules are about. */
         val rules: List<RuleProgress> = emptyList(),
-        /** TODAY-05: the period's tracked usage by category (Uncategorized last). */
-        val categoryGroups: List<CategoryUsage> = emptyList(),
+        /**
+         * TODAY-06: the donut and the list below it, from one query: used categories (most used first) and Other
+         * last (uncategorized and hidden apps). Not-tracked apps are never in it, not even their kept daily totals.
+         */
+        val breakdown: List<CategoryUsage> = emptyList(),
         /** DATA-10: whose usage is shown; the chips appear only once another phone was imported. */
         val devices: DeviceChoice = DeviceChoice(),
         /** FIT-18: today's steps and activity, null when fitness is off or nothing is recorded today. */
@@ -50,36 +53,49 @@ sealed interface TodayUiState {
     ) : TodayUiState {
         val isCurrent: Boolean get() = period.isCurrent(today)
 
-        /** REV-26: [usage].apps filtered by [searchQuery] and ordered by [sortOrder]. */
-        val displayedApps: List<AppUsage>
+        /** The donut's total: every app in [breakdown], hidden ones included. */
+        val breakdownMillis: Long get() = breakdown.sumOf { it.foregroundMillis }
+
+        /** Other holds hidden apps this period, so the donut's total can be above the tracked total. */
+        val otherHasHiddenApps: Boolean
+            get() = breakdown.any { group -> group.category == null && group.apps.any { it.app.isExcluded } }
+
+        /**
+         * TODAY-06 / REV-26: [breakdown] with each group's apps filtered by [searchQuery] and ordered by
+         * [sortOrder]; while searching, groups without a match are left out.
+         */
+        val displayedGroups: List<CategoryUsage>
             get() {
                 val query = searchQuery.trim()
-                val filtered = if (query.isEmpty()) {
-                    usage.apps
-                } else {
-                    usage.apps.filter { it.app.label.contains(query, ignoreCase = true) }
-                }
-                return when (sortOrder) {
-                    AppSortOrder.TIME -> filtered.sortedWith(
-                        compareByDescending<AppUsage> { it.foregroundMillis }
-                            .thenByDescending { it.sessionCount }
-                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
-                            .thenBy { it.app.packageName },
-                    )
-
-                    AppSortOrder.OPENS -> filtered.sortedWith(
-                        compareByDescending<AppUsage> { it.sessionCount }
-                            .thenByDescending { it.foregroundMillis }
-                            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
-                            .thenBy { it.app.packageName },
-                    )
-
-                    AppSortOrder.NAME -> filtered.sortedWith(
-                        compareBy<AppUsage, String>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
-                            .thenBy { it.app.packageName },
-                    )
+                return breakdown.mapNotNull { group ->
+                    val apps = sorted(group.apps.filter { query.isEmpty() || it.app.label.contains(query, true) })
+                    group.copy(apps = apps).takeIf { query.isEmpty() || apps.isNotEmpty() }
                 }
             }
+
+        /** Every app of [displayedGroups] in list order. */
+        val displayedApps: List<AppUsage> get() = displayedGroups.flatMap { it.apps }
+
+        private fun sorted(apps: List<AppUsage>): List<AppUsage> = when (sortOrder) {
+            AppSortOrder.TIME -> apps.sortedWith(
+                compareByDescending<AppUsage> { it.foregroundMillis }
+                    .thenByDescending { it.sessionCount }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                    .thenBy { it.app.packageName },
+            )
+
+            AppSortOrder.OPENS -> apps.sortedWith(
+                compareByDescending<AppUsage> { it.sessionCount }
+                    .thenByDescending { it.foregroundMillis }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                    .thenBy { it.app.packageName },
+            )
+
+            AppSortOrder.NAME -> apps.sortedWith(
+                compareBy<AppUsage, String>(String.CASE_INSENSITIVE_ORDER) { it.app.label }
+                    .thenBy { it.app.packageName },
+            )
+        }
 
         /** REV-26: the currently selected chart bucket, or null when nothing is selected. */
         val selectedBucket: BucketTotal?

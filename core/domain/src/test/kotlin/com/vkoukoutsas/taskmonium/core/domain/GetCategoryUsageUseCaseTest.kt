@@ -43,4 +43,37 @@ class GetCategoryUsageUseCaseTest {
         val apps = listOf(AppUsage(TrackedApp("insta", "Instagram", categoryId = 1), 10_000, 1, 0))
         assertThat(GetCategoryUsageUseCase.group(apps, listOf(social)).map { it.category }).containsExactly(social)
     }
+
+    // ---- TODAY-06 ----
+
+    @Test
+    fun `breakdown keeps used categories, biggest first, and puts uncategorized and hidden apps under Other`() {
+        val apps = listOf(
+            AppUsage(TrackedApp("insta", "Instagram", categoryId = 1), 10_000, 1, 0),
+            AppUsage(TrackedApp("tiktok", "TikTok", categoryId = 1), 30_000, 1, 0),
+            AppUsage(TrackedApp("chess", "Chess", categoryId = 2), 50_000, 1, 0),
+            AppUsage(TrackedApp("browser", "Browser"), 5_000, 1, 0),
+            AppUsage(TrackedApp("launcher", "Launcher", isExcluded = true), 8_000, 1, 0),
+            AppUsage(TrackedApp("hiddenSocial", "Hidden", categoryId = 1, isExcluded = true), 2_000, 1, 0),
+            AppUsage(TrackedApp("gone", "Gone", categoryId = 99), 1_000, 1, 0),
+            AppUsage(TrackedApp("idle", "Idle", categoryId = 3), 0, 0, 0),
+        )
+        val result = GetCategoryUsageUseCase.breakdown(apps, listOf(social, games, learning, news))
+
+        assertThat(result.map { it.category?.name }).containsExactly("Games", "Social", null).inOrder()
+        assertThat(result[1].apps.map { it.app.packageName }).containsExactly("tiktok", "insta").inOrder()
+        assertThat(result.last().apps.map { it.app.packageName })
+            .containsExactly("launcher", "browser", "hiddenSocial", "gone").inOrder()
+        assertThat(result.sumOf { it.foregroundMillis }).isEqualTo(apps.sumOf { it.foregroundMillis })
+        result.forEach { group ->
+            assertThat(group.foregroundMillis).isEqualTo(group.apps.sumOf { it.foregroundMillis })
+        }
+    }
+
+    @Test
+    fun `breakdown is empty without usage and has no Other when every app is categorized`() {
+        assertThat(GetCategoryUsageUseCase.breakdown(emptyList(), listOf(social))).isEmpty()
+        val apps = listOf(AppUsage(TrackedApp("insta", "Instagram", categoryId = 1), 10_000, 1, 0))
+        assertThat(GetCategoryUsageUseCase.breakdown(apps, listOf(social)).map { it.category }).containsExactly(social)
+    }
 }

@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** INFRA-13: shared domain UI (range selector, totals, category bar) in the brand theme, light and dark. */
+/** INFRA-13: shared domain UI (range selector, totals, usage donut) in the brand theme, light and dark. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi")
@@ -45,14 +45,14 @@ class CoreUiScreenshotTest {
         }
     }
 
+    /** TODAY-06: the two-ring donut (no installed icons here, so app arcs use the neutral fallback). */
     @Test
-    fun categoryBar() = both("category_bar") {
-        CategoryBreakdownBar(
-            segments = listOf(
-                BreakdownSegment("Social", 80 * MINUTE, 0xFF6750A4),
-                BreakdownSegment("Video", 45 * MINUTE, 0xFF00696B),
-                BreakdownSegment("Uncategorized", 20 * MINUTE, null, BreakdownSegment.Kind.UNCATEGORIZED),
-            ),
+    fun usageDonut() = both("usage_donut") {
+        UsageDonut(
+            groups = UsageDonutTest.sampleGroups(),
+            centerText = "2:25",
+            onCategoryClick = {},
+            onAppClick = {},
             modifier = Modifier.padding(16.dp),
         )
     }

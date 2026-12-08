@@ -38,5 +38,26 @@ class GetCategoryUsageUseCase @Inject constructor(
             val uncategorized = grouped[null]?.let { CategoryUsage(null, it.sumOf { a -> a.foregroundMillis }, it) }
             return categorized + listOfNotNull(uncategorized)
         }
+
+        /**
+         * TODAY-06: the Screen time donut and its list. [apps] includes hidden apps (`includeExcluded`). Used
+         * categories only, most used first, each with its apps most used first; **Other** (category = null) last,
+         * holding the uncategorized apps and every hidden app (launchers, system surfaces), whatever its category.
+         * Apps without time are left out. Not-tracked apps never appear: their sessions aren't stored, and their
+         * kept daily totals (`PeriodUsage.other`) are not passed in.
+         */
+        fun breakdown(apps: List<AppUsage>, categories: List<Category>): List<CategoryUsage> {
+            val byId = categories.associateBy { it.id }
+            val used = apps.filter { it.foregroundMillis > 0 }
+                .sortedWith(compareByDescending<AppUsage> { it.foregroundMillis }.thenBy { it.app.packageName })
+            val grouped = used.groupBy { app -> app.app.categoryId?.takeIf { it in byId && !app.app.isExcluded } }
+            val categorized = grouped.entries
+                .mapNotNull { (id, members) -> id?.let { CategoryUsage(byId.getValue(it), members.total(), members) } }
+                .sortedWith(compareByDescending<CategoryUsage> { it.foregroundMillis }.thenBy { it.category?.id })
+            val other = grouped[null]?.let { CategoryUsage(null, it.total(), it) }
+            return categorized + listOfNotNull(other)
+        }
+
+        private fun List<AppUsage>.total(): Long = sumOf { it.foregroundMillis }
     }
 }

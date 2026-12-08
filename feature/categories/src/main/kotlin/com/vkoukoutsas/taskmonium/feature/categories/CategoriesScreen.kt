@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -58,14 +60,11 @@ import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.TrackedApp
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
-import com.vkoukoutsas.taskmonium.core.ui.CategoryBreakdownBar
 import com.vkoukoutsas.taskmonium.core.ui.CategoryDot
 import com.vkoukoutsas.taskmonium.core.ui.CategoryEditDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodNavigator
 import com.vkoukoutsas.taskmonium.core.ui.PeriodPickerDialog
 import com.vkoukoutsas.taskmonium.core.ui.PeriodSelector
-import com.vkoukoutsas.taskmonium.core.ui.ScreenTimeViewSwitch
-import com.vkoukoutsas.taskmonium.core.ui.breakdownSegments
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationText
 import java.time.LocalDate
@@ -75,7 +74,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun CategoriesScreen(
     onCategoryClick: (categoryId: Long, kind: PeriodKind, anchor: LocalDate) -> Unit,
-    onShowApps: () -> Unit = {},
+    onBack: () -> Unit = {},
     onGrantAccessClick: () -> Unit = {},
     viewModel: CategoriesViewModel = hiltViewModel(),
 ) {
@@ -88,7 +87,7 @@ internal fun CategoriesScreen(
         uiState,
         viewModel::onEvent,
         onCategoryClick,
-        onShowApps = onShowApps,
+        onBack = onBack,
         onGrantAccessClick = onGrantAccessClick,
     )
 }
@@ -100,7 +99,7 @@ internal fun CategoriesContent(
     onEvent: (CategoriesEvent) -> Unit,
     onCategoryClick: (Long, PeriodKind, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    onShowApps: () -> Unit = {},
+    onBack: () -> Unit = {},
     onGrantAccessClick: () -> Unit = {},
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
@@ -110,16 +109,19 @@ internal fun CategoriesContent(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            Column {
-                TopAppBar(title = { Text(stringResource(R.string.categories_title)) }, scrollBehavior = scrollBehavior)
-                // FIT-10: Categories live inside the Screen time tab.
-                ScreenTimeViewSwitch(
-                    showingCategories = true,
-                    onApps = onShowApps,
-                    onCategories = {},
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
+            // TODAY-06: reached from the Screen time tab's "Manage categories"; the chart lives on that tab now.
+            TopAppBar(
+                title = { Text(stringResource(R.string.categories_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.categories_back),
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
         },
         floatingActionButton = {
             if (uiState is CategoriesUiState.Success) {
@@ -237,13 +239,6 @@ private fun CategoryList(
                 ),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
-        item {
-            // DES-05 / CAT-04: shares at a glance; the rows below give the exact times.
-            CategoryBreakdownBar(
-                breakdownSegments(LocalResources.current, state.groups),
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
         items(state.groups, key = { it.category?.id ?: UNCATEGORIZED_ID }) { group ->
