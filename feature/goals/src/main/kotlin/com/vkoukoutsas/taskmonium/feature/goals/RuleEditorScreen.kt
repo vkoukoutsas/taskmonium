@@ -10,13 +10,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -61,13 +67,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -105,6 +116,9 @@ import com.vkoukoutsas.taskmonium.core.ui.amountSuffix
 import com.vkoukoutsas.taskmonium.core.ui.currentLocale
 import com.vkoukoutsas.taskmonium.core.ui.formatAmount
 import com.vkoukoutsas.taskmonium.core.ui.formatDurationForAccessibility
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
@@ -186,9 +200,9 @@ internal fun RuleEditorContent(
             is RuleEditorUiState.Editing -> EditorForm(
                 uiState,
                 onEvent,
-                Modifier.padding(padding),
-                history,
-                badges,
+                contentPadding = padding,
+                history = history,
+                badges = badges,
                 saveAttempts = saveAttempts,
             )
         }
@@ -293,7 +307,7 @@ internal fun deleteCustomText(res: Resources, entries: Int): String = when (entr
 private fun EditorForm(
     state: RuleEditorUiState.Editing,
     onEvent: (RuleEditorEvent) -> Unit,
-    modifier: Modifier,
+    contentPadding: PaddingValues,
     history: GoalHistory?,
     badges: GoalBadges?,
     saveAttempts: Int = 0,
@@ -315,12 +329,18 @@ private fun EditorForm(
             scrollState.animateScrollTo(y)
         }
     }
-    Box(modifier.fillMaxSize().onGloballyPositioned { viewportCoords = it }) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .consumeWindowInsets(contentPadding)
+            .imePadding()
+            .onGloballyPositioned { viewportCoords = it },
+    ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -622,7 +642,7 @@ private fun AmountSection(
                 null
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AmountPresets.presets(metric, period).filter { it <= max }.forEach { preset ->
@@ -768,6 +788,32 @@ private fun AppPickerSheet(apps: List<TrackedApp>, onPick: (String) -> Unit, onD
                 }
             }
         }
+    }
+}
+
+/**
+ * CMB-08: keeps a focused field (including its label and supporting text) scrolled above the soft keyboard both
+ * when focus arrives and as the IME inset changes.
+ */
+@Composable
+internal fun Modifier.bringIntoViewOnFocus(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var focused by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(focused, ime, density) {
+        if (!focused) return@LaunchedEffect
+        snapshotFlow { ime.getBottom(density) }
+            .distinctUntilChanged()
+            .collectLatest {
+                withFrameNanos {}
+                requester.bringIntoView()
+            }
+    }
+    return bringIntoViewRequester(requester).onFocusChanged { state ->
+        focused = state.isFocused
+        if (state.isFocused) scope.launch { requester.bringIntoView() }
     }
 }
 

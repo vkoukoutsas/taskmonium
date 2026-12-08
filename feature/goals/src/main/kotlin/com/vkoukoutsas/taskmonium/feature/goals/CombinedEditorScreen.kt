@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -148,7 +150,7 @@ internal fun CombinedEditorContent(
             )
 
             is CombinedEditorUiState.Editing ->
-                CombinedForm(uiState, onEvent, onAddGoal, history, badges, Modifier.padding(padding))
+                CombinedForm(uiState, onEvent, onAddGoal, history, badges, contentPadding = padding)
         }
     }
     if (confirmDelete) {
@@ -228,13 +230,19 @@ private fun CombinedForm(
     onAddGoal: () -> Unit,
     history: GoalHistory?,
     badges: GoalBadges?,
-    modifier: Modifier,
+    contentPadding: PaddingValues,
 ) {
     val form = state.form
     val show = state.showProblems
     val res = LocalResources.current
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
+        Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .consumeWindowInsets(contentPadding)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (state.lostPart) Note(stringResource(R.string.goals_combined_lost_part))
@@ -253,7 +261,7 @@ private fun CombinedForm(
             label = { Text(stringResource(R.string.goals_combined_name_label)) },
             supportingText = { Text(stringResource(R.string.goals_combined_name_hint)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
         )
         // REV-25: the same "More options" as the other editors: days and Paused live there.
         CombinedMoreOptions(state, onEvent)

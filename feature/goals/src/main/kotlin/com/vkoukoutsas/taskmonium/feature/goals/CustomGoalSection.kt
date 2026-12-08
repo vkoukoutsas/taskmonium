@@ -75,7 +75,7 @@ internal fun CustomGoalSection(
             isError = missingName,
             supportingText = if (missingName) ({ Text(stringResource(R.string.goals_custom_name_error)) }) else null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -131,7 +131,7 @@ private fun UnitFields(unit: String?, onEvent: (RuleEditorEvent) -> Unit, modifi
         label = { Text(stringResource(R.string.goals_custom_unit_label)) },
         placeholder = { Text(stringResource(R.string.goals_custom_unit_placeholder)) },
         singleLine = true,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().bringIntoViewOnFocus(),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         UNIT_RES.forEach { suggestionRes ->
