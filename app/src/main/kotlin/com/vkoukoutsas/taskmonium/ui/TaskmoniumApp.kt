@@ -1,10 +1,22 @@
 package com.vkoukoutsas.taskmonium.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -14,6 +26,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,8 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -42,8 +62,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
- * Root composable: app scaffold (bottom navigation bar on phones, navigation rail on tablets/foldables)
- * + the NavHost. The bar is hidden on non-tab destinations (onboarding, details, the rule editor).
+ * Root composable: app scaffold (floating icon-only bottom navigation on phones, navigation rail on tablets/foldables)
+ * + the NavHost. Navigation chrome is hidden on non-tab destinations (onboarding, details, the rule editor).
  * [openGoals] (from a notification tap) opens the Goals tab on that area; [onGoalsOpened] consumes it.
  */
 @Composable
@@ -101,20 +121,42 @@ fun TaskmoniumApp(
         }
     }
 
-    val layoutType = if (currentTab != null) {
-        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
+    TaskmoniumAppScaffold(
+        destinations = TopLevelDestination.visible(fitnessEnabled),
+        currentTab = currentTab,
+        onSelectTab = navController::navigateTo,
+        snackbarHostState = snackbarHostState,
+    ) {
+        AppNavHost(navController = navController, startWithOnboarding = initialOnboarding)
+    }
+}
+
+@Composable
+internal fun TaskmoniumAppScaffold(
+    destinations: List<TopLevelDestination>,
+    currentTab: TopLevelDestination?,
+    onSelectTab: (TopLevelDestination) -> Unit,
+    snackbarHostState: SnackbarHostState,
+    adaptiveLayoutType: NavigationSuiteType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(
+        currentWindowAdaptiveInfoV2(),
+    ),
+    content: @Composable () -> Unit,
+) {
+    val isCompactTabBar = currentTab != null && adaptiveLayoutType == NavigationSuiteType.NavigationBar
+    val scaffoldLayoutType = if (currentTab != null && !isCompactTabBar) {
+        adaptiveLayoutType
     } else {
         NavigationSuiteType.None
     }
 
     NavigationSuiteScaffold(
-        layoutType = layoutType,
+        layoutType = scaffoldLayoutType,
         navigationSuiteItems = {
-            TopLevelDestination.visible(fitnessEnabled).forEach { destination ->
+            destinations.forEach { destination ->
                 val selected = destination == currentTab
                 item(
                     selected = selected,
-                    onClick = { if (!selected) navController.navigateTo(destination) },
+                    onClick = { if (!selected) onSelectTab(destination) },
                     icon = {
                         Icon(
                             imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
@@ -127,14 +169,128 @@ fun TaskmoniumApp(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            AppNavHost(navController = navController, startWithOnboarding = initialOnboarding)
+            content()
+            if (isCompactTabBar) {
+                FloatingIconNavigationBar(
+                    destinations = destinations,
+                    currentTab = currentTab,
+                    onSelectTab = onSelectTab,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding(),
+                )
+            }
             SnackbarHost(
                 snackbarHostState,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(bottom = if (isCompactTabBar) COMPACT_BAR_SNACKBAR_CLEARANCE else 0.dp),
             )
         }
     }
 }
+
+@Composable
+internal fun FloatingIconNavigationBar(
+    destinations: List<TopLevelDestination>,
+    currentTab: TopLevelDestination?,
+    onSelectTab: (TopLevelDestination) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = COMPACT_BAR_HORIZONTAL_PADDING,
+                vertical = COMPACT_BAR_VERTICAL_PADDING,
+            )
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        destinations.forEach { destination ->
+            val selected = destination == currentTab
+            FloatingIconTab(
+                destination = destination,
+                selected = selected,
+                onClick = { if (!selected) onSelectTab(destination) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingIconTab(destination: TopLevelDestination, selected: Boolean, onClick: () -> Unit) {
+    val label = stringResource(destination.labelRes)
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = TAB_TOUCH_TARGET_MIN_WIDTH, minHeight = TAB_TOUCH_TARGET_MIN_HEIGHT)
+            .semantics { contentDescription = label }
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = false, radius = TAB_RIPPLE_RADIUS),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(width = TAB_PILL_WIDTH, height = TAB_PILL_HEIGHT)
+                    .background(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = destination.selectedIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(TAB_SCRIM_DIAMETER)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                0.0f to surfaceColor.copy(alpha = UNSELECTED_SCRIM_CENTER_ALPHA),
+                                UNSELECTED_SCRIM_MID_STOP to surfaceColor.copy(alpha = UNSELECTED_SCRIM_MID_ALPHA),
+                                1.0f to Color.Transparent,
+                            ),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = destination.unselectedIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private val COMPACT_BAR_VERTICAL_PADDING = 12.dp
+private val COMPACT_BAR_HORIZONTAL_PADDING = 16.dp
+private val COMPACT_BAR_SNACKBAR_CLEARANCE = 76.dp
+private val TAB_TOUCH_TARGET_MIN_WIDTH = 64.dp
+private val TAB_TOUCH_TARGET_MIN_HEIGHT = 48.dp
+private val TAB_PILL_WIDTH = 64.dp
+private val TAB_PILL_HEIGHT = 32.dp
+private val TAB_SCRIM_DIAMETER = 48.dp
+private val TAB_RIPPLE_RADIUS = 28.dp
+private const val UNSELECTED_SCRIM_CENTER_ALPHA = 0.86f
+private const val UNSELECTED_SCRIM_MID_ALPHA = 0.68f
+private const val UNSELECTED_SCRIM_MID_STOP = 0.55f
 
 private fun NavDestination.topLevelDestination(): TopLevelDestination? =
     TopLevelDestination.entries.firstOrNull { tab -> tab.routeClasses.any { hasRoute(it) } }

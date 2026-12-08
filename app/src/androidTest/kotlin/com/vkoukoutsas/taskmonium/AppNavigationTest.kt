@@ -176,22 +176,22 @@ class AppNavigationTest {
         val settingsTab = targetContext.getString(R.string.tab_settings)
         val screenTimeTab = targetContext.getString(R.string.tab_screen_time)
 
-        composeRule.onNode(hasText(fitnessTab) and isSelectable()).performClick()
+        composeRule.onNode(hasContentDescription(fitnessTab) and isSelectable()).performClick()
         waitUntilFitnessRendered()
 
-        composeRule.onNode(hasText(goalsTab) and isSelectable()).performClick()
+        composeRule.onNode(hasContentDescription(goalsTab) and isSelectable()).performClick()
         val goalsAdd = targetContext.getString(GoalsR.string.goals_add)
         val goalsCombined = targetContext.getString(GoalsR.string.goals_tab_combined)
         waitUntilNodeExists(hasText(goalsAdd))
         composeRule.onNodeWithText(goalsAdd).assertIsDisplayed()
         composeRule.onNodeWithText(goalsCombined).assertIsDisplayed()
 
-        composeRule.onNode(hasText(settingsTab) and isSelectable()).performClick()
+        composeRule.onNode(hasContentDescription(settingsTab) and isSelectable()).performClick()
         val usageAccessRow = targetContext.getString(SettingsR.string.settings_usage_access)
         waitUntilNodeExists(hasText(usageAccessRow))
         composeRule.onNodeWithText(usageAccessRow).assertIsDisplayed()
 
-        composeRule.onNode(hasText(screenTimeTab) and isSelectable()).performClick()
+        composeRule.onNode(hasContentDescription(screenTimeTab) and isSelectable()).performClick()
         waitUntilNodeExists(hasText(targetContext.getString(UiR.string.ui_chip_day)))
         waitUntilAppVisibleOnToday(SEED_LABEL)
     }

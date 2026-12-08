@@ -205,6 +205,7 @@ dependencies {
     testImplementation(projects.core.testing)
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric) // I18N-01: text helpers read string resources in tests
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     androidTestImplementation(projects.core.testing)
     androidTestImplementation(projects.core.database)
