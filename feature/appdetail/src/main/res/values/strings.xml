@@ -25,6 +25,7 @@
     </plurals>
     <string name="appdetail_longest">longest %s</string>
     <string name="appdetail_uncategorized">Uncategorized</string>
+    <string name="appdetail_suggested_category">Add to %1$s</string>
     <string name="appdetail_hidden">Hidden from screen time</string>
     <string name="appdetail_not_installed">No longer installed</string>
     <string name="appdetail_stop_title">Stop tracking %s?</string>

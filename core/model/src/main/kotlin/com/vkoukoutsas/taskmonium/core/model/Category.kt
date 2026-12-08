@@ -55,4 +55,14 @@ object DefaultCategories {
         DefaultCategory("Navigation", 0xFF7CB342, setOf(SystemAppCategory.MAPS)),
         DefaultCategory("Photos", 0xFFFFB300, setOf(SystemAppCategory.IMAGE)),
     )
+
+    /**
+     * CAT-02: for an uncategorized app seen after the seeding, the existing category its declared system category
+     * would have been seeded into ("Social" for a social app), matched by name (ignoring case); null when the app has
+     * a category, declares none, or the user renamed or deleted that category.
+     */
+    fun suggestionFor(app: TrackedApp, categories: List<Category>): Category? = all
+        .takeIf { app.categoryId == null }
+        ?.firstOrNull { app.systemCategory in it.systemCategories }
+        ?.let { default -> categories.firstOrNull { it.name.equals(default.name, ignoreCase = true) } }
 }

@@ -25,6 +25,7 @@
     </plurals>
     <string name="appdetail_longest">μεγαλύτερη %s</string>
     <string name="appdetail_uncategorized">Χωρίς κατηγορία</string>
+    <string name="appdetail_suggested_category">Προσθήκη στην κατηγορία %1$s</string>
     <string name="appdetail_hidden">Κρυφή από τον χρόνο οθόνης</string>
     <string name="appdetail_not_installed">Δεν είναι πια εγκατεστημένη</string>
     <string name="appdetail_stop_title">Διακοπή καταγραφής του %s;</string>

@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -366,7 +367,7 @@ private fun DetailList(
                 onTitleClick = onPickPeriod,
             )
         }
-        item { Header(state, onCategoryClick) }
+        item { Header(state, onCategoryClick, onSuggestion = { onEvent(AppDetailEvent.SetCategory(it)) }) }
         ruleRows(state, onAddRule, onEditRule)
         if (state.showsSessions) {
             sessionRows(state, sessionsNewestFirst, sessionDateFormatter)
@@ -509,7 +510,7 @@ private fun BucketRow(bucket: BucketTotal, size: BucketSize) {
 }
 
 @Composable
-private fun Header(state: AppDetailUiState.Success, onCategoryClick: (Long) -> Unit) {
+private fun Header(state: AppDetailUiState.Success, onCategoryClick: (Long) -> Unit, onSuggestion: (Long) -> Unit) {
     val stats = state.usage.stats
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,6 +544,14 @@ private fun Header(state: AppDetailUiState.Success, onCategoryClick: (Long) -> U
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // CAT-02: an app seen after the first seeding gets the category it would have been seeded into, on a tap.
+            state.suggestedCategory?.let { suggestion ->
+                SuggestionChip(
+                    onClick = { onSuggestion(suggestion.id) },
+                    label = { Text(stringResource(R.string.appdetail_suggested_category, suggestion.name)) },
+                    icon = { CategoryDot(suggestion.colorArgb, size = 12.dp) },
                 )
             }
             PeriodChart(usage = state.usage, today = state.today)

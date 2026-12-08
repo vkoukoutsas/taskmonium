@@ -3,6 +3,7 @@ package com.vkoukoutsas.taskmonium.feature.appdetail
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.Category
+import com.vkoukoutsas.taskmonium.core.model.DefaultCategories
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.PeriodUsage
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
@@ -40,6 +41,9 @@ sealed interface AppDetailUiState {
 
         /** The app's category; null = Uncategorized (also when its category was just deleted). */
         val category: Category? get() = app.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
+
+        /** CAT-02: a one-tap category for an uncategorized app, from its declared system category; null = none. */
+        val suggestedCategory: Category? get() = DefaultCategories.suggestionFor(app, categories)
 
         /** 24 h / 48 h / Day list single sessions; longer periods list one row per day (or month for Year). */
         val showsSessions: Boolean get() = period.bucketSize == BucketSize.HOUR
