@@ -417,9 +417,9 @@
     <string name="msg_custom_overdue">Απομένει: %1$s.</string>
     <string name="msg_combined_so_far">Μέχρι τώρα %1$s από %2$s.</string>
     <string name="msg_combined_either">Αρκεί ένα από τα δύο.</string>
-    <string name="msg_fit_reached_title">Ο στόχος επιτεύχθηκε: %1$s</string>
+    <string name="msg_goal_reached_title">Ο στόχος επιτεύχθηκε: %1$s</string>
     <string name="msg_fit_reached_steps">%1$s %2$s. Ωραίο περπάτημα!</string>
-    <string name="msg_fit_reached_other">%1$s %2$s. Μπράβο!</string>
+    <string name="msg_goal_reached_text">%1$s %2$s. Μπράβο!</string>
     <string name="msg_fit_time_for_walk">Ώρα για περπάτημα</string>
     <string name="msg_fit_time_for_ride">Ώρα για ποδήλατο</string>
     <string name="msg_fit_time_to_move">Ώρα για κίνηση</string>

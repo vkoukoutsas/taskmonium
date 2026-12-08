@@ -100,8 +100,12 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         val reminder = notification.kind == RuleNotificationKind.GOAL_REMINDER
         val channel = when {
             notification.domain == TrackingDomain.FITNESS -> CHANNEL_FITNESS
+
             notification.domain == TrackingDomain.CUSTOM -> CHANNEL_PERSONAL
-            reminder -> CHANNEL_GOALS
+
+            // GOAL-08: a screen-time or combined "Goal reached" is a goal notice, not a limit alert.
+            reminder || notification.kind == RuleNotificationKind.GOAL_REACHED -> CHANNEL_GOALS
+
             else -> CHANNEL_LIMITS
         }
         val builder = NotificationCompat.Builder(context, channel)

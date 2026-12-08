@@ -37,7 +37,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
                 weekStart = p[Keys.WEEK_START].toEnumOr(defaults.weekStart),
                 defaultPeriodKind = p[Keys.DEFAULT_PERIOD].toEnumOr(defaults.defaultPeriodKind),
                 fitnessEnabled = p[Keys.FITNESS_ENABLED] ?: defaults.fitnessEnabled,
-                celebrateFitnessGoals = p[Keys.CELEBRATE_FITNESS] ?: defaults.celebrateFitnessGoals,
+                celebrateGoals = p[Keys.CELEBRATE_GOALS] ?: defaults.celebrateGoals,
                 usageRetention = p[Keys.USAGE_RETENTION].toEnumOr(defaults.usageRetention),
                 deviceFilter = DeviceFilter.decode(p[Keys.DEVICE_FILTER]),
             )
@@ -79,7 +79,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
     suspend fun setWeekStart(weekStart: WeekStart) = set { it[Keys.WEEK_START] = weekStart.name }
     suspend fun setDefaultPeriodKind(kind: PeriodKind) = set { it[Keys.DEFAULT_PERIOD] = kind.name }
     suspend fun setFitnessEnabled(enabled: Boolean) = set { it[Keys.FITNESS_ENABLED] = enabled }
-    suspend fun setCelebrateFitnessGoals(enabled: Boolean) = set { it[Keys.CELEBRATE_FITNESS] = enabled }
+    suspend fun setCelebrateGoals(enabled: Boolean) = set { it[Keys.CELEBRATE_GOALS] = enabled }
     suspend fun setUsageRetention(retention: UsageRetention) = set { it[Keys.USAGE_RETENTION] = retention.name }
     suspend fun setDeviceFilter(filter: DeviceFilter) = set { it[Keys.DEVICE_FILTER] = filter.encode() }
 
@@ -95,7 +95,7 @@ class UserPreferencesDataSource @Inject constructor(@UserPrefs private val dataS
         val DEFAULT_PERIOD = stringPreferencesKey("default_period_kind")
         val CATEGORIES_SEEDED = booleanPreferencesKey("categories_seeded")
         val FITNESS_ENABLED = booleanPreferencesKey("fitness_enabled")
-        val CELEBRATE_FITNESS = booleanPreferencesKey("celebrate_fitness_goals")
+        val CELEBRATE_GOALS = booleanPreferencesKey("celebrate_fitness_goals")
         val RULE_ORDER = stringPreferencesKey("rule_order")
         val NOTIFICATIONS_ASKED = booleanPreferencesKey("notification_permission_asked")
         val USAGE_RETENTION = stringPreferencesKey("usage_retention")

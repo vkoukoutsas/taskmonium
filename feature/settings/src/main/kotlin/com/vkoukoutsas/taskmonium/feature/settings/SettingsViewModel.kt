@@ -49,7 +49,7 @@ sealed interface SettingsEvent {
     data class SetFitnessEnabled(val enabled: Boolean) : SettingsEvent
 
     /** FIT-14 "Goal reached" notifications. */
-    data class SetCelebrateFitness(val enabled: Boolean) : SettingsEvent
+    data class SetCelebrateGoals(val enabled: Boolean) : SettingsEvent
 
     /** The Health Connect dialog closed. */
     data object HealthPermissionsChanged : SettingsEvent
@@ -117,8 +117,8 @@ class SettingsViewModel @Inject constructor(
                 userDataRepository.setFitnessEnabled(event.enabled)
             }
 
-            is SettingsEvent.SetCelebrateFitness -> viewModelScope.launch {
-                userDataRepository.setCelebrateFitnessGoals(event.enabled)
+            is SettingsEvent.SetCelebrateGoals -> viewModelScope.launch {
+                userDataRepository.setCelebrateGoals(event.enabled)
             }
 
             SettingsEvent.HealthPermissionsChanged, SettingsEvent.SyncFitness -> viewModelScope.launch {

@@ -137,6 +137,19 @@ class RuleNotifierTest {
     }
 
     @Test
+    fun `GOAL-08 a screen-time or combined goal reached goes to the goals channel, not limits`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val screenTime = reminder(14, TrackingDomain.SCREEN_TIME).copy(kind = RuleNotificationKind.GOAL_REACHED)
+        val combined = reminder(15, TrackingDomain.COMBINED).copy(kind = RuleNotificationKind.GOAL_REACHED)
+        notifier.post(listOf(screenTime, combined))
+
+        assertThat(shadowOf(manager).getNotification(screenTime.notificationId).channelId)
+            .isEqualTo(RuleNotifier.CHANNEL_GOALS)
+        assertThat(shadowOf(manager).getNotification(combined.notificationId).channelId)
+            .isEqualTo(RuleNotifier.CHANNEL_GOALS)
+    }
+
+    @Test
     @Config(qualifiers = "el")
     fun `channels and the lock-screen title follow the app language`() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

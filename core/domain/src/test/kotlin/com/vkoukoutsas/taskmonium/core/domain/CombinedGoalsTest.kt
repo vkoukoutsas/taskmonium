@@ -176,6 +176,23 @@ class CombinedGoalsTest {
     private fun item(progress: RuleProgress, name: String = "x") = RuleProgressItem(progress, RuleTargetInfo(name))
 
     @Test
+    fun `GOAL-08 a reached combined goal is celebrated with the part that did it`() {
+        val met = EvaluateCombinedGoalsUseCase.progressOf(
+            either,
+            listOf(part(steps, 3200, RuleStatus.ON_TRACK), part(steps.copy(uid = "s2"), 6100, RuleStatus.REACHED)),
+            DateWindow(today, today),
+            today,
+        )
+        val now = LocalDateTime.of(today, LocalTime.of(12, 0))
+        val reached = item(met, "Move today")
+        assertThat(RuleNotificationPlanner.plan(listOf(reached), now, emptySet())).isEmpty() // switch off
+        val note = RuleNotificationPlanner.plan(listOf(reached), now, emptySet(), celebrateGoals = true).single()
+        assertThat(note.kind).isEqualTo(RuleNotificationKind.GOAL_REACHED)
+        assertThat(note.title).isEqualTo("Goal reached: Move today")
+        assertThat(note.text).isEqualTo("6,100 steps today. Nice walk!")
+    }
+
+    @Test
     fun `a combined goal mutes its parts' reminders and reminds once a day itself`() {
         val now = LocalDateTime.of(today, LocalTime.of(19, 0))
         val stepsItem = item(part(steps, 1000, RuleStatus.ON_TRACK), "Steps")

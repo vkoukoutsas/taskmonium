@@ -13,7 +13,7 @@ data class UserPreferences(
     /** FIT-10 "Show fitness": the Fitness tab and fitness goals; off = nothing reads Health Connect. */
     val fitnessEnabled: Boolean = true,
     /** FIT-14: a "Goal reached" notification for fitness goals. */
-    val celebrateFitnessGoals: Boolean = true,
+    val celebrateGoals: Boolean = true,
     /** DATA-02: how long screen-time history is kept on this phone. */
     val usageRetention: UsageRetention = UsageRetention.FOREVER,
     /** DATA-10: whose screen time Today and App detail show. */

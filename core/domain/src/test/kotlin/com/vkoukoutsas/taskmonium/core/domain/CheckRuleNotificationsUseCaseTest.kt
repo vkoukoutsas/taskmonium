@@ -157,7 +157,7 @@ class CheckRuleNotificationsUseCaseTest {
         useCase.markPosted(listOf(reached))
         assertThat(useCase.due()).isEmpty()
 
-        userData.setCelebrateFitnessGoals(false)
+        userData.setCelebrateGoals(false)
         rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 3000, uid = "other"))
         assertThat(useCase.due()).isEmpty()
 

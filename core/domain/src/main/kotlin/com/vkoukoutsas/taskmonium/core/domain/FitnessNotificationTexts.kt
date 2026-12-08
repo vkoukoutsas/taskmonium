@@ -33,18 +33,6 @@ internal object FitnessNotificationTexts {
         }
     }
 
-    fun reached(item: RuleProgressItem): Pair<String, String> {
-        val rule = item.rule
-        val progress = item.progress
-        val window = rule.period.windowPhrase()
-        val title = Msg.FIT_REACHED_TITLE.text(item.target.name)
-        val text = when (rule.metric) {
-            RuleMetric.STEPS -> Msg.FIT_REACHED_STEPS.text(Amounts.steps(progress.used), window)
-            else -> Msg.FIT_REACHED_OTHER.text(rule.formatAmount(progress.used), window)
-        }
-        return title to text
-    }
-
     private fun steps(item: RuleProgressItem, motivation: String): Pair<String, String> {
         val progress = item.progress
         val rule = item.rule

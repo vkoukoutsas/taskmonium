@@ -77,7 +77,7 @@
     <string name="settings_kinds">Kinds</string>
     <string name="settings_off">Off</string>
     <string name="settings_goal_reached">Goal reached notifications</string>
-    <string name="settings_goal_reached_summary">A notification when a fitness goal is reached</string>
+    <string name="settings_goal_reached_summary">A notification when a screen time, fitness or combined goal is reached</string>
     <string name="settings_notifications_note">Which goals alert you is set in each goal: \"Alert me when I get close\" and its reminder.</string>
 
     <string name="settings_theme">Theme</string>

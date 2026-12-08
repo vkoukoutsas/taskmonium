@@ -110,7 +110,7 @@ class DeleteAllDataRepositoryTest {
         userPrefs.setWeekStart(WeekStart.LOCALE)
         userPrefs.setDefaultPeriodKind(PeriodKind.WEEK)
         userPrefs.setFitnessEnabled(false)
-        userPrefs.setCelebrateFitnessGoals(false)
+        userPrefs.setCelebrateGoals(false)
         userPrefs.setUsageRetention(UsageRetention.DAYS_90)
         userPrefs.setDeviceFilter(DeviceFilter.AllDevices)
         userPrefs.setCategoriesSeeded()

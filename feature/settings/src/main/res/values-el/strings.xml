@@ -77,7 +77,7 @@
     <string name="settings_kinds">Είδη</string>
     <string name="settings_off">Ανενεργό</string>
     <string name="settings_goal_reached">Ειδοποιήσεις επίτευξης στόχου</string>
-    <string name="settings_goal_reached_summary">Μια ειδοποίηση όταν επιτυγχάνεται ένας στόχος άσκησης</string>
+    <string name="settings_goal_reached_summary">Μια ειδοποίηση όταν επιτυγχάνεται ένας στόχος χρόνου οθόνης, άσκησης ή συνδυαστικός</string>
     <string name="settings_notifications_note">Ποιοι στόχοι σας ειδοποιούν ορίζεται σε κάθε στόχο: «Ειδοποίησέ με όταν πλησιάζω» και η υπενθύμισή του.</string>
 
     <string name="settings_theme">Θέμα</string>

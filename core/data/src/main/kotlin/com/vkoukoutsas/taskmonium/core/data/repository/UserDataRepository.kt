@@ -20,7 +20,7 @@ interface UserDataRepository {
     suspend fun setWeekStart(weekStart: WeekStart)
     suspend fun setDefaultPeriodKind(kind: PeriodKind)
     suspend fun setFitnessEnabled(enabled: Boolean)
-    suspend fun setCelebrateFitnessGoals(enabled: Boolean)
+    suspend fun setCelebrateGoals(enabled: Boolean)
     suspend fun setUsageRetention(retention: UsageRetention)
     suspend fun setDeviceFilter(filter: DeviceFilter)
 
@@ -44,7 +44,7 @@ internal class DefaultUserDataRepository @Inject constructor(
     override suspend fun setWeekStart(weekStart: WeekStart) = dataSource.setWeekStart(weekStart)
     override suspend fun setDefaultPeriodKind(kind: PeriodKind) = dataSource.setDefaultPeriodKind(kind)
     override suspend fun setFitnessEnabled(enabled: Boolean) = dataSource.setFitnessEnabled(enabled)
-    override suspend fun setCelebrateFitnessGoals(enabled: Boolean) = dataSource.setCelebrateFitnessGoals(enabled)
+    override suspend fun setCelebrateGoals(enabled: Boolean) = dataSource.setCelebrateGoals(enabled)
     override suspend fun setUsageRetention(retention: UsageRetention) = dataSource.setUsageRetention(retention)
     override suspend fun setDeviceFilter(filter: DeviceFilter) = dataSource.setDeviceFilter(filter)
     override val notificationPermissionAsked: Flow<Boolean> = dataSource.notificationPermissionAsked

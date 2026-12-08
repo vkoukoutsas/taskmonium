@@ -48,10 +48,10 @@ class CheckRuleNotificationsUseCase @Inject constructor(
             // CUS-08: custom goals are logged in the app, so their numbers are always current.
             if (TrackingDomain.CUSTOM in domains) add(TrackingDomain.CUSTOM)
         }
-        return if (fresh.isEmpty()) emptyList() else plan(fresh, preferences.celebrateFitnessGoals)
+        return if (fresh.isEmpty()) emptyList() else plan(fresh, preferences.celebrateGoals)
     }
 
-    private suspend fun plan(fresh: Set<TrackingDomain>, celebrateFitness: Boolean): List<RuleNotification> {
+    private suspend fun plan(fresh: Set<TrackingDomain>, celebrateGoals: Boolean): List<RuleNotification> {
         val clock = ClockSnapshot(timeSource.nowMillis(), timeSource.zone())
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock.nowMillis), clock.zone)
         val observed = observeRuleProgress(clock).first()
@@ -62,7 +62,7 @@ class CheckRuleNotificationsUseCase @Inject constructor(
         val items = all.filter { item ->
             if (item.domain == TrackingDomain.COMBINED) item.parts.all { it.domain in fresh } else item.domain in fresh
         }
-        return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateFitness, muted)
+        return RuleNotificationPlanner.plan(items, now, notificationLog.sentKeys(), celebrateGoals, muted)
     }
 
     suspend fun markPosted(notifications: List<RuleNotification>) {

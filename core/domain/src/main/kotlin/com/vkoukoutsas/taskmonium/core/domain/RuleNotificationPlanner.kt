@@ -30,7 +30,7 @@ enum class RuleNotificationKind {
     /** A goal not met yet, at a random time of day (once per day). */
     GOAL_REMINDER,
 
-    /** FIT-14: a fitness goal was reached (once per window, if the user wants it). */
+    /** FIT-14 / GOAL-08: a minimum goal was reached (once per window, if the user wants it). */
     GOAL_REACHED,
 }
 
@@ -59,7 +59,8 @@ data class RuleNotification(
  *    [REMINDER_UNTIL] that is fixed per rule and day. A check that runs late still sends it until [LATEST_SEND].
  *    The text differs for a goal not started in its window and one in progress. Fitness goals use the same window
  *    (decided 2026-11-30) with their own texts ([FitnessNotificationTexts]).
- *  - **Reached** fitness goals: one "Goal reached" per window when `celebrateFitness` is on.
+ *  - **Reached** goals (GOAL-08: screen time, fitness and combined minimum goals): one "Goal reached" per window when
+ *    `celebrateGoals` is on. Custom goals are logged by the user, so they are not celebrated.
  *  - **Custom goals** (CUS-08) remind only when the user turned it on: once a day at the chosen time (sent until an
  *    hour later) or at the shared random time. A one-off goal with a due day reminds the day before and on it, then
  *    once "overdue". "Stay under" custom goals stay silent. Each carries a "log it" action (CUS-09).
@@ -80,14 +81,14 @@ object RuleNotificationPlanner {
         items: List<RuleProgressItem>,
         now: LocalDateTime,
         sent: Set<String>,
-        celebrateFitness: Boolean = false,
+        celebrateGoals: Boolean = false,
         muted: Set<String> = mutedParts(items),
     ): List<RuleNotification> = items.mapNotNull { item ->
         val progress = item.progress
         when {
             progress.window == null -> null
 
-            progress.rule.domain == TrackingDomain.COMBINED -> combinedReminder(item, now, sent)
+            progress.rule.domain == TrackingDomain.COMBINED -> combined(item, now, sent, celebrateGoals)
 
             // C7: a part of an enabled combined goal reminds through the combined goal only.
             progress.rule.uid in muted && progress.rule.type == RuleType.MIN_GOAL &&
@@ -95,7 +96,7 @@ object RuleNotificationPlanner {
 
             progress.rule.domain == TrackingDomain.CUSTOM -> customReminder(item, now, sent)
 
-            progress.status == RuleStatus.REACHED -> if (celebrateFitness) celebration(item, sent) else null
+            progress.status == RuleStatus.REACHED -> if (celebrateGoals) celebration(item, sent) else null
 
             progress.status !in ACTIVE -> null
 
@@ -150,13 +151,13 @@ object RuleNotificationPlanner {
         }
     }
 
-    /** FIT-14: "Goal reached" once per window, fitness goals only (screen-time goals are seen in the app). */
+    /** FIT-14 / GOAL-08: "Goal reached" once per window for a minimum goal of screen time, fitness or both. */
     private fun celebration(item: RuleProgressItem, sent: Set<String>): RuleNotification? {
         val rule = item.rule
         val key = "${rule.uid}|reached|${item.progress.window?.first}"
-        val fitnessGoal = rule.domain == TrackingDomain.FITNESS && rule.type == RuleType.MIN_GOAL
-        return if (fitnessGoal && key !in sent) {
-            val (title, text) = FitnessNotificationTexts.reached(item)
+        val celebrated = rule.type == RuleType.MIN_GOAL && rule.domain in CELEBRATED
+        return if (celebrated && key !in sent) {
+            val (title, text) = ReachedNotificationTexts.reached(item)
             RuleNotification(rule.id, RuleNotificationKind.GOAL_REACHED, title, text, listOf(key), rule.domain)
         } else {
             null
@@ -205,6 +206,13 @@ object RuleNotificationPlanner {
             Msg.IN_PROGRESS_PERIOD_TITLE.text(name, progress.rule.period.windowPhrase(), used, goal) to
                 Msg.IN_PROGRESS_PERIOD_TEXT.text(left, pace(progress), motivation)
         }
+    }
+
+    /** CMB-05 / GOAL-08: a combined goal either reminds (not met yet) or is celebrated (met). */
+    private fun combined(item: RuleProgressItem, now: LocalDateTime, sent: Set<String>, celebrate: Boolean) = when {
+        item.progress.status != RuleStatus.REACHED -> combinedReminder(item, now, sent)
+        celebrate -> celebration(item, sent)
+        else -> null
     }
 
     /** CMB-05: "5,000 steps or a ride today", with the closest part's progress, while neither part is met. */
@@ -283,4 +291,5 @@ object RuleNotificationPlanner {
     private fun seed(uid: String, date: LocalDate): Int = "$uid|$date".hashCode()
 
     private val ACTIVE = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING, RuleStatus.EXCEEDED)
+    private val CELEBRATED = setOf(TrackingDomain.SCREEN_TIME, TrackingDomain.FITNESS, TrackingDomain.COMBINED)
 }

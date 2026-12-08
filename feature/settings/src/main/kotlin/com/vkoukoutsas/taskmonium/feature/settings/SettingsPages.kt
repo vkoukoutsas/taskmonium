@@ -203,14 +203,13 @@ private fun NotificationsPage(state: SettingsUiState.Success, onEvent: (Settings
             context.tryStartActivity(channelIntent) || context.startActivityOrNotify(appIntent)
         }
     }
-    if (fitnessShown) {
-        SwitchListItem(
-            title = stringResource(R.string.settings_goal_reached),
-            supportingText = stringResource(R.string.settings_goal_reached_summary),
-            checked = state.preferences.celebrateFitnessGoals,
-            onCheckedChange = { onEvent(SettingsEvent.SetCelebrateFitness(it)) },
-        )
-    }
+    // GOAL-08: screen-time and combined goals are celebrated too, so the switch no longer depends on fitness.
+    SwitchListItem(
+        title = stringResource(R.string.settings_goal_reached),
+        supportingText = stringResource(R.string.settings_goal_reached_summary),
+        checked = state.preferences.celebrateGoals,
+        onCheckedChange = { onEvent(SettingsEvent.SetCelebrateGoals(it)) },
+    )
     Text(
         stringResource(R.string.settings_notifications_note),
         style = MaterialTheme.typography.bodySmall,

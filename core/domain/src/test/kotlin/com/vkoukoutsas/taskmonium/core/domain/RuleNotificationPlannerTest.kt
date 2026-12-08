@@ -75,6 +75,22 @@ class RuleNotificationPlannerTest {
     }
 
     @Test
+    fun `GOAL-08 a reached screen-time goal is celebrated once per window when the switch is on`() {
+        val reached = item(goal, 130, RuleStatus.REACHED)
+        val now = LocalDateTime.of(today, reminderAt)
+        val note = RuleNotificationPlanner.plan(listOf(reached), now, emptySet(), celebrateGoals = true).single()
+        assertThat(note.kind).isEqualTo(RuleNotificationKind.GOAL_REACHED)
+        assertThat(note.title).isEqualTo("Goal reached: German learning")
+        assertThat(note.text).isEqualTo("2h 10m today. Well done!")
+        assertThat(note.keys).containsExactly("goal-uid|reached|$today")
+        assertThat(RuleNotificationPlanner.plan(listOf(reached), now, note.keys.toSet(), celebrateGoals = true))
+            .isEmpty()
+        // A limit that is "reached" is never celebrated.
+        val limit = item(goal.copy(type = RuleType.LIMIT), 130, RuleStatus.REACHED)
+        assertThat(RuleNotificationPlanner.plan(listOf(limit), now, emptySet(), celebrateGoals = true)).isEmpty()
+    }
+
+    @Test
     fun `a weekly goal reminds daily with the pace for the rest of the week`() {
         val weekly = goal.copy(amount = 600, period = RulePeriod.Weekly)
         val window = DateWindow(today.minusDays(2), today.plusDays(4))

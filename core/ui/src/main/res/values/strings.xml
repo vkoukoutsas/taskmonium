@@ -424,9 +424,9 @@
     <string name="msg_custom_overdue">Still to do: %1$s.</string>
     <string name="msg_combined_so_far">So far %1$s of %2$s.</string>
     <string name="msg_combined_either">Either one does it.</string>
-    <string name="msg_fit_reached_title">Goal reached: %1$s</string>
+    <string name="msg_goal_reached_title">Goal reached: %1$s</string>
     <string name="msg_fit_reached_steps">%1$s %2$s. Nice walk!</string>
-    <string name="msg_fit_reached_other">%1$s %2$s. Well done!</string>
+    <string name="msg_goal_reached_text">%1$s %2$s. Well done!</string>
     <string name="msg_fit_time_for_walk">Time for a walk</string>
     <string name="msg_fit_time_for_ride">Time for a ride</string>
     <string name="msg_fit_time_to_move">Time to move</string>

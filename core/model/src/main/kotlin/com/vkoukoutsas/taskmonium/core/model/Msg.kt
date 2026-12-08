@@ -56,9 +56,9 @@ enum class Msg(val english: String) {
     COMBINED_EITHER("Either one does it."),
 
     // ---- Fitness goals ----
-    FIT_REACHED_TITLE("Goal reached: {0}"),
+    GOAL_REACHED_TITLE("Goal reached: {0}"),
     FIT_REACHED_STEPS("{0} {1}. Nice walk!"),
-    FIT_REACHED_OTHER("{0} {1}. Well done!"),
+    GOAL_REACHED_TEXT("{0} {1}. Well done!"),
     FIT_TIME_FOR_WALK("Time for a walk"),
     FIT_TIME_FOR_RIDE("Time for a ride"),
     FIT_TIME_TO_MOVE("Time to move"),
