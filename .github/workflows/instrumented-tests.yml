@@ -39,6 +39,61 @@ jobs:
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
           -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
 
+      - name: Report instrumented test results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import sys
+          import xml.etree.ElementTree as ET
+
+          modules = [
+              ("app", pathlib.Path("app/build/outputs/androidTest-results")),
+              ("core:database", pathlib.Path("core/database/build/outputs/androidTest-results")),
+          ]
+
+          rows = []
+          errors = []
+
+          for module, results_dir in modules:
+              xml_files = sorted(results_dir.rglob("*.xml")) if results_dir.exists() else []
+              total = 0
+              failed = 0
+              skipped = 0
+
+              for xml_file in xml_files:
+                  root = ET.parse(xml_file).getroot()
+                  suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+                  for suite in suites:
+                      total += int(suite.attrib.get("tests", 0))
+                      failed += int(suite.attrib.get("failures", 0)) + int(suite.attrib.get("errors", 0))
+                      skipped += int(suite.attrib.get("skipped", 0))
+
+              passed = max(0, total - failed - skipped)
+              rows.append((module, total, passed, failed, skipped))
+
+              if not xml_files or total == 0:
+                  errors.append(f"{module}: executed 0 instrumented tests (no results found in {results_dir})")
+              if skipped > 0:
+                  errors.append(f"{module}: {skipped} unexpected skipped instrumented test(s)")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("### Instrumented test results (Pixel 9 / API 37)\n\n")
+                  f.write("| Module | Total | Passed | Failed | Skipped |\n")
+                  f.write("|---|---:|---:|---:|---:|\n")
+                  for module, total, passed, failed, skipped in rows:
+                      f.write(f"| `{module}` | {total} | {passed} | {failed} | {skipped} |\n")
+
+          for msg in errors:
+              print(f"ERROR: {msg}", file=sys.stderr)
+
+          if errors:
+              sys.exit(1)
+          PY
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

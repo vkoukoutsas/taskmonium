@@ -207,6 +207,10 @@ dependencies {
     testImplementation(libs.robolectric) // I18N-01: text helpers read string resources in tests
 
     androidTestImplementation(projects.core.testing)
+    androidTestImplementation(projects.core.database)
+    androidTestImplementation(projects.core.datastore)
+    androidTestImplementation(libs.androidx.datastore.preferences)
+    androidTestImplementation(libs.androidx.room.runtime)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
