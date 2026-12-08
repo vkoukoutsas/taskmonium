@@ -26,6 +26,15 @@ class GoalHistoryTextTest {
     }
 
     @Test
+    fun `GOAL-20 provisional periods are named only when there are some`() {
+        assertThat(provisionalText(res, GoalHistory.EMPTY)).isNull()
+        assertThat(provisionalText(res, GoalHistory.EMPTY.copy(provisional = 1)))
+            .startsWith("1 period that ended is provisional.")
+        assertThat(provisionalText(res, GoalHistory.EMPTY.copy(provisional = 2)))
+            .startsWith("2 periods that ended are provisional.")
+    }
+
+    @Test
     @Config(qualifiers = "el")
     fun `Greek streak and reached texts`() {
         assertThat(streakText(res, GoalHistory.EMPTY)).isEqualTo("Δεν υπάρχει σερί ακόμη")

@@ -40,7 +40,8 @@ import com.vkoukoutsas.taskmonium.core.model.Streaks
 
 /**
  * GOAL-03 / CUS-11: streak, best streak, how often it was reached, and the last windows as dots (filled: reached,
- * red: missed, outlined: paused, not running or no data). Shown once the goal has stored results.
+ * red: missed, outlined: paused, not running or no data). Shown once the goal has stored results. GOAL-20: windows that
+ * ended but are not final yet are named as provisional below the strip; they are never drawn as a result.
  */
 @Composable
 internal fun GoalHistoryCard(history: GoalHistory, modifier: Modifier = Modifier) {
@@ -59,6 +60,9 @@ internal fun GoalHistoryCard(history: GoalHistory, modifier: Modifier = Modifier
                 history.recent.forEach { DotMark(it.kind()) }
             }
             HistoryLegend()
+            provisionalText(res, history)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (history.days.isNotEmpty()) MonthToggle(history)
         }
     }
@@ -141,6 +145,11 @@ internal fun reachedText(res: Resources, history: GoalHistory): String = when (h
         history.counted,
     )
 }
+
+/** GOAL-20: "1 period that ended is provisional…", or null when every ended window is stored. */
+internal fun provisionalText(res: Resources, history: GoalHistory): String? = history.provisional
+    .takeIf { it > 0 }
+    ?.let { res.getQuantityString(R.plurals.goals_history_provisional, it, it) }
 
 /** For TalkBack: "Last 14: 10 reached, 3 missed, 1 not counted". */
 internal fun stripDescription(res: Resources, recent: List<RuleResult>): String {

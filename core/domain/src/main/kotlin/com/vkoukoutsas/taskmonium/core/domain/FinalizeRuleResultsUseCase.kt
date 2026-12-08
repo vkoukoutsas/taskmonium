@@ -292,6 +292,7 @@ class FinalizeRuleResultsUseCase @Inject constructor(
     companion object {
         /** C13: windows ending on day D are final from day D + 2. */
         const val FINAL_AFTER_DAYS = 2L
+        private const val PROVISIONAL_LOOKBACK_DAYS = 366L
 
         /** Results and the cursor are written every this many days, so an interrupted backfill resumes. */
         private const val BATCH_DAYS = 31
@@ -319,6 +320,17 @@ class FinalizeRuleResultsUseCase @Inject constructor(
 
                 else -> period.windowFor(day, weekFields)?.takeIf { it.last == day }
             }
+
+        /**
+         * GOAL-20: how many windows of [rule] ended after [lastStored] and before [today]: ended, but not final yet
+         * (stored from [FINAL_AFTER_DAYS] days after their end, once the data is copied). Looks back at most a year.
+         */
+        fun provisionalWindows(rule: UsageRule, lastStored: LocalDate?, today: LocalDate, weekFields: WeekFields): Int {
+            val from = maxOf(lastStored?.plusDays(1) ?: return 0, today.minusDays(PROVISIONAL_LOOKBACK_DAYS))
+            return generateSequence(from) { it.plusDays(1) }
+                .takeWhile { it.isBefore(today) }
+                .count { endingWindow(rule, it, weekFields) != null }
+        }
 
         /** How a window ended, from the goal's progress as of the end of its last day. */
         fun statusOf(progress: RuleProgress): ResultStatus = when {

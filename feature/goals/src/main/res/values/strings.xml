@@ -308,6 +308,10 @@
     <string name="goals_history_legend_missed">Missed</string>
     <string name="goals_history_legend_neutral">Not counted</string>
     <string name="goals_history_strip_description">Last %1$d: %2$d reached, %3$d missed, %4$d not counted</string>
+    <plurals name="goals_history_provisional">
+        <item quantity="one">%d period that ended is provisional. It is added here once its data is final, usually within two days.</item>
+        <item quantity="other">%d periods that ended are provisional. They are added here once their data is final, usually within two days.</item>
+    </plurals>
     <string name="goals_calendar_previous_month">Previous month</string>
     <string name="goals_calendar_next_month">Next month</string>
     <string name="goals_calendar_nothing_counted">Nothing counted this month</string>

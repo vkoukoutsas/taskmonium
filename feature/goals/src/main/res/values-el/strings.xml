@@ -296,6 +296,10 @@
     <string name="goals_history_legend_missed">Χάθηκε</string>
     <string name="goals_history_legend_neutral">Δεν μετρήθηκε</string>
     <string name="goals_history_strip_description">Τελευταία %1$d: %2$d επιτεύχθηκαν, %3$d χάθηκαν, %4$d δεν μετρήθηκαν</string>
+    <plurals name="goals_history_provisional">
+        <item quantity="one">%d περίοδος που έληξε είναι προσωρινή. Θα προστεθεί εδώ όταν τα δεδομένα της γίνουν οριστικά, συνήθως μέσα σε δύο ημέρες.</item>
+        <item quantity="other">%d περίοδοι που έληξαν είναι προσωρινές. Θα προστεθούν εδώ όταν τα δεδομένα τους γίνουν οριστικά, συνήθως μέσα σε δύο ημέρες.</item>
+    </plurals>
     <string name="goals_calendar_previous_month">Προηγούμενος μήνας</string>
     <string name="goals_calendar_next_month">Επόμενος μήνας</string>
     <string name="goals_calendar_nothing_counted">Δεν μετρήθηκε τίποτα αυτόν τον μήνα</string>

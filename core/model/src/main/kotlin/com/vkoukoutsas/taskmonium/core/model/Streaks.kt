@@ -20,6 +20,8 @@ data class GoalHistory(
     val days: Map<LocalDate, DayMark> = emptyMap(),
     /** REV-23: the week the user chose in Settings, for the month calendar; null = the locale's. */
     val weekFields: WeekFields? = null,
+    /** GOAL-20: windows that ended after the last stored one and are not final yet (shown as provisional). */
+    val provisional: Int = 0,
 ) {
     companion object {
         val EMPTY = GoalHistory(0, 0, 0, 0, emptyList())
