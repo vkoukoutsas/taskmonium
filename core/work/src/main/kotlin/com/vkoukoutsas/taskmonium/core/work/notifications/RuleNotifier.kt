@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -43,21 +44,20 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_LIMITS, "Limits", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "When an app or category reaches 80 % and 100 % of its limit"
-                },
-                NotificationChannel(CHANNEL_GOALS, "Goal reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "A daily reminder while a screen-time goal isn't reached yet"
-                },
-                NotificationChannel(CHANNEL_FITNESS, "Fitness reminders", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Step and activity goal reminders, and reached fitness goals" },
-                NotificationChannel(CHANNEL_PERSONAL, "Personal reminders", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Reminders for the personal goals you turned them on for" },
-                NotificationChannel(CHANNEL_ACHIEVEMENTS, "Achievements", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "When you earn an achievement for your goals" },
+                channel(CHANNEL_LIMITS, R.string.channel_limits, R.string.channel_limits_description),
+                channel(CHANNEL_GOALS, R.string.channel_goals, R.string.channel_goals_description),
+                channel(CHANNEL_FITNESS, R.string.channel_fitness, R.string.channel_fitness_description),
+                channel(CHANNEL_PERSONAL, R.string.channel_personal, R.string.channel_personal_description),
+                achievementsChannel(context),
             ),
         )
     }
+
+    /** I18N-01: names and descriptions follow the app language; Android updates them on the next creation. */
+    private fun channel(id: String, @StringRes name: Int, @StringRes description: Int) =
+        NotificationChannel(id, context.getString(name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            this.description = context.getString(description)
+        }
 
     /** CUS-09: replaces a reminder after its action logged it ("Logged. 6 of 8 glasses."), without a button. */
     fun showLogged(notificationId: Int, title: String, text: String) {
@@ -130,7 +130,7 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         ).setPublicVersion(
             NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notification_goal)
-                .setContentTitle(PUBLIC_TITLE)
+                .setContentTitle(context.getString(R.string.notification_public_personal))
                 .build(),
         )
 
@@ -168,8 +168,12 @@ class RuleNotifier @Inject constructor(@ApplicationContext private val context: 
         const val CHANNEL_PERSONAL = NotificationChannelIds.PERSONAL
         const val CHANNEL_ACHIEVEMENTS = NotificationChannelIds.ACHIEVEMENTS
 
-        /** What a locked screen shows instead of a personal reminder's text (SEC-08). */
-        const val PUBLIC_TITLE = "Personal reminder"
+        /** The "Achievements" channel; [AchievementNotifier] creates it too. */
+        fun achievementsChannel(context: Context) = NotificationChannel(
+            CHANNEL_ACHIEVEMENTS,
+            context.getString(R.string.channel_achievements),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply { description = context.getString(R.string.channel_achievements_description) }
 
         /** The "Logged." confirmation goes away by itself after a minute. */
         private const val LOGGED_TIMEOUT_MS = 60_000L

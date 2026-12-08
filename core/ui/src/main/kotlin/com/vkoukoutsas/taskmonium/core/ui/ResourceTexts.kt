@@ -1,8 +1,10 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
+import android.annotation.SuppressLint
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
+import com.vkoukoutsas.taskmonium.core.model.Msg
 import com.vkoukoutsas.taskmonium.core.model.PeriodWord
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
@@ -131,6 +133,21 @@ class ResourceTexts(private val resources: () -> Resources) : Texts {
         res.getString(R.string.txt_month_reached, reached, counted)
 
     override fun monthNothing(): String = res.getString(R.string.txt_month_nothing)
+
+    override fun days(count: Int): String = res.getQuantityString(R.plurals.txt_n_days, count, count)
+
+    override fun minutes(count: Long): String = plural(R.plurals.txt_n_minutes, count, count.toString())
+
+    /** The string `msg_<name>`; the English template if it is missing (a JVM test keeps every one present). */
+    override fun message(msg: Msg, vararg args: String): String {
+        val id = messageId(msg)
+        return if (id == 0) msg.format(*args) else res.getString(id, *args)
+    }
+
+    /** By name, so the ~60 sentences need no hand-kept table; the parity test checks each one exists. */
+    @SuppressLint("DiscouragedApi")
+    fun messageId(msg: Msg): Int =
+        res.getIdentifier("msg_" + msg.name.lowercase(), "string", res.getResourcePackageName(R.string.txt_done))
 
     private fun plural(@PluralsRes id: Int, count: Long, number: String): String =
         res.getQuantityString(id, count.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), number)

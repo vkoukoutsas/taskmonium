@@ -6,4 +6,17 @@
     <!-- REV-12 / SEC-08: lock-screen-safe tile text (Greek). -->
     <string name="goal_tile_locked_label">Προσωπικός στόχος</string>
     <string name="goal_tile_locked_subtitle">Ξεκλειδώστε για καταγραφή</string>
+    <!-- I18N-01: notification channels and lock-screen titles (Greek draft, A-I18N-02). -->
+    <string name="channel_limits">Όρια</string>
+    <string name="channel_limits_description" formatted="false">Όταν μια εφαρμογή ή κατηγορία φτάνει το 80 % και το 100 % του ορίου της</string>
+    <string name="channel_goals">Υπενθυμίσεις στόχων</string>
+    <string name="channel_goals_description">Μία υπενθύμιση την ημέρα όσο ένας στόχος χρόνου οθόνης δεν έχει επιτευχθεί</string>
+    <string name="channel_fitness">Υπενθυμίσεις άσκησης</string>
+    <string name="channel_fitness_description">Υπενθυμίσεις για στόχους βημάτων και δραστηριότητας, και στόχοι άσκησης που επιτεύχθηκαν</string>
+    <string name="channel_personal">Προσωπικές υπενθυμίσεις</string>
+    <string name="channel_personal_description">Υπενθυμίσεις για τους προσωπικούς στόχους όπου τις ενεργοποιήσατε</string>
+    <string name="channel_achievements">Επιτεύγματα</string>
+    <string name="channel_achievements_description">Όταν κερδίζετε ένα επίτευγμα για τους στόχους σας</string>
+    <string name="notification_public_personal">Προσωπική υπενθύμιση</string>
+    <string name="notification_public_achievement">Νέο επίτευγμα</string>
 </resources>

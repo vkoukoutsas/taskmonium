@@ -1,10 +1,12 @@
 package com.vkoukoutsas.taskmonium.core.ui
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Amounts
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
 import com.vkoukoutsas.taskmonium.core.model.Durations
+import com.vkoukoutsas.taskmonium.core.model.Msg
 import com.vkoukoutsas.taskmonium.core.model.RepeatProgress
 import com.vkoukoutsas.taskmonium.core.model.RepeatUnit
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
@@ -15,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.model.TextsHolder
 import com.vkoukoutsas.taskmonium.core.model.amountSuffix
 import com.vkoukoutsas.taskmonium.core.model.phrase
 import com.vkoukoutsas.taskmonium.core.model.summary
+import com.vkoukoutsas.taskmonium.core.model.text
 import com.vkoukoutsas.taskmonium.core.model.windowPhrase
 import org.junit.After
 import org.junit.Test
@@ -84,7 +87,48 @@ class ResourceTextsTest {
             .isEqualTo("3 από 5 ημέρες · απομένουν 4 ημέρες")
     }
 
+    @Test
+    fun `every notification sentence has an English string equal to its template`() {
+        val texts = ResourceTexts { RuntimeEnvironment.getApplication().resources }
+        val res = RuntimeEnvironment.getApplication().resources
+        Msg.entries.forEach { msg ->
+            val id = texts.messageId(msg)
+            assertWithMessage("msg_" + msg.name.lowercase()).that(id).isNotEqualTo(0)
+            val asTemplate = POSITIONAL.replace(res.getString(id)) { "{" + (it.groupValues[1].toInt() - 1) + "}" }
+            assertWithMessage(msg.name).that(asTemplate).isEqualTo(msg.english)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `every notification sentence has a Greek string with the same arguments`() {
+        val texts = ResourceTexts { RuntimeEnvironment.getApplication().resources }
+        val res = RuntimeEnvironment.getApplication().resources
+        Msg.entries.forEach { msg ->
+            val greek = res.getString(texts.messageId(msg))
+            val englishArgs = Msg.PLACEHOLDER.findAll(msg.english).map { it.groupValues[1].toInt() + 1 }.toSet()
+            val greekArgs = POSITIONAL.findAll(greek).map { it.groupValues[1].toInt() }.toSet()
+            assertWithMessage(msg.name).that(greekArgs).isEqualTo(englishArgs)
+        }
+        install()
+        assertThat(Msg.LIMIT_REACHED_TITLE.text("YouTube")).isEqualTo("Το όριο εξαντλήθηκε: YouTube")
+        assertThat(TextsHolder.current.days(4)).isEqualTo("4 ημέρες")
+        assertThat(TextsHolder.current.minutes(1)).isEqualTo("1 λεπτό")
+    }
+
+    @Test
+    fun `English notification sentences match the built-in ones`() {
+        install()
+        assertThat(Msg.PACE_DAYS.text("1h 05m", TextsHolder.current.days(4))).isEqualTo("about 1h 05m a day for 4 days")
+        assertThat(Msg.NOT_STARTED_DAILY.text("German", "30m", "Go!"))
+            .isEqualTo("You haven't started German today. Your goal is 30m. Go!")
+        assertThat(TextsHolder.current.minutes(40)).isEqualTo("40 minutes")
+    }
+
     private companion object {
         const val MIN = 60_000L
+
+        /** `%1$s`, `%2$s`, ... */
+        val POSITIONAL = Regex("""%(\d)\$[sd]""")
     }
 }

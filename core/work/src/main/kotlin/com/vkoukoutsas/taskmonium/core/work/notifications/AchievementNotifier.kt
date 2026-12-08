@@ -1,6 +1,5 @@
 package com.vkoukoutsas.taskmonium.core.work.notifications
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -48,7 +47,7 @@ class AchievementNotifier @Inject constructor(
             .setPublicVersion(
                 NotificationCompat.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_notification_goal)
-                    .setContentTitle(PUBLIC_TITLE)
+                    .setContentTitle(context.getString(R.string.notification_public_achievement))
                     .build(),
             )
             .build()
@@ -62,11 +61,7 @@ class AchievementNotifier @Inject constructor(
 
     private fun ensureChannel() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Achievements", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When you earn an achievement for your goals"
-            },
-        )
+        manager.createNotificationChannel(RuleNotifier.achievementsChannel(context))
     }
 
     private fun openAchievements(): PendingIntent? =
@@ -82,7 +77,6 @@ class AchievementNotifier @Inject constructor(
 
     companion object {
         const val CHANNEL = NotificationChannelIds.ACHIEVEMENTS
-        const val PUBLIC_TITLE = "Achievement earned"
 
         /** Intent extra read by MainActivity: open the Achievements page. */
         const val EXTRA_OPEN_ACHIEVEMENTS = "com.vkoukoutsas.taskmonium.OPEN_ACHIEVEMENTS"

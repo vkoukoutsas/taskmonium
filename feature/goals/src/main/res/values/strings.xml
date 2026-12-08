@@ -142,7 +142,7 @@
     <string name="goals_aim_at_least">At least</string>
     <string name="goals_aim_at_most">At most</string>
     <string name="goals_alert_close">Alert me when I get close</string>
-    <string name="goals_alert_close_summary">A notification at 80 % and when it\'s reached</string>
+    <string name="goals_alert_close_summary" formatted="false">A notification at 80 % and when it\'s reached</string>
     <string name="goals_amount_how_often">How often, %1$s</string>
     <string name="goals_amount_at_least">At least, %1$s</string>
     <string name="goals_amount_at_most">At most, %1$s</string>

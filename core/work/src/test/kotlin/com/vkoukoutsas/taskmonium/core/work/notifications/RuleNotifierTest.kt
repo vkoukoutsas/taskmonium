@@ -118,7 +118,7 @@ class RuleNotifierTest {
         assertThat(hidden.visibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
         assertThat(hidden.publicVersion.channelId).isEqualTo(RuleNotifier.CHANNEL_PERSONAL)
         assertThat(hidden.publicVersion.extras.getString(NotificationCompat.EXTRA_TITLE))
-            .isEqualTo(RuleNotifier.PUBLIC_TITLE)
+            .isEqualTo("Personal reminder")
         assertThat(shadowOf(manager).getNotification(limit(9).notificationId).publicVersion).isNull()
     }
 
@@ -133,7 +133,23 @@ class RuleNotifierTest {
         assertThat(posted.visibility).isEqualTo(NotificationCompat.VISIBILITY_PRIVATE)
         assertThat(posted.publicVersion.channelId).isEqualTo(RuleNotifier.CHANNEL_GOALS)
         assertThat(posted.publicVersion.extras.getString(NotificationCompat.EXTRA_TITLE))
-            .isEqualTo(RuleNotifier.PUBLIC_TITLE)
+            .isEqualTo("Personal reminder")
+    }
+
+    @Test
+    @Config(qualifiers = "el")
+    fun `channels and the lock-screen title follow the app language`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        notifier.ensureChannels()
+        val names = manager.notificationChannels.associate { it.id to it.name.toString() }
+        assertThat(names[RuleNotifier.CHANNEL_LIMITS]).isEqualTo("Όρια")
+        assertThat(names[RuleNotifier.CHANNEL_ACHIEVEMENTS]).isEqualTo("Επιτεύγματα")
+        val personal = reminder(13, TrackingDomain.CUSTOM)
+        notifier.post(listOf(personal))
+        assertThat(
+            shadowOf(manager).getNotification(personal.notificationId).publicVersion.extras
+                .getString(NotificationCompat.EXTRA_TITLE),
+        ).isEqualTo("Προσωπική υπενθύμιση")
     }
 
     @Test

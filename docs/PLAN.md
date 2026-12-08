@@ -116,7 +116,14 @@ items whose code is done and that only wait for a device check go to the final t
    filter chips, Achievements shortcut, editor drafts in `SavedStateHandle`). Keep C9 (Combined tab stays).
 3. Any sub-point step 0 found missing in REV-01 to REV-22.
 
+**Done 2026-12-08:** REV-23, REV-24 and REV-25 are committed. The audit of REV-01 to REV-22 found no missing code:
+REV-01 waits only for the instrumented `UsageSessionDaoTest` (freeze, step 6) and REV-16 only for the real feedback
+address (owner, PROD-11).
+
 ### Step 2 · Finish translation (I18N-01, REV-19 remainder)
+**Done 2026-12-08** (A-I18N-02): `Texts` / `TextsHolder`, `Msg` notification sentences, core:work channels, the
+parity test over every module and lint `MissingTranslation` = error. The `Amounts.number` calls left in the UI only
+format numbers. Open: native Greek review (owner) and the Greek notification pass in step 6.
 1. Remove the last English built below the UI: `core:model` `Amounts` / `RuleTexts` ("steps", "times", "Steps",
    "Walking & hiking"), `Durations.format` ("2h 05m"), about 36 literals in `core:domain` (notification and reminder
    texts) and about 18 in `core:work` (channel names and descriptions, `PUBLIC_TITLE`). Use the `Texts` interface
@@ -124,6 +131,10 @@ items whose code is done and that only wait for a device check go to the final t
    the app, plurals there. Replace the 10 remaining `Amounts.*` calls in `feature:*` and `core:ui`.
 2. Add an EN/EL key-parity JVM test over every module's `strings.xml`, then make lint `MissingTranslation` an error in
    the convention plugin. Mark I18N-01 and REV-19 done (native Greek review stays an owner task).
+
+### Step 2b · Sparse syncs (SYNC-01, owner request 2026-12-08)
+Before step 3: the throttled on-open refresh, the Changes-first Health Connect delta and the 6-hour background schedule
+described in the SYNC-01 row. The owner lifts the freeze once steps 2 to 4 are done.
 
 ### Step 3 · Remaining feature gaps (code only)
 | Item | Open work |
@@ -165,7 +176,8 @@ the phone's database before installing. Record results in [TESTING.md](TESTING.m
 3. Restore paths: DATA-03 (Android backup and device transfer), DATA-18 (reinstall, repeated import, second phone),
    DATA-08 / DATA-09a (import a real export, reinstall then import), REL-08 (signed release-like install and restore).
 4. UI on hardware: A11Y-01 (TalkBack, 200 % font, touch targets), DES-03 launcher icon, SET-04 Key Chain check,
-   Greek UI pass, and the device checks of every REV item from steps 0–1.
+   Greek UI pass (including one notification of each kind and the channel names under Settings > Notifications), and
+   the device checks of every REV item from steps 0–1.
 
 ## Later
 

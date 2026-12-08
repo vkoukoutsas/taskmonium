@@ -1,7 +1,9 @@
 package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.model.CombinedGoalTexts
+import com.vkoukoutsas.taskmonium.core.model.Msg
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.text
 
 /** CMB-05: the reminder of a combined goal: one notification for the goal, never one per part. */
 internal object CombinedNotificationTexts {
@@ -11,9 +13,9 @@ internal object CombinedNotificationTexts {
             .replaceFirstChar { it.uppercaseChar() }
         val closest = item.closestPart?.progress
         val soFar = closest?.takeIf { it.used > 0 }?.let {
-            "So far ${it.rule.formatAmount(it.used)} of ${it.rule.formatAmount(it.targetAmount)}. "
-        }.orEmpty()
-        return title to "${soFar}Either one does it."
+            Msg.COMBINED_SO_FAR.text(it.rule.formatAmount(it.used), it.rule.formatAmount(it.targetAmount))
+        }
+        return title to listOfNotNull(soFar, Msg.COMBINED_EITHER.text()).joinToString(" ")
     }
 
     fun partText(part: RuleProgressItem): String = CombinedGoalTexts.part(part.rule, part.target.name)

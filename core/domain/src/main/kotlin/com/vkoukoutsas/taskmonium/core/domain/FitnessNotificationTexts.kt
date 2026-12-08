@@ -2,10 +2,13 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.Amounts
+import com.vkoukoutsas.taskmonium.core.model.Msg
 import com.vkoukoutsas.taskmonium.core.model.RuleMetric
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
+import com.vkoukoutsas.taskmonium.core.model.TextsHolder
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
+import com.vkoukoutsas.taskmonium.core.model.text
 import com.vkoukoutsas.taskmonium.core.model.windowPhrase
 import kotlin.random.Random
 
@@ -22,7 +25,7 @@ internal object FitnessNotificationTexts {
 
     fun reminder(item: RuleProgressItem, random: Random): Pair<String, String> {
         val target = item.rule.target as RuleTarget.Fitness
-        val motivation = RuleNotificationPlanner.IN_PROGRESS.random(random)
+        val motivation = RuleNotificationPlanner.motivation(random)
         return when (target.metric) {
             RuleMetric.STEPS -> steps(item, motivation)
             RuleMetric.ACTIVITY_SESSIONS -> sessions(item, target.group, motivation)
@@ -34,10 +37,10 @@ internal object FitnessNotificationTexts {
         val rule = item.rule
         val progress = item.progress
         val window = rule.period.windowPhrase()
-        val title = "Goal reached: ${item.target.name}"
+        val title = Msg.FIT_REACHED_TITLE.text(item.target.name)
         val text = when (rule.metric) {
-            RuleMetric.STEPS -> "${Amounts.steps(progress.used)} $window. Nice walk!"
-            else -> "${rule.formatAmount(progress.used)} $window. Well done!"
+            RuleMetric.STEPS -> Msg.FIT_REACHED_STEPS.text(Amounts.steps(progress.used), window)
+            else -> Msg.FIT_REACHED_OTHER.text(rule.formatAmount(progress.used), window)
         }
         return title to text
     }
@@ -48,23 +51,29 @@ internal object FitnessNotificationTexts {
         val goal = Amounts.steps(progress.targetAmount)
         val daily = rule.period == RulePeriod.Daily
         val window = rule.period.windowPhrase()
+        val used = Amounts.number(progress.used)
+        val target = Amounts.number(progress.targetAmount)
         return when {
-            !progress.hasData ->
-                "Time for a walk" to
-                    "No steps in Health Connect yet $window. Your goal is $goal."
+            !progress.hasData -> Msg.FIT_TIME_FOR_WALK.text() to Msg.FIT_STEPS_NO_DATA.text(window, goal)
 
-            progress.fraction < LOW_STEPS_FRACTION ->
-                "Time for a walk" to
-                    "Only ${Amounts.steps(progress.used)} so far $window. Your goal is $goal. $motivation"
+            progress.fraction < LOW_STEPS_FRACTION -> Msg.FIT_TIME_FOR_WALK.text() to
+                Msg.FIT_STEPS_LOW.text(Amounts.steps(progress.used), window, goal, motivation)
 
             daily -> {
                 val minutes = (progress.remaining / STEPS_PER_MINUTE).coerceAtLeast(1)
-                "Steps: ${Amounts.number(progress.used)} of ${Amounts.number(progress.targetAmount)}" to
-                    "${Amounts.steps(progress.remaining)} to go, about $minutes minutes of walking. $motivation"
+                Msg.FIT_STEPS_DAILY_TITLE.text(used, target) to Msg.FIT_STEPS_DAILY_TEXT.text(
+                    Amounts.steps(progress.remaining),
+                    TextsHolder.current.minutes(minutes),
+                    motivation,
+                )
             }
 
-            else -> "Steps $window: ${Amounts.number(progress.used)} of ${Amounts.number(progress.targetAmount)}" to
-                "${Amounts.steps(progress.remaining)} to go, ${RuleNotificationPlanner.pace(progress)}. $motivation"
+            else -> Msg.FIT_STEPS_PERIOD_TITLE.text(window, used, target) to
+                Msg.FIT_STEPS_PERIOD_TEXT.text(
+                    Amounts.steps(progress.remaining),
+                    RuleNotificationPlanner.pace(progress),
+                    motivation,
+                )
         }
     }
 
@@ -75,16 +84,26 @@ internal object FitnessNotificationTexts {
         val goal = rule.formatAmount(progress.targetAmount)
         val daily = rule.period == RulePeriod.Daily
         return when {
-            progress.used <= 0 -> callToAction(group) to
-                "No ${nothingYet(group)} in Health Connect yet $window. Your goal is $goal" +
-                (if (daily) "." else ", ${RuleNotificationPlanner.pace(progress)}.")
+            progress.used <= 0 -> callToAction(group) to if (daily) {
+                Msg.FIT_NONE_DAILY.text(nothingYet(group), window, goal)
+            } else {
+                Msg.FIT_NONE_PERIOD.text(nothingYet(group), window, goal, RuleNotificationPlanner.pace(progress))
+            }
 
-            daily -> "${item.target.name}: ${rule.formatAmount(progress.used)} of $goal" to
-                "Only ${rule.formatAmount(progress.remaining)} left to reach today's goal. $motivation"
+            daily -> Msg.IN_PROGRESS_DAILY_TITLE.text(item.target.name, rule.formatAmount(progress.used), goal) to
+                Msg.IN_PROGRESS_DAILY_TEXT.text(rule.formatAmount(progress.remaining), motivation)
 
-            else -> "${item.target.name} $window: ${rule.formatAmount(progress.used)} of $goal" to
-                "Only ${rule.formatAmount(progress.remaining)} left, ${RuleNotificationPlanner.pace(progress)}. " +
-                motivation
+            else -> Msg.IN_PROGRESS_PERIOD_TITLE.text(
+                item.target.name,
+                window,
+                rule.formatAmount(progress.used),
+                goal,
+            ) to
+                Msg.IN_PROGRESS_PERIOD_TEXT.text(
+                    rule.formatAmount(progress.remaining),
+                    RuleNotificationPlanner.pace(progress),
+                    motivation,
+                )
         }
     }
 
@@ -92,31 +111,31 @@ internal object FitnessNotificationTexts {
         val progress = item.progress
         val rule = item.rule
         val window = rule.period.windowPhrase()
-        val count = "${progress.used} of ${rule.formatAmount(progress.targetAmount)}"
+        val count = TextsHolder.current.amountOf("${progress.used}", rule.formatAmount(progress.targetAmount))
         val left = progress.window?.let { progress.daysLeft } ?: 1
-        val daysText = if (left > 1) "$left days left" else "today is the last day"
+        val daysText = if (left > 1) Msg.DAYS_LEFT.text(TextsHolder.current.days(left)) else Msg.LAST_DAY.text()
         val one = Amounts.sessions(1, group).removePrefix("1 ")
         return if (progress.used <= 0) {
-            callToAction(group) to "No ${nothingYet(group)} in Health Connect yet $window. Goal: $count, $daysText."
+            callToAction(group) to Msg.FIT_SESSIONS_NONE.text(nothingYet(group), window, count, daysText)
         } else {
-            "${item.target.name}: $count $window" to
+            Msg.FIT_SESSIONS_TITLE.text(item.target.name, count, window) to
                 if (progress.remaining == 1L) {
-                    "One more $one to go, $daysText. $motivation"
+                    Msg.FIT_ONE_MORE.text(one, daysText, motivation)
                 } else {
-                    "${rule.formatAmount(progress.remaining)} to go, $daysText. $motivation"
+                    Msg.FIT_SESSIONS_TO_GO.text(rule.formatAmount(progress.remaining), daysText, motivation)
                 }
         }
     }
 
     private fun callToAction(group: ActivityGroup?): String = when (group) {
-        ActivityGroup.WALKING_HIKING -> "Time for a walk"
-        ActivityGroup.CYCLING -> "Time for a ride"
-        null -> "Time to move"
-    }
+        ActivityGroup.WALKING_HIKING -> Msg.FIT_TIME_FOR_WALK
+        ActivityGroup.CYCLING -> Msg.FIT_TIME_FOR_RIDE
+        null -> Msg.FIT_TIME_TO_MOVE
+    }.text()
 
     private fun nothingYet(group: ActivityGroup?): String = when (group) {
-        ActivityGroup.WALKING_HIKING -> "walk or hike"
-        ActivityGroup.CYCLING -> "ride"
-        null -> "walk, hike or ride"
-    }
+        ActivityGroup.WALKING_HIKING -> Msg.FIT_NOTHING_WALK
+        ActivityGroup.CYCLING -> Msg.FIT_NOTHING_RIDE
+        null -> Msg.FIT_NOTHING_ANY
+    }.text()
 }

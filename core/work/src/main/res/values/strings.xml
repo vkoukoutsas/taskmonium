@@ -6,4 +6,17 @@
     <!-- REV-12 / SEC-08: lock-screen-safe tile text (never exposes personal goal names). -->
     <string name="goal_tile_locked_label">Personal goal</string>
     <string name="goal_tile_locked_subtitle">Unlock to log</string>
+    <!-- I18N-01: notification channels (Settings > Notifications) and lock-screen titles (SEC-08). -->
+    <string name="channel_limits">Limits</string>
+    <string name="channel_limits_description" formatted="false">When an app or category reaches 80 % and 100 % of its limit</string>
+    <string name="channel_goals">Goal reminders</string>
+    <string name="channel_goals_description">A daily reminder while a screen-time goal isn\'t reached yet</string>
+    <string name="channel_fitness">Fitness reminders</string>
+    <string name="channel_fitness_description">Step and activity goal reminders, and reached fitness goals</string>
+    <string name="channel_personal">Personal reminders</string>
+    <string name="channel_personal_description">Reminders for the personal goals you turned them on for</string>
+    <string name="channel_achievements">Achievements</string>
+    <string name="channel_achievements_description">When you earn an achievement for your goals</string>
+    <string name="notification_public_personal">Personal reminder</string>
+    <string name="notification_public_achievement">Achievement earned</string>
 </resources>

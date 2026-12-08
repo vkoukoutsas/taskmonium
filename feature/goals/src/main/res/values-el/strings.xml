@@ -136,7 +136,7 @@
     <string name="goals_aim_at_least">Τουλάχιστον</string>
     <string name="goals_aim_at_most">Το πολύ</string>
     <string name="goals_alert_close">Ειδοποίησέ με όταν πλησιάζω</string>
-    <string name="goals_alert_close_summary">Ειδοποίηση στο 80 % και όταν επιτευχθεί</string>
+    <string name="goals_alert_close_summary" formatted="false">Ειδοποίηση στο 80 % και όταν επιτευχθεί</string>
     <string name="goals_amount_how_often">Πόσο συχνά, %1$s</string>
     <string name="goals_amount_at_least">Τουλάχιστον, %1$s</string>
     <string name="goals_amount_at_most">Το πολύ, %1$s</string>

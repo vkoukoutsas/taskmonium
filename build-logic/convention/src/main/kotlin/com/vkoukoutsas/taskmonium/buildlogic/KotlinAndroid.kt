@@ -43,6 +43,8 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
         abortOnError = true
         warningsAsErrors = false
         checkDependencies = true
+        // I18N-01: every string needs its Greek translation (the JVM test AllModulesStringParityTest checks it too).
+        error += "MissingTranslation"
     }
 
     // AGP 9 built-in Kotlin: configure the compile tasks directly.

@@ -1,34 +1,48 @@
 package com.vkoukoutsas.taskmonium.core.model
 
-/** ACH-04: what an achievement is called: "Walk: 10 times", "10 perfect days", "7 perfect days in a row". */
+/**
+ * ACH-04: what an achievement is called: "Walk: 10 times", "10 perfect days", "7 perfect days in a row". I18N-01: the
+ * words come from [Msg], so the notification follows the app language.
+ */
 val Achievement.title: String
-    get() = when (kind) {
-        AchievementKind.COMPLETIONS -> "${ruleName ?: "A goal"}: ${times(threshold)}"
-        AchievementKind.STREAK -> "${ruleName ?: "A goal"}: $threshold in a row"
-        AchievementKind.PERFECT_DAYS -> count(threshold, "perfect day")
-        AchievementKind.PERFECT_WEEKS -> count(threshold, "perfect week")
-        AchievementKind.PERFECT_MONTHS -> count(threshold, "perfect month")
-        AchievementKind.PERFECT_RUN -> "$threshold perfect days in a row"
+    get() {
+        val goal = ruleName ?: Msg.ACH_A_GOAL.text()
+        return when (kind) {
+            AchievementKind.COMPLETIONS -> when (threshold) {
+                1 -> Msg.ACH_ONCE.text(goal)
+                2 -> Msg.ACH_TWICE.text(goal)
+                else -> Msg.ACH_TIMES.text(goal, "$threshold")
+            }
+
+            AchievementKind.STREAK -> Msg.ACH_STREAK.text(goal, "$threshold")
+
+            AchievementKind.PERFECT_DAYS -> count(threshold, Msg.ACH_PERFECT_DAY, Msg.ACH_PERFECT_DAYS)
+
+            AchievementKind.PERFECT_WEEKS -> count(threshold, Msg.ACH_PERFECT_WEEK, Msg.ACH_PERFECT_WEEKS)
+
+            AchievementKind.PERFECT_MONTHS -> count(threshold, Msg.ACH_PERFECT_MONTH, Msg.ACH_PERFECT_MONTHS)
+
+            AchievementKind.PERFECT_RUN -> Msg.ACH_PERFECT_RUN.text("$threshold")
+        }
     }
 
 /** ACH-04: which goals a perfect period covered: an area, a category or group name, or null for one goal and all. */
 val Achievement.scopeLabel: String?
     get() = when (scope) {
         AchievementScope.RULE, AchievementScope.TOTAL -> null
-        AchievementScope.SCREEN_TIME -> "Screen time"
-        AchievementScope.FITNESS -> "Fitness"
-        AchievementScope.PERSONAL -> "Personal"
-        AchievementScope.COMBINED -> "Combined"
-        AchievementScope.CATEGORY -> scopeName ?: "A category"
-        AchievementScope.GROUP -> scopeName ?: "A group"
+        AchievementScope.SCREEN_TIME -> Msg.ACH_SCOPE_SCREEN_TIME.text()
+        AchievementScope.FITNESS -> Msg.ACH_SCOPE_FITNESS.text()
+        AchievementScope.PERSONAL -> Msg.ACH_SCOPE_PERSONAL.text()
+        AchievementScope.COMBINED -> Msg.ACH_SCOPE_COMBINED.text()
+        AchievementScope.CATEGORY -> scopeName ?: Msg.ACH_A_CATEGORY.text()
+        AchievementScope.GROUP -> scopeName ?: Msg.ACH_A_GROUP.text()
     }
 
 /** "10 perfect days · Fitness"; "10 perfect days · All goals" for Total. */
 val Achievement.headline: String
-    get() = when {
-        scopeLabel != null -> "$title · $scopeLabel"
-        scope == AchievementScope.TOTAL -> "$title · All goals"
-        else -> title
+    get() {
+        val label = scopeLabel ?: Msg.ACH_ALL_GOALS.text().takeIf { scope == AchievementScope.TOTAL }
+        return if (label != null) Msg.ACH_HEADLINE.text(title, label) else title
     }
 
 /** ACH-04 (A7): one notification or snackbar for what was earned together. */
@@ -40,23 +54,17 @@ object Celebrations {
     /** One achievement: its headline; several: how many, naming the first few; null for none. */
     fun of(earned: List<Achievement>): Celebration? = when (earned.size) {
         0 -> null
-        1 -> Celebration("Achievement earned", earned.single().headline)
+        1 -> Celebration(Msg.ACH_EARNED.text(), earned.single().headline)
         else -> summary(earned)
     }
 
     private fun summary(earned: List<Achievement>): Celebration {
         val fromHistory = earned.all { it.source == ResultSource.BACKFILL }
-        val title = "You earned ${earned.size} achievements" + if (fromHistory) " from your history" else ""
-        val best = earned.sortedByDescending { it.threshold }.take(NAMED).map { it.headline }
-        val more = earned.size - best.size
-        return Celebration(title, best.joinToString(", ") + if (more > 0) " and $more more" else "")
+        val title = (if (fromHistory) Msg.ACH_EARNED_MANY_HISTORY else Msg.ACH_EARNED_MANY).text("${earned.size}")
+        val best = earned.sortedByDescending { it.threshold }.take(NAMED).joinToString(", ") { it.headline }
+        val more = earned.size - NAMED
+        return Celebration(title, if (more > 0) Msg.ACH_AND_MORE.text(best, "$more") else best)
     }
 }
 
-private fun times(n: Int): String = when (n) {
-    1 -> "once"
-    2 -> "twice"
-    else -> "$n times"
-}
-
-private fun count(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n ${noun}s"
+private fun count(n: Int, one: Msg, many: Msg): String = if (n == 1) one.text() else many.text("$n")

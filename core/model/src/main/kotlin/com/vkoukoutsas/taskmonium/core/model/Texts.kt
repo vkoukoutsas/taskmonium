@@ -102,7 +102,21 @@ interface Texts {
 
     /** "Nothing counted this month". */
     fun monthNothing(): String
+
+    // ---- Notifications ----
+
+    /** "1 day", "4 days". */
+    fun days(count: Int): String
+
+    /** "1 minute", "40 minutes". */
+    fun minutes(count: Long): String
+
+    /** A notification sentence ([Msg]) with its arguments put in. */
+    fun message(msg: Msg, vararg args: String): String
 }
+
+/** Shorthand for `TextsHolder.current.message(...)`. */
+fun Msg.text(vararg args: String): String = TextsHolder.current.message(this, *args)
 
 /** The process-wide [Texts]: English until the app installs the resource-backed one at start. */
 object TextsHolder {
@@ -205,6 +219,12 @@ object EnglishTexts : Texts {
     override fun monthReached(reached: Int, counted: Int) = "$reached of $counted days reached"
 
     override fun monthNothing() = "Nothing counted this month"
+
+    override fun days(count: Int) = "$count ${if (count == 1) "day" else "days"}"
+
+    override fun minutes(count: Long) = "$count ${if (count == 1L) "minute" else "minutes"}"
+
+    override fun message(msg: Msg, vararg args: String) = msg.format(*args)
 
     private fun plural(unit: RepeatUnit, count: Int): String = when (unit) {
         RepeatUnit.DAY -> if (count == 1) "day" else "days"

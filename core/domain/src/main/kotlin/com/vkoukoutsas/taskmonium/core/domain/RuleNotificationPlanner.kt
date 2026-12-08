@@ -1,15 +1,18 @@
 package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.model.Durations
+import com.vkoukoutsas.taskmonium.core.model.Msg
 import com.vkoukoutsas.taskmonium.core.model.RulePeriod
 import com.vkoukoutsas.taskmonium.core.model.RuleProgress
 import com.vkoukoutsas.taskmonium.core.model.RuleStatus
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
 import com.vkoukoutsas.taskmonium.core.model.RuleType
+import com.vkoukoutsas.taskmonium.core.model.TextsHolder
 import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import com.vkoukoutsas.taskmonium.core.model.UsageRule
 import com.vkoukoutsas.taskmonium.core.model.formatAmount
 import com.vkoukoutsas.taskmonium.core.model.quickLabel
+import com.vkoukoutsas.taskmonium.core.model.text
 import com.vkoukoutsas.taskmonium.core.model.windowPhrase
 import java.time.Duration
 import java.time.LocalDate
@@ -130,16 +133,16 @@ object RuleNotificationPlanner {
             progress.status == RuleStatus.EXCEEDED && overKey !in sent -> RuleNotification(
                 ruleId = rule.id,
                 kind = RuleNotificationKind.LIMIT_REACHED,
-                title = "Limit reached: $name",
-                text = "$used used $window. Your limit is $limit.",
+                title = Msg.LIMIT_REACHED_TITLE.text(name),
+                text = Msg.LIMIT_REACHED_TEXT.text(used, window, limit),
                 keys = listOf(overKey, warnKey),
             )
 
             progress.status == RuleStatus.WARNING && warnKey !in sent && overKey !in sent -> RuleNotification(
                 ruleId = rule.id,
                 kind = RuleNotificationKind.LIMIT_WARNING,
-                title = "$name: $used of $limit $window",
-                text = "${rule.formatAmount(progress.remaining)} left before your limit.",
+                title = Msg.LIMIT_WARNING_TITLE.text(name, used, limit, window),
+                text = Msg.LIMIT_WARNING_TEXT.text(rule.formatAmount(progress.remaining)),
                 keys = listOf(warnKey),
             )
 
@@ -180,12 +183,12 @@ object RuleNotificationPlanner {
         val progress = item.progress
         val name = item.target.name
         val goal = Durations.format(progress.targetAmount)
-        val motivation = NOT_STARTED.random(random)
-        return if (progress.rule.period == RulePeriod.Daily) {
-            "Time for $name" to "You haven't started $name today. Your goal is $goal. $motivation"
+        val motivation = Msg.notStarted.random(random).text()
+        val window = progress.rule.period.windowPhrase()
+        return Msg.TIME_FOR.text(name) to if (progress.rule.period == RulePeriod.Daily) {
+            Msg.NOT_STARTED_DAILY.text(name, goal, motivation)
         } else {
-            "Time for $name" to
-                "No $name yet ${progress.rule.period.windowPhrase()}. Goal: $goal, ${pace(progress)}. $motivation"
+            Msg.NOT_STARTED_PERIOD.text(name, window, goal, pace(progress), motivation)
         }
     }
 
@@ -195,12 +198,12 @@ object RuleNotificationPlanner {
         val used = Durations.format(progress.used)
         val goal = Durations.format(progress.targetAmount)
         val left = Durations.format(progress.remaining)
-        val motivation = IN_PROGRESS.random(random)
+        val motivation = motivation(random)
         return if (progress.rule.period == RulePeriod.Daily) {
-            "$name: $used of $goal" to "Only $left left to reach today's goal. $motivation"
+            Msg.IN_PROGRESS_DAILY_TITLE.text(name, used, goal) to Msg.IN_PROGRESS_DAILY_TEXT.text(left, motivation)
         } else {
-            "$name ${progress.rule.period.windowPhrase()}: $used of $goal" to
-                "Only $left left, ${pace(progress)}. $motivation"
+            Msg.IN_PROGRESS_PERIOD_TITLE.text(name, progress.rule.period.windowPhrase(), used, goal) to
+                Msg.IN_PROGRESS_PERIOD_TEXT.text(left, pace(progress), motivation)
         }
     }
 
@@ -269,26 +272,15 @@ object RuleNotificationPlanner {
 
     /** "about 1h 05m a day for 4 days" (or "about 9,000 steps a day…"), or "and today is the last day". */
     internal fun pace(progress: RuleProgress): String = if (progress.daysLeft > 1) {
-        "about ${progress.rule.formatAmount(progress.perDayToGo)} a day for ${progress.daysLeft} days"
+        Msg.PACE_DAYS.text(progress.rule.formatAmount(progress.perDayToGo), TextsHolder.current.days(progress.daysLeft))
     } else {
-        "and today is the last day"
+        Msg.PACE_LAST_DAY.text()
     }
+
+    /** A motivation line for a goal under way, picked by [random] (fixed per rule and day). */
+    internal fun motivation(random: Random): String = Msg.inProgress.random(random).text()
 
     private fun seed(uid: String, date: LocalDate): Int = "$uid|$date".hashCode()
 
     private val ACTIVE = setOf(RuleStatus.ON_TRACK, RuleStatus.WARNING, RuleStatus.EXCEEDED)
-
-    private val NOT_STARTED = listOf(
-        "A few minutes now make it easier later.",
-        "Start small: ten minutes count.",
-        "Today is a good day to begin.",
-        "The first minutes are the hardest. Go!",
-    )
-
-    internal val IN_PROGRESS = listOf(
-        "You've got this!",
-        "Nice progress, keep going.",
-        "You're well on your way.",
-        "A little more and it's done.",
-    )
 }
