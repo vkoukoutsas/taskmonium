@@ -96,7 +96,9 @@ items whose code is done and that only wait for a device check go to the final t
 - No `INTERNET` permission, no network or account code. User-visible text goes to `strings.xml` in English and Greek.
 - When a decision is needed, make the smallest reasonable assumption, record it as an `A-<ID>` row in
   [ASSUMPTIONS.md](ASSUMPTIONS.md) and continue. Never invent the feedback address (PROD-11) or Play settings.
-- After each item, update its BACKLOG row: what was done, the tests, and "device check: final bundle".
+- After each item, update its BACKLOG row: what was done, the tests, and "device check: final bundle". Once the row is
+  ☑ / ✓, move it unchanged to [BACKLOG-ARCHIVE-IMPLEMENTED.md](BACKLOG-ARCHIVE-IMPLEMENTED.md) (analysis only; never a
+  source of next items).
 
 ### Step 0 · Bring BACKLOG statuses up to date (S)
 - REV-01 to REV-22 and REV-26 have commits but their rows still say ☐ (REV-01 ◐). Compare each commit

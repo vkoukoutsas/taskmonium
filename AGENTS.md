@@ -31,3 +31,9 @@ Use the checked-in Gradle wrapper. On Windows, use `.\gradlew.bat`.
 - Pixel 9 verification → `docs/TESTING.md`
 - Import, export, and backup format → `docs/EXPORT_FORMAT.md`
 - Signing and release workflows → `docs/CICD.md`
+
+## Picking the next item
+
+- Next items to plan or implement come from `docs/BACKLOG.md` and `docs/PLAN.md` only.
+- **Skip `docs/BACKLOG-ARCHIVE-IMPLEMENTED.md`.** It holds finished items and is for analysis only (how something was
+  built, past decisions). When an item reaches ☑ / ✓, move its row there unchanged.
