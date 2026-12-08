@@ -7,11 +7,20 @@ import java.time.YearMonth
 /** CUS-11 (A-STR-4): how a day of a daily goal ended. */
 enum class DayMark { REACHED, MISSED, NOT_COUNTED }
 
-/** CUS-11: a daily goal's month calendar, from its stored PERIOD results. */
+/** CUS-11 / RANGE-10: a goal's month calendar, from its stored one-day PERIOD results or its DAY results. */
 object MonthCalendar {
     /** Each day with a one-day PERIOD result; longer windows (weekly, monthly goals) are left out. */
-    fun marks(results: List<RuleResult>): Map<LocalDate, DayMark> = results
-        .filter { it.unit == ResultUnit.PERIOD && it.window.first == it.window.last }
+    fun marks(results: List<RuleResult>): Map<LocalDate, DayMark> =
+        markOf(results.filter { it.unit == ResultUnit.PERIOD && it.window.first == it.window.last })
+
+    /**
+     * RANGE-10: the days of a repeat goal ("30 min on 3 days a week"), from its stored DAY results, so a weekly or
+     * monthly repeat goal gets the same month calendar as a daily one.
+     */
+    fun dayUnitMarks(results: List<RuleResult>): Map<LocalDate, DayMark> =
+        markOf(results.filter { it.unit == ResultUnit.DAY })
+
+    private fun markOf(results: List<RuleResult>): Map<LocalDate, DayMark> = results
         .associate { result ->
             result.window.first to when {
                 result.isSuccess -> DayMark.REACHED
