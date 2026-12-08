@@ -63,6 +63,7 @@ internal fun GoalTiles(state: GoalsUiState.Success, clicks: TileClicks, modifier
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     onQuickLog = hero.quickLog(clicks),
                     gain = state.heroGain,
+                    fixedHeight = true,
                 )
                 if (besideHero.isNotEmpty()) {
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(GAP.dp)) {

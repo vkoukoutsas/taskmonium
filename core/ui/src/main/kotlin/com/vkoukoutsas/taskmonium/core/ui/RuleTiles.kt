@@ -9,7 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -264,6 +263,12 @@ fun RuleHeroRing(
     onQuickLog: (() -> Unit)? = null,
     /** GOAL-17: what was added since the tab was last left; drawn as a highlighted end of the arc with "+N". */
     gain: Long? = null,
+    /**
+     * A11Y-01: true when a parent gives the ring a fixed height (beside the tiles in an `IntrinsicSize.Min` row); large
+     * text then scrolls inside the card. In a lazy list (false) the card just grows. This is a parameter, not a
+     * `BoxWithConstraints` check, because that can't answer the row's intrinsic-height query and crashed the tab.
+     */
+    fixedHeight: Boolean = false,
 ) {
     val res = LocalResources.current
     val look = tileLook(progress)
@@ -278,44 +283,42 @@ fun RuleHeroRing(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = modifier,
     ) {
-        // A11Y-01: with a bounded height (a fixed row) large text scrolls instead of being clipped by the card; in a
-        // lazy list (unbounded) the card just grows, and a scrollable must not be measured with infinite height.
-        BoxWithConstraints {
-            val scroll = if (constraints.hasBoundedHeight) {
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            } else {
-                Modifier.fillMaxWidth()
-            }
-            Column(
-                scroll
-                    .padding(12.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = description },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-            ) {
-                val single = shown.rule.isSingleCheck || (combined && shown === progress)
-                HeroRingBody(progress, shown, look, single, gain)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        target.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    onQuickLog?.let { QuickLogButton(progress, target.name, it) }
-                }
+        // A11Y-01: with a fixed height large text scrolls instead of being clipped by the card; in a lazy list the
+        // card just grows, and a scrollable must not be measured with infinite height.
+        val scroll = if (fixedHeight) {
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        Column(
+            scroll
+                .padding(12.dp)
+                .semantics(mergeDescendants = true) { contentDescription = description },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        ) {
+            val single = shown.rule.isSingleCheck || (combined && shown === progress)
+            HeroRingBody(progress, shown, look, single, gain)
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${periodTitle(res, progress.rule.period)} · " +
-                        (combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress)),
-                    style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
-                    color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    target.name,
+                    style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                onQuickLog?.let { QuickLogButton(progress, target.name, it) }
             }
+            Text(
+                "${periodTitle(res, progress.rule.period)} · " +
+                    (combinedStatusText(res, progress, target.parts) ?: tileStatusText(res, progress)),
+                style = LocalTextStyle.current.merge(MaterialTheme.typography.bodySmall),
+                color = if (look.statusColored) look.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

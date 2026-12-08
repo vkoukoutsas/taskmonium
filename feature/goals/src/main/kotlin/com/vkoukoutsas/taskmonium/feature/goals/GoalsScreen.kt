@@ -636,6 +636,7 @@ private fun LazyListScope.goalTileRows(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     onQuickLog = hero.quickLog(clicks),
                     gain = state.heroGain,
+                    fixedHeight = true,
                 )
                 if (besideHero.isNotEmpty()) {
                     Column(
