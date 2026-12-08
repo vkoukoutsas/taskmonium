@@ -6,7 +6,7 @@
 |-------|-------|---------|-------|--------------|
 | **Unit** | `src/test` | JVM | JUnit4, Truth, Turbine, coroutines-test | **Sessionizer**, ingestion policy, use cases, ViewModels (with fakes), formatting, mappers |
 | **Integration (JVM)** | `src/test` | JVM + Robolectric | Robolectric, work-testing | Worker, DataStore, ingestor with in-memory Room (TRK-05) |
-| **Instrumented** | `src/androidTest` | **Pixel 9 / API 37** (managed device or the real phone) | AndroidX Test, Compose UI test, Hilt testing | DAO aggregate queries + migrations on real SQLite; end-to-end journeys |
+| **Instrumented** | `src/androidTest` | **Pixel 8 Pro / API 37** (managed device or the real phone) | AndroidX Test, Compose UI test, Hilt testing | DAO aggregate queries + migrations on real SQLite; end-to-end journeys |
 | **Manual** | — | the real Pixel 9 | Digital Wellbeing for comparison | Accuracy runbook (below), permission flows, release build smoke test |
 
 ## The tests that matter most
@@ -29,10 +29,10 @@
 
 ## Devices
 - **Reference device: Pixel 9, Android 17 (API 37).**
-- **Managed emulator** (defined in `app/build.gradle.kts`): `pixel9Api37`, ATD image, 4 KB pages like the retail
+- **Managed emulator** (defined in `app/build.gradle.kts`): `pixel8ProApi37`, ATD image, 4 KB pages like the retail
   phone. The first run downloads the system image:
   ```powershell
-  ./gradlew pixel9Api37DebugAndroidTest
+  ./gradlew pixel8ProApi37DebugAndroidTest
   ```
 - **Interactive emulator** in Android Studio: Device Manager → Create device → **Pixel 9** → system image
   **API 37 "Google Play"** (`system-images;android-37.0;google_apis_playstore;x86_64`). Use it to see Digital
@@ -44,7 +44,7 @@
 ```powershell
 ./gradlew testDebugUnitTest :core:model:test                 # all JVM tests
 ./gradlew :core:data:testDebugUnitTest --tests "*Sessionizer*"
-./gradlew pixel9Api37DebugAndroidTest                         # managed Pixel 9 emulator
+./gradlew pixel8ProApi37DebugAndroidTest                       # managed Pixel 8 Pro emulator
 ./gradlew connectedDebugAndroidTest                           # connected phone / running emulator
 ./gradlew :core:domain:koverHtmlReportDebug :core:domain:koverVerifyDebug  # coverage report and gate (INFRA-08)
 ```

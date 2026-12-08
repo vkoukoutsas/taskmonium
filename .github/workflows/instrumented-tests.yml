@@ -1,5 +1,5 @@
 # Instrumented (on-device) tests: slower & costlier -> nightly + manual + on main, not on every PR.
-# Uses the Gradle Managed Device defined in app/build.gradle.kts and core/database/build.gradle.kts: a Pixel 9 on Android 17 (API 37),
+# Uses the Gradle Managed Device defined in app/build.gradle.kts and core/database/build.gradle.kts: a Pixel 8 Pro on Android 17 (API 37),
 # so CI runs on the same device profile as the real test phone.
 name: Instrumented tests
 
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  pixel9:
+  pixel8pro:
     runs-on: ubuntu-latest   # Linux runners support KVM -> hardware-accelerated emulator
     timeout-minutes: 60
     steps:
@@ -33,9 +33,9 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       # Downloads the API 37 ATD system image on first run (cached by setup-gradle afterwards is not guaranteed).
-      - name: Run tests on managed Pixel 9 / API 37
+      - name: Run tests on managed Pixel 8 Pro / API 37
         run: >
-          ./gradlew pixel9Api37DebugAndroidTest
+          ./gradlew pixel8ProApi37DebugAndroidTest
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
           -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
 
@@ -81,7 +81,7 @@ jobs:
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_path:
               with open(summary_path, "a", encoding="utf-8") as f:
-                  f.write("### Instrumented test results (Pixel 9 / API 37)\n\n")
+                  f.write("### Instrumented test results (Pixel 8 Pro / API 37)\n\n")
                   f.write("| Module | Total | Passed | Failed | Skipped |\n")
                   f.write("|---|---:|---:|---:|---:|\n")
                   for module, total, passed, failed, skipped in rows:
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: androidTest-reports-pixel9-api37
+          name: androidTest-reports-pixel8pro-api37
           path: |
             **/build/reports/androidTests/
             **/build/outputs/androidTest-results/

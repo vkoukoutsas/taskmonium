@@ -11,12 +11,12 @@ plugins {
 android {
     namespace = "com.vkoukoutsas.taskmonium.core.database"
 
-    // Reference test device matching :app so `./gradlew pixel9Api37DebugAndroidTest` runs MigrationTest too.
+    // Reference test device matching :app so `./gradlew pixel8ProApi37DebugAndroidTest` runs MigrationTest too.
     testOptions {
         managedDevices {
             allDevices {
-                create<ManagedVirtualDevice>("pixel9Api37") {
-                    device = "Pixel 9"
+                create<ManagedVirtualDevice>("pixel8ProApi37") {
+                    device = "Pixel 8 Pro"
                     apiLevel = 37
                     systemImageSource = "aosp-atd"
                     pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES

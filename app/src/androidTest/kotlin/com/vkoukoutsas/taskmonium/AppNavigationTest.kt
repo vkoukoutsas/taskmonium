@@ -51,7 +51,7 @@ import com.vkoukoutsas.taskmonium.feature.settings.R as SettingsR
 import com.vkoukoutsas.taskmonium.feature.today.R as TodayR
 
 /**
- * End-to-end journeys on the Pixel 9 / API 37 managed device (`./gradlew pixel9Api37DebugAndroidTest`).
+ * End-to-end journeys on the Pixel 8 Pro / API 37 managed device (`./gradlew pixel8ProApi37DebugAndroidTest`).
  * Usage access is controlled with an app-op shell command before launching [MainActivity].
  */
 @HiltAndroidTest

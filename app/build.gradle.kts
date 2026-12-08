@@ -75,18 +75,18 @@ android {
         // TODO(INFRA-09): add a `benchmark` build type for Macrobenchmark / Baseline Profiles.
     }
 
-    // Reference test device: Pixel 9 on Android 17 (API 37), as a Gradle Managed Device so the emulator definition
-    // lives in the build, not on a developer's machine:  ./gradlew pixel9Api37DebugAndroidTest
+    // Reference test device: Pixel 8 Pro on Android 17 (API 37), as a Gradle Managed Device so the emulator definition
+    // lives in the build, not on a developer's machine:  ./gradlew pixel8ProApi37DebugAndroidTest
     // (first run downloads the system image). See docs/TESTING.md#devices.
     testOptions {
         unitTests.isIncludeAndroidResources = true // I18N-01: Robolectric text tests read string resources
         managedDevices {
             allDevices {
-                create<ManagedVirtualDevice>("pixel9Api37") {
-                    device = "Pixel 9"
+                create<ManagedVirtualDevice>("pixel8ProApi37") {
+                    device = "Pixel 8 Pro"
                     apiLevel = 37
                     systemImageSource = "aosp-atd" // Automated Test Device image: headless, fast
-                    // A retail Pixel 9 uses 4 KB memory pages (16 KB is a developer option). Match the real phone.
+                    // A retail Pixel 8 Pro uses 4 KB memory pages (16 KB is a developer option). Match the real phone.
                     pageAlignment = ManagedVirtualDevice.PageAlignment.FORCE_4KB_PAGES
                 }
             }
