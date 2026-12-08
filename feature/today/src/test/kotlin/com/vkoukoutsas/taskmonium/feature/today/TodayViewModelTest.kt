@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetFitnessSummaryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.DeviceInfo
 import com.vkoukoutsas.taskmonium.core.model.FitnessHour
@@ -75,6 +76,7 @@ class TodayViewModelTest {
         categories,
         fitness,
         GetFitnessSummaryUseCase(fitness),
+        RefreshCoordinator(usage, fitness, time),
     )
 
     private fun session(day: LocalDate, minutes: Int): UsageSession {

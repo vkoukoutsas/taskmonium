@@ -84,7 +84,7 @@ class WorkInitializer @Inject constructor(
 
     internal companion object {
         /** Bump when a request or channel changes without an app version change (rare: debug builds). */
-        const val SCHEDULE_VERSION = 3 // 3: automatic backup check (D-2)
+        const val SCHEDULE_VERSION = 4 // 3: automatic backup check (D-2); 4: six-hourly syncs (SYNC-01)
         const val PREFS = "work_schedule"
         const val KEY_STAMP = "stamp"
     }

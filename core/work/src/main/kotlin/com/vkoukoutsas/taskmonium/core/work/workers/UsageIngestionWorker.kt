@@ -76,15 +76,15 @@ internal class UsageIngestionWorker @AssistedInject constructor(
         const val RETENTION = "History cleanup"
         private const val MAX_ATTEMPTS = 3
         private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
+        val PERIOD: Duration = Duration.ofHours(6)
 
         /**
-         * Hourly is plenty: the OS keeps several days of events, and the UI ingests on open anyway.
-         * The battery cost is a few milliseconds of SQLite work per run.
+         * SYNC-01: every six hours is plenty: the OS keeps several days of events, and the app reads what is new when
+         * it is opened. The background run keeps goal checks and widgets roughly current while the app stays closed.
          */
-        fun periodicRequest(): PeriodicWorkRequest =
-            PeriodicWorkRequestBuilder<UsageIngestionWorker>(Duration.ofHours(1))
-                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, INITIAL_BACKOFF)
-                .build()
+        fun periodicRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<UsageIngestionWorker>(PERIOD)
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, INITIAL_BACKOFF)
+            .build()
     }
 }

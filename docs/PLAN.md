@@ -135,6 +135,9 @@ format numbers. Open: native Greek review (owner) and the Greek notification pas
 ### Step 2b · Sparse syncs (SYNC-01, owner request 2026-12-08)
 Before step 3: the throttled on-open refresh, the Changes-first Health Connect delta and the 6-hour background schedule
 described in the SYNC-01 row. The owner lifts the freeze once steps 2 to 4 are done.
+**Done 2026-12-08** (A-SYNC-01). Device checks for step 6: opening a tab twice within two minutes reads screen time
+once; Fitness reads Health Connect at most every half hour unless pulled; the background Health Connect job runs while
+the phone is idle; fitness goal notifications still arrive between 07:00 and 22:00.
 
 ### Step 3 · Remaining feature gaps (code only)
 | Item | Open work |

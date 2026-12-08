@@ -10,6 +10,7 @@ import com.vkoukoutsas.taskmonium.core.domain.EvaluateUsageRulesUseCase
 import com.vkoukoutsas.taskmonium.core.domain.GetFitnessSummaryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
 import com.vkoukoutsas.taskmonium.core.model.ActivitySession
 import com.vkoukoutsas.taskmonium.core.model.ActivityType
@@ -71,6 +72,7 @@ class FitnessViewModelTest {
         ),
         ObserveClockUseCase(usage, time),
         time,
+        RefreshCoordinator(usage, fitness, time),
     )
 
     @Before

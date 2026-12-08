@@ -14,6 +14,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.ActivityCluster
 import com.vkoukoutsas.taskmonium.core.model.ActivityGroup
@@ -125,6 +126,7 @@ class FitnessViewModel @Inject constructor(
     private val observeRuleProgress: ObserveRuleProgressUseCase,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
+    private val refresher: RefreshCoordinator,
 ) : ViewModel() {
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -193,16 +195,16 @@ class FitnessViewModel @Inject constructor(
 
             is FitnessEvent.SelectView -> savedStateHandle[KEY_VIEW] = event.view.name
 
-            FitnessEvent.Refresh, FitnessEvent.PermissionsChanged -> refresh()
+            FitnessEvent.Refresh, FitnessEvent.PermissionsChanged -> refresh(force = true)
 
             FitnessEvent.Resumed -> {
                 ticks.tryEmit(Unit)
-                refresh()
+                refresh(force = false)
             }
 
             FitnessEvent.EnableFitness -> viewModelScope.launch {
                 userDataRepository.setFitnessEnabled(true)
-                refresh()
+                refresh(force = true)
             }
         }
     }
@@ -216,14 +218,18 @@ class FitnessViewModel @Inject constructor(
         savedStateHandle[KEY_SELECTION] = selection.encode()
     }
 
-    /** Connection first (the user may have changed permissions), then the catch-up and, if needed, the import. */
-    private fun refresh() {
+    /**
+     * Connection first (the user may have changed permissions), then the catch-up and, if needed, the import. SYNC-01:
+     * opening the screen reads Health Connect only when the last sync is older than half an hour; pull-to-refresh, a
+     * permission change and switching fitness on always read.
+     */
+    private fun refresh(force: Boolean) {
         if (isSyncing.value) return
         isSyncing.value = true
         viewModelScope.launch {
             try {
                 fitnessRepository.refreshConnection()
-                val result = fitnessRepository.sync()
+                val result = refresher.syncFitness(force)
                 if (result !is FitnessSyncResult.Unavailable) fitnessRepository.importIfNeeded()
             } finally {
                 // ARCH-07: no tick here; synced rows reach the screen through Room's own invalidation.

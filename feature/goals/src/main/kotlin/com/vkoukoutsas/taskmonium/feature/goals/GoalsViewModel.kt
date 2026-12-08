@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.QuickLogResult
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.model.Achievement
 import com.vkoukoutsas.taskmonium.core.model.CustomKind
@@ -312,6 +313,7 @@ class GoalsViewModel @Inject constructor(
     private val achievements: AchievementRepository,
     private val goalGroups: GoalGroupRepository,
     observeHistory: ObserveGoalHistoryUseCase,
+    private val refresher: RefreshCoordinator,
 ) : ViewModel() {
 
     /** UX-22: the notification permission was requested before, also in an earlier run of the app. */
@@ -396,10 +398,10 @@ class GoalsViewModel @Inject constructor(
         when (event) {
             GoalsEvent.Resumed -> {
                 ticks.tryEmit(Unit)
-                refresh()
+                refresh(force = false)
             }
 
-            GoalsEvent.Refresh -> refresh()
+            GoalsEvent.Refresh -> refresh(force = true)
 
             GoalsEvent.Left -> rememberHero()
 
@@ -502,15 +504,17 @@ class GoalsViewModel @Inject constructor(
         viewModelScope.launch { userDataRepository.setLastSeenHero(LastSeenProgress.of(hero.progress)) }
     }
 
-    private fun refresh() {
+    /** SYNC-01: opening reads only what is older than its limit (2 min / 30 min); pull-to-refresh always reads. */
+    private fun refresh(force: Boolean) {
         hasAccess.value = usageRepository.hasUsageAccess()
         if (refreshing.value) return
         refreshing.value = true
         viewModelScope.launch {
             try {
-                if (hasAccess.value && usageRepository.refresh() == IngestResult.NoUsageAccess) hasAccess.value = false
+                val usage = if (hasAccess.value) refresher.refreshUsage(force) else null
+                if (usage == IngestResult.NoUsageAccess) hasAccess.value = false
                 fitnessRepository.refreshConnection()
-                fitnessRepository.sync()
+                refresher.syncFitness(force)
                 // GOAL-20: store goal windows that became final (the first time: the whole history, GOAL-18).
                 finalizeResults()
                 celebrate()

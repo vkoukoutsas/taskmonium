@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.PeriodKind
 import com.vkoukoutsas.taskmonium.core.model.RuleTarget
@@ -72,6 +73,7 @@ class AppDetailViewModelTest {
         ObserveClockUseCase(usage, time),
         time,
         policies,
+        RefreshCoordinator(usage, TestFitnessRepository(), time),
     )
 
     private fun at(day: LocalDate, hour: Int, minute: Int = 0) =

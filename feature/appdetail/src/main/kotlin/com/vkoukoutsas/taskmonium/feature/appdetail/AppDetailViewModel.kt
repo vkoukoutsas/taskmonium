@@ -14,6 +14,7 @@ import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
@@ -50,6 +51,7 @@ class AppDetailViewModel @Inject constructor(
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
     private val trackingPolicies: TrackingPolicyRepository,
+    private val refresher: RefreshCoordinator,
 ) : ViewModel() {
 
     // Type-safe navigation stores AppDetailRoute's properties in SavedStateHandle under their names.
@@ -150,7 +152,7 @@ class AppDetailViewModel @Inject constructor(
                 // Pull new events too: Today, below in the back stack, doesn't resume while this screen is shown.
                 // Failures are shown on Today (TRK-13); here stored data simply stays. A run that stored data moves
                 // lastRefreshedAt, which the clock follows (ARCH-07), so no second tick.
-                viewModelScope.launch { usageRepository.refresh() }
+                viewModelScope.launch { refresher.refreshUsage() } // SYNC-01: throttled to one read per two minutes
             }
         }
     }

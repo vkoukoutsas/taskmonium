@@ -17,6 +17,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetPeriodUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.BucketSize
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
 import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
@@ -51,6 +52,7 @@ class TodayViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val fitnessRepository: FitnessRepository,
     private val getFitnessSummary: GetFitnessSummaryUseCase,
+    private val refresher: RefreshCoordinator,
 ) : ViewModel() {
 
     /**
@@ -179,7 +181,7 @@ class TodayViewModel @Inject constructor(
                 if (PeriodNavigation.isSelectable(event.period, timeSource.today(), firstDay)) show(event.period)
             }
 
-            TodayEvent.Refresh -> refresh()
+            TodayEvent.Refresh -> refresh(force = true)
 
             is TodayEvent.SelectDevices -> {
                 selectedBucketIndex.value = null
@@ -188,7 +190,7 @@ class TodayViewModel @Inject constructor(
 
             TodayEvent.Resumed -> {
                 ticks.tryEmit(Unit) // rolling windows and "today" move right away, before the refresh finishes
-                refresh()
+                refresh(force = false)
             }
 
             is TodayEvent.SearchQueryChanged -> searchQuery.value = event.query
@@ -231,13 +233,14 @@ class TodayViewModel @Inject constructor(
      * TRK-13: stored data stays visible whatever the outcome. A failure is shown with Retry, a revoke switches to the
      * NoUsageAccess state. Cancellation (screen gone) propagates from refresh(); the finally block still resets.
      */
-    private fun refresh() {
+    private fun refresh(force: Boolean) {
         hasAccess.value = usageRepository.hasUsageAccess()
         if (!hasAccess.value || isRefreshing.value) return
         isRefreshing.value = true // synchronously, so two quick events can't start two runs
         viewModelScope.launch {
             try {
-                when (usageRepository.refresh()) {
+                // SYNC-01: opening reads only when the last read is older than two minutes; pull-to-refresh always.
+                when (refresher.refreshUsage(force)) {
                     is IngestResult.Success, IngestResult.NothingNew -> lastAttemptFailed.value = false
                     IngestResult.NoUsageAccess -> hasAccess.value = false
                     is IngestResult.Failed -> lastAttemptFailed.value = true

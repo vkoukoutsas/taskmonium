@@ -83,6 +83,8 @@ JVM baseline repair 2026-12-07 (execution plan step 1; no device): HEAD did not 
 
 I18N-01 notifications pass 2026-12-08 (execution plan step 2; no device): `spotlessApply detekt testDebugUnitTest :core:model:test :core:portability:test assembleDebug :app:lintDebug spotlessCheck` pass; **934 JVM tests, 0 failed, 2 skipped** (the Windows-only WAL checks). New: `AllModulesStringParityTest` (EN/EL keys, plural quantities and arguments in every module), the `Msg` parity tests in `ResourceTextsTest`, `AchievementTextsTest`, a Greek channel test in `RuleNotifierTest`. Lint `MissingTranslation` is now an error; it also surfaced a `% a` format error in `goals_alert_close_summary` (now `formatted="false"`). Pending on the device (step 6): one notification of each kind in Greek and the channel names under Settings > Notifications.
 
+SYNC-01 pass 2026-12-08 (execution plan step 2b; no device): same command set passes; **943 JVM tests, 0 failed, 2 skipped** (the Windows-only WAL checks). New: `RefreshCoordinatorTest` (2-min / 30-min throttles, forced reads, failures retried, no access), `SyncScheduleTest` (6-hour periods, Health Connect idle-only), `HealthConnectSyncTest` (a trusted token with no changes reads nothing; the daily re-read from 06:00), `CheckRuleNotificationsUseCaseTest` (hourly Health Connect reads for the goal check). Pending on the device (step 6): see the SYNC-01 checks in PLAN step 2b.
+
 ## Accuracy runbook (TRK-09, before 1.0 and after sessionizer changes)
 
 1. Install on the reference Pixel 9, grant access and compare for seven days.

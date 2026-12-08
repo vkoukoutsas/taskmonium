@@ -60,11 +60,15 @@ internal class FitnessSyncWorker @AssistedInject constructor(
         const val UNIQUE_PERIODIC = "fitness-sync-periodic"
         const val NAME = "Fitness sync"
         private const val MAX_ATTEMPTS = 3
-        private val INITIAL_BACKOFF: Duration = Duration.ofMinutes(5)
+        val PERIOD: Duration = Duration.ofHours(6)
 
-        fun periodicRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<FitnessSyncWorker>(Duration.ofHours(1))
-            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, INITIAL_BACKOFF)
+        /**
+         * SYNC-01: every six hours, and only while the phone is idle (screen off, not in use), so a Health Connect read
+         * never competes with the user. Opening the app reads what is newer anyway. WorkManager allows no backoff on
+         * an idle job: a retry waits for the next idle window, which is gentler still.
+         */
+        fun periodicRequest(): PeriodicWorkRequest = PeriodicWorkRequestBuilder<FitnessSyncWorker>(PERIOD)
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresDeviceIdle(true).build())
             .build()
     }
 }

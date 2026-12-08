@@ -46,6 +46,8 @@ data class HealthSyncState(
     val historyGranted: Boolean? = null,
     /** REV-06: whether `READ_EXERCISE_ROUTES` was granted when last checked; null = not yet recorded. */
     val routesGranted: Boolean? = null,
+    /** SYNC-01: the last successful catch-up that read every type (the daily re-read); null = never. */
+    val lastFullReadAt: Long? = null,
 )
 
 /** HCD-03: how far the history import of one type got. Days are epoch days. */
@@ -77,6 +79,7 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
                 changesTypes = p[CHANGES_TYPES].orEmpty(),
                 historyGranted = p[HISTORY_GRANTED],
                 routesGranted = p[ROUTES_GRANTED],
+                lastFullReadAt = p[LAST_FULL_READ_AT],
             )
         }
 
@@ -203,6 +206,7 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         p.remove(CHANGES_TYPES)
         p.remove(HISTORY_GRANTED)
         p.remove(ROUTES_GRANTED)
+        p.remove(LAST_FULL_READ_AT)
         clearImportProgress(p)
     }
 
@@ -226,8 +230,10 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         }
     }
 
-    suspend fun recordSync(at: Long, failed: Boolean) = edit {
+    /** [fullRead]: SYNC-01, the run read every type (not only the ones Health Connect reported as changed). */
+    suspend fun recordSync(at: Long, failed: Boolean, fullRead: Boolean = false) = edit {
         if (!failed) it[LAST_SYNC_AT] = at
+        if (!failed && fullRead) it[LAST_FULL_READ_AT] = at
         it[LAST_SYNC_FAILED] = failed
     }
 
@@ -254,6 +260,7 @@ class HealthSyncDataSource @Inject constructor(@HealthSyncPrefs private val data
         val CHANGES_TYPES = stringSetPreferencesKey("changes_types")
         val HISTORY_GRANTED = booleanPreferencesKey("history_granted")
         val ROUTES_GRANTED = booleanPreferencesKey("routes_granted")
+        val LAST_FULL_READ_AT = longPreferencesKey("last_full_read_at")
 
         const val TYPE_PREFIX = "type_"
 

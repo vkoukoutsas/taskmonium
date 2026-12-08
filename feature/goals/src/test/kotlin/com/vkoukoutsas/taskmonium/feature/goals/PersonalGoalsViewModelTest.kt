@@ -11,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.domain.LogCustomGoalUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveGoalHistoryUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveRuleProgressUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.domain.RuleProgressItem
 import com.vkoukoutsas.taskmonium.core.domain.RuleTargetInfo
 import com.vkoukoutsas.taskmonium.core.model.Achievement
@@ -103,6 +104,7 @@ class PersonalGoalsViewModelTest {
         achievements,
         groups,
         ObserveGoalHistoryUseCase(results, userData),
+        RefreshCoordinator(usage, fitness, time),
     )
 
     private suspend fun GoalsViewModel.success(check: (GoalsUiState.Success) -> Boolean = { true }) =

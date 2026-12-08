@@ -55,7 +55,6 @@ class CheckRuleNotificationsUseCaseTest {
     private fun at(t: LocalTime) = today.atTime(t).atZone(zone).toInstant().toEpochMilli()
 
     private val useCase = CheckRuleNotificationsUseCase(
-        usage,
         rules,
         ObserveRuleProgressUseCase(
             EvaluateUsageRulesUseCase(usage, rules, userData, TestTrackingPolicyRepository()),
@@ -67,8 +66,8 @@ class CheckRuleNotificationsUseCaseTest {
         ),
         log,
         time,
-        fitness,
         userData,
+        RefreshCoordinator(usage, fitness, time),
     )
 
     @Before
@@ -122,12 +121,15 @@ class CheckRuleNotificationsUseCaseTest {
     @Test
     fun `a fitness reminder needs a successful Health Connect sync first`() = runTest {
         rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
+        time.now = at(LocalTime.of(18, 30))
         val due = useCase.due().single()
         assertThat(fitness.syncCount).isEqualTo(1)
         assertThat(usage.refreshCount).isEqualTo(0)
         assertThat(due.domain).isEqualTo(TrackingDomain.FITNESS)
         assertThat(due.title).isEqualTo("Steps: 4,210 of 8,000")
 
+        // SYNC-01: the next read is due 55 minutes later; it fails, so nothing goes out.
+        time.now = at(LocalTime.of(19, 29))
         fitness.syncResult = FitnessSyncResult.NotConnected // e.g. no background permission
         assertThat(useCase.due()).isEmpty()
     }
@@ -136,9 +138,11 @@ class CheckRuleNotificationsUseCaseTest {
     fun `each area is gated on its own refresh`() = runTest {
         rules.saveRule(UsageRule(0, RuleTarget.CategoryTarget(2), RuleType.MIN_GOAL, 120))
         rules.saveRule(UsageRule(0, RuleTarget.Fitness(RuleMetric.STEPS), RuleType.MIN_GOAL, 8000))
+        time.now = at(LocalTime.of(18, 30))
         usage.refreshResult = IngestResult.NoUsageAccess
         assertThat(useCase.due().map { it.domain }).containsExactly(TrackingDomain.FITNESS)
 
+        time.now = at(LocalTime.of(19, 29))
         usage.refreshResult = IngestResult.NothingNew
         fitness.syncResult = FitnessSyncResult.Failed(IllegalStateException("hc"))
         assertThat(useCase.due().map { it.domain }).containsExactly(TrackingDomain.SCREEN_TIME)

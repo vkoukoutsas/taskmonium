@@ -230,8 +230,47 @@ class HealthConnectSyncTest {
 
         assertThat(source.changesRead).containsExactly("token-1")
         assertThat(source.stepRequests.first().first).isEqualTo(midnight(today.minusDays(10)))
-        assertThat(source.sessionRequests.single().first).isEqualTo(midnight(today.minusDays(1)))
+        // SYNC-01: the token names no exercise change, and today's full read is done: exercise is not read.
+        assertThat(source.sessionRequests).isEmpty()
         assertThat(state.current().changesToken).isEqualTo("token-next")
+    }
+
+    @Test
+    fun `with a trusted token and nothing changed no type is read until the daily re-read`() = runTest {
+        sync.catchUp() // full read, takes the first token
+        assertThat(state.current().lastFullReadAt).isEqualTo(time.now)
+
+        source.changes = HealthChanges(emptyMap(), emptySet(), "token-next", false)
+        source.stepRequests.clear()
+        source.sessionRequests.clear()
+        time.now = at(today, LocalTime.of(23, 0))
+        assertThat(sync.catchUp()).isInstanceOf(FitnessSyncResult.Success::class.java)
+        assertThat(source.stepRequests).isEmpty()
+        assertThat(source.sessionRequests).isEmpty()
+        assertThat(state.current().changesToken).isEqualTo("token-next")
+        assertThat(state.current().lastSyncAt).isEqualTo(time.now)
+
+        // Before 06:00 the next day the last full read still counts; from 06:00 everything is read again.
+        time.now = at(today.plusDays(1), LocalTime.of(5, 59))
+        sync.catchUp()
+        assertThat(source.stepRequests).isEmpty()
+        time.now = at(today.plusDays(1), LocalTime.of(6, 0))
+        sync.catchUp()
+        assertThat(source.stepRequests.first().first).isEqualTo(midnight(today))
+        assertThat(source.sessionRequests.single().first).isEqualTo(midnight(today))
+        assertThat(state.current().lastFullReadAt).isEqualTo(time.now)
+    }
+
+    @Test
+    fun `the daily re-read is due once per day from 06 00`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val dec2at6 = at(today, LocalTime.of(6, 0))
+        assertThat(HealthConnectSync.dailyReadDue(null, dec2at6, zone)).isTrue()
+        assertThat(HealthConnectSync.dailyReadDue(dec2at6 - 1, dec2at6, zone)).isTrue()
+        assertThat(HealthConnectSync.dailyReadDue(dec2at6, at(today, LocalTime.of(23, 59)), zone)).isFalse()
+        val dec3at5 = at(today.plusDays(1), LocalTime.of(5, 0))
+        assertThat(HealthConnectSync.dailyReadDue(dec2at6, dec3at5, zone)).isFalse()
+        assertThat(HealthConnectSync.dailyReadDue(at(today, LocalTime.of(5, 0)), dec3at5, zone)).isTrue()
     }
 
     @Test

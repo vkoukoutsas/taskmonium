@@ -13,6 +13,7 @@ import com.vkoukoutsas.taskmonium.core.domain.GetCategoryUsageUseCase
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
 import com.vkoukoutsas.taskmonium.core.domain.PeriodNavigation
 import com.vkoukoutsas.taskmonium.core.domain.PeriodSelection
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.domain.distinctByDate
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.CategoryUsage
@@ -97,6 +98,7 @@ class CategoriesViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
     observeClock: ObserveClockUseCase,
     private val timeSource: TimeSource,
+    private val refresher: RefreshCoordinator,
 ) : ViewModel() {
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -193,11 +195,11 @@ class CategoriesViewModel @Inject constructor(
                 userDataRepository.setDeviceFilter(event.filter)
             }
 
-            CategoriesEvent.Refresh -> refresh()
+            CategoriesEvent.Refresh -> refresh(force = true)
 
             CategoriesEvent.Resumed -> {
                 ticks.tryEmit(Unit)
-                refresh()
+                refresh(force = false)
             }
         }
     }
@@ -207,13 +209,13 @@ class CategoriesViewModel @Inject constructor(
      * NoUsageAccess. Failures are shown on the Apps view. A run that stored data moves lastRefreshedAt, which the
      * clock follows (ARCH-07), so no second tick.
      */
-    private fun refresh() {
+    private fun refresh(force: Boolean) {
         hasAccess.value = usageRepository.hasUsageAccess()
         if (!hasAccess.value || isRefreshing.value) return
         isRefreshing.value = true // synchronously, so two quick events can't start two runs
         viewModelScope.launch {
             try {
-                if (usageRepository.refresh() == IngestResult.NoUsageAccess) hasAccess.value = false
+                if (refresher.refreshUsage(force) == IngestResult.NoUsageAccess) hasAccess.value = false
             } finally {
                 isRefreshing.value = false
             }

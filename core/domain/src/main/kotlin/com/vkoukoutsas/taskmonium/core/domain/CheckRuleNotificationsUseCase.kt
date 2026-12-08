@@ -2,9 +2,7 @@ package com.vkoukoutsas.taskmonium.core.domain
 
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.data.ingest.IngestResult
-import com.vkoukoutsas.taskmonium.core.data.repository.FitnessRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.NotificationLogRepository
-import com.vkoukoutsas.taskmonium.core.data.repository.UsageRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UsageRuleRepository
 import com.vkoukoutsas.taskmonium.core.data.repository.UserDataRepository
 import com.vkoukoutsas.taskmonium.core.model.FitnessSyncResult
@@ -13,6 +11,7 @@ import com.vkoukoutsas.taskmonium.core.model.TrackingDomain
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import javax.inject.Inject
 
 /**
@@ -25,13 +24,12 @@ import javax.inject.Inject
  * failure, fitness turned off) no fitness notification. Stale numbers could claim a goal wasn't started when it was.
  */
 class CheckRuleNotificationsUseCase @Inject constructor(
-    private val usageRepository: UsageRepository,
     private val ruleRepository: UsageRuleRepository,
     private val observeRuleProgress: ObserveRuleProgressUseCase,
     private val notificationLog: NotificationLogRepository,
     private val timeSource: TimeSource,
-    private val fitnessRepository: FitnessRepository,
     private val userDataRepository: UserDataRepository,
+    private val refresh: RefreshCoordinator,
 ) {
     suspend fun due(): List<RuleNotification> {
         val rules = ruleRepository.observeRules().first()
@@ -82,10 +80,28 @@ class CheckRuleNotificationsUseCase @Inject constructor(
         return if (current == null || repeat.isMet || !repeat.isPossible) null else copy(progress = current)
     }
 
-    private suspend fun usageIsFresh(): Boolean = when (usageRepository.refresh()) {
+    private suspend fun usageIsFresh(): Boolean = when (refresh.refreshUsage()) {
         is IngestResult.Success, IngestResult.NothingNew -> true
         IngestResult.NoUsageAccess, is IngestResult.Failed -> false
     }
 
-    private suspend fun fitnessIsFresh(): Boolean = fitnessRepository.sync() is FitnessSyncResult.Success
+    /**
+     * SYNC-01: Health Connect is read at most once an hour, and only between [FITNESS_READS_FROM] and
+     * [FITNESS_READS_UNTIL]; outside them the data counts as fresh only when a read within the hour stored it.
+     */
+    private suspend fun fitnessIsFresh(): Boolean {
+        val time = Instant.ofEpochMilli(timeSource.nowMillis()).atZone(timeSource.zone()).toLocalTime()
+        val maxAge = RefreshCoordinator.FITNESS_FOR_GOAL_CHECK
+        return if (time.isBefore(FITNESS_READS_FROM) || !time.isBefore(FITNESS_READS_UNTIL)) {
+            refresh.fitnessFreshWithin(maxAge)
+        } else {
+            refresh.syncFitness(maxAge = maxAge) is FitnessSyncResult.Success
+        }
+    }
+
+    private companion object {
+        /** SYNC-01: the goal check reads Health Connect only by day, when a reminder or "Goal reached" helps. */
+        val FITNESS_READS_FROM: LocalTime = LocalTime.of(7, 0)
+        val FITNESS_READS_UNTIL: LocalTime = LocalTime.of(22, 0)
+    }
 }

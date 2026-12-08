@@ -66,22 +66,12 @@ class HealthConnectSync @Inject constructor(
         val zone = timeSource.zone()
         val types = active.mapTo(LinkedHashSet()) { it.type }
         val changes = readChanges(types)
+        // SYNC-01: with a trusted token only the types Health Connect reports as changed are read, and everything once
+        // a day (after DAILY_REREAD_HOUR), so a late upload the token missed still arrives.
+        val fullRead = !changes.reliable || dailyReadDue(syncState.current().lastFullReadAt, now, zone)
+        val toRead = if (fullRead) active else active.filter { changes.changedAt(it.type, now) != null }
         val totals = Totals()
-        var result: FitnessSyncResult? = null
-        for (importer in active) {
-            val from = catchUpStart(importer.latestStoredMillis(), now, zone, changes.changedAt(importer.type, now))
-            when (val written = importer.writeRange(from, now, zone, permissions.readable)) {
-                is HealthRead.Ok -> totals.add(importer.type, written.value)
-
-                // One type Health Connect rejects must not hold back the others; the run still counts as failed.
-                is HealthRead.Failed -> result = result ?: written.toFailure()
-
-                else -> {
-                    result = written.toFailure()
-                    break
-                }
-            }
-        }
+        val result = readRanges(toRead, changes, permissions.readable, totals, now)
         if (result == null) {
             // HCD-13 (H5): records deleted in Health Connect are marked and hidden, never removed.
             store.markDeleted(changes.deletedIds, now)
@@ -89,8 +79,32 @@ class HealthConnectSync @Inject constructor(
             changes.nextToken?.let { syncState.setChangesToken(it, types.keys()) }
         }
         val final = result ?: totals.success()
-        syncState.recordSync(now, failed = final !is FitnessSyncResult.Success)
+        syncState.recordSync(now, failed = final !is FitnessSyncResult.Success, fullRead = fullRead)
         final
+    }
+
+    /** Writes each type from its catch-up start to now; the first failure, or null when every type was stored. */
+    private suspend fun readRanges(
+        importers: List<HealthTypeImporter>,
+        changes: Changes,
+        readable: Set<HealthDataType>,
+        totals: Totals,
+        now: Long,
+    ): FitnessSyncResult? {
+        val zone = timeSource.zone()
+        var result: FitnessSyncResult? = null
+        for (importer in importers) {
+            val from = catchUpStart(importer.latestStoredMillis(), now, zone, changes.changedAt(importer.type, now))
+            when (val written = importer.writeRange(from, now, zone, readable)) {
+                is HealthRead.Ok -> totals.add(importer.type, written.value)
+
+                // One type Health Connect rejects must not hold back the others; the run still counts as failed.
+                is HealthRead.Failed -> result = result ?: written.toFailure()
+
+                else -> return written.toFailure()
+            }
+        }
+        return result
     }
 
     /**
@@ -253,7 +267,7 @@ class HealthConnectSync @Inject constructor(
                 read.value.tokenExpired || read.value.nextToken == null -> freshChanges(types)
 
                 state.changesTypes == types.keys() ->
-                    Changes(read.value.earliestChange, read.value.deletedIds, read.value.nextToken)
+                    Changes(read.value.earliestChange, read.value.deletedIds, read.value.nextToken, reliable = true)
 
                 // Permission set changed: keep the drained changes and issue a token for the new types.
                 else -> Changes(
@@ -314,6 +328,8 @@ class HealthConnectSync @Inject constructor(
         val earliest: Map<HealthDataType, Long>,
         val deletedIds: Set<String>,
         val nextToken: String?,
+        /** SYNC-01: read from a saved token for exactly these types, so a type it doesn't name has not changed. */
+        val reliable: Boolean = false,
     ) {
         /**
          * Where [type]'s catch-up must reach back to. HCD-13: a deletion names no type and hours have no record id, so
@@ -363,6 +379,21 @@ class HealthConnectSync @Inject constructor(
 
         /** Short pause between import chunks, to stay under Health Connect's read limits. */
         const val PAUSE_BETWEEN_CHUNKS_MS = 250L
+
+        /** SYNC-01: the first catch-up after this hour reads every type again (late watch uploads). */
+        const val DAILY_REREAD_HOUR = 6
+
+        /**
+         * SYNC-01: whether the daily full read is due: none yet, or the last one was before the most recent
+         * [DAILY_REREAD_HOUR]:00.
+         */
+        fun dailyReadDue(lastFullReadAt: Long?, now: Long, zone: ZoneId): Boolean {
+            if (lastFullReadAt == null) return true
+            val nowLocal = java.time.Instant.ofEpochMilli(now).atZone(zone)
+            var boundary = nowLocal.toLocalDate().atTime(DAILY_REREAD_HOUR, 0).atZone(zone)
+            if (boundary.isAfter(nowLocal)) boundary = boundary.minusDays(1)
+            return lastFullReadAt < boundary.toInstant().toEpochMilli()
+        }
 
         /** Never import before this day. */
         val HARD_FLOOR: LocalDate = LocalDate.of(2010, 1, 1)

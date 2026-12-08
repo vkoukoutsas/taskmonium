@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vkoukoutsas.taskmonium.core.common.time.TimeSource
 import com.vkoukoutsas.taskmonium.core.domain.ObserveClockUseCase
+import com.vkoukoutsas.taskmonium.core.domain.RefreshCoordinator
 import com.vkoukoutsas.taskmonium.core.model.Category
 import com.vkoukoutsas.taskmonium.core.model.DefaultCategories
 import com.vkoukoutsas.taskmonium.core.model.DeviceFilter
@@ -15,6 +16,7 @@ import com.vkoukoutsas.taskmonium.core.model.UsagePeriod
 import com.vkoukoutsas.taskmonium.core.model.UsageSession
 import com.vkoukoutsas.taskmonium.core.testing.MainDispatcherRule
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestCategoryRepository
+import com.vkoukoutsas.taskmonium.core.testing.repository.TestFitnessRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUsageRepository
 import com.vkoukoutsas.taskmonium.core.testing.repository.TestUserDataRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -48,6 +50,7 @@ class CategoriesViewModelTest {
         userData,
         ObserveClockUseCase(usage, time),
         time,
+        RefreshCoordinator(usage, TestFitnessRepository(), time),
     )
 
     private fun at(day: LocalDate, hour: Int, minute: Int = 0) =
