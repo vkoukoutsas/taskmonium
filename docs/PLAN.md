@@ -151,7 +151,7 @@ the phone is idle; fitness goal notifications still arrive between 07:00 and 22:
 | CAT-02 | Suggestion chip that offers a category for apps seen after seeding |
 | CAT-05 | Manual category reorder (or record in ASSUMPTIONS that the time sort replaces it) |
 | INFRA-14 | Done 2026-12-08 (CI schema check, restored-v1 ingestion JVM test) |
-| INFRA-08 | Raise `core:data` line coverage to the 80 % gate with JVM fixtures |
+| INFRA-08 | Done 2026-12-08 (`core:data` 81.5 %, gate 80 %) |
 | DATA-14 | Mirror status row: only together with DATA-07, so it stays open |
 
 ### Step 4 · Day cutoff (SET-05, L)

@@ -24,6 +24,9 @@ dependencies {
 
     testImplementation(projects.core.testing)
     testImplementation(libs.turbine)
+    // INFRA-08: the Room-backed repositories run against a real in-memory database on Robolectric's SQLite.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.ext.junit)
 }
 
 // INFRA-08: coverage gate at the measured baseline (docs/TESTING.md). Raise it as tests grow; never lower it.
@@ -43,8 +46,8 @@ kover {
             }
         }
         verify {
-            // lines; 57.8 % on 2026-12-07
-            rule { minBound(55) }
+            // lines; 81.5 % on 2026-12-08 (was 57.8 % on 2026-12-07)
+            rule { minBound(80) }
         }
     }
 }

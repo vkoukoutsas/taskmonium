@@ -63,8 +63,7 @@ CI runs `verifyRoborazziDebug`, which fails when more than 1 % of a screenshot's
 Kover runs on the JVM tests of `core:model`, `core:data` (ingestion, repositories, import/export) and `core:domain`
 (use cases). Hilt factories, `@Module` classes and Room `_Impl` classes are left out. Baseline on 2026-12-07, line
 coverage: `core:model` 52.4 %, `core:data` 57.8 %, `core:domain` 87.6 %. The gate (`koverVerify`) sits just under
-it: 50 / 55 / 85 %. Raise a gate when coverage grows; never lower one. The backlog's 80 % target applies to
-`core:data` once fixtures cover the DAO-backed repositories; `core:model` is mostly exercised from `core:domain`
+it: 50 / 55 / 85 %. On 2026-12-08 `core:data` rose to 81.5 % (Room-backed repository tests on Robolectric) and its gate to 80 %. Raise a gate when coverage grows; never lower one. `core:model` is mostly exercised from `core:domain`
 tests, which a per-module report does not count.
 
 ## Recorded baseline
@@ -84,6 +83,7 @@ JVM baseline repair 2026-12-07 (execution plan step 1; no device): HEAD did not 
 I18N-01 notifications pass 2026-12-08 (execution plan step 2; no device): `spotlessApply detekt testDebugUnitTest :core:model:test :core:portability:test assembleDebug :app:lintDebug spotlessCheck` pass; **934 JVM tests, 0 failed, 2 skipped** (the Windows-only WAL checks). New: `AllModulesStringParityTest` (EN/EL keys, plural quantities and arguments in every module), the `Msg` parity tests in `ResourceTextsTest`, `AchievementTextsTest`, a Greek channel test in `RuleNotifierTest`. Lint `MissingTranslation` is now an error; it also surfaced a `% a` format error in `goals_alert_close_summary` (now `formatted="false"`). Pending on the device (step 6): one notification of each kind in Greek and the channel names under Settings > Notifications.
 
 SYNC-01 pass 2026-12-08 (execution plan step 2b; no device): same command set passes; **943 JVM tests, 0 failed, 2 skipped** (the Windows-only WAL checks). New: `RefreshCoordinatorTest` (2-min / 30-min throttles, forced reads, failures retried, no access), `SyncScheduleTest` (6-hour periods, Health Connect idle-only), `HealthConnectSyncTest` (a trusted token with no changes reads nothing; the daily re-read from 06:00), `CheckRuleNotificationsUseCaseTest` (hourly Health Connect reads for the goal check). Pending on the device (step 6): see the SYNC-01 checks in PLAN step 2b.
+Pre-install pass 2026-12-08 (steps 2 and 3 done; step 4 SET-05 not started, by the owner's decision): `spotlessApply detekt testDebugUnitTest :core:model:test :core:portability:test` plus Kover gates, `assembleDebug`, `:app:lintDebug` and `spotlessCheck` pass; **968 JVM tests, 0 failed, 2 skipped** (the Windows-only WAL checks). New: GOAL-08/20/18, RANGE-10, CAT-02 tests; INFRA-14 restored-v1 ingestion in `MigrationJvmTest`; INFRA-08 Room-backed repository, fitness and diagnostics tests (`core:data` 81.5 %). Instrumented tests (`connectedDebugAndroidTest`, `MigrationTest`) not run.
 
 ## Accuracy runbook (TRK-09, before 1.0 and after sessionizer changes)
 
